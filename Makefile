@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help run test lint vuln ci build-linux
+.PHONY: help run test lint sqlc sqlc-check vuln ci build-linux
 
 # Version stamped into the binary (-X main.version), logged at startup. Short git sha, same as deploy/deploy.sh (docs/deploy.md §5).
 GOARCH ?= amd64
@@ -8,7 +8,7 @@ VERSION ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
 # Dev tools are pinned by the `tool` directive in go.mod (run via `go tool`).
 
 help:
-	@echo "targets: run test lint vuln ci build-linux"
+	@echo "targets: run test lint sqlc sqlc-check vuln ci build-linux"
 
 run: ## Run locally; reads .env if present
 	@set -a; [ -f .env ] && . ./.env; set +a; \
@@ -21,11 +21,18 @@ lint:
 	go vet ./...
 	go tool golangci-lint run
 
+# sqlc (pinned by `tool` in go.mod) generates internal/db/sqlc from internal/db/{migrations,queries}.
+sqlc: ## Regenerate internal/db/sqlc
+	go tool sqlc generate
+
+sqlc-check: ## Fail if the generated code is out of date (also checks queries compile)
+	go tool sqlc diff
+
 vuln:
 	go tool govulncheck ./...
 
-# Everything CI runs. (sqlc diff is added in B02.)
-ci: lint test vuln
+# Everything CI runs.
+ci: lint sqlc-check test vuln
 
 build-linux: ## Static linux/amd64 binary for the VPS -> dist/pokepoke-backend
 	CGO_ENABLED=0 GOOS=linux GOARCH=$(GOARCH) go build -trimpath \

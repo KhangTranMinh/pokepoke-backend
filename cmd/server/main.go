@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/config"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/server"
 )
 
@@ -36,13 +37,27 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
+	database, err := db.Open(ctx, cfg.DBPath)
+	if err != nil {
+		return fmt.Errorf("open database: %w", err)
+	}
+	// Closed last: after the HTTP server has drained in-flight requests.
+	defer func() {
+		if err := database.Close(); err != nil {
+			logger.Error("close database", "error", err)
+		}
+	}()
+	if err := database.Migrate(ctx); err != nil {
+		return err
+	}
+
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Addr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
 	}
 	logger.Info("starting", "version", version, "addr", ln.Addr().String())
 
-	if err := server.Serve(ctx, ln, server.NewHandler(logger), server.ShutdownTimeout, logger); err != nil {
+	if err := server.Serve(ctx, ln, server.NewHandler(logger, database), server.ShutdownTimeout, logger); err != nil {
 		return err
 	}
 	logger.Info("stopped")

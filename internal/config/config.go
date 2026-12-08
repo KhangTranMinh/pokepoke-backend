@@ -19,8 +19,9 @@ const (
 
 // Config is the validated configuration. Fields are added as later tasks need them.
 type Config struct {
-	Env  string // ENV: local | dev | qa | prod
-	Addr string // ADDR: listen address, e.g. 127.0.0.1:8081
+	Env    string // ENV: local | dev | qa | prod
+	Addr   string // ADDR: listen address, e.g. 127.0.0.1:8081
+	DBPath string // DB_PATH: SQLite file, e.g. /var/lib/pokepoke/dev/pokepoke.db
 }
 
 // Load reads the configuration through getenv (usually os.Getenv). Every
@@ -49,6 +50,12 @@ func Load(getenv func(string) string) (Config, error) {
 		fail("ADDR=%q is invalid, expected host:port (e.g. 127.0.0.1:8081): %v", v, err)
 	} else {
 		cfg.Addr = v
+	}
+
+	if v := get("DB_PATH"); v == "" {
+		fail("DB_PATH is required (SQLite file, e.g. /var/lib/pokepoke/dev/pokepoke.db)")
+	} else {
+		cfg.DBPath = v
 	}
 
 	if len(errs) > 0 {

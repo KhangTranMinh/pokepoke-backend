@@ -14,7 +14,7 @@
 |---|---|---|
 | 1 | D01 ✅ | VPS an toàn |
 | 2 | B01 ✅ | Khung Go + CI |
-| 3 | D02 ✅ → D03 | `https://pokepoke-{dev,qa,prod}.duckdns.org/health/live` → 200 |
+| 3 | D02 ✅ → D03 ✅ | `https://pokepoke-{dev,qa,prod}.duckdns.org/health/live` → 200 |
 | 4 | B02 → B07 | API Pokémon đủ; app có thể bỏ PokeAPI |
 | 5 | D04 → B08 → B09 | Đăng nhập Google thật |
 | 6 | B10 | Favourite trên server |
@@ -24,7 +24,7 @@
 
 - [x] **D01: Chuẩn bị VPS.** Xong 2026-12-08: [vps-setup.md](vps-setup.md) (từng lệnh + lý do). Kết quả: SSH key vào `deploy`, root / mật khẩu bị từ chối, 22 / 80 / 443 mở ở cả tường lửa nhà cung cấp và `ufw`, fail2ban, unattended-upgrades, swap 1 GB, UTC; DuckDNS `pokepoke-{dev,qa,prod}.duckdns.org` → `221.121.0.96`.
 - [x] **D02: Caddy + HTTPS 3 tên miền.** Xong 2026-12-08 (user xác nhận DoD): Caddy v2.11.9 chạy; 3 tên miền có cert Let's Encrypt hợp lệ (đến 2027-03-08), HTTPS → 502 (chưa có backend), HTTP → 308 sang HTTPS; log lệnh: [vps-setup.md §9](vps-setup.md#9-phần-4--d02-caddy--https-cho-3-tên-miền). `deploy/Caddyfile` (deploy.md §7), hướng dẫn cài Caddy. DoD (user): 3 tên miền có cert hợp lệ (`curl -I https://...`), `http://` tự chuyển sang `https://`, `caddy validate` sạch.
-- [ ] **D03: systemd + deploy tay.** User hệ thống + thư mục (deploy.md §5), `deploy/pokepoke-backend@.service`, `deploy/env/{dev,qa,prod}.env.example`, `deploy/deploy.sh <env> [<version>]` (build, `scp`, symlink `current` / `previous`, restart, smoke, dọn release cũ), `deploy/smoke.sh` (lúc này chỉ kiểm `/health/live`; mở rộng dần theo task sau), `deploy/install.md`, `deploy/bootstrap.md` (bản rút gọn của [vps-setup.md §12](vps-setup.md#12-dựng-lại-từ-đầu-tóm-tắt-lệnh)). DoD (user): 3 env chạy bản B01, smoke xanh; `sudo reboot` → cả 3 tự chạy lại; rollback bằng `previous` đã thử; `ss -tlnp` chỉ thấy backend ở `127.0.0.1`.
+- [x] **D03: systemd + deploy tay.** Xong 2026-12-08 (user xác nhận DoD, reviewer kiểm): smoke xanh cả dev / qa / prod; `pokepoke-backend@{dev,qa,prod}` `active` + `enabled`; `ss -tln` chỉ `127.0.0.1:8081/8082/8083`; cả 3 env chạy release `46da2ff`; rollback thử ở dev (deploy `46da2ff-dirty-20261208093615` → về `46da2ff`, smoke xanh); `sudo reboot` 09:37:47 UTC → cả 3 tự chạy lại, smoke xanh. Log lệnh: [vps-setup.md §10](vps-setup.md#10-phần-5--d03-systemd--deploy-tay). Sửa ở B02: rollback hoán đổi `current` ↔ `previous` (`deploy.sh <env> --rollback`). User hệ thống + thư mục (deploy.md §5), `deploy/pokepoke-backend@.service`, `deploy/env/{dev,qa,prod}.env.example`, `deploy/deploy.sh <env> [<version>]` (build, `scp`, symlink `current` / `previous`, restart, smoke, dọn release cũ), `deploy/smoke.sh` (lúc này chỉ kiểm `/health/live`; mở rộng dần theo task sau), `deploy/install.md`, `deploy/bootstrap.md` (bản rút gọn của [vps-setup.md §12](vps-setup.md#12-dựng-lại-từ-đầu-tóm-tắt-lệnh)). DoD (user): 3 env chạy bản B01, smoke xanh; `sudo reboot` → cả 3 tự chạy lại; rollback bằng `previous` đã thử; `ss -tlnp` chỉ thấy backend ở `127.0.0.1`.
 - [ ] **D04: Google Cloud.** Hướng dẫn theo deploy.md §6 cho 2 project (`pokepoke2026`: dev / qa; `pokepoke2026-prod`: prod). DoD (user): consent screen Testing + test user; có Web client ID mỗi project, điền vào env file; Android OAuth client cho `.dev`, `.qa`, `.stg`, prod. (Kiểm ID token thật sau B09 bằng app dev.)
 - [ ] **D05: Backup DB prod.** `deploy/backup-prod.sh` + cron, `deploy/pull-backup.sh` (Mac), `deploy/restore.md` (deploy.md §9). DoD (user): có file backup ngày hôm nay trên VPS và trên Mac; restore thử trên dev thành công (`integrity_check` = ok, đăng nhập + favourite còn).
 
@@ -32,7 +32,7 @@
 
 - [x] **B01: Khung project.** `go.mod` (pin Go stable mới nhất), `cmd/server`, `internal/config` (env + validate, thiếu biến bắt buộc → thoát với thông báo rõ; `ENV` ∈ `local|dev|qa|prod`), `internal/httpx` (middleware request id, `slog` JSON, recover, giới hạn body 16 KB, `writeJSON` / `writeError` theo api.md §7), `/health/live`, graceful shutdown (`SIGTERM`, ≤ 10 s), `-X main.version` (log khi khởi động), `Makefile` (`run`, `test`, `lint`, `ci` = toàn bộ kiểm tra như CI, `build-linux`), `.golangci.yml`, `.env.example`, cập nhật bảng lệnh trong `CLAUDE.md` theo `Makefile`, GitHub Actions `ci.yml` (deploy.md §10.2 phần CI).
   Test: health 200; panic trong handler → 500 `internal_error`, không lộ chi tiết; mọi response có `X-Request-Id`; body quá lớn → 413; thiếu biến env → lỗi rõ ràng.
-- [ ] **B02: SQLite + migration.** `internal/db` (`Open` với pragma plan.md §4, pool ghi 1 connection + pool đọc), `goose` nhúng, `sqlc.yaml`, migration `001_pokemon.sql`, `/health/ready`.
+- [x] **B02: SQLite + migration.** `internal/db` (`Open` với pragma plan.md §4, pool ghi 1 connection + pool đọc), `goose` nhúng, `sqlc.yaml`, migration `001_pokemon.sql`, `/health/ready`.
   Test: migration chạy từ DB rỗng và chạy lại không lỗi; `/health/ready` 503 `not_ready` khi catalog chưa sync, 200 khi đã sync; ghi song song từ nhiều goroutine không gặp `SQLITE_BUSY`.
 - [ ] **B03: PokeAPI client + mapper.** Timeout, retry (3 lần, backoff), giới hạn song song, User-Agent `pokepoke-backend`. DTO + mapper sang response api.md §3.2. JSON mẫu thật ở `testdata/pokeapi/`.
   Test: map đủ trường (types theo slot, ability hidden, stats, cây tiến hóa nhiều nhánh như Eevee, không tiến hóa, `evolution_details` rỗng); 404; 5xx → retry; timeout.

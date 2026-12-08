@@ -18,8 +18,8 @@ jobs:
         with:
           go-version-file: go.mod
       # Same checks as `make ci` (tools are pinned by `tool` in go.mod).
-      # `sqlc diff` is added in B02, once sqlc exists.
       - run: go vet ./...
       - run: go tool golangci-lint run
+      - run: go tool sqlc diff
       - run: go test -race -cover ./...
       - run: go tool govulncheck ./...

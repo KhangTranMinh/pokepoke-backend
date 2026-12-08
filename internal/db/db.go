@@ -1,0 +1,134 @@
+// Package db opens the SQLite database (docs/plan.md §4), runs the embedded
+// goose migrations and exposes the sqlc queries.
+//
+// SQLite allows a single writer, so the DB has two pools: Write holds exactly
+// one connection (writers queue inside database/sql instead of hitting
+// SQLITE_BUSY) and Read is a separate pool of read-only connections.
+package db
+
+import (
+	"context"
+	"database/sql"
+	"embed"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/url"
+	"strings"
+
+	"github.com/pressly/goose/v3"
+	_ "modernc.org/sqlite" // registers the pure-Go "sqlite" driver (no cgo)
+
+	"github.com/KhangTranMinh/pokepoke-backend/internal/db/sqlc"
+)
+
+//go:embed migrations/*.sql
+var migrationsFS embed.FS
+
+const (
+	driverName  = "sqlite"
+	readPoolMax = 4
+
+	// CatalogSyncedKey is the sync_state key written (by the catalog sync, B04)
+	// after a successful catalog sync. Its presence is what "catalog synced"
+	// means for /health/ready.
+	CatalogSyncedKey = "catalog_synced_at"
+)
+
+// DB is the pair of connection pools plus ready-made query sets.
+type DB struct {
+	Write *sql.DB // exactly 1 connection; every INSERT / UPDATE / DELETE goes here
+	Read  *sql.DB // read-only pool
+
+	WriteQ *sqlc.Queries // queries bound to Write
+	ReadQ  *sqlc.Queries // queries bound to Read
+}
+
+// dsn builds a modernc.org/sqlite DSN. Pragmas are applied to every new connection.
+func dsn(path string, extra ...string) string {
+	pragmas := append([]string{
+		"busy_timeout(5000)",
+		"journal_mode(WAL)",
+		"foreign_keys(ON)",
+		"synchronous(NORMAL)",
+	}, extra...)
+	q := url.Values{}
+	for _, p := range pragmas {
+		q.Add("_pragma", p)
+	}
+	u := url.URL{Scheme: "file", OmitHost: true, Path: path, RawQuery: q.Encode()}
+	return u.String()
+}
+
+// Open opens (creating it if needed) the database file at path. It does not
+// migrate; call Migrate afterwards.
+func Open(ctx context.Context, path string) (*DB, error) {
+	if strings.TrimSpace(path) == "" {
+		return nil, errors.New("open db: empty path")
+	}
+
+	w, err := sql.Open(driverName, dsn(path))
+	if err != nil {
+		return nil, fmt.Errorf("open write pool: %w", err)
+	}
+	w.SetMaxOpenConns(1)
+	w.SetMaxIdleConns(1)
+	w.SetConnMaxLifetime(0)
+	if err := w.PingContext(ctx); err != nil {
+		_ = w.Close()
+		return nil, fmt.Errorf("connect write pool %q: %w", path, err)
+	}
+
+	// The write pool has created the file, so read connections can open it.
+	r, err := sql.Open(driverName, dsn(path, "query_only(ON)"))
+	if err != nil {
+		_ = w.Close()
+		return nil, fmt.Errorf("open read pool: %w", err)
+	}
+	r.SetMaxOpenConns(readPoolMax)
+	r.SetMaxIdleConns(readPoolMax)
+	if err := r.PingContext(ctx); err != nil {
+		_ = w.Close()
+		_ = r.Close()
+		return nil, fmt.Errorf("connect read pool %q: %w", path, err)
+	}
+
+	return &DB{Write: w, Read: r, WriteQ: sqlc.New(w), ReadQ: sqlc.New(r)}, nil
+}
+
+// Close closes both pools.
+func (d *DB) Close() error {
+	return errors.Join(d.Write.Close(), d.Read.Close())
+}
+
+// Migrate applies every pending embedded migration (forward-only). Running it
+// again on an up-to-date database is a no-op.
+func (d *DB) Migrate(ctx context.Context) error {
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		return fmt.Errorf("migrations fs: %w", err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Write, sub)
+	if err != nil {
+		return fmt.Errorf("create migration provider: %w", err)
+	}
+	if _, err := p.Up(ctx); err != nil {
+		return fmt.Errorf("apply migrations: %w", err)
+	}
+	return nil
+}
+
+// CatalogSynced reports whether the catalog has been synced at least once
+// (a sync_state row for CatalogSyncedKey exists). An error means the database
+// could not be queried.
+func (d *DB) CatalogSynced(ctx context.Context) (bool, error) {
+	_, err := d.ReadQ.GetSyncState(ctx, CatalogSyncedKey)
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, sql.ErrNoRows):
+		return false, nil
+	default:
+		return false, fmt.Errorf("read sync state: %w", err)
+	}
+}
