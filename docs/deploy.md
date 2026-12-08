@@ -122,44 +122,49 @@ Các bước (user làm, mỗi project một lần). Trên console mới, các m
 
 Cài Caddy từ kho chính thức (hướng dẫn "Install → Debian, Ubuntu" trên caddyserver.com): Caddy chạy bằng user `caddy`, tự lấy / gia hạn cert, tự chuyển HTTP → HTTPS.
 
-`deploy/Caddyfile` (chép vào `/etc/caddy/Caddyfile`):
+`deploy/Caddyfile` (chép vào `/etc/caddy/Caddyfile`; hướng dẫn từng bước: [deploy/install.md](../deploy/install.md)):
 
 ```caddyfile
-{
-    email <email-của-bạn>       # Let's Encrypt báo khi cert có vấn đề
-}
+# Poke Poke: Caddy cho 3 môi trường (docs/deploy.md §7). Chép vào /etc/caddy/Caddyfile.
+# Email ACME cố ý không đặt ở đây (repo public); xem deploy/install.md nếu muốn thêm.
 
-(pokepoke) {                    # snippet dùng chung; {args[0]} = env, {args[1]} = port
-    encode zstd gzip
-    handle_path /images/* {
-        root * /srv/pokepoke/{args[0]}/images
-        header Cache-Control "public, max-age=31536000, immutable"
-        file_server
-    }
-    handle {
-        reverse_proxy 127.0.0.1:{args[1]}
-    }
-    log {
-        output file /var/log/caddy/{args[0]}.access.log {
-            roll_size 10MiB
-            roll_keep 5
-        }
-        format json
-    }
+(pokepoke) {
+	# {args[0]} = env, {args[1]} = port backend
+	encode zstd gzip
+
+	handle_path /images/* {
+		root * /srv/pokepoke/{args[0]}/images
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:{args[1]}
+	}
+
+	log {
+		output file /var/log/caddy/{args[0]}.access.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+		format json
+	}
 }
 
 pokepoke-dev.duckdns.org {
-    import pokepoke dev 8081
+	import pokepoke dev 8081
 }
+
 pokepoke-qa.duckdns.org {
-    import pokepoke qa 8082
+	import pokepoke qa 8082
 }
+
 pokepoke-prod.duckdns.org {
-    import pokepoke prod 8083
+	import pokepoke prod 8083
 }
 ```
 
-- Cú pháp tham số snippet (`{args[0]}`) theo Caddy 2.7+; kiểm lại với bản đã cài (`caddy version`) và chạy `caddy validate --config /etc/caddy/Caddyfile` trước khi `sudo systemctl reload caddy`.
+- Cú pháp tham số snippet (`{args[0]}`) theo Caddy 2.7+; đã kiểm bằng Caddy v2.11.9 (`validate` + `fmt` sạch). Trên VPS chạy `sudo -u caddy caddy validate --config /etc/caddy/Caddyfile` trước khi `sudo systemctl reload caddy`.
 - Trước khi có backend: `reverse_proxy` trả `502`, nhưng cert vẫn được cấp → kiểm `curl -I https://pokepoke-dev.duckdns.org` (cert hợp lệ, status 502 là đúng). Thêm tạm `respond /hello "ok"` nếu muốn thấy 200.
 - Log access của Caddy không ghi body, và mặc định che header `Authorization`; vẫn kiểm lại một dòng log thật để chắc chắn.
 - `reload` (không phải `restart`): áp cấu hình mới không ngắt kết nối đang có; cấu hình lỗi thì Caddy giữ cấu hình cũ.
