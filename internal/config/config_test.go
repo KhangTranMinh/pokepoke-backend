@@ -95,3 +95,24 @@ func TestLoad_SyncEnabled(t *testing.T) {
 		t.Errorf("invalid SYNC_ENABLED: err=%v", err)
 	}
 }
+
+func TestLoad_ImageDirAndServeImages(t *testing.T) {
+	base := map[string]string{"ENV": "dev", "ADDR": ":8080", "DB_PATH": "x.db", "PUBLIC_IMAGE_BASE_URL": "http://img.test/images"}
+	cfg, err := Load(env(base))
+	if err != nil || cfg.ImageDir != "" || cfg.ServeImages {
+		t.Fatalf("defaults: %+v %v", cfg, err)
+	}
+	base["SERVE_IMAGES"] = "true"
+	if _, err := Load(env(base)); err == nil || !strings.Contains(err.Error(), "requires IMAGE_DIR") {
+		t.Fatalf("serve without dir: %v", err)
+	}
+	base["IMAGE_DIR"] = "/srv/x"
+	cfg, err = Load(env(base))
+	if err != nil || cfg.ImageDir != "/srv/x" || !cfg.ServeImages {
+		t.Fatalf("%+v %v", cfg, err)
+	}
+	base["SERVE_IMAGES"] = "maybe"
+	if _, err := Load(env(base)); err == nil || !strings.Contains(err.Error(), "SERVE_IMAGES") {
+		t.Fatalf("invalid: %v", err)
+	}
+}

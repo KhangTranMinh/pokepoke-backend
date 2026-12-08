@@ -83,6 +83,33 @@ func (q *Queries) HideAllPokemon(ctx context.Context) error {
 	return err
 }
 
+const listPendingImages = `-- name: ListPendingImages :many
+SELECT id FROM pokemon WHERE position >= 0 AND image_status = 'pending' ORDER BY position LIMIT ?
+`
+
+func (q *Queries) ListPendingImages(ctx context.Context, limit int64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listPendingImages, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVisiblePokemon = `-- name: ListVisiblePokemon :many
 SELECT id, name, types, image_status FROM pokemon WHERE position >= 0 ORDER BY position LIMIT ? OFFSET ?
 `
@@ -153,6 +180,20 @@ func (q *Queries) ListVisibleWithoutDetail(ctx context.Context) ([]int64, error)
 		return nil, err
 	}
 	return items, nil
+}
+
+const setImageStatus = `-- name: SetImageStatus :exec
+UPDATE pokemon SET image_status = ? WHERE id = ?
+`
+
+type SetImageStatusParams struct {
+	ImageStatus string
+	ID          int64
+}
+
+func (q *Queries) SetImageStatus(ctx context.Context, arg SetImageStatusParams) error {
+	_, err := q.db.ExecContext(ctx, setImageStatus, arg.ImageStatus, arg.ID)
+	return err
 }
 
 const setPokemonTypes = `-- name: SetPokemonTypes :exec

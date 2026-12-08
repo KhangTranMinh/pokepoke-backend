@@ -6,13 +6,16 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/config"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/images"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/pokeapi"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/pokemon"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/server"
@@ -87,13 +90,43 @@ func run() error {
 		<-jobDone
 	}()
 
+	// Image cache: placeholder at startup, then the download job (stopped and
+	// awaited before the database closes, like the sync job).
+	var routes []server.Route
+	routes = append(routes, pokemonHandler.Register)
+	if cfg.ImageDir != "" {
+		store := images.Store{Dir: cfg.ImageDir}
+		if err := store.EnsurePlaceholder(); err != nil {
+			return fmt.Errorf("image dir: %w", err)
+		}
+		imgJob := &images.Job{
+			Repo:   database,
+			Source: images.HTTPSource{UA: "pokepoke-backend/" + version},
+			Files:  store,
+			Idle:   time.Minute,
+			Retry:  5 * time.Minute,
+			Log:    logger,
+		}
+		imgDone := make(chan struct{})
+		go func() { defer close(imgDone); imgJob.Run(jobCtx) }()
+		defer func() {
+			stopJob()
+			<-imgDone
+		}()
+		if cfg.ServeImages {
+			routes = append(routes, func(mux *http.ServeMux) { images.Register(mux, cfg.ImageDir) })
+		}
+	} else {
+		logger.Info("image cache disabled (IMAGE_DIR not set): responses use the placeholder URL")
+	}
+
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Addr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
 	}
 	logger.Info("starting", "version", version, "addr", ln.Addr().String())
 
-	if err := server.Serve(ctx, ln, server.NewHandler(logger, database, pokemonHandler.Register), server.ShutdownTimeout, logger); err != nil {
+	if err := server.Serve(ctx, ln, server.NewHandler(logger, database, routes...), server.ShutdownTimeout, logger); err != nil {
 		return err
 	}
 	logger.Info("stopped")

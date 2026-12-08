@@ -49,6 +49,15 @@ else
   fail=1
 fi
 
+# Ảnh: thumbnailUrl của item đầu (placeholder hoặc ảnh thật) phải là URL của server này và tải được (Caddy phục vụ /images).
+thumb_url=$(printf '%s' "$list_body" | sed -n 's/.*"thumbnailUrl":"\([^"]*\)".*/\1/p')
+if [[ "$thumb_url" == "$BASE/images/"* ]]; then
+  check "image (thumbnailUrl)" "${thumb_url#"$BASE"}" 200
+else
+  echo "FAIL thumbnailUrl is not under $BASE/images/: '${thumb_url:0:200}'" >&2
+  fail=1
+fi
+
 # Detail: tải theo yêu cầu nếu warmup chưa tới id 1 (3 lời gọi PokeAPI), nên chờ như sync.
 check "pokemon detail" /v1/pokemon/1 200 "$SYNC_TRIES"
 detail_body=$(curl -sS --max-time 10 "$BASE/v1/pokemon/1" 2>/dev/null || true)

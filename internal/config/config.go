@@ -32,6 +32,14 @@ type Config struct {
 	// every image URL in responses starts with it (plan.md §5.3).
 	PublicImageBaseURL string
 
+	// ImageDir is IMAGE_DIR (optional): where artwork / thumbnails are cached.
+	// Empty disables the image cache job (every image URL stays the placeholder).
+	ImageDir string
+
+	// ServeImages is SERVE_IMAGES (optional, default false): serve ImageDir at
+	// /images from this process (local development; Caddy does it on the VPS).
+	ServeImages bool
+
 	// SyncEnabled is SYNC_ENABLED (optional, default true): run the catalog sync job.
 	SyncEnabled bool
 }
@@ -98,6 +106,18 @@ func Load(getenv func(string) string) (Config, error) {
 			fail("SYNC_ENABLED=%q is invalid, expected true or false", v)
 		}
 		cfg.SyncEnabled = b
+	}
+
+	cfg.ImageDir = get("IMAGE_DIR")
+	if v := get("SERVE_IMAGES"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			fail("SERVE_IMAGES=%q is invalid, expected true or false", v)
+		}
+		cfg.ServeImages = b
+		if b && cfg.ImageDir == "" {
+			fail("SERVE_IMAGES=true requires IMAGE_DIR")
+		}
 	}
 
 	if len(errs) > 0 {

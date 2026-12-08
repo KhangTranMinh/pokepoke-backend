@@ -32,3 +32,9 @@ UPDATE pokemon SET types = ? WHERE id = ?;
 -- name: ListVisibleWithoutDetail :many
 SELECT p.id FROM pokemon p LEFT JOIN pokemon_detail d ON d.pokemon_id = p.id
 WHERE p.position >= 0 AND d.pokemon_id IS NULL ORDER BY p.position;
+
+-- name: ListPendingImages :many
+SELECT id FROM pokemon WHERE position >= 0 AND image_status = 'pending' ORDER BY position LIMIT ?;
+
+-- name: SetImageStatus :exec
+UPDATE pokemon SET image_status = ? WHERE id = ?;
