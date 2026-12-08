@@ -2,3 +2,11 @@
 /configs/credentials/
 .env
 *.env
+# --- Build / runtime ---
+/dist/
+*.db
+*.db-wal
+*.db-shm
+/tmp/
+coverage.out
+.DS_Store
