@@ -15,7 +15,7 @@
 | 1 | D01 ✅ | VPS an toàn |
 | 2 | B01 ✅ | Khung Go + CI |
 | 3 | D02 ✅ → D03 ✅ | `https://pokepoke-{dev,qa,prod}.duckdns.org/health/live` → 200 |
-| 4 | B02 ✅ → D11 ✅ → B03 ✅ → B07 | API Pokémon đủ; app có thể bỏ PokeAPI. D11 (Caddy nhiều app) chen sau B02 vì VPS sắp chứa thêm app thứ hai |
+| 4 | B02 ✅ → D11 ✅ → B03 ✅ → B04 ✅ → B07 | API Pokémon đủ; app có thể bỏ PokeAPI. D11 (Caddy nhiều app) chen sau B02 vì VPS sắp chứa thêm app thứ hai |
 | 5 | D04 → B08 → B09 | Đăng nhập Google thật |
 | 6 | B10 | Favourite trên server |
 | 7 | D05 | Backup prod + đã thử restore → **xong Phase 1** |
@@ -37,7 +37,7 @@
   Test: migration chạy từ DB rỗng và chạy lại không lỗi; `/health/ready` 503 `not_ready` khi catalog chưa sync, 200 khi đã sync; ghi song song từ nhiều goroutine không gặp `SQLITE_BUSY`.
 - [x] **B03: PokeAPI client + mapper.** Timeout, retry (3 lần, backoff), giới hạn song song, User-Agent `pokepoke-backend`. DTO + mapper sang response api.md §3.2. JSON mẫu thật ở `testdata/pokeapi/`.
   Test: map đủ trường (types theo slot, ability hidden, stats, cây tiến hóa nhiều nhánh như Eevee, không tiến hóa, `evolution_details` rỗng); 404; 5xx → retry; timeout.
-- [ ] **B04: Catalog sync + list.** `CatalogSync` (plan.md §5.1), job định kỳ có `context`, `GET /v1/pokemon`, `Cache-Control` + `ETag`. Smoke: thêm list.
+- [x] **B04: Catalog sync + list.** `CatalogSync` (plan.md §5.1), job định kỳ có `context`, `GET /v1/pokemon`, `Cache-Control` + `ETag`. Smoke: thêm list.
   Test: upsert idempotent, item biến mất bị ẩn, phân trang, `offset >= total`, limit sai → 400, `If-None-Match` → 304.
 - [ ] **B05: Detail read-through + warmup.** `GET /v1/pokemon/{id}`, TTL 30 ngày + làm mới nền, `singleflight`, warmup 4 song song, cập nhật `pokemon.types`. Smoke: thêm detail.
   Test: cache hit không gọi PokeAPI; 10 request song song cùng id chỉ gọi 3 API một lần; PokeAPI lỗi khi có / không có bản cũ (200 / 502); id lạ → 404; warmup bỏ qua id lỗi.

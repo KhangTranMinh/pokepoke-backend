@@ -20,6 +20,72 @@ func (q *Queries) CountPokemon(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countVisiblePokemon = `-- name: CountVisiblePokemon :one
+SELECT COUNT(*) FROM pokemon WHERE position >= 0
+`
+
+func (q *Queries) CountVisiblePokemon(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countVisiblePokemon)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const hideAllPokemon = `-- name: HideAllPokemon :exec
+UPDATE pokemon SET position = -id WHERE position >= 0
+`
+
+// Catalog sync step 1: every item gets its hidden position -id (unique because
+// ids are unique), freeing all non-negative positions before the upsert.
+func (q *Queries) HideAllPokemon(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, hideAllPokemon)
+	return err
+}
+
+const listVisiblePokemon = `-- name: ListVisiblePokemon :many
+SELECT id, name, types, image_status FROM pokemon WHERE position >= 0 ORDER BY position LIMIT ? OFFSET ?
+`
+
+type ListVisiblePokemonParams struct {
+	Limit  int64
+	Offset int64
+}
+
+type ListVisiblePokemonRow struct {
+	ID          int64
+	Name        string
+	Types       string
+	ImageStatus string
+}
+
+func (q *Queries) ListVisiblePokemon(ctx context.Context, arg ListVisiblePokemonParams) ([]ListVisiblePokemonRow, error) {
+	rows, err := q.db.QueryContext(ctx, listVisiblePokemon, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListVisiblePokemonRow
+	for rows.Next() {
+		var i ListVisiblePokemonRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Types,
+			&i.ImageStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertPokemon = `-- name: UpsertPokemon :exec
 INSERT INTO pokemon (id, name, position, updated_at) VALUES (?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET name = excluded.name, position = excluded.position, updated_at = excluded.updated_at

@@ -279,7 +279,7 @@ deploy/smoke.sh https://pokepoke-$ENV.duckdns.org
 - Chưa commit thì từ chối build (working tree bẩn) trừ khi `ALLOW_DIRTY=1` (version = `<sha>-dirty-<giờ UTC>`). `DRY_RUN=1` chỉ build và in các lệnh `scp` / `ssh`, không đụng VPS. Có `<version>` thì không build, chỉ kiểm bản đó có trên VPS rồi trỏ symlink.
 - Smoke fail: script in sẵn lệnh rollback và thoát mã 1 (tự rollback là D07, Phase 2).
 - **Rollback**: `deploy/deploy.sh <env> --rollback`: một phiên `ssh -t` bằng root **hoán đổi** `current` ↔ `previous`, restart, rồi chạy smoke. Hoán đổi (không chỉ sao chép `previous` sang `current`) để bản vừa rollback từ đó vẫn được symlink giữ, không bị dọn và chạy lại lệnh là tiến lên lại. Từ chối khi chưa có `previous` hoặc `current == previous`.
-- Smoke hiện chỉ kiểm `/health/live`. `/health/ready` (có từ B02) trả 503 `not_ready` tới khi catalog sync xong (B04), nên bước `check ... /health/ready 200` chỉ thêm vào `smoke.sh` ở **B04**.
+- Smoke (từ B04) kiểm `/health/live`, `/health/ready` (503 `not_ready` tới khi catalog sync lần đầu xong; smoke chờ tới 2 phút, `SMOKE_SYNC_TRIES`) và `GET /v1/pokemon?limit=1` có item. Kiểm ảnh thêm ở B06.
 - `ln -sfn`: tạo / thay symlink (`-f` ghi đè, `-n` coi symlink cũ là file chứ không đi vào thư mục nó trỏ tới).
 - Dọn bản cũ: giữ 5 thư mục `releases/` gần nhất (script tự xóa phần còn lại, **trừ** bản đang được `current` / `previous` của env nào đó trỏ tới).
 - Migration chạy khi backend khởi động. Chỉ viết migration **tương thích ngược** (thêm cột nullable trước, xóa ở bản sau) để rollback binary không vỡ DB.

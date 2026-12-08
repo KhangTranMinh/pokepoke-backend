@@ -1,0 +1,143 @@
+// Package pokemon holds the catalog use cases (docs/plan.md §5.1): syncing the
+// catalog from PokeAPI, the periodic sync job and the paginated list endpoint.
+package pokemon
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/KhangTranMinh/pokepoke-backend/internal/clock"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/pokeapi"
+)
+
+// ErrNotReady means the catalog has never been synced, so there is nothing to list.
+var ErrNotReady = errors.New("pokemon: catalog not synced yet")
+
+// Image statuses stored in pokemon.image_status.
+const imageCached = "cached"
+
+// Catalog is the part of the PokeAPI client the sync needs.
+type Catalog interface {
+	ListPokemon(ctx context.Context) ([]pokeapi.ListItem, error)
+}
+
+// Store is the persistence the service needs (implemented by *db.DB).
+type Store interface {
+	ApplyCatalog(ctx context.Context, items []db.CatalogItem, nowMillis int64) error
+	CatalogSyncedAt(ctx context.Context) (millis int64, ok bool, err error)
+	ListVisible(ctx context.Context, offset, limit int) ([]db.ListedPokemon, int, error)
+}
+
+// Item is one entry of the list response (api.md §3.1).
+type Item struct {
+	ID           int64    `json:"id"`
+	Name         string   `json:"name"`
+	ImageURL     string   `json:"imageUrl"`
+	ThumbnailURL string   `json:"thumbnailUrl"`
+	Types        []string `json:"types"`
+}
+
+// Page is the list response (api.md §3.1).
+type Page struct {
+	Offset int    `json:"offset"`
+	Limit  int    `json:"limit"`
+	Total  int    `json:"total"`
+	Items  []Item `json:"items"`
+}
+
+// Service implements the catalog use cases.
+type Service struct {
+	store        Store
+	catalog      Catalog
+	clock        clock.Clock
+	log          *slog.Logger
+	imageBaseURL string // PUBLIC_IMAGE_BASE_URL without trailing slash
+}
+
+// NewService builds the service. imageBaseURL is PUBLIC_IMAGE_BASE_URL.
+func NewService(store Store, catalog Catalog, clk clock.Clock, imageBaseURL string, log *slog.Logger) *Service {
+	return &Service{store: store, catalog: catalog, clock: clk, log: log, imageBaseURL: strings.TrimRight(imageBaseURL, "/")}
+}
+
+// SyncCatalog fetches the whole catalog from PokeAPI and stores it in one
+// transaction (see db.ApplyCatalog). An empty answer is rejected so a faulty
+// upstream can never hide the entire catalog.
+func (s *Service) SyncCatalog(ctx context.Context) error {
+	items, err := s.catalog.ListPokemon(ctx)
+	if err != nil {
+		return fmt.Errorf("fetch catalog: %w", err)
+	}
+	if len(items) == 0 {
+		return errors.New("fetch catalog: PokeAPI returned no items")
+	}
+	rows := make([]db.CatalogItem, len(items))
+	for i, it := range items {
+		rows[i] = db.CatalogItem{ID: int64(it.ID), Name: it.Name}
+	}
+	if err := s.store.ApplyCatalog(ctx, rows, s.clock.Now().UnixMilli()); err != nil {
+		return fmt.Errorf("store catalog: %w", err)
+	}
+	s.log.InfoContext(ctx, "catalog synced", "items", len(rows))
+	return nil
+}
+
+// CatalogDue reports whether the catalog was never synced or the last sync is
+// older than maxAge.
+func (s *Service) CatalogDue(ctx context.Context, maxAge time.Duration) (bool, error) {
+	millis, ok, err := s.store.CatalogSyncedAt(ctx)
+	if err != nil {
+		return false, fmt.Errorf("catalog sync time: %w", err)
+	}
+	if !ok {
+		return true, nil
+	}
+	return s.clock.Now().Sub(time.UnixMilli(millis)) >= maxAge, nil
+}
+
+// List returns one page of the visible catalog ordered by PokeAPI position.
+// offset and limit must already be validated. ErrNotReady before the first sync.
+func (s *Service) List(ctx context.Context, offset, limit int) (Page, error) {
+	rows, total, err := s.store.ListVisible(ctx, offset, limit)
+	if err != nil {
+		return Page{}, fmt.Errorf("list pokemon: %w", err)
+	}
+	if total == 0 {
+		if _, ok, err := s.store.CatalogSyncedAt(ctx); err != nil {
+			return Page{}, fmt.Errorf("list pokemon: %w", err)
+		} else if !ok {
+			return Page{}, ErrNotReady
+		}
+	}
+	items := make([]Item, len(rows))
+	for i, r := range rows {
+		img, thumb := s.imageURLs(r)
+		items[i] = Item{ID: r.ID, Name: r.Name, ImageURL: img, ThumbnailURL: thumb, Types: parseTypes(r.Types)}
+	}
+	return Page{Offset: offset, Limit: limit, Total: total, Items: items}, nil
+}
+
+// imageURLs always point at this server (plan.md §5.3): the cached files, or
+// the placeholder while the image is pending / missing. Never empty.
+func (s *Service) imageURLs(r db.ListedPokemon) (image, thumb string) {
+	if r.ImageStatus == imageCached {
+		return fmt.Sprintf("%s/artwork/%d.png", s.imageBaseURL, r.ID), fmt.Sprintf("%s/thumb/%d.png", s.imageBaseURL, r.ID)
+	}
+	p := s.imageBaseURL + "/placeholder.png"
+	return p, p
+}
+
+// parseTypes decodes pokemon.types; anything malformed degrades to [] so the
+// JSON field is always an array.
+func parseTypes(raw string) []string {
+	types := []string{}
+	if err := json.Unmarshal([]byte(raw), &types); err != nil || types == nil {
+		return []string{}
+	}
+	return types
+}
