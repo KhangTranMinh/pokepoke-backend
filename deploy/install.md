@@ -1,6 +1,6 @@
 # Cài đặt trên VPS
 
-> User chạy các lệnh dưới đây trên VPS (`ssh pokepoke`). Agent không đổi gì trên VPS. Mục D03 (systemd, deploy) ở cuối file. Giải thích chi tiết từng lệnh của D01–D02 nằm trong [docs/vps-setup.md](../docs/vps-setup.md); sau khi D03 xong, nhật ký D03 được thêm vào đó.
+> User chạy các lệnh dưới đây trên VPS (`ssh pokepoke`). Agent không đổi gì trên VPS. Mục D03 (systemd, deploy) và D11 (Caddy nhiều app) ở cuối file. Giải thích chi tiết từng lệnh của D01–D02 nằm trong [docs/vps-setup.md](../docs/vps-setup.md); sau khi D03 xong, nhật ký D03 được thêm vào đó.
 
 ## D02: Caddy + HTTPS cho 3 tên miền
 
@@ -42,6 +42,8 @@ Thư mục ảnh quyền 755 và file ảnh 644 (backend ghi, D03: `UMask=0022`)
 
 ### 3. Chép Caddyfile, kiểm tra, nạp
 
+> **Đã thay bằng D11** (cuối file): từ D11, `deploy/Caddyfile` chỉ là file gốc `import sites/*.caddy` và cấu hình pokepoke nằm ở `deploy/caddy/sites/pokepoke.caddy`. Khi dựng lại từ đầu, làm bước 0–2 ở đây rồi nhảy sang mục D11; các lệnh dưới đây là bản D02 gốc (log `<env>.access.log`) chỉ để tham khảo.
+
 Từ Mac, đẩy file lên rồi trên VPS cài vào `/etc/caddy`:
 
 ```sh
@@ -73,7 +75,7 @@ for env in dev qa prod; do
 done
 ```
 
-Đạt khi: `curl` HTTPS không báo lỗi chứng chỉ (không cần `-k`), HTTP chuyển sang HTTPS, `caddy validate` sạch. Sau đó xem thử một dòng `sudo tail -n 1 /var/log/caddy/dev.access.log` (JSON, không có header `Authorization`).
+Đạt khi: `curl` HTTPS không báo lỗi chứng chỉ (không cần `-k`), HTTP chuyển sang HTTPS, `caddy validate` sạch. Sau đó xem thử một dòng `sudo tail -n 1 /var/log/caddy/dev.access.log` (từ D11 tên là `pokepoke-dev.access.log`) (JSON, không có header `Authorization`).
 
 ### Xử lý sự cố
 
@@ -121,7 +123,19 @@ ls -ld /opt/pokepoke/* /var/lib/pokepoke/* /srv/pokepoke/*/images /etc/pokepoke 
 
 ### 2. Env file (Mac → VPS)
 
-Mẫu không chứa bí mật (`deploy/env/<env>.env.example`); từ B02 có thêm `DB_PATH=/var/lib/pokepoke/<env>/pokepoke.db` (backend **không khởi động** nếu thiếu; env file đã có trên VPS phải thêm dòng này trước khi deploy B02, xem PR B02).
+Mẫu không chứa bí mật (`deploy/env/<env>.env.example`); từ B02 có thêm `DB_PATH=/var/lib/pokepoke/<env>/pokepoke.db` (backend **không khởi động** nếu thiếu; env file đã có trên VPS phải thêm dòng này trước khi deploy B02).
+
+Thêm `DB_PATH` vào env file **đã có** trên VPS (idempotent). Phải dùng `sudo grep`: `/etc/pokepoke` là root 700 nên `grep` không sudo luôn fail và dòng sẽ bị thêm lại mỗi lần chạy.
+
+```sh
+# VPS: nếu env file chưa có dòng DB_PATH= thì thêm vào cuối (tee -a = nối thêm; sudo vì /etc/pokepoke chỉ root vào được).
+for env in dev qa prod; do
+  sudo grep -q '^DB_PATH=' /etc/pokepoke/$env.env \
+    || echo "DB_PATH=/var/lib/pokepoke/$env/pokepoke.db" | sudo tee -a /etc/pokepoke/$env.env >/dev/null
+done
+# Kiểm: mỗi file đúng MỘT dòng (3 dòng "1"); nếu có "2" thì xóa dòng trùng bằng sudo nano
+for env in dev qa prod; do sudo grep -c '^DB_PATH=' /etc/pokepoke/$env.env; done
+```
 
 ```sh
 # Mac: chép 3 mẫu lên /tmp của VPS (deploy không ghi được /etc/pokepoke)
@@ -209,3 +223,63 @@ systemctl status pokepoke-backend@dev --no-pager          # active (running); d�
 - `status=1` + log "ENV is required": env file thiếu / sai (`sudo cat` được phép với bạn, đừng dán nội dung vào chỗ công khai).
 - Smoke 502 từ Caddy: backend chưa nghe cổng (kiểm `ADDR` trong env file khớp port của Caddyfile 8081 / 8082 / 8083).
 - Xem log: `journalctl -u pokepoke-backend@<env> -f`.
+
+---
+
+## D11: Caddy cho nhiều app
+
+Mục tiêu: `/etc/caddy/Caddyfile` chỉ còn `import sites/*.caddy`; cấu hình pokepoke nằm ở `/etc/caddy/sites/pokepoke.caddy`; log đổi sang `/var/log/caddy/pokepoke-<env>.access.log`. Nhờ vậy app thứ hai (`hanzi-khang.duckdns.org`...) thả thêm file vào `sites/` mà không đè pokepoke. Quy ước: [docs/deploy.md §7.1](../docs/deploy.md#71-quy-ước-nhiều-app-trên-một-vps). Chỉ đổi cấu hình Caddy: backend không bị đụng, site không gián đoạn (`reload`).
+
+Thứ tự bắt buộc: cài `sites/pokepoke.caddy` **trước**, file gốc **sau**. File gốc mới thay hẳn file cũ (file cũ đang chứa 3 site); nếu cài gốc trước khi có `sites/pokepoke.caddy` thì glob rỗng và reload sẽ gỡ cả 3 site.
+
+### 1. Đẩy 2 file lên VPS
+
+```sh
+# [MAC] (thư mục repo; main đã pull) chép file site pokepoke vào /tmp của VPS (deploy không ghi được /etc/caddy nên đi vòng qua /tmp)
+scp deploy/caddy/sites/pokepoke.caddy pokepoke:/tmp/pokepoke.caddy
+# [MAC] chép file gốc mới
+scp deploy/Caddyfile pokepoke:/tmp/Caddyfile.new
+```
+
+### 2. Cài vào /etc/caddy, kiểm, nạp
+
+```sh
+# [VPS] tạo thư mục sites (nơi mọi app thả file .caddy); 755 để user caddy đọc được
+sudo install -d -m 755 /etc/caddy/sites
+# [VPS] cài file site pokepoke TRƯỚC (chưa ai import nên chưa có tác dụng; install = cp + đặt chủ/quyền)
+sudo install -m 644 -o root -g root /tmp/pokepoke.caddy /etc/caddy/sites/pokepoke.caddy
+# [VPS] (tùy chọn, an toàn) lưu bản gốc cũ để quay lại nếu cần
+sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.d02.bak
+# [VPS] cài file gốc mới SAU (từ giờ nó import sites/*.caddy)
+sudo install -m 644 -o root -g root /tmp/Caddyfile.new /etc/caddy/Caddyfile
+# [VPS] kiểm định dạng (không in thay đổi nào là chuẩn; chỉ là vệ sinh)
+caddy fmt --diff /etc/caddy/Caddyfile
+caddy fmt --diff /etc/caddy/sites/pokepoke.caddy
+# [VPS] kiểm cấu hình bằng user caddy (mở được file log); phải in "Valid configuration", KHÔNG được có cảnh báo "No files matching import glob"
+sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+# [VPS] nạp lại không ngắt kết nối; cấu hình lỗi thì Caddy giữ bản cũ
+sudo systemctl reload caddy
+# [VPS] xem log Caddy có lỗi gì sau reload không
+journalctl -u caddy -n 30 --no-pager
+# [VPS] dọn file tạm
+rm -f /tmp/pokepoke.caddy /tmp/Caddyfile.new
+```
+
+Nếu `validate` lỗi: **đừng reload**; khôi phục `sudo cp /etc/caddy/Caddyfile.d02.bak /etc/caddy/Caddyfile` (site cũ vẫn chạy vì chưa reload) rồi báo lại thông điệp lỗi.
+
+### 3. DoD: kiểm tra
+
+```sh
+# [MAC] 3 tên miền vẫn HTTPS, /health/live = 200 (3 dòng "smoke OK")
+for env in dev qa prod; do deploy/smoke.sh https://pokepoke-$env.duckdns.org; done
+# [VPS] log mới đang được ghi: 3 file pokepoke-<env>.access.log, kích thước tăng sau khi chạy smoke
+sudo ls -l /var/log/caddy
+# [VPS] một dòng log JSON (kiểm không có header Authorization)
+sudo tail -n 1 /var/log/caddy/pokepoke-dev.access.log
+# [VPS] sau khi chắc chắn, xóa log cũ không còn được ghi (dev.access.log, qa.access.log, prod.access.log và bản xoay vòng .gz / số)
+sudo rm -f /var/log/caddy/dev.access.log* /var/log/caddy/qa.access.log* /var/log/caddy/prod.access.log*
+# [VPS] (sau vài ngày, tùy chọn) xóa bản sao lưu file gốc cũ
+sudo rm -f /etc/caddy/Caddyfile.d02.bak
+```
+
+Đạt khi: `validate` sạch, `reload` không lỗi, smoke xanh cả 3 env, có 3 file `pokepoke-<env>.access.log` đang tăng. Việc thêm app thứ hai (file `sites/hanzi.caddy`...) do repo của app đó làm.

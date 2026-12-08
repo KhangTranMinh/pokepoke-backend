@@ -61,7 +61,7 @@ Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính t
 | 2 | D09 | Gửi email qua SMTP (Gmail App Password) | OTP email tới hộp thư thật |
 | (tùy chọn) | D10 | Docker / Compose | So sánh với cách systemd |
 
-Thứ tự trong Phase 1: B01 → **D02 → D03** (deploy bản chỉ có `/health` lên cả 3 môi trường: học deploy khi code còn đơn giản) → B02–B07 → D04 → B08–B10 → D05. Chi tiết: [tasks.md](tasks.md).
+Thứ tự trong Phase 1: B01 → **D02 → D03** (deploy bản chỉ có `/health` lên cả 3 môi trường: học deploy khi code còn đơn giản) → B02 → **D11** (Caddy chia theo app, vì VPS sắp có app thứ hai) → B03–B07 → D04 → B08–B10 → D05. Chi tiết: [tasks.md](tasks.md).
 
 ## 4. D01: chuẩn bị VPS ✅
 
@@ -80,7 +80,7 @@ Thứ tự trong Phase 1: B01 → **D02 → D03** (deploy bản chỉ có `/heal
 /var/lib/pokepoke/<env>/pokepoke.db                  ← SQLite (owner pokepoke, 700)
 /srv/pokepoke/<env>/images/                          ← ảnh (owner pokepoke, 755: Caddy đọc được)
 /var/backups/pokepoke/                               ← backup DB prod (§9), root:deploy 750
-/var/log/caddy/<env>.access.log                      ← log truy cập
+/var/log/caddy/pokepoke-<env>.access.log              ← log truy cập (có tiền tố app, §7.1)
 ```
 
 - **User hệ thống `pokepoke`** (không shell, không đăng nhập được) chạy cả 3 instance. Tách khỏi `deploy`: lỡ backend bị chiếm quyền thì kẻ tấn công chỉ có quyền của `pokepoke` (ghi được DB / ảnh, không sudo, không đọc được env file vì systemd đọc file đó bằng root rồi mới hạ quyền).
@@ -122,13 +122,27 @@ Các bước (user làm, mỗi project một lần). Trên console mới, các m
 
 Cài Caddy từ kho chính thức (hướng dẫn "Install → Debian, Ubuntu" trên caddyserver.com): Caddy chạy bằng user `caddy`, tự lấy / gia hạn cert, tự chuyển HTTP → HTTPS.
 
-`deploy/Caddyfile` (chép vào `/etc/caddy/Caddyfile`; hướng dẫn từng bước: [deploy/install.md](../deploy/install.md)):
+Từ D11, cấu hình Caddy chia hai tầng (để nhiều app dùng chung một Caddy, §7.1). Hướng dẫn từng bước: [deploy/install.md](../deploy/install.md).
+
+`deploy/Caddyfile` (cài vào `/etc/caddy/Caddyfile`; **repo backend sở hữu file gốc này**):
 
 ```caddyfile
-# Poke Poke: Caddy cho 3 môi trường (docs/deploy.md §7). Chép vào /etc/caddy/Caddyfile.
+# Caddyfile gốc, cài vào /etc/caddy/Caddyfile (docs/deploy.md §7). Repo backend sở hữu file này.
+# Mỗi app tự giữ một file /etc/caddy/sites/<app>.caddy (pokepoke: deploy/caddy/sites/pokepoke.caddy).
+# Khối global (email ACME...) nếu cần thì thêm Ở ĐÂY trên VPS, không commit email vào repo public.
+
+import sites/*.caddy
+```
+
+`deploy/caddy/sites/pokepoke.caddy` (cài vào `/etc/caddy/sites/pokepoke.caddy`):
+
+```caddyfile
+# Poke Poke: Caddy cho 3 môi trường (docs/deploy.md §7).
+# Cài vào /etc/caddy/sites/pokepoke.caddy; file gốc /etc/caddy/Caddyfile (deploy/Caddyfile) import thư mục này.
+# Snippet là TOÀN CỤC giữa các file import, nên tên snippet có tiền tố app (pokepoke_app) để app khác không đụng tên.
 # Email ACME cố ý không đặt ở đây (repo public); xem deploy/install.md nếu muốn thêm.
 
-(pokepoke) {
+(pokepoke_app) {
 	# {args[0]} = env, {args[1]} = port backend
 	encode zstd gzip
 
@@ -143,7 +157,7 @@ Cài Caddy từ kho chính thức (hướng dẫn "Install → Debian, Ubuntu" t
 	}
 
 	log {
-		output file /var/log/caddy/{args[0]}.access.log {
+		output file /var/log/caddy/pokepoke-{args[0]}.access.log {
 			roll_size 10MiB
 			roll_keep 5
 		}
@@ -152,23 +166,42 @@ Cài Caddy từ kho chính thức (hướng dẫn "Install → Debian, Ubuntu" t
 }
 
 pokepoke-dev.duckdns.org {
-	import pokepoke dev 8081
+	import pokepoke_app dev 8081
 }
 
 pokepoke-qa.duckdns.org {
-	import pokepoke qa 8082
+	import pokepoke_app qa 8082
 }
 
 pokepoke-prod.duckdns.org {
-	import pokepoke prod 8083
+	import pokepoke_app prod 8083
 }
 ```
 
-- Cú pháp tham số snippet (`{args[0]}`) theo Caddy 2.7+; đã kiểm bằng Caddy v2.11.9 (`validate` + `fmt` sạch). Trên VPS chạy `sudo -u caddy caddy validate --config /etc/caddy/Caddyfile` trước khi `sudo systemctl reload caddy`.
+- Cú pháp tham số snippet (`{args[0]}`) theo Caddy 2.7+; đã kiểm bằng Caddy v2.11.9 (`validate` + `fmt` sạch, cả cây thư mục giả có thêm app thứ hai).
+- `import sites/*.caddy` resolve theo thư mục của file đang import (`/etc/caddy`). Glob không khớp file nào chỉ cảnh báo (vẫn hợp lệ, nhưng khi đó Caddy không phục vụ site nào). Hai file khai báo **cùng tên snippet** là lỗi `redeclaration of previously declared snippet`, vì snippet là toàn cục giữa các file được import: do đó mỗi app đặt tên có tiền tố (`pokepoke_app`). Trên VPS chạy `sudo -u caddy caddy validate --config /etc/caddy/Caddyfile` trước khi `sudo systemctl reload caddy`.
 - Trước khi có backend: `reverse_proxy` trả `502`, nhưng cert vẫn được cấp → kiểm `curl -I https://pokepoke-dev.duckdns.org` (cert hợp lệ, status 502 là đúng). Thêm tạm `respond /hello "ok"` nếu muốn thấy 200.
 - Log access của Caddy không ghi body, và mặc định che header `Authorization`; vẫn kiểm lại một dòng log thật để chắc chắn.
 - `reload` (không phải `restart`): áp cấu hình mới không ngắt kết nối đang có; cấu hình lỗi thì Caddy giữ cấu hình cũ.
 - Xem log: `journalctl -u caddy -f`; lỗi cert thường do cổng 80 bị chặn (kiểm cả hai tường lửa) hoặc DNS chưa trỏ đúng (`dig +short <tên miền>`).
+
+### 7.1. Quy ước nhiều app trên một VPS
+
+VPS 1 GB chạy được vài app nhỏ nếu mỗi app tách bạch và có trần RAM. Mỗi app (pokepoke, `hanzi`, ...) tuân theo:
+
+| Mục | Quy ước | pokepoke | app thứ hai (ví dụ hanzi) |
+|---|---|---|---|
+| User hệ thống | một user riêng, `nologin` | `pokepoke` | `hanzi` |
+| Thư mục | `/opt/<app>`, `/etc/<app>`, `/var/lib/<app>`, `/srv/<app>` | `/opt/pokepoke`... | `/opt/hanzi`... |
+| systemd | unit riêng, có `MemoryMax` | `pokepoke-backend@.service` | unit của repo đó |
+| Cổng localhost | dải riêng, chỉ `127.0.0.1` | 8081–8089 | 8091–8099 |
+| Caddy | `/etc/caddy/sites/<app>.caddy`, **do repo của app đó quản lý** | `deploy/caddy/sites/pokepoke.caddy` | file trong repo hanzi |
+| Log Caddy | `/var/log/caddy/<app>-*.log` | `pokepoke-<env>.access.log` | `hanzi-*.log` |
+| Tên snippet Caddy | có tiền tố app (snippet là toàn cục) | `pokepoke_app` | `hanzi_*` |
+
+- **File gốc `/etc/caddy/Caddyfile` thuộc repo backend** (`deploy/Caddyfile`, chỉ có `import sites/*.caddy`); app khác chỉ thả file vào `/etc/caddy/sites/` rồi `caddy validate` + `reload`, không sửa file gốc. Khối global (email ACME...) nếu cần thì sửa trực tiếp trên VPS.
+- Mỗi lần thêm / sửa file site: `sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` rồi `sudo systemctl reload caddy`. Validate lỗi thì dừng, không reload (một file site hỏng làm cả Caddy từ chối cấu hình mới, các site đang chạy vẫn giữ bản cũ).
+- **Ngân sách RAM (1 GB + swap 1 GB)**: hệ điều hành ~150–280 MB, Caddy ~30 MB, 3 instance pokepoke × 40–60 MB ≈ 150 MB, mỗi app Go nhỏ thêm ~20–50 MB. Đặt `MemoryMax` cho từng service (pokepoke hiện 200 MB mỗi instance; app nhỏ như hanzi nên 64–100 MB) để một app rò rỉ bị systemd chặn thay vì kéo OOM-killer giết app khác. `MemoryMax` là trần, không phải mức dùng thật: 3 × 200 MB + app khác vẫn có thể vượt RAM nếu **cùng** phình, nhưng chỉ khi nhiều app rò cùng lúc; mức dùng thật (RSS) nên giữ ≲ 600 MB. Theo dõi bằng `free -h`, `systemd-cgtop`. Nếu swap bị dùng liên tục thì cân nhắc nâng gói VPS.
 
 ## 8. D03: systemd + deploy tay
 
