@@ -1,6 +1,6 @@
 # Dựng lại VPS từ đầu (D01 + D02 + D03)
 
-> Dùng khi cài lại hệ điều hành hoặc chuyển nhà cung cấp. Bản rút gọn của [docs/vps-setup.md §12](../docs/vps-setup.md#12-dựng-lại-từ-đầu-tóm-tắt-lệnh) + [install.md](install.md). Giải thích từng lệnh: [docs/vps-setup.md](../docs/vps-setup.md). Toàn bộ do **user** chạy. Thời gian ~30 phút.
+> Dùng khi cài lại hệ điều hành hoặc chuyển nhà cung cấp. Bản rút gọn của [docs/vps-setup.md §13](../docs/vps-setup.md#13-dựng-lại-từ-đầu-tóm-tắt-lệnh) + [install.md](install.md). Giải thích từng lệnh: [docs/vps-setup.md](../docs/vps-setup.md). Toàn bộ do **user** chạy. Thời gian ~30 phút.
 >
 > Chuẩn bị: VPS mới Ubuntu 24.04 + IPv4; mở 80 / 443 ở tường lửa nhà cung cấp; sửa IP của 3 tên miền trên DuckDNS; sửa IP trong `~/.ssh/config` (alias `pokepoke`, `pokepoke-root`).
 
@@ -45,7 +45,7 @@ Làm đúng [install.md mục D02](install.md#d02-caddy--https-cho-3-tên-miền
 
 ## 3. D03: backend
 
-Làm [install.md mục D03](install.md#d03-systemd--deploy-tay) theo thứ tự: user `pokepoke` + thư mục, env file (`/etc/pokepoke/<env>.env`, 600; **sao lại giá trị đã có** như `GOOGLE_CLIENT_IDS` từ nơi bạn lưu), unit systemd, `deploy/deploy.sh dev`, rồi `qa` / `prod` cùng version, `systemctl enable`.
+Làm [install.md mục D03](install.md#d03-systemd--deploy-tay) theo thứ tự: user `pokepoke` + thư mục, env file (`/etc/pokepoke/<env>.env`, 600, có `DB_PATH` từ B02; **sao lại giá trị đã có** như `GOOGLE_CLIENT_IDS` từ nơi bạn lưu), unit systemd, `deploy/deploy.sh dev`, rồi `qa` / `prod` cùng version, `systemctl enable`.
 
 ## 4. Sau D03: dữ liệu
 

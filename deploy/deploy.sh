@@ -3,6 +3,8 @@
 #
 #   deploy/deploy.sh <dev|qa|prod>             build từ commit hiện tại rồi deploy
 #   deploy/deploy.sh <dev|qa|prod> <version>   dùng lại bản đã có trên VPS (vd. bản đã thử ở dev)
+#   deploy/deploy.sh <dev|qa|prod> --rollback  hoán đổi current <-> previous, restart, smoke
+#                                              (chạy lại lần nữa = tiến lên bản vừa rollback)
 #
 # Biến môi trường:
 #   ALLOW_DIRTY=1  cho phép build khi working tree có thay đổi (version = <sha>-dirty-<giờ>)
@@ -14,12 +16,16 @@ HOST=${SSH_HOST:-pokepoke}
 KEEP=5
 
 usage() {
-  echo "usage: $0 <dev|qa|prod> [<version>]" >&2
+  echo "usage: $0 <dev|qa|prod> [<version> | --rollback]" >&2
   exit 2
 }
 
 [ $# -ge 1 ] && [ $# -le 2 ] || usage
 ENV_NAME=$1
+ROLLBACK_MODE=0
+if [ "${2:-}" = "--rollback" ]; then
+  ROLLBACK_MODE=1
+fi
 case "$ENV_NAME" in
   dev | qa | prod) ;;
   *) echo "env must be dev, qa or prod (got '$ENV_NAME')" >&2; usage ;;
@@ -71,14 +77,51 @@ done
 echo "deployed $version to $env: current -> $(readlink current), previous -> $(readlink previous 2>/dev/null || echo none)"
 REMOTE_EOF
 
-# Chạy $REMOTE bằng root trên VPS trong một phiên ssh -t (sudo hỏi mật khẩu một lần).
+# Script rollback chạy trên VPS bằng root: hoán đổi current <-> previous rồi restart.
+# Tham số: $1=env
+read -r -d '' REMOTE_ROLLBACK <<'REMOTE_EOF' || true
+set -euo pipefail
+env=$1
+root=${POKEPOKE_ROOT:-/opt/pokepoke}
+cd "$root/$env"
+[ -L current ] && [ -L previous ] || { echo "no previous release to roll back to ($env)" >&2; exit 1; }
+cur=$(readlink current)
+prev=$(readlink previous)
+[ "$cur" != "$prev" ] || { echo "current == previous ($cur): nothing to roll back to" >&2; exit 1; }
+[ -x "$prev/pokepoke-backend" ] || { echo "previous release $prev is missing" >&2; exit 1; }
+# swap: neither release becomes unreferenced, so cleanup never removes it and the swap can be undone
+ln -sfn "$prev" current
+ln -sfn "$cur" previous
+systemctl restart "pokepoke-backend@$env"
+echo "rolled back $env: current -> $(readlink current), previous -> $(readlink previous)"
+REMOTE_EOF
+
+# Chạy script $1 bằng root trên VPS trong một phiên ssh -t (sudo hỏi mật khẩu một lần); tham số còn lại là $1, $2... của script.
 remote_root() {
-  local args="" a
+  local script=$1 args="" a
+  shift
   for a in "$@"; do args+=" $(printf '%q' "$a")"; done
-  run ssh -t "$HOST" "sudo bash -c $(printf '%q' "$REMOTE") _$args"
+  run ssh -t "$HOST" "sudo bash -c $(printf '%q' "$script") _$args"
 }
 
+ROLLBACK_CMD="deploy/deploy.sh $ENV_NAME --rollback"
+
 cd "$REPO"
+
+if [ "$ROLLBACK_MODE" = 1 ]; then
+  echo "rolling back $ENV_NAME (swap current <-> previous)"
+  remote_root "$REMOTE_ROLLBACK" "$ENV_NAME"
+  if [ "$DRY" = 1 ]; then
+    echo "[dry-run] would run: deploy/smoke.sh $URL"
+    exit 0
+  fi
+  if ! deploy/smoke.sh "$URL"; then
+    echo >&2
+    echo "smoke failed for $ENV_NAME after rollback. Logs: ssh $HOST journalctl -u pokepoke-backend@$ENV_NAME -n 50 --no-pager" >&2
+    exit 1
+  fi
+  exit 0
+fi
 
 if [ $# -eq 2 ]; then
   VERSION=$2
@@ -108,19 +151,18 @@ else
 fi
 
 echo "deploying $VERSION to $ENV_NAME"
-remote_root "$ENV_NAME" "$VERSION" "$TMP" "$KEEP"
+remote_root "$REMOTE" "$ENV_NAME" "$VERSION" "$TMP" "$KEEP"
 
-ROLLBACK="ssh -t $HOST \"sudo bash -c 'cd /opt/pokepoke/$ENV_NAME && ln -sfn \\\$(readlink previous) current && systemctl restart pokepoke-backend@$ENV_NAME'\""
 if [ "$DRY" = 1 ]; then
   echo "[dry-run] would run: deploy/smoke.sh $URL"
-  echo "[dry-run] rollback command: $ROLLBACK"
+  echo "[dry-run] rollback command: $ROLLBACK_CMD"
   exit 0
 fi
 
 if ! deploy/smoke.sh "$URL"; then
   echo >&2
-  echo "smoke failed for $ENV_NAME ($VERSION). Rollback (previous version):" >&2
-  echo "  $ROLLBACK" >&2
+  echo "smoke failed for $ENV_NAME ($VERSION). Rollback (swap current <-> previous, restart, smoke):" >&2
+  echo "  $ROLLBACK_CMD" >&2
   echo "Logs: ssh $HOST journalctl -u pokepoke-backend@$ENV_NAME -n 50 --no-pager" >&2
   exit 1
 fi

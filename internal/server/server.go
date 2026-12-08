@@ -16,13 +16,36 @@ import (
 // ShutdownTimeout is the maximum time to drain in-flight requests on SIGTERM.
 const ShutdownTimeout = 10 * time.Second
 
+// CatalogChecker reports whether the database is reachable and the Pokémon
+// catalog has been synced at least once (implemented by *db.DB).
+type CatalogChecker interface {
+	CatalogSynced(ctx context.Context) (bool, error)
+}
+
+// readyHandler answers /health/ready: 200 when the DB works and the catalog
+// is synced, otherwise 503 not_ready (DB errors are logged, never returned).
+func readyHandler(logger *slog.Logger, catalog CatalogChecker) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		synced, err := catalog.CatalogSynced(r.Context())
+		if err != nil {
+			logger.ErrorContext(r.Context(), "readiness check failed", "requestId", httpx.RequestIDFrom(r.Context()), "error", err)
+		}
+		if err != nil || !synced {
+			httpx.WriteError(w, r, http.StatusServiceUnavailable, httpx.CodeNotReady, "Service is not ready yet")
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	}
+}
+
 // NewHandler returns the router wrapped in the standard middleware chain
 // (request id → logging → recover → body limit).
-func NewHandler(logger *slog.Logger) http.Handler {
+func NewHandler(logger *slog.Logger, catalog CatalogChecker) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) {
 		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
+	mux.HandleFunc("GET /health/ready", readyHandler(logger, catalog))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, http.StatusNotFound, httpx.CodeNotFound, "Not found")
 	})

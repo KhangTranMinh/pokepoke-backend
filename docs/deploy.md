@@ -15,7 +15,7 @@
 | Nhà cung cấp | VPS Việt Nam, dòng "Cheap", 60.500 đ / tháng (gồm VAT), trả theo tháng |
 | Cấu hình | KVM, 1 vCPU (Xeon Platinum / EPYC), 1 GB RAM, 20 GB SSD, **1 IPv4 riêng** `221.121.0.96` |
 | Hệ điều hành | Ubuntu 24.04 LTS |
-| Không có | Backup, snapshot → bù bằng [vps-setup.md §12](vps-setup.md#12-dựng-lại-từ-đầu-tóm-tắt-lệnh) (dựng lại ~20 phút) + backup DB prod ra ngoài VPS (§9) |
+| Không có | Backup, snapshot → bù bằng [vps-setup.md §13](vps-setup.md#13-dựng-lại-từ-đầu-tóm-tắt-lệnh) (dựng lại ~20 phút) + backup DB prod ra ngoài VPS (§9) |
 | Đặc biệt | Nhà cung cấp có **tường lửa mạng** trước VPS: thêm cổng mới phải mở ở **cả** trang quản lý lẫn `ufw` ([vps-setup.md §3](vps-setup.md#3-mở-cổng-80--443-ở-tường-lửa-của-nhà-cung-cấp)) |
 
 Ping trong nước thấp. Kết nối quốc tế (PokeAPI, GitHub, Let's Encrypt, Google) đôi khi chậm: chỉ ảnh hưởng lần sync đầu, sau đó server đã cache.
@@ -30,7 +30,7 @@ Ping trong nước thấp. Kết nối quốc tế (PokeAPI, GitHub, Let's Encry
 
 ### 1.3. Phương án dự phòng
 
-Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính theo giờ, có snapshot). Đổi nhà cung cấp: VPS mới → [vps-setup.md §12](vps-setup.md#12-dựng-lại-từ-đầu-tóm-tắt-lệnh) → D02–D03 → sửa IP 3 tên miền trên DuckDNS → restore DB prod (§9). **App không phải sửa gì** vì tên miền không đổi.
+Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính theo giờ, có snapshot). Đổi nhà cung cấp: VPS mới → [vps-setup.md §13](vps-setup.md#13-dựng-lại-từ-đầu-tóm-tắt-lệnh) → D02–D03 → sửa IP 3 tên miền trên DuckDNS → restore DB prod (§9). **App không phải sửa gì** vì tên miền không đổi.
 
 ## 2. Tên miền (không mua domain)
 
@@ -245,7 +245,8 @@ deploy/smoke.sh https://pokepoke-$ENV.duckdns.org
 
 - Chưa commit thì từ chối build (working tree bẩn) trừ khi `ALLOW_DIRTY=1` (version = `<sha>-dirty-<giờ UTC>`). `DRY_RUN=1` chỉ build và in các lệnh `scp` / `ssh`, không đụng VPS. Có `<version>` thì không build, chỉ kiểm bản đó có trên VPS rồi trỏ symlink.
 - Smoke fail: script in sẵn lệnh rollback và thoát mã 1 (tự rollback là D07, Phase 2).
-- **Rollback**: `ssh -t pokepoke "cd /opt/pokepoke/<env> && sudo ln -sfn \$(readlink previous) current && sudo systemctl restart pokepoke-backend@<env>"`.
+- **Rollback**: `deploy/deploy.sh <env> --rollback`: một phiên `ssh -t` bằng root **hoán đổi** `current` ↔ `previous`, restart, rồi chạy smoke. Hoán đổi (không chỉ sao chép `previous` sang `current`) để bản vừa rollback từ đó vẫn được symlink giữ, không bị dọn và chạy lại lệnh là tiến lên lại. Từ chối khi chưa có `previous` hoặc `current == previous`.
+- Smoke hiện chỉ kiểm `/health/live`. `/health/ready` (có từ B02) trả 503 `not_ready` tới khi catalog sync xong (B04), nên bước `check ... /health/ready 200` chỉ thêm vào `smoke.sh` ở **B04**.
 - `ln -sfn`: tạo / thay symlink (`-f` ghi đè, `-n` coi symlink cũ là file chứ không đi vào thư mục nó trỏ tới).
 - Dọn bản cũ: giữ 5 thư mục `releases/` gần nhất (script tự xóa phần còn lại, **trừ** bản đang được `current` / `previous` của env nào đó trỏ tới).
 - Migration chạy khi backend khởi động. Chỉ viết migration **tương thích ngược** (thêm cột nullable trước, xóa ở bản sau) để rollback binary không vỡ DB.

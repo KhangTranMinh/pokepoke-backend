@@ -15,6 +15,7 @@ const (
 	CodeNotFound        = "not_found"
 	CodePayloadTooLarge = "payload_too_large"
 	CodeInternalError   = "internal_error"
+	CodeNotReady        = "not_ready"
 )
 
 // ErrorBody is the JSON shape of every error response.

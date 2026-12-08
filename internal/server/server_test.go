@@ -4,22 +4,38 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/db/sqlc"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/httpx"
 )
 
+// fakeCatalog is a CatalogChecker with a fixed answer.
+type fakeCatalog struct {
+	synced bool
+	err    error
+}
+
+func (f fakeCatalog) CatalogSynced(context.Context) (bool, error) { return f.synced, f.err }
+
 func newTestHandler() (http.Handler, *bytes.Buffer) {
+	return newTestHandlerWith(fakeCatalog{synced: true})
+}
+
+func newTestHandlerWith(c CatalogChecker) (http.Handler, *bytes.Buffer) {
 	var buf bytes.Buffer
-	return NewHandler(slog.New(slog.NewJSONHandler(&buf, nil))), &buf
+	return NewHandler(slog.New(slog.NewJSONHandler(&buf, nil)), c), &buf
 }
 
 func TestHealthLive_Returns200(t *testing.T) {
@@ -139,5 +155,76 @@ func TestServe_ListenerFailureReturnsError(t *testing.T) {
 	err = Serve(context.Background(), ln, h, time.Second, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 	if err == nil {
 		t.Fatal("expected error from closed listener")
+	}
+}
+
+func getReady(t *testing.T, h http.Handler) (int, httpx.ErrorBody) {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health/ready", nil))
+	var body httpx.ErrorBody
+	if rec.Code != http.StatusOK {
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("body = %q: %v", rec.Body.String(), err)
+		}
+	}
+	return rec.Code, body
+}
+
+func TestHealthReady_Table(t *testing.T) {
+	tests := []struct {
+		name       string
+		catalog    fakeCatalog
+		wantStatus int
+		wantCode   string
+		wantLogged bool
+	}{
+		{"synced returns 200", fakeCatalog{synced: true}, 200, "", false},
+		{"not synced returns 503 not_ready", fakeCatalog{}, 503, "not_ready", false},
+		{"db error returns 503 not_ready and logs", fakeCatalog{err: errors.New("disk I/O error")}, 503, "not_ready", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, logs := newTestHandlerWith(tt.catalog)
+			status, body := getReady(t, h)
+			if status != tt.wantStatus || body.Error.Code != tt.wantCode {
+				t.Fatalf("got %d %q, want %d %q", status, body.Error.Code, tt.wantStatus, tt.wantCode)
+			}
+			if got := strings.Contains(logs.String(), "disk I/O error"); got != tt.wantLogged {
+				t.Errorf("error logged = %v, want %v", got, tt.wantLogged)
+			}
+			if tt.wantCode != "" && strings.Contains(body.Error.Message, "disk") {
+				t.Errorf("response leaks DB error: %q", body.Error.Message)
+			}
+		})
+	}
+}
+
+func TestHealthReady_WithRealDB_NotReadyBeforeSyncReadyAfter(t *testing.T) {
+	ctx := t.Context()
+	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "ready.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = database.Close() })
+	if err := database.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	h, _ := newTestHandlerWith(database)
+
+	if status, body := getReady(t, h); status != 503 || body.Error.Code != "not_ready" {
+		t.Fatalf("before sync: %d %q, want 503 not_ready", status, body.Error.Code)
+	}
+	if err := database.WriteQ.SetSyncState(ctx, sqlc.SetSyncStateParams{Key: db.CatalogSyncedKey, Value: "1", UpdatedAt: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := getReady(t, h); status != 200 {
+		t.Fatalf("after sync: %d, want 200", status)
+	}
+	if err := database.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if status, body := getReady(t, h); status != 503 || body.Error.Code != "not_ready" {
+		t.Fatalf("db closed: %d %q, want 503 not_ready", status, body.Error.Code)
 	}
 }

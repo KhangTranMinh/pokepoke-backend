@@ -121,7 +121,7 @@ ls -ld /opt/pokepoke/* /var/lib/pokepoke/* /srv/pokepoke/*/images /etc/pokepoke 
 
 ### 2. Env file (Mac → VPS)
 
-Mẫu không chứa bí mật (`deploy/env/<env>.env.example`); lúc này chỉ có `ENV` và `ADDR`, chưa cần sửa gì.
+Mẫu không chứa bí mật (`deploy/env/<env>.env.example`); từ B02 có thêm `DB_PATH=/var/lib/pokepoke/<env>/pokepoke.db` (backend **không khởi động** nếu thiếu; env file đã có trên VPS phải thêm dòng này trước khi deploy B02, xem PR B02).
 
 ```sh
 # Mac: chép 3 mẫu lên /tmp của VPS (deploy không ghi được /etc/pokepoke)
@@ -163,7 +163,7 @@ deploy/deploy.sh qa $V                    # dùng lại ĐÚNG binary đã thử
 deploy/deploy.sh prod $V
 ```
 
-Mỗi lần kết thúc bằng `smoke OK: https://pokepoke-<env>.duckdns.org`. Nếu `smoke FAILED`, script in sẵn lệnh rollback; xem log: `ssh pokepoke journalctl -u pokepoke-backend@<env> -n 50 --no-pager`.
+Mỗi lần kết thúc bằng `smoke OK: https://pokepoke-<env>.duckdns.org`. Nếu `smoke FAILED`, script in sẵn lệnh rollback (`deploy/deploy.sh <env> --rollback`); xem log: `ssh pokepoke journalctl -u pokepoke-backend@<env> -n 50 --no-pager`.
 
 ### 5. Tự chạy khi khởi động (VPS)
 
@@ -185,15 +185,15 @@ systemctl status pokepoke-backend@dev --no-pager          # active (running); d�
    # -t TCP, -l đang listen, -n số (không dịch tên), -p tiến trình (cần sudo để thấy tiến trình của user khác).
    sudo ss -tlnp | grep pokepoke    # 127.0.0.1:8081, :8082, :8083; KHÔNG được có 0.0.0.0 hay [::]
    ```
-3. **Rollback bằng `previous`**: cần có hai bản. Deploy một bản thứ hai lên dev (sửa nhỏ bất kỳ rồi commit, hoặc `ALLOW_DIRTY=1 deploy/deploy.sh dev` để thử nhanh), rồi:
+3. **Rollback**: cần có hai bản khác nhau. Deploy một bản thứ hai lên dev (sửa nhỏ bất kỳ rồi commit, hoặc `ALLOW_DIRTY=1 deploy/deploy.sh dev` để thử nhanh), rồi:
    ```sh
    ssh pokepoke 'readlink /opt/pokepoke/dev/current /opt/pokepoke/dev/previous'   # hai version khác nhau
-   # Rollback (cũng là lệnh deploy.sh in ra khi smoke fail): đưa current về bản previous rồi restart.
-   ssh -t pokepoke "sudo bash -c 'cd /opt/pokepoke/dev && ln -sfn \$(readlink previous) current && systemctl restart pokepoke-backend@dev'"
-   ssh pokepoke 'readlink /opt/pokepoke/dev/current'                               # đã về bản cũ
-   deploy/smoke.sh https://pokepoke-dev.duckdns.org                                # vẫn xanh
-   deploy/deploy.sh dev $V                                                          # đưa dev về bản chuẩn nếu cần
+   # Rollback (cũng là lệnh deploy.sh in ra khi smoke fail): một phiên ssh -t hoán đổi current <-> previous, restart, rồi smoke.
+   deploy/deploy.sh dev --rollback
+   ssh pokepoke 'readlink /opt/pokepoke/dev/current /opt/pokepoke/dev/previous'   # current = bản cũ, previous = bản vừa rollback
+   deploy/deploy.sh dev --rollback                                                 # chạy lần nữa = tiến lên lại bản mới
    ```
+   Hoán đổi (không sao chép) nên cả hai bản luôn được symlink trỏ tới, không bị dọn, và quay đi quay lại được. Từ chối nếu chưa có `previous` hoặc `current == previous`.
 4. **Sống sau reboot** (VPS): `sudo reboot`, chờ ~1 phút, SSH lại, rồi:
    ```sh
    systemctl is-active pokepoke-backend@{dev,qa,prod}        # active x3
