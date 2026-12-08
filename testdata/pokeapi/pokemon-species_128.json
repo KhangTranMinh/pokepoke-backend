@@ -1,0 +1,8 @@
+{
+ "id": 128,
+ "name": "tauros",
+ "evolves_from_species": null,
+ "evolution_chain": {
+  "url": "https://pokeapi.co/api/v2/evolution-chain/63/"
+ }
+}

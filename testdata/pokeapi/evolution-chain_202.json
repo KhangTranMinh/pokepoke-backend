@@ -1,0 +1,13 @@
+{
+ "id": 202,
+ "baby_trigger_item": null,
+ "chain": {
+  "is_baby": false,
+  "species": {
+   "name": "deoxys",
+   "url": "https://pokeapi.co/api/v2/pokemon-species/386/"
+  },
+  "evolution_details": [],
+  "evolves_to": []
+ }
+}

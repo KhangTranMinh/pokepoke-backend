@@ -187,16 +187,16 @@ pokepoke-prod.duckdns.org {
 
 ### 7.1. Quy ước nhiều app trên một VPS
 
-VPS 1 GB chạy được vài app nhỏ nếu mỗi app tách bạch và có trần RAM. Mỗi app (pokepoke, `hanzi`, ...) tuân theo:
+VPS 1 GB chạy được vài app nhỏ nếu mỗi app tách bạch và có trần RAM. Hiện có hai app: pokepoke và `hanzi` (repo `KhangTranMinh/hanzi-writing-sheet`, `https://hanzi-khang.duckdns.org`, đã chạy từ 2026-12-08: [vps-setup.md §10c](vps-setup.md#10c-ứng-dụng-thứ-hai-trên-cùng-vps-hanzi)). Mỗi app tuân theo:
 
-| Mục | Quy ước | pokepoke | app thứ hai (ví dụ hanzi) |
+| Mục | Quy ước | pokepoke | hanzi (app thứ hai) |
 |---|---|---|---|
 | User hệ thống | một user riêng, `nologin` | `pokepoke` | `hanzi` |
 | Thư mục | `/opt/<app>`, `/etc/<app>`, `/var/lib/<app>`, `/srv/<app>` | `/opt/pokepoke`... | `/opt/hanzi`... |
-| systemd | unit riêng, có `MemoryMax` | `pokepoke-backend@.service` | unit của repo đó |
-| Cổng localhost | dải riêng, chỉ `127.0.0.1` | 8081–8089 | 8091–8099 |
-| Caddy | `/etc/caddy/sites/<app>.caddy`, **do repo của app đó quản lý** | `deploy/caddy/sites/pokepoke.caddy` | file trong repo hanzi |
-| Log Caddy | `/var/log/caddy/<app>-*.log` | `pokepoke-<env>.access.log` | `hanzi-*.log` |
+| systemd | unit riêng, có `MemoryMax` | `pokepoke-backend@.service` | `hanzi-api.service` (`MemoryMax=64M`) |
+| Cổng localhost | dải riêng, chỉ `127.0.0.1` | 8081–8089 | 8091–8099 (đang dùng 8091) |
+| Caddy | `/etc/caddy/sites/<app>.caddy`, **do repo của app đó quản lý** | `deploy/caddy/sites/pokepoke.caddy` | `/etc/caddy/sites/hanzi.caddy` (repo hanzi) |
+| Log Caddy | `/var/log/caddy/<app>-*.log` | `pokepoke-<env>.access.log` | `hanzi.access.log` |
 | Tên snippet Caddy | có tiền tố app (snippet là toàn cục) | `pokepoke_app` | `hanzi_*` |
 
 - **File gốc `/etc/caddy/Caddyfile` thuộc repo backend** (`deploy/Caddyfile`, chỉ có `import sites/*.caddy`); app khác chỉ thả file vào `/etc/caddy/sites/` rồi `caddy validate` + `reload`, không sửa file gốc. Khối global (email ACME...) nếu cần thì sửa trực tiếp trên VPS.

@@ -1,0 +1,82 @@
+{
+ "id": 10001,
+ "name": "deoxys-attack",
+ "base_experience": 270,
+ "height": 17,
+ "is_default": false,
+ "order": 515,
+ "weight": 608,
+ "abilities": [
+  {
+   "is_hidden": false,
+   "slot": 1,
+   "ability": {
+    "name": "pressure",
+    "url": "https://pokeapi.co/api/v2/ability/46/"
+   }
+  }
+ ],
+ "species": {
+  "name": "deoxys",
+  "url": "https://pokeapi.co/api/v2/pokemon-species/386/"
+ },
+ "stats": [
+  {
+   "base_stat": 50,
+   "effort": 0,
+   "stat": {
+    "name": "hp",
+    "url": "https://pokeapi.co/api/v2/stat/1/"
+   }
+  },
+  {
+   "base_stat": 180,
+   "effort": 2,
+   "stat": {
+    "name": "attack",
+    "url": "https://pokeapi.co/api/v2/stat/2/"
+   }
+  },
+  {
+   "base_stat": 20,
+   "effort": 0,
+   "stat": {
+    "name": "defense",
+    "url": "https://pokeapi.co/api/v2/stat/3/"
+   }
+  },
+  {
+   "base_stat": 180,
+   "effort": 1,
+   "stat": {
+    "name": "special-attack",
+    "url": "https://pokeapi.co/api/v2/stat/4/"
+   }
+  },
+  {
+   "base_stat": 20,
+   "effort": 0,
+   "stat": {
+    "name": "special-defense",
+    "url": "https://pokeapi.co/api/v2/stat/5/"
+   }
+  },
+  {
+   "base_stat": 150,
+   "effort": 0,
+   "stat": {
+    "name": "speed",
+    "url": "https://pokeapi.co/api/v2/stat/6/"
+   }
+  }
+ ],
+ "types": [
+  {
+   "slot": 1,
+   "type": {
+    "name": "psychic",
+    "url": "https://pokeapi.co/api/v2/type/14/"
+   }
+  }
+ ]
+}

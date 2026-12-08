@@ -21,6 +21,25 @@ func TestLoad_ValidConfig(t *testing.T) {
 	}
 }
 
+func TestLoad_PokeAPIBaseURL(t *testing.T) {
+	base := map[string]string{"ENV": "dev", "ADDR": ":8080", "DB_PATH": "x.db"}
+	cfg, err := Load(env(base))
+	if err != nil || cfg.PokeAPIBaseURL != DefaultPokeAPIBaseURL {
+		t.Fatalf("default: cfg=%+v err=%v", cfg, err)
+	}
+	base["POKEAPI_BASE_URL"] = " http://127.0.0.1:9999/api/v2/ "
+	cfg, err = Load(env(base))
+	if err != nil || cfg.PokeAPIBaseURL != "http://127.0.0.1:9999/api/v2/" {
+		t.Fatalf("override: cfg=%+v err=%v", cfg, err)
+	}
+	for _, bad := range []string{"pokeapi.co/api/v2", "ftp://x/y", "http://"} {
+		base["POKEAPI_BASE_URL"] = bad
+		if _, err := Load(env(base)); err == nil || !strings.Contains(err.Error(), "POKEAPI_BASE_URL") {
+			t.Errorf("POKEAPI_BASE_URL=%q: err=%v", bad, err)
+		}
+	}
+}
+
 func TestLoad_InvalidConfig(t *testing.T) {
 	tests := []struct {
 		name string

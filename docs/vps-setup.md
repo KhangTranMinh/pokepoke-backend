@@ -1,4 +1,4 @@
-# Nhật ký dựng VPS (D01–D03) — giải thích từng lệnh
+# Nhật ký dựng VPS (D01–D03, deploy B02, D11) — giải thích từng lệnh
 
 > Ghi lại **chính xác** những gì đã làm ngày 2026-12-08 để có VPS an toàn, sẵn sàng chạy backend; mỗi lệnh có giải thích **nó làm gì** và **vì sao cần**. Dùng file này để: hiểu lại sau này, dựng lại khi VPS hỏng / đổi nhà cung cấp (VPS không có backup / snapshot), và làm mẫu cho môi trường khác.
 >
@@ -17,6 +17,9 @@
 8. [Kiểm tra cuối cùng (từ bên ngoài)](#8-kiểm-tra-cuối-cùng-từ-bên-ngoài)
 9. [Phần 4 (D02): Caddy + HTTPS](#9-phần-4--d02-caddy--https-cho-3-tên-miền)
 10. [Phần 5 (D03): systemd + deploy tay](#10-phần-5--d03-systemd--deploy-tay)
+    - 10a. [B02: deploy bản có SQLite](#10a-b02-deploy-bản-có-sqlite)
+    - 10b. [D11: Caddy chia file theo app](#10b-d11-caddy-chia-file-theo-app)
+    - 10c. [Ứng dụng thứ hai: hanzi](#10c-ứng-dụng-thứ-hai-trên-cùng-vps-hanzi)
 11. [Trạng thái hiện tại](#11-trạng-thái-hiện-tại)
 12. [Khi có sự cố](#12-khi-có-sự-cố)
 13. [Dựng lại từ đầu (tóm tắt lệnh)](#13-dựng-lại-từ-đầu-tóm-tắt-lệnh)
@@ -733,6 +736,106 @@ sudo ss -tlnp | grep pokepoke
 
 ---
 
+## 10a. B02: deploy bản có SQLite
+
+Làm ngày 2026-12-08, sau khi PR B02 và D11 đã merge (`main` = `6e53153`). B02 thêm DB, nên backend **không khởi động** nếu env file thiếu `DB_PATH`: phải thêm biến vào env file **trước** khi deploy.
+
+### 10a.1. Thêm `DB_PATH` vào env file (VPS)
+
+```sh
+for env in dev qa prod; do
+  sudo grep -q '^DB_PATH=' /etc/pokepoke/$env.env \
+    || echo "DB_PATH=/var/lib/pokepoke/$env/pokepoke.db" | sudo tee -a /etc/pokepoke/$env.env >/dev/null
+done
+for env in dev qa prod; do sudo grep -c '^DB_PATH=' /etc/pokepoke/$env.env; done
+```
+
+| Lệnh | Ý nghĩa / lý do |
+|---|---|
+| `sudo grep -q '^DB_PATH=' FILE` | `-q` = không in gì, chỉ trả mã thoát (0 = đã có dòng, 1 = chưa). `^` = khớp đầu dòng, để không khớp nhầm dòng comment `# DB_PATH=`. **Phải `sudo`**: `/etc/pokepoke` là `root` quyền 700 nên `deploy` không vào được; `grep` không sudo luôn thất bại (không đọc được file), mã thoát khác 0 và dòng bị thêm lại **mỗi lần** chạy. Đó là lỗi của lệnh B02 ban đầu (sửa ở D11) |
+| `\|\|` | Chỉ chạy vế sau khi vế trước thất bại, tức chỉ thêm khi chưa có dòng: lệnh chạy lại được nhiều lần (idempotent) |
+| `echo "..." \| sudo tee -a FILE >/dev/null` | `>>` do shell của `deploy` mở nên không ghi được vào file của root; `sudo tee -a` chạy bằng root và **nối thêm** (`-a`). `>/dev/null` để `tee` không in lại dòng vừa ghi |
+| `sudo grep -c '^DB_PATH=' FILE` | Đếm số dòng khớp; phải là `1` ở cả 3 file (số `2` nghĩa là lệnh cũ đã thêm trùng, xóa bớt bằng `sudo nano`) |
+
+Kết quả: `1 1 1` (mỗi env đúng một dòng).
+
+### 10a.2. Deploy (Mac)
+
+```sh
+git switch main && git pull --ff-only     # main = 6e53153 (sau khi D11 merge)
+deploy/deploy.sh dev                      # build + scp + symlink + restart + smoke (xem 10.4)
+deploy/deploy.sh qa 6e53153               # cùng binary đã thử ở dev, không build lại
+deploy/deploy.sh prod 6e53153
+```
+
+Kết quả thực tế: cả dev / qa / prod chạy release `6e53153` (`current`), `previous` = `46da2ff` (bản B01; `deploy.sh --rollback` đưa về được). Smoke xanh cả 3 env. `GET /health/ready` trả **503 `not_ready`**: đúng và chưa phải lỗi, vì catalog chưa được sync (B04 mới có `CatalogSync`); `/health/live` vẫn 200.
+
+---
+
+## 10b. D11: Caddy chia file theo app
+
+Làm ngày 2026-12-08, sau B02. Mục tiêu: `/etc/caddy/Caddyfile` chỉ còn `import sites/*.caddy`; cấu hình pokepoke ở `/etc/caddy/sites/pokepoke.caddy`; log đổi thành `/var/log/caddy/pokepoke-<env>.access.log`. Lý do: VPS sắp có app thứ hai (mục 10c) và mỗi app một file `sites/<app>.caddy` thì không đè nhau. Bản "chạy từ đầu": [deploy/install.md](../deploy/install.md) mục D11; quy ước: [deploy.md §7.1](deploy.md#71-quy-ước-nhiều-app-trên-một-vps).
+
+**Thứ tự quan trọng:** cài `sites/pokepoke.caddy` **trước**, file gốc **sau**. File gốc mới thay hẳn file cũ (đang chứa 3 site); cài gốc khi chưa có file site thì glob rỗng và `reload` gỡ cả 3 site.
+
+```sh
+# Mac: đưa 2 file lên /tmp (deploy không ghi được /etc/caddy)
+scp deploy/caddy/sites/pokepoke.caddy pokepoke:/tmp/pokepoke.caddy
+scp deploy/Caddyfile pokepoke:/tmp/Caddyfile.new
+# VPS
+sudo install -d -m 755 /etc/caddy/sites
+sudo install -m 644 -o root -g root /tmp/pokepoke.caddy /etc/caddy/sites/pokepoke.caddy
+sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.d02.bak
+sudo install -m 644 -o root -g root /tmp/Caddyfile.new /etc/caddy/Caddyfile
+caddy fmt --diff /etc/caddy/Caddyfile
+caddy fmt --diff /etc/caddy/sites/pokepoke.caddy
+sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo systemctl reload caddy
+journalctl -u caddy -n 30 --no-pager
+rm -f /tmp/pokepoke.caddy /tmp/Caddyfile.new
+```
+
+| Lệnh | Ý nghĩa / lý do |
+|---|---|
+| `install -d -m 755 /etc/caddy/sites` | Tạo thư mục (`-d`) với quyền 755 để user `caddy` đọc được; mọi app thả file `.caddy` vào đây |
+| `install -m 644 -o root -g root SRC DST` | `cp` + đặt chủ / quyền trong một lệnh. File site cài **trước** vì chưa ai `import` nó nên chưa có tác dụng |
+| `cp Caddyfile Caddyfile.d02.bak` | Sao lưu file gốc cũ để quay lại được (`sudo cp` ngược lại, rồi chưa `reload`); giữ lại ít ngày |
+| `caddy fmt --diff` | So với định dạng chuẩn; không in gì là chuẩn (chỉ là vệ sinh, không ảnh hưởng chạy) |
+| `sudo -u caddy caddy validate ...` | Kiểm cấu hình mà không áp dụng, bằng **user `caddy`** vì chỉ user đó mở được file log ở `/var/log/caddy`. Phải in `Valid configuration` và **không** có cảnh báo `No files matching import glob pattern` |
+| `systemctl reload caddy` | Nạp cấu hình mới không ngắt kết nối đang có; cấu hình lỗi thì Caddy giữ bản cũ |
+| `journalctl -u caddy -n 30` | Xem 30 dòng log gần nhất của Caddy để chắc không có lỗi sau reload |
+
+Kết quả thực tế (user xác nhận, reviewer kiểm chỉ-đọc):
+
+| Mục | Giá trị |
+|---|---|
+| `/etc/caddy/Caddyfile` | `import sites/*.caddy` |
+| `/etc/caddy/sites/pokepoke.caddy` | đã cài |
+| `caddy validate` | sạch (`Valid configuration`); `reload` OK |
+| Smoke | OK trên dev / qa / prod |
+| Log mới | `/var/log/caddy/pokepoke-{dev,qa,prod}.access.log` đang được ghi |
+| Log cũ | `{dev,qa,prod}.access.log*` đã xóa (`sudo rm -f`) |
+| Sao lưu | `/etc/caddy/Caddyfile.d02.bak` giữ lại tạm; xóa khi chắc |
+
+---
+
+## 10c. Ứng dụng thứ hai trên cùng VPS: `hanzi`
+
+Từ 2026-12-08, VPS không còn chỉ chạy pokepoke. App `hanzi` (repo `KhangTranMinh/hanzi-writing-sheet`, có `deploy/install.md` riêng, do repo đó quản lý) cùng dùng Caddy theo quy ước [deploy.md §7.1](deploy.md#71-quy-ước-nhiều-app-trên-một-vps):
+
+| Mục | Giá trị |
+|---|---|
+| User hệ thống | `hanzi` |
+| Thư mục | `/opt/hanzi`, `/srv/hanzi/site`, `/etc/hanzi`, `/var/lib/hanzi` |
+| systemd | `hanzi-api.service` (`MemoryMax=64M`, dùng ~2 MB) |
+| Cổng | `127.0.0.1:8091` |
+| Caddy | `/etc/caddy/sites/hanzi.caddy`; log `/var/log/caddy/hanzi.access.log` |
+| Site | `https://hanzi-khang.duckdns.org` (không đăng nhập) |
+
+Chi tiết bên trong hanzi nằm ở repo của nó, không ghi ở đây. Với pokepoke, điều cần nhớ: đừng sửa `/etc/caddy/sites/hanzi.caddy`, và đừng đặt cổng ngoài dải 8081–8089.
+
+---
+
 ## 11. Trạng thái hiện tại
 
 | Mục | Giá trị |
@@ -742,11 +845,12 @@ sudo ss -tlnp | grep pokepoke
 | Cổng mở | 22 (SSH), 80, 443 — ở **cả** tường lửa nhà cung cấp và `ufw` |
 | Đăng nhập | `ssh pokepoke` (user `deploy`, key `~/.ssh/pokepoke_vps`); root và mật khẩu bị cấm |
 | `sudo` | Cần mật khẩu của `deploy` (trong password manager) |
-| Dịch vụ | `ssh`, `fail2ban` (jail sshd), `unattended-upgrades`, `caddy` (D02, v2.11.9), `pokepoke-backend@{dev,qa,prod}` (D03, systemd, `enabled`, nghe `127.0.0.1:8081/8082/8083`) |
+| Dịch vụ | `ssh`, `fail2ban` (jail sshd), `unattended-upgrades`, `caddy` (D02, v2.11.9; từ D11 chia `/etc/caddy/sites/*.caddy`), `pokepoke-backend@{dev,qa,prod}` (D03, systemd, `enabled`, nghe `127.0.0.1:8081/8082/8083`), `hanzi-api` (app thứ hai, `127.0.0.1:8091`, mục 10c) |
 | Swap | 1 GB, swappiness 10 |
 | Múi giờ | UTC |
 | HTTPS | Cert Let's Encrypt hợp lệ cho 3 tên miền (đến 2027-03-08), HTTP → 308 → HTTPS; qua Caddy tới backend (smoke `/health/live` 200 cả 3 env) |
-| Backend | Release `46da2ff` (B01, chỉ `/health/live`) ở cả 3 env; user `pokepoke`; env file `/etc/pokepoke/<env>.env` (600, root); deploy bằng `deploy/deploy.sh` (D03) |
+| Backend | Release `6e53153` (B02: SQLite + migration; `/health/ready` 503 `not_ready` đến B04) ở cả 3 env, `previous` = `46da2ff`; user `pokepoke`; env file `/etc/pokepoke/<env>.env` (600, root); deploy bằng `deploy/deploy.sh` (D03) |
+| App khác | `hanzi` (mục 10c): `https://hanzi-khang.duckdns.org`, user `hanzi`, `MemoryMax=64M` |
 | Chưa có | Google Cloud (D04), backup (D05): xem deploy.md |
 
 **Bí mật cần giữ ngoài VPS** (password manager): passphrase của `~/.ssh/pokepoke_vps`, mật khẩu `deploy`, mật khẩu root ban đầu (chỉ dùng cho console web của nhà cung cấp), token DuckDNS, tài khoản trang quản lý VPS. **Backup file `~/.ssh/pokepoke_vps`**: mất file này và mất cả console web thì không vào được VPS.
