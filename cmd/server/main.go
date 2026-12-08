@@ -10,8 +10,11 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/KhangTranMinh/pokepoke-backend/internal/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/config"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/pokeapi"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/pokemon"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/server"
 )
 
@@ -51,13 +54,42 @@ func run() error {
 		return err
 	}
 
+	pokeClient, err := pokeapi.New(cfg.PokeAPIBaseURL, pokeapi.WithUserAgent("pokepoke-backend/"+version))
+	if err != nil {
+		return fmt.Errorf("pokeapi client: %w", err)
+	}
+	pokemonSvc := pokemon.NewService(database, pokeClient, clock.System{}, cfg.PublicImageBaseURL, logger)
+	pokemonHandler := pokemon.NewHandler(pokemonSvc, logger)
+
+	// The sync job runs beside the HTTP server (ready stays 503 until the first
+	// sync succeeds). It is stopped and awaited before the database is closed.
+	jobCtx, stopJob := context.WithCancel(ctx)
+	jobDone := make(chan struct{})
+	go func() {
+		defer close(jobDone)
+		if !cfg.SyncEnabled {
+			logger.Info("catalog sync disabled (SYNC_ENABLED=false)")
+			return
+		}
+		(&pokemon.Job{
+			Syncer:        pokemonSvc,
+			Interval:      pokemon.DefaultSyncInterval,
+			RetryInterval: pokemon.DefaultRetryInterval,
+			Log:           logger,
+		}).Run(jobCtx)
+	}()
+	defer func() {
+		stopJob()
+		<-jobDone
+	}()
+
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Addr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
 	}
 	logger.Info("starting", "version", version, "addr", ln.Addr().String())
 
-	if err := server.Serve(ctx, ln, server.NewHandler(logger, database), server.ShutdownTimeout, logger); err != nil {
+	if err := server.Serve(ctx, ln, server.NewHandler(logger, database, pokemonHandler.Register), server.ShutdownTimeout, logger); err != nil {
 		return err
 	}
 	logger.Info("stopped")

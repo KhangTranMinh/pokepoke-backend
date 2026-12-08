@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -26,6 +27,13 @@ type Config struct {
 
 	// PokeAPIBaseURL is POKEAPI_BASE_URL (optional, default DefaultPokeAPIBaseURL).
 	PokeAPIBaseURL string
+
+	// PublicImageBaseURL is PUBLIC_IMAGE_BASE_URL (required, no trailing slash):
+	// every image URL in responses starts with it (plan.md §5.3).
+	PublicImageBaseURL string
+
+	// SyncEnabled is SYNC_ENABLED (optional, default true): run the catalog sync job.
+	SyncEnabled bool
 }
 
 // DefaultPokeAPIBaseURL is the production PokeAPI (plan.md §10 lists the same
@@ -73,6 +81,23 @@ func Load(getenv func(string) string) (Config, error) {
 		} else {
 			cfg.PokeAPIBaseURL = v
 		}
+	}
+
+	if v := get("PUBLIC_IMAGE_BASE_URL"); v == "" {
+		fail("PUBLIC_IMAGE_BASE_URL is required (e.g. https://pokepoke-dev.duckdns.org/images)")
+	} else if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		fail("PUBLIC_IMAGE_BASE_URL=%q is invalid, expected http(s)://host/path (e.g. https://pokepoke-dev.duckdns.org/images)", v)
+	} else {
+		cfg.PublicImageBaseURL = strings.TrimRight(v, "/")
+	}
+
+	cfg.SyncEnabled = true
+	if v := get("SYNC_ENABLED"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			fail("SYNC_ENABLED=%q is invalid, expected true or false", v)
+		}
+		cfg.SyncEnabled = b
 	}
 
 	if len(errs) > 0 {

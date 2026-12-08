@@ -38,14 +38,20 @@ func readyHandler(logger *slog.Logger, catalog CatalogChecker) http.HandlerFunc 
 	}
 }
 
+// Route registers feature routes on the mux (e.g. (*pokemon.Handler).Register).
+type Route func(mux *http.ServeMux)
+
 // NewHandler returns the router wrapped in the standard middleware chain
 // (request id → logging → recover → body limit).
-func NewHandler(logger *slog.Logger, catalog CatalogChecker) http.Handler {
+func NewHandler(logger *slog.Logger, catalog CatalogChecker, routes ...Route) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) {
 		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	mux.HandleFunc("GET /health/ready", readyHandler(logger, catalog))
+	for _, register := range routes {
+		register(mux)
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, http.StatusNotFound, httpx.CodeNotFound, "Not found")
 	})

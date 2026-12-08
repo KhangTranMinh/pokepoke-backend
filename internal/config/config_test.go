@@ -11,18 +11,18 @@ func env(m map[string]string) func(string) string {
 
 func TestLoad_ValidConfig(t *testing.T) {
 	for _, e := range []string{"local", "dev", "qa", "prod"} {
-		cfg, err := Load(env(map[string]string{"ENV": e, "ADDR": " 127.0.0.1:8081 ", "DB_PATH": " /tmp/x.db "}))
+		cfg, err := Load(env(map[string]string{"ENV": e, "ADDR": " 127.0.0.1:8081 ", "DB_PATH": " /tmp/x.db ", "PUBLIC_IMAGE_BASE_URL": " http://img.test/images/ "}))
 		if err != nil {
 			t.Fatalf("ENV=%s: unexpected error: %v", e, err)
 		}
-		if cfg.Env != e || cfg.Addr != "127.0.0.1:8081" || cfg.DBPath != "/tmp/x.db" {
+		if cfg.Env != e || cfg.Addr != "127.0.0.1:8081" || cfg.DBPath != "/tmp/x.db" || cfg.PublicImageBaseURL != "http://img.test/images" || !cfg.SyncEnabled {
 			t.Fatalf("ENV=%s: got %+v", e, cfg)
 		}
 	}
 }
 
 func TestLoad_PokeAPIBaseURL(t *testing.T) {
-	base := map[string]string{"ENV": "dev", "ADDR": ":8080", "DB_PATH": "x.db"}
+	base := map[string]string{"ENV": "dev", "ADDR": ":8080", "DB_PATH": "x.db", "PUBLIC_IMAGE_BASE_URL": "http://img.test/images"}
 	cfg, err := Load(env(base))
 	if err != nil || cfg.PokeAPIBaseURL != DefaultPokeAPIBaseURL {
 		t.Fatalf("default: cfg=%+v err=%v", cfg, err)
@@ -46,12 +46,12 @@ func TestLoad_InvalidConfig(t *testing.T) {
 		env  map[string]string
 		want []string
 	}{
-		{"missing everything reports all variables", map[string]string{}, []string{"ENV is required", "ADDR is required", "DB_PATH is required"}},
-		{"missing ENV", map[string]string{"ADDR": ":8080", "DB_PATH": "x.db"}, []string{"ENV is required"}},
+		{"missing everything reports all variables", map[string]string{}, []string{"ENV is required", "ADDR is required", "DB_PATH is required", "PUBLIC_IMAGE_BASE_URL is required"}},
+		{"missing ENV", map[string]string{"ADDR": ":8080", "DB_PATH": "x.db", "PUBLIC_IMAGE_BASE_URL": "http://img.test/images"}, []string{"ENV is required"}},
 		{"missing DB_PATH", map[string]string{"ENV": "dev", "ADDR": ":8080"}, []string{"DB_PATH is required"}},
-		{"missing ADDR", map[string]string{"ENV": "dev", "DB_PATH": "x.db"}, []string{"ADDR is required"}},
-		{"unknown ENV", map[string]string{"ENV": "staging", "ADDR": ":8080", "DB_PATH": "x.db"}, []string{`ENV="staging" is invalid`}},
-		{"ADDR without port", map[string]string{"ENV": "dev", "ADDR": "localhost", "DB_PATH": "x.db"}, []string{`ADDR="localhost" is invalid`}},
+		{"missing ADDR", map[string]string{"ENV": "dev", "DB_PATH": "x.db", "PUBLIC_IMAGE_BASE_URL": "http://img.test/images"}, []string{"ADDR is required"}},
+		{"unknown ENV", map[string]string{"ENV": "staging", "ADDR": ":8080", "DB_PATH": "x.db", "PUBLIC_IMAGE_BASE_URL": "http://img.test/images"}, []string{`ENV="staging" is invalid`}},
+		{"ADDR without port", map[string]string{"ENV": "dev", "ADDR": "localhost", "DB_PATH": "x.db", "PUBLIC_IMAGE_BASE_URL": "http://img.test/images"}, []string{`ADDR="localhost" is invalid`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -65,5 +65,33 @@ func TestLoad_InvalidConfig(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestLoad_PublicImageBaseURLRequiredAndValidated(t *testing.T) {
+	base := map[string]string{"ENV": "dev", "ADDR": ":8080", "DB_PATH": "x.db"}
+	if _, err := Load(env(base)); err == nil || !strings.Contains(err.Error(), "PUBLIC_IMAGE_BASE_URL is required") {
+		t.Fatalf("missing: err=%v", err)
+	}
+	for _, bad := range []string{"img.test/images", "ftp://x/y", "http://"} {
+		base["PUBLIC_IMAGE_BASE_URL"] = bad
+		if _, err := Load(env(base)); err == nil || !strings.Contains(err.Error(), "PUBLIC_IMAGE_BASE_URL") {
+			t.Errorf("PUBLIC_IMAGE_BASE_URL=%q: err=%v", bad, err)
+		}
+	}
+}
+
+func TestLoad_SyncEnabled(t *testing.T) {
+	base := map[string]string{"ENV": "dev", "ADDR": ":8080", "DB_PATH": "x.db", "PUBLIC_IMAGE_BASE_URL": "http://img.test/images"}
+	for v, want := range map[string]bool{"": true, "true": true, "1": true, "false": false, "FALSE": false, "0": false} {
+		base["SYNC_ENABLED"] = v
+		cfg, err := Load(env(base))
+		if err != nil || cfg.SyncEnabled != want {
+			t.Errorf("SYNC_ENABLED=%q: enabled=%v err=%v, want %v", v, cfg.SyncEnabled, err, want)
+		}
+	}
+	base["SYNC_ENABLED"] = "maybe"
+	if _, err := Load(env(base)); err == nil || !strings.Contains(err.Error(), "SYNC_ENABLED") {
+		t.Errorf("invalid SYNC_ENABLED: err=%v", err)
 	}
 }

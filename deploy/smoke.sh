@@ -16,10 +16,14 @@ SLEEP=${SMOKE_SLEEP:-2}
 
 fail=0
 
-# check <tên> <đường dẫn> <status mong đợi>: GET, thử lại tới khi đúng status.
+# Lần sync catalog đầu sau deploy mới mất vài giây (PokeAPI): /health/ready và list
+# được chờ lâu hơn: SMOKE_SYNC_TRIES lần (mặc định 60 x 2 s = 2 phút).
+SYNC_TRIES=${SMOKE_SYNC_TRIES:-60}
+
+# check <tên> <đường dẫn> <status mong đợi> [số lần thử]: GET, thử lại tới khi đúng status.
 check() {
-  local name=$1 path=$2 want=$3 got="" i
-  for ((i = 1; i <= TRIES; i++)); do
+  local name=$1 path=$2 want=$3 tries=${4:-$TRIES} got="" i
+  for ((i = 1; i <= tries; i++)); do
     got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$BASE$path" 2>/dev/null || true)
     if [ "$got" = "$want" ]; then
       echo "ok   $name: GET $path -> $got"
@@ -27,12 +31,23 @@ check() {
     fi
     sleep "$SLEEP"
   done
-  echo "FAIL $name: GET $path -> ${got:-no response} (want $want, $TRIES tries)" >&2
+  echo "FAIL $name: GET $path -> ${got:-no response} (want $want, $tries tries)" >&2
   fail=1
 }
 
 # ---- CHECKS (thêm ở cuối) ----
 check "liveness" /health/live 200
+check "readiness (catalog synced)" /health/ready 200 "$SYNC_TRIES"
+check "pokemon list" "/v1/pokemon?limit=1" 200 "$SYNC_TRIES"
+
+# Danh sách có ít nhất 1 item (body `"items":[{...`). Ảnh (`imageUrl`) kiểm từ B06.
+list_body=$(curl -sS --max-time 5 "$BASE/v1/pokemon?limit=1" 2>/dev/null || true)
+if [[ "$list_body" == *'"items":[{"id":'* ]]; then
+  echo "ok   pokemon list has an item"
+else
+  echo "FAIL pokemon list has no item: ${list_body:0:200}" >&2
+  fail=1
+fi
 
 if [ "$fail" -ne 0 ]; then
   echo "smoke FAILED: $BASE" >&2

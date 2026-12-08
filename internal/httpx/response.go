@@ -11,11 +11,12 @@ import (
 
 // Error codes from docs/api.md §7 used by this package.
 const (
-	CodeInvalidBody     = "invalid_body"
-	CodeNotFound        = "not_found"
-	CodePayloadTooLarge = "payload_too_large"
-	CodeInternalError   = "internal_error"
-	CodeNotReady        = "not_ready"
+	CodeInvalidBody      = "invalid_body"
+	CodeInvalidParameter = "invalid_parameter"
+	CodeNotFound         = "not_found"
+	CodePayloadTooLarge  = "payload_too_large"
+	CodeInternalError    = "internal_error"
+	CodeNotReady         = "not_ready"
 )
 
 // ErrorBody is the JSON shape of every error response.
