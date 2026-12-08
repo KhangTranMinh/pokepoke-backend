@@ -17,7 +17,7 @@
 | 3 | D02 ✅ → D03 ✅ | `https://pokepoke-{dev,qa,prod}.duckdns.org/health/live` → 200 |
 | 4 | B02 ✅ → D11 ✅ → B03 ✅ → B04 ✅ → B05 ✅ → B06 ✅ → B07 ✅ | API Pokémon đủ; app có thể bỏ PokeAPI. D11 (Caddy nhiều app) chen sau B02 vì VPS sắp chứa thêm app thứ hai |
 | 5 | D04 → B08 ✅ → B09 ✅ | Đăng nhập Google thật |
-| 6 | B10 | Favourite trên server |
+| 6 | B10 ✅ | Favourite trên server |
 | 7 | D05 | Backup prod + đã thử restore → **xong Phase 1** |
 
 ### Deploy
@@ -50,7 +50,7 @@
 - [x] **B09: Đăng nhập Google + xóa tài khoản.** Interface `GoogleVerifier` (bản thật dùng `idtoken.Validate`, kiểm `aud` thuộc `GOOGLE_CLIENT_IDS` theo plan.md §2), `POST /v1/auth/google` (nhánh Phase 1 của plan.md §7.3), `reauth` dạng `googleIdToken` (plan.md §7.6a), `DELETE /v1/me`.
   Test với verifier giả: token sai / `aud` không thuộc danh sách / hết hạn / `email_verified=false` → 401; identity có sẵn → đúng user, không tạo mới; user mới → tạo user (đã xác thực, không mật khẩu, `displayName` = `name`) + identity + session; email trùng user khác không có identity này → 409 `account_conflict`; `reauth` đúng → xóa user cascade (session, identity); `reauth` của tài khoản Google khác / `iat` quá 5 phút → 403 `reauth_failed`; log không chứa ID token.
   DoD thêm (user, sau deploy dev + D04): đăng nhập bằng app flavor `dev` thật → `authenticated`.
-- [ ] **B10: Favourite.** Migration `003_favourite.sql`, 3 endpoint (api.md §6), giới hạn 2.000.
+- [x] **B10: Favourite.** Migration `003_favourite.sql`, 3 endpoint (api.md §6), giới hạn 2.000.
   Test: PUT idempotent giữ `addedAt`; DELETE idempotent; thứ tự mới nhất trước; pokemon lạ → 404; quá giới hạn → 409; user A không thấy dữ liệu user B; xóa user → xóa favourite; item trả đủ ảnh + types như list.
 
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động

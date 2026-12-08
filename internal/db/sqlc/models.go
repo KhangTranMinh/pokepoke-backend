@@ -8,6 +8,12 @@ import (
 	"database/sql"
 )
 
+type Favourite struct {
+	UserID    string
+	PokemonID int64
+	AddedAt   int64
+}
+
 type Pokemon struct {
 	ID          int64
 	Name        string

@@ -79,3 +79,7 @@ func (s *Service) item(r db.ListedPokemon) Item {
 	img, thumb := s.imageURLs(r)
 	return Item{ID: r.ID, Name: r.Name, ImageURL: img, ThumbnailURL: thumb, Types: parseTypes(r.Types)}
 }
+
+// ItemOf builds the list-style item (with image URLs) of a catalog row, for
+// other features that show Pokémon (favourites).
+func (s *Service) ItemOf(r db.ListedPokemon) Item { return s.item(r) }

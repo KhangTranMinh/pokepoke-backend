@@ -16,6 +16,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/config"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/favourite"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/httpx"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/images"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/pokeapi"
@@ -101,7 +102,8 @@ func run() error {
 	} else {
 		logger.Warn("GOOGLE_CLIENT_IDS not set: POST /v1/auth/google answers 503")
 	}
-	routes = append(routes, pokemonHandler.Register, auth.NewHandler(authSvc, logger).Register)
+	favSvc := favourite.NewService(database, pokemonSvc, clock.System{})
+	routes = append(routes, pokemonHandler.Register, auth.NewHandler(authSvc, logger).Register, favourite.NewHandler(favSvc, authSvc, logger).Register)
 	cleanupDone := make(chan struct{})
 	go func() {
 		defer close(cleanupDone)
