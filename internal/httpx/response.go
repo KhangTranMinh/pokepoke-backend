@@ -1,0 +1,69 @@
+// Package httpx holds HTTP middleware and response helpers shared by all
+// handlers. Error responses follow docs/api.md §7.
+package httpx
+
+import (
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+)
+
+// Error codes from docs/api.md §7 used by this package.
+const (
+	CodeInvalidBody     = "invalid_body"
+	CodeNotFound        = "not_found"
+	CodePayloadTooLarge = "payload_too_large"
+	CodeInternalError   = "internal_error"
+)
+
+// ErrorBody is the JSON shape of every error response.
+type ErrorBody struct {
+	Error ErrorDetail `json:"error"`
+}
+
+// ErrorDetail is the "error" object of docs/api.md §7.
+type ErrorDetail struct {
+	Code         string   `json:"code"`
+	Message      string   `json:"message"`
+	RequestID    string   `json:"requestId,omitempty"`
+	AttemptsLeft *int     `json:"attemptsLeft,omitempty"`
+	Fields       []string `json:"fields,omitempty"`
+}
+
+// WriteJSON writes v as JSON with the given status.
+func WriteJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		slog.Error("write json response", "error", err)
+	}
+}
+
+// WriteError writes the api.md §7 error body, including the request id.
+func WriteError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
+	WriteErrorDetail(w, r, status, ErrorDetail{Code: code, Message: message})
+}
+
+// WriteErrorDetail is WriteError for errors carrying extra fields.
+func WriteErrorDetail(w http.ResponseWriter, r *http.Request, status int, d ErrorDetail) {
+	d.RequestID = RequestIDFrom(r.Context())
+	WriteJSON(w, status, ErrorBody{Error: d})
+}
+
+// DecodeJSON decodes the request body into dst. On failure it writes the
+// error response (413 payload_too_large when the body limit was hit,
+// otherwise 400 invalid_body) and returns false.
+func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
+	err := json.NewDecoder(r.Body).Decode(dst)
+	if err == nil {
+		return true
+	}
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		WriteError(w, r, http.StatusRequestEntityTooLarge, CodePayloadTooLarge, "Request body is too large")
+		return false
+	}
+	WriteError(w, r, http.StatusBadRequest, CodeInvalidBody, "Request body is not valid JSON")
+	return false
+}
