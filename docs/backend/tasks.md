@@ -1,0 +1,67 @@
+# Poke Poke Backend — Danh sách task
+
+> `Bxx` (backend) và `Dxx` (deploy) làm ở **repo backend** `pokepoke-backend`. Quy trình: mỗi task một branch + đúng 1 commit `Bxx: <tóm tắt>` + PR, chỉ user merge, quyết định ghi vào `docs/decisions.md` của repo backend. Không có task của client: client tự lập task từ [api.md](api.md) (Android: [api.md §9](api.md#9-gợi-ý-tích-hợp-android-phase-1)).
+>
+> **Làm theo đúng thứ tự trong bảng dưới** (không theo số task): deploy sớm bản chỉ có `/health` để học deploy khi code còn đơn giản.
+>
+> DoD chung của `Bxx`: `go vet ./...`, `golangci-lint run`, `go test -race -cover ./...` xanh, coverage ≥ 80% (không tính `cmd/`); API khớp [api.md](api.md); log không chứa secret / token. Test chỉ chạy local (PokeAPI / Google giả), không cần mạng.
+>
+> `Dxx`: agent viết file trong `deploy/` + hướng dẫn, chạy thử được phần nào ở local (vd. `caddy validate`, `shellcheck`, `systemd-analyze verify`); **user** chạy trên VPS và xác nhận DoD.
+
+## Phase 1: app Android dùng được hoàn toàn với backend
+
+| # | Task | Mốc |
+|---|---|---|
+| 1 | D01 ✅ | VPS an toàn |
+| 2 | B01 | Khung Go + CI |
+| 3 | D02 → D03 | `https://pokepoke-{dev,qa,prod}.duckdns.org/health/live` → 200 |
+| 4 | B02 → B07 | API Pokémon đủ; app có thể bỏ PokeAPI |
+| 5 | D04 → B08 → B09 | Đăng nhập Google thật |
+| 6 | B10 | Favourite trên server |
+| 7 | D05 | Backup prod + đã thử restore → **xong Phase 1** |
+
+### Deploy
+
+- [x] **D01: Chuẩn bị VPS.** Xong 2026-12-08: [vps-setup.md](vps-setup.md) (từng lệnh + lý do). Kết quả: SSH key vào `deploy`, root / mật khẩu bị từ chối, 22 / 80 / 443 mở ở cả tường lửa nhà cung cấp và `ufw`, fail2ban, unattended-upgrades, swap 1 GB, UTC; DuckDNS `pokepoke-{dev,qa,prod}.duckdns.org` → `221.121.0.96`. Khi copy sang repo backend: thêm `deploy/bootstrap.md` = bản rút gọn của [vps-setup.md §11](vps-setup.md#11-dựng-lại-từ-đầu-tóm-tắt-lệnh).
+- [ ] **D02: Caddy + HTTPS 3 tên miền.** `deploy/Caddyfile` (deploy.md §7), hướng dẫn cài Caddy. DoD (user): 3 tên miền có cert hợp lệ (`curl -I https://...`), `http://` tự chuyển sang `https://`, `caddy validate` sạch.
+- [ ] **D03: systemd + deploy tay.** User hệ thống + thư mục (deploy.md §5), `deploy/pokepoke-backend@.service`, `deploy/env/{dev,qa,prod}.env.example`, `deploy/deploy.sh <env> [<version>]` (build, `scp`, symlink `current` / `previous`, restart, smoke, dọn release cũ), `deploy/smoke.sh` (lúc này chỉ kiểm `/health/live`; mở rộng dần theo task sau), `deploy/install.md`. DoD (user): 3 env chạy bản B01, smoke xanh; `sudo reboot` → cả 3 tự chạy lại; rollback bằng `previous` đã thử; `ss -tlnp` chỉ thấy backend ở `127.0.0.1`.
+- [ ] **D04: Google Cloud.** Hướng dẫn theo deploy.md §6 cho 2 project (`pokepoke2026`: dev / qa; `pokepoke2026-prod`: prod). DoD (user): consent screen Testing + test user; có Web client ID mỗi project, điền vào env file; Android OAuth client cho `.dev`, `.qa`, `.stg`, prod. (Kiểm ID token thật sau B09 bằng app dev.)
+- [ ] **D05: Backup DB prod.** `deploy/backup-prod.sh` + cron, `deploy/pull-backup.sh` (Mac), `deploy/restore.md` (deploy.md §9). DoD (user): có file backup ngày hôm nay trên VPS và trên Mac; restore thử trên dev thành công (`integrity_check` = ok, đăng nhập + favourite còn).
+
+### Backend
+
+- [ ] **B01: Khung project.** `go.mod` (pin Go stable mới nhất), `cmd/server`, `internal/config` (env + validate, thiếu biến bắt buộc → thoát với thông báo rõ; `ENV` ∈ `local|dev|qa|prod`), `internal/httpx` (middleware request id, `slog` JSON, recover, giới hạn body 16 KB, `writeJSON` / `writeError` theo api.md §7), `/health/live`, graceful shutdown (`SIGTERM`, ≤ 10 s), `-X main.version` (log khi khởi động), `Makefile` (`run`, `test`, `lint`, `build-linux`), `.golangci.yml`, `.env.example`, `CLAUDE.md` của repo backend (quy trình task / branch / PR như repo app), GitHub Actions `ci.yml` (deploy.md §10.2 phần CI).
+  Test: health 200; panic trong handler → 500 `internal_error`, không lộ chi tiết; mọi response có `X-Request-Id`; body quá lớn → 413; thiếu biến env → lỗi rõ ràng.
+- [ ] **B02: SQLite + migration.** `internal/db` (`Open` với pragma plan.md §4, pool ghi 1 connection + pool đọc), `goose` nhúng, `sqlc.yaml`, migration `001_pokemon.sql`, `/health/ready`.
+  Test: migration chạy từ DB rỗng và chạy lại không lỗi; `/health/ready` 503 `not_ready` khi catalog chưa sync, 200 khi đã sync; ghi song song từ nhiều goroutine không gặp `SQLITE_BUSY`.
+- [ ] **B03: PokeAPI client + mapper.** Timeout, retry (3 lần, backoff), giới hạn song song, User-Agent `pokepoke-backend`. DTO + mapper sang response api.md §3.2. JSON mẫu thật ở `testdata/pokeapi/`.
+  Test: map đủ trường (types theo slot, ability hidden, stats, cây tiến hóa nhiều nhánh như Eevee, không tiến hóa, `evolution_details` rỗng); 404; 5xx → retry; timeout.
+- [ ] **B04: Catalog sync + list.** `CatalogSync` (plan.md §5.1), job định kỳ có `context`, `GET /v1/pokemon`, `Cache-Control` + `ETag`. Smoke: thêm list.
+  Test: upsert idempotent, item biến mất bị ẩn, phân trang, `offset >= total`, limit sai → 400, `If-None-Match` → 304.
+- [ ] **B05: Detail read-through + warmup.** `GET /v1/pokemon/{id}`, TTL 30 ngày + làm mới nền, `singleflight`, warmup 4 song song, cập nhật `pokemon.types`. Smoke: thêm detail.
+  Test: cache hit không gọi PokeAPI; 10 request song song cùng id chỉ gọi 3 API một lần; PokeAPI lỗi khi có / không có bản cũ (200 / 502); id lạ → 404; warmup bỏ qua id lỗi.
+- [ ] **B06: Cache ảnh.** `internal/images` (tải, ghi nguyên tử, thumbnail 256 px, quyền file 644), `ImageCacheJob`, `image_status`, URL theo trạng thái (plan.md §5.3), `SERVE_IMAGES`. Smoke: thêm tải ảnh.
+  Test: tải OK → `cached` + file đúng kích thước; 404 → `missing` + placeholder; lỗi mạng → vẫn `pending` + placeholder; tải theo thứ tự `position`; mọi URL trong response đều bắt đầu bằng `PUBLIC_IMAGE_BASE_URL`; `placeholder.png` được ghi khi khởi động.
+- [ ] **B07: Fuzzy search.** Index trong bộ nhớ, chấm điểm theo plan.md §6, `GET /v1/pokemon/search`. Smoke: thêm search.
+  Test (bảng): `pikachu` exact đứng đầu, `pika` tiền tố, `pikahcu` / `charzard` / `bulbsaur` gõ sai vẫn ra, `25` theo id, `q` rỗng / quá dài → 400, không khớp → `[]`; index dựng lại sau sync.
+- [ ] **B08: Session + `/v1/me`.** Migration `002_auth.sql` (Phase 1: `users`, `user_identities`, `sessions`; plan.md §4); session token (plan.md §7.1: 32 byte, lưu SHA-256, sliding 60 ngày, ghi `last_used_at` ≤ 1 lần / giờ); middleware Bearer (`401 unauthorized` + `WWW-Authenticate`); `POST /v1/auth/logout`, `GET` / `PATCH /v1/me`, `GET /v1/me/sessions`, `DELETE /v1/me/sessions/{id}`; rate limit theo IP thật sau Caddy (plan.md §7.7); job dọn session hết hạn. Smoke: thêm `/v1/me` không token → 401.
+  Test (tạo user / session trực tiếp qua store, `Clock` giả): token đúng / sai / hết hạn / đã logout → 401; sliding gia hạn và chỉ ghi DB ≤ 1 lần / giờ; logout token lạ vẫn 204; danh sách phiên có `current`; xóa phiên của user khác → 404; `displayName` sai → 400; rate limit → 429 + `Retry-After`; `X-Forwarded-For` chỉ được tin khi đến từ `127.0.0.1`; log không chứa token (handler `slog` ghi vào buffer).
+- [ ] **B09: Đăng nhập Google + xóa tài khoản.** Interface `GoogleVerifier` (bản thật dùng `idtoken.Validate`, kiểm `aud` thuộc `GOOGLE_CLIENT_IDS` theo plan.md §2), `POST /v1/auth/google` (nhánh Phase 1 của plan.md §7.3), `reauth` dạng `googleIdToken` (plan.md §7.6a), `DELETE /v1/me`.
+  Test với verifier giả: token sai / `aud` không thuộc danh sách / hết hạn / `email_verified=false` → 401; identity có sẵn → đúng user, không tạo mới; user mới → tạo user (đã xác thực, không mật khẩu, `displayName` = `name`) + identity + session; email trùng user khác không có identity này → 409 `account_conflict`; `reauth` đúng → xóa user cascade (session, identity); `reauth` của tài khoản Google khác / `iat` quá 5 phút → 403 `reauth_failed`; log không chứa ID token.
+  DoD thêm (user, sau deploy dev + D04): đăng nhập bằng app flavor `dev` thật → `authenticated`.
+- [ ] **B10: Favourite.** Migration `003_favourite.sql`, 3 endpoint (api.md §6), giới hạn 2.000.
+  Test: PUT idempotent giữ `addedAt`; DELETE idempotent; thứ tự mới nhất trước; pokemon lạ → 404; quá giới hạn → 409; user A không thấy dữ liệu user B; xóa user → xóa favourite; item trả đủ ảnh + types như list.
+
+## Phase 2: đủ tính năng tài khoản + vận hành tự động
+
+Thứ tự: D09 → B11 → B12; D06–D08 xen kẽ bất kỳ lúc nào.
+
+- [ ] **D06: Litestream → R2** (deploy.md §10.1). DoD: có replica trên R2; restore thử thành công. Thay `pull-backup.sh` làm nguồn backup chính.
+- [ ] **D07: CI/CD deploy** (deploy.md §10.2). DoD: deploy dev / qa / prod bằng Actions thành công (prod cần user duyệt); smoke fail giả lập → tự rollback.
+- [ ] **D08: Giám sát** (deploy.md §10.3). DoD: tắt backend prod → nhận cảnh báo ≤ 10 phút.
+- [ ] **D09: Gmail SMTP** (deploy.md §10.4). DoD: email thử từ VPS tới Gmail / Outlook không vào spam.
+- [ ] **B11: Email + mật khẩu + OTP.** Migration `004_email_otp.sql`; Argon2id; `Mailer` (`log` + SMTP) với template en / vi; `register`, `email/verify`, `login`, `otp/request`, `otp/verify`, `password/reset`, `PUT /v1/me/password`; `reauth` dạng `password` / `emailOtp`; Google login nhánh 3 / 4 (liên kết với tài khoản email, plan.md §7.3) thay cho `409 account_conflict`; email thông báo sự kiện bảo mật; job dọn OTP.
+  Test: validate email / mật khẩu / displayName; email trùng → vẫn 202 + email "đã có tài khoản"; OTP đúng / sai (`attemptsLeft`) / hết hạn / quá 5 lần / mã cũ bị hủy khi có mã mới / cooldown 60 s / giới hạn theo giờ; login sai email và sai mật khẩu trả cùng lỗi; `email_not_verified` tự gửi OTP; reset mật khẩu xóa mọi session; đổi mật khẩu giữ phiên hiện tại; `reauth` đủ dạng; liên kết Google đủ 5 nhánh; log không chứa mật khẩu / OTP.
+- [ ] **B12: 2FA TOTP.** Migration `005_mfa.sql`; mã hóa secret AES-GCM (`DATA_KEY`), `mfa_challenges`, `recovery_codes`, `setup` / `enable` / `DELETE` / `recovery-codes`, `POST /v1/auth/mfa`; mọi luồng đăng nhập (kể cả Google) trả `mfa_required` khi đã bật; `reauth` dạng `totpCode`.
+  Test (`Clock` giả): mã đúng / lệch ±1 bước / lệch 2 bước bị từ chối / dùng lại cùng mã bị từ chối; `mfaToken` hết hạn / quá 5 lần; mã khôi phục dùng một lần, `recoveryCodesLeft` giảm; bật 2FA xóa session khác; setup lại khi đã bật → 409; secret trong DB không phải plaintext.
+- [ ] **D10 (tùy chọn): Docker** (deploy.md §10.5).

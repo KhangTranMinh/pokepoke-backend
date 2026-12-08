@@ -1,0 +1,551 @@
+# Nhật ký dựng VPS (D01) — giải thích từng lệnh
+
+> Ghi lại **chính xác** những gì đã làm ngày 2026-12-08 để có VPS an toàn, sẵn sàng chạy backend; mỗi lệnh có giải thích **nó làm gì** và **vì sao cần**. Dùng file này để: hiểu lại sau này, dựng lại khi VPS hỏng / đổi nhà cung cấp (VPS không có backup / snapshot), và làm mẫu cho môi trường khác.
+>
+> Không có bí mật nào trong file này (mật khẩu, token, khóa riêng). IP và tên miền không phải bí mật: ai cũng tra được qua DNS.
+
+## Mục lục
+
+0. [Bức tranh tổng thể](#0-bức-tranh-tổng-thể)
+1. [Chọn và mua VPS](#1-chọn-và-mua-vps)
+2. [Kiểm tra VPS ngay sau khi nhận](#2-kiểm-tra-vps-ngay-sau-khi-nhận)
+3. [Mở cổng 80 / 443 ở tường lửa của nhà cung cấp](#3-mở-cổng-80--443-ở-tường-lửa-của-nhà-cung-cấp)
+4. [Tên miền miễn phí bằng DuckDNS](#4-tên-miền-miễn-phí-bằng-duckdns)
+5. [Phần 1 — SSH key](#5-phần-1--ssh-key)
+6. [Phần 2 — Cập nhật hệ thống, user `deploy`, swap, múi giờ](#6-phần-2--cập-nhật-hệ-thống-user-deploy-swap-múi-giờ)
+7. [Phần 3 — Khóa cửa: tường lửa, SSH chỉ bằng key, fail2ban, tự vá](#7-phần-3--khóa-cửa)
+8. [Kiểm tra cuối cùng (từ bên ngoài)](#8-kiểm-tra-cuối-cùng-từ-bên-ngoài)
+9. [Trạng thái hiện tại](#9-trạng-thái-hiện-tại)
+10. [Khi có sự cố](#10-khi-có-sự-cố)
+11. [Dựng lại từ đầu (tóm tắt lệnh)](#11-dựng-lại-từ-đầu-tóm-tắt-lệnh)
+12. [Thuật ngữ](#12-thuật-ngữ)
+
+---
+
+## 0. Bức tranh tổng thể
+
+Một VPS mới cài là một máy Linux **đặt trên Internet, có IP công khai**. Ngay vài phút sau khi bật, sẽ có bot tự động quét mọi IP trên thế giới để dò mật khẩu SSH (`root` / `123456`...), tìm cổng database mở, v.v. Nên việc đầu tiên **trước khi chạy bất kỳ ứng dụng nào** là đóng mọi cửa không cần thiết.
+
+Các lớp bảo vệ đã dựng, từ ngoài vào trong:
+
+```
+Internet
+  │
+  ▼
+[1] Tường lửa của nhà cung cấp   ← chỉ cho 22 / 80 / 443 đi vào (mục 3)
+  │
+  ▼
+[2] Tường lửa trên VPS (ufw)      ← lớp thứ hai, cũng chỉ 22 / 80 / 443 (mục 7.1)
+  │
+  ▼
+[3] SSH (cổng 22)                 ← chỉ chấp nhận SSH key, cấm root, cấm mật khẩu (mục 7.2)
+  │      + fail2ban: IP thử sai nhiều lần bị chặn tạm (mục 7.3)
+  ▼
+[4] User thường `deploy`          ← làm việc hằng ngày; muốn quyền root phải `sudo` + mật khẩu (mục 6.2)
+  │
+  ▼
+[5] Hệ điều hành tự cài bản vá bảo mật (mục 7.4)
+```
+
+Nguyên tắc chung xuyên suốt:
+
+- **Phòng thủ nhiều lớp**: một lớp sai cấu hình thì lớp khác vẫn chặn.
+- **Quyền tối thiểu**: mỗi người / chương trình chỉ có đúng quyền cần dùng (không làm việc bằng `root`).
+- **Luôn chừa đường lui**: khi đổi cấu hình SSH / tường lửa, luôn giữ một phiên SSH đang mở và thử phiên mới trước khi đóng phiên cũ.
+- **Kiểm tra từ bên ngoài**: "tôi đã cấu hình" chưa đủ, phải thử từ máy khác xem thực tế có đúng không.
+
+---
+
+## 1. Chọn và mua VPS
+
+| Thông số đã mua | Giá trị | Vì sao đủ |
+|---|---|---|
+| CPU | 1 vCPU (Intel Xeon Platinum / AMD EPYC) | Backend Go gần như không tốn CPU khi rảnh; chỉ nặng lúc sync ảnh lần đầu |
+| RAM | 1 GB | 3 instance backend (dev / qa / prod) × ~40–60 MB + Caddy ~30 MB + hệ điều hành ~150–280 MB ≈ 450 MB. Gói 512 MB quá sát |
+| Disk | 20 GB SSD/NVMe | Hệ điều hành ~3 GB, ảnh Pokémon ~450 MB × 3 môi trường, log, DB vài MB |
+| IP | 1 IPv4 **public riêng** | Bắt buộc để chạy HTTPS trên cổng 80 / 443 chuẩn (xem dưới) |
+| Hệ điều hành | Ubuntu 24.04 LTS | LTS = hỗ trợ bảo mật 5 năm; tài liệu nhiều nhất |
+| Backup / Snapshot | **Không có** | Bù bằng: tài liệu này (dựng lại được) + backup DB prod ra ngoài VPS (task D05) |
+| Giá | 60.500 đ / tháng (gồm VAT), trả **1 tháng** | Trả ngắn hạn để tự kiểm tra trước khi cam kết lâu |
+
+**Vì sao loại gói "IP NAT" trước đó:** IP NAT nghĩa là nhiều VPS dùng chung một IP, mỗi VPS chỉ được vài cổng lẻ (vd. `:20010`). Không có cổng 80 / 443 thì Let's Encrypt không cấp được chứng chỉ HTTPS theo cách thông thường, URL phải kèm số cổng, và gói NAT thường là container (LXC / OpenVZ) bị giới hạn tường lửa / swap.
+
+**Câu hỏi nên hỏi nhà cung cấp trước khi mua** (bản ít kỹ thuật): IP có phải IP riêng không (hay NAT)? Có phải KVM không? Cài được Ubuntu 24.04 không? Có chặn cổng 80 / 443 không? Có nút cài lại hệ điều hành không? Có được hủy / hoàn tiền vài ngày đầu không?
+
+---
+
+## 2. Kiểm tra VPS ngay sau khi nhận
+
+Nhà cung cấp gửi: `ssh root@221.121.0.96` + mật khẩu root. Đăng nhập lần đầu bằng mật khẩu (lần duy nhất), rồi chạy:
+
+```sh
+systemd-detect-virt
+grep PRETTY_NAME /etc/os-release
+ip -4 addr | grep inet
+curl -4 -s ifconfig.me; echo
+free -h
+df -h /
+```
+
+| Lệnh | Làm gì | Kết quả thực tế | Ý nghĩa |
+|---|---|---|---|
+| `systemd-detect-virt` | Cho biết máy đang chạy trên công nghệ ảo hóa nào | `kvm` | KVM = máy ảo đầy đủ, có kernel riêng → dùng được tường lửa, swap, systemd đầy đủ. Nếu ra `lxc` / `openvz` (container) thì nhiều thứ bị hạn chế |
+| `grep PRETTY_NAME /etc/os-release` | In tên + phiên bản hệ điều hành | `Ubuntu 24.04.2 LTS` | Đúng bản đã chọn |
+| `ip -4 addr \| grep inet` | Liệt kê IPv4 gắn trên các card mạng của VPS | `221.121.0.96/24 ... eth0` | IP public nằm **trực tiếp** trên card mạng `eth0` (không phải IP nội bộ `10.x`, `172.16–31.x`, `192.168.x`) |
+| `curl -4 -s ifconfig.me` | Hỏi một dịch vụ bên ngoài "bạn thấy tôi đến từ IP nào?" | `221.121.0.96` | **Trùng** với IP trên card mạng → không có NAT ở giữa |
+| `free -h` | RAM và swap (`-h` = đơn vị dễ đọc) | 954 MiB RAM, swap 0 | RAM đủ; swap chưa có (tạo ở mục 6.3) |
+| `df -h /` | Dung lượng ổ của phân vùng gốc `/` | 20 G, dùng 2.9 G | Đủ chỗ |
+
+Kiểm tra VPS gọi ra Internet được (backend sẽ phải tải dữ liệu từ PokeAPI và ảnh từ GitHub). `nc` (netcat) chưa được cài nên dùng `curl`:
+
+```sh
+curl -sI https://pokeapi.co/api/v2/pokemon/1 | head -1
+```
+
+- `curl -s` (silent: không in thanh tiến trình), `-I` (chỉ lấy header, không tải nội dung), `| head -1` (chỉ in dòng đầu). Kết quả mong đợi: `HTTP/2 200`.
+
+### 2.1. Kiểm tra cổng 80 / 443 từ bên ngoài vào
+
+Cần hai cửa sổ Terminal: một SSH vào VPS, một chạy trên Mac.
+
+```sh
+# Trên VPS: dựng một web server tạm, nghe ở cổng 80
+python3 -m http.server 80
+```
+
+- `python3 -m http.server 80`: Python có sẵn trên Ubuntu; module `http.server` phục vụ file trong thư mục hiện tại qua HTTP. Chỉ dùng để thử, `Ctrl+C` để tắt. Phải chạy bằng root vì cổng < 1024 là "cổng đặc quyền".
+
+```sh
+# Trên Mac
+curl -m 5 -s http://221.121.0.96/ | head -3
+```
+
+- `-m 5`: chờ tối đa 5 giây. Thấy HTML → cổng mở; chờ hết 5 giây không thấy gì → bị chặn ở đâu đó.
+
+**Cách đọc kết quả khi không có server nghe** (mẹo hữu ích, đã dùng để chẩn đoán):
+
+| Hiện tượng khi `curl` tới một cổng | Mã thoát `curl` | Nghĩa là |
+|---|---|---|
+| Bị từ chối **ngay lập tức** ("connection refused") | `7` | Gói tin **đã tới VPS**, chỉ là không có chương trình nào nghe ở cổng đó → đường mạng thông |
+| **Treo** tới hết thời gian chờ | `28` | Gói tin bị **vứt bỏ âm thầm** ở đâu đó (tường lửa) → bị chặn |
+
+Kết quả lần đầu: cổng 22 tới được, còn **80 / 443 bị treo (`28`)**. Trên VPS không có tường lửa nào:
+
+```sh
+nft list ruleset          # trống: không có luật nftables
+iptables -S               # trống: không có luật iptables
+systemctl is-active firewalld   # inactive
+ufw status                # "command not found": chưa cài ufw
+```
+
+- `nftables` / `iptables`: hai cơ chế tường lửa của kernel Linux (nftables là bản mới; `ufw` và `fail2ban` đều sinh luật cho chúng). Cả hai trống + firewalld tắt → VPS không chặn gì → chỗ chặn nằm **bên ngoài VPS**, tức tường lửa của nhà cung cấp.
+
+---
+
+## 3. Mở cổng 80 / 443 ở tường lửa của nhà cung cấp
+
+Nhiều nhà cung cấp có **tường lửa mạng** đặt trước VPS (trong trang quản lý: "Tường lửa", "Firewall", "Security Group"). Mặc định chỉ mở SSH (22). Đã thêm 2 quy tắc:
+
+| Trường | Quy tắc 1 | Quy tắc 2 | Giải thích |
+|---|---|---|---|
+| Hướng | Đầu vào (IN) | Đầu vào (IN) | Áp cho kết nối **từ Internet vào** VPS. Chiều ra (VPS gọi PokeAPI...) đã được phép sẵn |
+| Hành động | ACCEPT | ACCEPT | Cho qua |
+| Giao thức | TCP | TCP | HTTP / HTTPS chạy trên TCP |
+| Nguồn · IP | All | All | Ai trên Internet cũng được truy cập web (app của người dùng ở khắp nơi) |
+| Nguồn · Cổng | All | All | Cổng phía máy khách là ngẫu nhiên → không bao giờ giới hạn cổng nguồn |
+| Đích · IP | All | All | (chỉ có một IP) |
+| Đích · Cổng | **80** | **443** | 80: HTTP (Let's Encrypt dùng để xác minh tên miền + chuyển hướng sang HTTPS). 443: HTTPS (app gọi API) |
+
+**Không** dùng quy tắc mặc định của form ("Mọi giao thức" + mọi cổng + ACCEPT): như vậy là mở toàn bộ cổng, kể cả cổng nội bộ của backend (`8081`...) hay database nếu sau này có.
+
+Sau khi thêm, `curl` từ Mac tới 80 / 443 chuyển từ "treo" (`28`) sang "refused ngay" (`7`) → đường đã thông.
+
+> Vì sao cần cả tường lửa nhà cung cấp **và** `ufw` trên VPS (mục 7.1)? Phòng thủ nhiều lớp: lỡ ai đó (hay chính mình) mở nhầm một quy tắc ở trang quản lý, `ufw` vẫn chặn; ngược lại, lỡ một chương trình trên VPS mở cổng lạ, tường lửa ngoài vẫn chặn. Nhớ: **thêm cổng mới thì phải mở ở cả hai nơi**.
+
+---
+
+## 4. Tên miền miễn phí bằng DuckDNS
+
+**Vì sao cần tên miền:** app Android chặn HTTP không mã hóa (cleartext) theo mặc định → cần HTTPS. Chứng chỉ HTTPS miễn phí (Let's Encrypt) cấp cho **tên miền**; DuckDNS cho subdomain `*.duckdns.org` miễn phí (tối đa 5 / tài khoản), không phải mua domain.
+
+Đã tạo trên duckdns.org (đăng nhập bằng Google / GitHub), mỗi tên điền **current ip = `221.121.0.96`** → *update ip*:
+
+| Môi trường | Tên miền |
+|---|---|
+| dev | `pokepoke-dev.duckdns.org` |
+| qa | `pokepoke-qa.duckdns.org` |
+| prod | `pokepoke-prod.duckdns.org` |
+
+- **Staging tạm bỏ** cho nhẹ: app flavor `stg` gọi vào backend **qa** (cùng Firebase project nên Google login vẫn chạy). Khi cần stg riêng: thêm 1 subdomain + 1 instance.
+- IP VPS là IP tĩnh → chỉ cần đặt một lần, không cần script cập nhật IP định kỳ.
+- **Token DuckDNS** (hiện ở đầu trang) là bí mật: ai có token đổi được IP của tên miền → chuyển người dùng sang máy của họ. Không cần dùng ở Phase 1; không chia sẻ / commit.
+- Trang DuckDNS có lúc không mở được: thử cửa sổ ẩn danh, trình duyệt khác, tắt chặn quảng cáo / VPN (đăng nhập dùng popup).
+
+Kiểm tra tên miền đã trỏ đúng (trên Mac):
+
+```sh
+dig +short pokepoke-dev.duckdns.org A
+```
+
+- `dig`: công cụ hỏi DNS. `+short`: chỉ in kết quả. `A`: hỏi bản ghi IPv4. Kết quả: `221.121.0.96`.
+
+---
+
+## 5. Phần 1 — SSH key
+
+**Vì sao không dùng mật khẩu:** mật khẩu đoán / dò được (bot thử hàng nghìn mật khẩu mỗi giờ) và có thể lộ. SSH key là cặp khóa: **khóa riêng** nằm trên Mac (không bao giờ rời máy), **khóa công khai** đặt lên VPS. Khi đăng nhập, VPS gửi một "câu đố" chỉ khóa riêng mới giải được → không có gì đi qua mạng để bị đánh cắp, và không thể dò như mật khẩu.
+
+### 5.1. Tạo key (trên Mac)
+
+```sh
+ssh-keygen -t ed25519 -C "pokepoke-vps" -f ~/.ssh/pokepoke_vps
+```
+
+| Phần | Ý nghĩa |
+|---|---|
+| `ssh-keygen` | Công cụ tạo cặp khóa SSH (có sẵn trên macOS) |
+| `-t ed25519` | Thuật toán Ed25519: hiện đại, khóa ngắn, nhanh, an toàn (thay cho RSA cũ) |
+| `-C "pokepoke-vps"` | Chú thích gắn vào khóa công khai, để sau này nhìn file `authorized_keys` biết khóa nào của máy nào / mục đích gì |
+| `-f ~/.ssh/pokepoke_vps` | Tên file. Dùng key **riêng cho project** thay vì key mặc định → lộ / thu hồi key này không ảnh hưởng chỗ khác |
+
+Kết quả: `~/.ssh/pokepoke_vps` (**khóa riêng**, không bao giờ gửi cho ai / commit) và `~/.ssh/pokepoke_vps.pub` (khóa công khai, đưa lên VPS thoải mái).
+
+**Passphrase**: mật khẩu mã hóa chính file khóa riêng. Lỡ mất laptop / lộ file, người khác vẫn không dùng được nếu không biết passphrase. Lưu passphrase trong password manager.
+
+### 5.2. Đưa khóa công khai lên VPS
+
+```sh
+ssh-copy-id -i ~/.ssh/pokepoke_vps.pub root@221.121.0.96
+```
+
+- `ssh-copy-id`: đăng nhập (bằng mật khẩu root, lần cuối cùng), rồi **thêm** nội dung file `.pub` vào cuối `/root/.ssh/authorized_keys` trên VPS với đúng quyền file. `authorized_keys` = danh sách khóa công khai được phép đăng nhập vào user đó.
+
+### 5.3. Tên tắt trong `~/.ssh/config` (trên Mac)
+
+```
+Host pokepoke-root
+    HostName 221.121.0.96
+    User root
+    IdentityFile ~/.ssh/pokepoke_vps
+    IdentitiesOnly yes
+    AddKeysToAgent yes
+    UseKeychain yes
+```
+
+| Dòng | Ý nghĩa |
+|---|---|
+| `Host pokepoke-root` | Tên tắt: gõ `ssh pokepoke-root` thay cho cả dòng dài |
+| `HostName` | Địa chỉ thật (IP hoặc tên miền) |
+| `User` | User trên VPS |
+| `IdentityFile` | Dùng khóa riêng nào |
+| `IdentitiesOnly yes` | **Chỉ** thử đúng khóa này. Không có dòng này, SSH thử lần lượt mọi khóa đang có → có thể bị server ngắt vì "quá nhiều lần xác thực thất bại" (và fail2ban tính là lần thử sai) |
+| `AddKeysToAgent yes` | Nạp khóa vào `ssh-agent` (chương trình giữ khóa đã mở khóa trong bộ nhớ) → không phải gõ passphrase mỗi lần |
+| `UseKeychain yes` | (riêng macOS) Lưu passphrase vào Keychain → kể cả sau khi khởi động lại Mac cũng không phải gõ lại |
+
+Kiểm tra: `ssh pokepoke-root` vào thẳng `root@PokePoke:~#` mà không hỏi mật khẩu root.
+
+---
+
+## 6. Phần 2 — Cập nhật hệ thống, user `deploy`, swap, múi giờ
+
+Chạy bằng `root` (`ssh pokepoke-root`), từng khối.
+
+### 6.1. Cập nhật và cài công cụ
+
+```sh
+export DEBIAN_FRONTEND=noninteractive
+apt update && apt full-upgrade -y
+apt install -y ufw fail2ban unattended-upgrades sqlite3 curl
+```
+
+| Lệnh | Ý nghĩa / lý do |
+|---|---|
+| `export DEBIAN_FRONTEND=noninteractive` | Bảo trình cài gói **không hiện hộp thoại hỏi** (vd. "giữ file cấu hình cũ hay dùng bản mới?", "restart service nào?") mà dùng lựa chọn mặc định. Tránh bị kẹt ở màn hình xanh khó thao tác qua SSH |
+| `apt update` | Tải **danh sách** gói mới nhất từ kho của Ubuntu (chưa cài gì) |
+| `&&` | Chỉ chạy lệnh sau nếu lệnh trước thành công |
+| `apt full-upgrade -y` | Nâng cấp **mọi** gói đã cài lên bản mới (gồm bản vá bảo mật, kernel). `full-` cho phép cài thêm / gỡ gói khi cần để nâng cấp trọn vẹn. `-y` tự trả lời "yes". Image của nhà cung cấp thường cũ vài tháng → phải vá ngay |
+| `apt install -y ...` | Cài công cụ cần dùng: |
+| · `ufw` | "Uncomplicated Firewall": giao diện dễ dùng cho tường lửa của Linux (mục 7.1) |
+| · `fail2ban` | Đọc log, tự chặn IP đăng nhập sai nhiều lần (mục 7.3) |
+| · `unattended-upgrades` | Tự cài bản vá bảo mật hằng ngày (mục 7.4) |
+| · `sqlite3` | Công cụ dòng lệnh mở file SQLite: để xem / backup DB của backend |
+| · `curl` | Gọi HTTP từ dòng lệnh: kiểm tra API, tải file |
+
+### 6.2. Tạo user `deploy`
+
+**Vì sao không làm việc bằng `root`:** `root` có toàn quyền, gõ nhầm một lệnh (vd. `rm -rf` sai thư mục) là hỏng cả máy, và nếu lộ, kẻ tấn công có ngay toàn quyền. User thường + `sudo` buộc mỗi thao tác quyền cao phải gõ `sudo` (có chủ đích) và nhập mật khẩu (thêm một lớp nếu key SSH bị lộ). Tên `root` cũng là tên mọi bot dò đầu tiên.
+
+```sh
+adduser deploy
+```
+
+- Tạo user `deploy` + thư mục `/home/deploy` + nhóm cùng tên. Hỏi mật khẩu: mật khẩu này **chỉ dùng cho `sudo`**, không dùng để SSH (SSH sẽ chỉ nhận key). Lưu trong password manager. Các câu hỏi Full Name... bỏ trống.
+
+```sh
+usermod -aG sudo deploy
+```
+
+- `usermod`: sửa user. `-a` (append) `-G sudo`: **thêm** vào nhóm `sudo` (thiếu `-a` sẽ **thay** toàn bộ nhóm phụ). Trên Ubuntu, thành viên nhóm `sudo` được chạy lệnh với quyền root bằng `sudo <lệnh>` + mật khẩu của chính mình.
+
+```sh
+install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+install -m 600 -o deploy -g deploy /root/.ssh/authorized_keys /home/deploy/.ssh/authorized_keys
+```
+
+- `install` vừa tạo / sao chép vừa đặt quyền + chủ sở hữu trong một lệnh (thay cho `mkdir` + `cp` + `chmod` + `chown`).
+- `-d`: tạo thư mục. `-m 700`: chỉ chủ sở hữu đọc / ghi / vào được. `-o deploy -g deploy`: chủ là user / nhóm `deploy`.
+- Dòng 2: chép danh sách khóa được phép của root sang `deploy` (cùng khóa `pokepoke_vps` vào được cả hai user), quyền `600` (chỉ chủ đọc / ghi).
+- **Vì sao quyền quan trọng:** SSH **từ chối dùng** `authorized_keys` nếu thư mục / file cho người khác ghi được (chống việc user khác chèn khóa của họ vào). Sai quyền → "Permission denied (publickey)" dù khóa đúng.
+
+### 6.3. Swap 1 GB và múi giờ
+
+**Swap** là phần ổ đĩa dùng làm RAM dự phòng. Với 1 GB RAM, khi có đột biến (sync ảnh, resize, cài gói), thiếu RAM thì kernel sẽ **giết** một process (OOM killer), có thể chính là backend. Có swap thì máy chậm đi một chút thay vì chết process.
+
+```sh
+fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+echo 'vm.swappiness=10' > /etc/sysctl.d/99-swap.conf && sysctl -p /etc/sysctl.d/99-swap.conf
+timedatectl set-timezone UTC
+```
+
+| Lệnh | Ý nghĩa |
+|---|---|
+| `fallocate -l 1G /swapfile` | Tạo file 1 GB (cấp phát ngay, không phải ghi từng byte nên rất nhanh) |
+| `chmod 600 /swapfile` | Chỉ root đọc / ghi. Swap có thể chứa nội dung RAM (cả bí mật) → không cho user khác đọc |
+| `mkswap /swapfile` | Định dạng file thành vùng swap |
+| `swapon /swapfile` | Bật dùng ngay |
+| `echo '...' >> /etc/fstab` | `/etc/fstab` = danh sách thứ cần gắn khi khởi động. Thêm dòng này để **sau reboot swap vẫn bật**. `>>` là **nối thêm** vào cuối file (`>` sẽ ghi đè cả file → mất cấu hình ổ đĩa → máy không khởi động được!) |
+| `vm.swappiness=10` | Mức "thích dùng swap" của kernel (0–100, mặc định 60). Đặt 10 = chỉ dùng swap khi RAM thật sự gần hết, vì swap trên đĩa chậm hơn RAM nhiều |
+| `/etc/sysctl.d/99-swap.conf` + `sysctl -p` | Ghi thiết lập vào file để giữ sau reboot, và `sysctl -p` áp dụng ngay bây giờ |
+| `timedatectl set-timezone UTC` | Đặt giờ hệ thống UTC: log, cron, thời gian trong DB thống nhất, không bị lệch khi đổi giờ / so sánh với server khác. App tự đổi sang giờ địa phương khi hiển thị |
+
+### 6.4. Khởi động lại
+
+```sh
+reboot
+```
+
+- `apt full-upgrade` có thể đã cài kernel mới; kernel chỉ được nạp khi khởi động lại. Đồng thời kiểm tra luôn: sau reboot swap còn bật không (tức `/etc/fstab` đúng).
+
+### 6.5. Tên tắt cho `deploy` (trên Mac, `~/.ssh/config`)
+
+```
+Host pokepoke
+    HostName 221.121.0.96
+    User deploy
+    IdentityFile ~/.ssh/pokepoke_vps
+    IdentitiesOnly yes
+    AddKeysToAgent yes
+    UseKeychain yes
+```
+
+Kiểm tra: `ssh pokepoke` → `sudo whoami` (nhập mật khẩu `deploy`) in `root`; `free -h` dòng Swap = `1.0Gi`.
+
+---
+
+## 7. Phần 3 — Khóa cửa
+
+Chạy bằng `deploy` (`ssh pokepoke`). **Luôn giữ một cửa sổ SSH đang mở** trong suốt phần này: nếu cấu hình sai khiến không đăng nhập mới được, phiên đang mở vẫn còn để sửa.
+
+### 7.1. Tường lửa trên VPS (`ufw`)
+
+```sh
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow OpenSSH
+sudo ufw allow 80,443/tcp
+sudo ufw enable
+sudo ufw status verbose
+```
+
+| Lệnh | Ý nghĩa / lý do |
+|---|---|
+| `default deny incoming` | Mặc định **chặn mọi kết nối đi vào**; chỉ cổng được liệt kê mới qua. Nguyên tắc "đóng hết, mở từng cái" |
+| `default allow outgoing` | Cho VPS **gọi ra** tự do (tải gói, gọi PokeAPI, Let's Encrypt, Google). Chặn chiều ra phức tạp mà lợi ích nhỏ với project này |
+| `allow OpenSSH` | Mở cổng 22 (tên "OpenSSH" là profile có sẵn). **Phải chạy trước `enable`**, nếu không bật tường lửa xong là tự khóa mình ở ngoài |
+| `allow 80,443/tcp` | Mở HTTP / HTTPS cho Caddy (sau này) |
+| `enable` | Bật tường lửa ngay và tự bật lại sau mỗi lần khởi động. Hỏi "may disrupt existing ssh connections" → `y` (an toàn vì đã allow SSH) |
+| `status verbose` | Xem luật đang áp dụng: phải có `22/tcp (OpenSSH)` và `80,443/tcp` là ALLOW IN |
+
+Backend (sẽ nghe ở `127.0.0.1:8081...`) **không cần mở cổng**: `127.0.0.1` là địa chỉ nội bộ, chỉ chương trình trên chính VPS (Caddy) gọi được. Đây là cách giấu backend sau reverse proxy.
+
+> **Lưu ý về Docker (nếu sau này học D-task Docker):** Docker tự chèn luật tường lửa riêng và **bỏ qua `ufw`** khi publish cổng (`-p 8080:8080`). Khi dùng Docker phải publish vào `127.0.0.1:8080:8080`.
+
+### 7.2. SSH chỉ bằng key, cấm root
+
+```sh
+sudo tee /etc/ssh/sshd_config.d/10-hardening.conf >/dev/null <<'EOF'
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+EOF
+sudo sshd -t && sudo systemctl restart ssh
+sudo sshd -T | grep -E '^(permitrootlogin|passwordauthentication|kbdinteractiveauthentication) '
+```
+
+**Cách ghi file bằng quyền root:**
+
+- `<<'EOF' ... EOF` ("heredoc"): đưa đoạn chữ giữa hai dấu `EOF` làm đầu vào cho lệnh. Dấu nháy trong `'EOF'` để shell **không** diễn giải `$` hay ký tự đặc biệt bên trong.
+- `sudo tee <file>`: ghi đầu vào ra file với quyền root. (Không dùng được `sudo echo ... > file` vì phần `> file` do shell của user `deploy` thực hiện, không có quyền root.) `>/dev/null`: `tee` cũng in lại nội dung ra màn hình, bỏ đi cho gọn.
+
+**Vì sao đặt trong `sshd_config.d/10-hardening.conf`** thay vì sửa `/etc/ssh/sshd_config`: file chính có dòng `Include /etc/ssh/sshd_config.d/*.conf` ở **đầu**, và với `sshd`, **giá trị xuất hiện đầu tiên sẽ thắng**. Các file trong thư mục được đọc theo thứ tự tên; image của nhà cung cấp có sẵn `50-cloud-init.conf` (thường chứa `PasswordAuthentication yes` để lần đầu đăng nhập bằng mật khẩu). Đặt tên `10-...` để **được đọc trước** `50-...` → giá trị của mình thắng. Không sửa file gốc thì nâng cấp gói `openssh-server` không bị xung đột cấu hình.
+
+| Dòng cấu hình | Ý nghĩa |
+|---|---|
+| `PermitRootLogin no` | Cấm SSH vào `root` (kể cả có key). Kẻ tấn công phải đoán thêm tên user, và vào được cũng không có ngay quyền root |
+| `PasswordAuthentication no` | Tắt đăng nhập bằng mật khẩu → bot dò mật khẩu vô dụng hoàn toàn |
+| `KbdInteractiveAuthentication no` | Tắt kiểu "keyboard-interactive" (một đường khác để hỏi mật khẩu); không tắt thì mật khẩu vẫn có thể lọt qua đường này |
+| `PubkeyAuthentication yes` | Chỉ dùng SSH key (mặc định đã bật, ghi rõ cho chắc) |
+
+| Lệnh | Ý nghĩa |
+|---|---|
+| `sshd -t` | **Kiểm tra cú pháp** cấu hình. Không in gì = hợp lệ. Có `&&` nên cấu hình lỗi sẽ **không** restart (restart với cấu hình lỗi có thể làm SSH không khởi động được → mất đường vào) |
+| `systemctl restart ssh` | Khởi động lại dịch vụ SSH để áp dụng. Phiên đang mở **không bị ngắt** |
+| `sshd -T \| grep ...` | In cấu hình **thực tế** sau khi gộp mọi file (`-T` = test + dump). Xác nhận cả 3 giá trị là `no`, tức `10-hardening.conf` đã thắng `50-cloud-init.conf` |
+
+👉 Sau bước này: mở **cửa sổ mới**, `ssh pokepoke` vào được rồi mới làm tiếp.
+
+### 7.3. fail2ban
+
+```sh
+sudo systemctl enable --now fail2ban
+sudo fail2ban-client status sshd
+```
+
+- fail2ban đọc log đăng nhập; IP nào thất bại nhiều lần trong thời gian ngắn thì bị **chặn tạm** bằng luật tường lửa (mặc định: 5 lần sai trong 10 phút → chặn 10 phút).
+- Đã tắt mật khẩu thì bot không thể vào, nhưng fail2ban vẫn có ích: giảm rác trong log, giảm tải, chặn bot dò lỗ hổng khác của SSH.
+- Cấu hình mặc định của Ubuntu (`/etc/fail2ban/jail.d/defaults-debian.conf`) đã bật jail `sshd`, đọc log qua **systemd journal** (`backend = systemd`) và chặn bằng **nftables** → không cần chỉnh gì.
+- `systemctl enable --now`: `enable` = tự chạy khi khởi động; `--now` = chạy luôn bây giờ.
+- `fail2ban-client status sshd`: xem jail `sshd` (số lần thất bại, IP đang bị chặn).
+- **Cẩn thận:** chính mình thử sai nhiều lần (vd. thiếu `IdentitiesOnly yes`, SSH thử 5 key sai) cũng bị chặn 10 phút. Khi đó chờ hết thời gian, hoặc vào bằng console web của nhà cung cấp và chạy `sudo fail2ban-client set sshd unbanip <IP của bạn>`.
+
+### 7.4. Tự cài bản vá bảo mật
+
+```sh
+sudo tee /etc/apt/apt.conf.d/20auto-upgrades >/dev/null <<'EOF'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+EOF
+sudo systemctl enable --now unattended-upgrades
+systemctl is-active unattended-upgrades
+```
+
+- `Update-Package-Lists "1"`: mỗi ngày tự `apt update`. `Unattended-Upgrade "1"`: mỗi ngày tự cài bản cập nhật **bảo mật** (mặc định chỉ kho `-security`, không nâng phiên bản lớn → ít rủi ro làm hỏng app).
+- Lý do: lỗ hổng mới được công bố liên tục; một VPS cá nhân rất dễ bị quên vá hàng tháng.
+- Không tự reboot: bản vá kernel cần khởi động lại mới có hiệu lực. Thỉnh thoảng SSH vào thấy thông báo `*** System restart required ***` thì chủ động `sudo reboot` (backend chạy bằng systemd sẽ tự lên lại).
+
+---
+
+## 8. Kiểm tra cuối cùng (từ bên ngoài)
+
+Chạy trên Mac (không phải trên VPS), vì mục tiêu là xem **thế giới bên ngoài** thấy gì:
+
+```sh
+ssh -o BatchMode=yes pokepoke-root true
+# → root@221.121.0.96: Permission denied (publickey).   ✅ root bị cấm, kể cả có key
+
+ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive deploy@221.121.0.96 true
+# → Permission denied (publickey).   ✅ server chỉ đưa ra phương thức "publickey", không còn mật khẩu
+
+ssh pokepoke 'systemctl is-active fail2ban unattended-upgrades ssh'
+# → active active active   ✅
+
+for p in 80 443 8080 3306; do curl -s -o /dev/null -m 5 http://221.121.0.96:$p/; echo "$p exit=$?"; done
+# → 80 exit=7, 443 exit=7       ✅ mở (refused ngay vì chưa có Caddy)
+# → 8080 exit=28, 3306 exit=28  ✅ bị chặn (treo)
+```
+
+- `-o BatchMode=yes`: SSH không bao giờ hỏi gì (mật khẩu / passphrase); thất bại thì báo lỗi ngay. Dùng trong script / kiểm tra tự động.
+- Lệnh thứ hai cố tình **chỉ** dùng mật khẩu: server trả "Permission denied (publickey)" nghĩa là danh sách phương thức server chấp nhận chỉ còn `publickey`.
+- `ssh pokepoke-root` giờ không dùng được nữa: đúng ý đồ; có thể xóa khối `Host pokepoke-root` khỏi `~/.ssh/config`.
+
+---
+
+## 9. Trạng thái hiện tại
+
+| Mục | Giá trị |
+|---|---|
+| IP | `221.121.0.96` (IPv4 riêng, KVM, Ubuntu 24.04 LTS) |
+| Tên miền | `pokepoke-dev.duckdns.org`, `pokepoke-qa.duckdns.org`, `pokepoke-prod.duckdns.org` → cùng IP |
+| Cổng mở | 22 (SSH), 80, 443 — ở **cả** tường lửa nhà cung cấp và `ufw` |
+| Đăng nhập | `ssh pokepoke` (user `deploy`, key `~/.ssh/pokepoke_vps`); root và mật khẩu bị cấm |
+| `sudo` | Cần mật khẩu của `deploy` (trong password manager) |
+| Dịch vụ | `ssh`, `fail2ban` (jail sshd), `unattended-upgrades` |
+| Swap | 1 GB, swappiness 10 |
+| Múi giờ | UTC |
+| Chưa có | Caddy, backend, backup → các task D02–D05 (deploy.md) |
+
+**Bí mật cần giữ ngoài VPS** (password manager): passphrase của `~/.ssh/pokepoke_vps`, mật khẩu `deploy`, mật khẩu root ban đầu (chỉ dùng cho console web của nhà cung cấp), token DuckDNS, tài khoản trang quản lý VPS. **Backup file `~/.ssh/pokepoke_vps`**: mất file này và mất cả console web thì không vào được VPS.
+
+---
+
+## 10. Khi có sự cố
+
+| Triệu chứng | Nguyên nhân thường gặp | Cách xử lý |
+|---|---|---|
+| `Permission denied (publickey)` với `deploy` | Sai key (thiếu `IdentityFile`), sai quyền `~/.ssh` trên VPS | `ssh -v pokepoke` xem chi tiết. Vào console web của nhà cung cấp → kiểm tra quyền `700` / `600` (mục 6.2) |
+| SSH treo, không kết nối | IP bị fail2ban chặn; tường lửa | Chờ 10 phút; hoặc console web → `sudo fail2ban-client set sshd unbanip <IP>`; `sudo ufw status` |
+| Lỡ khóa mình ở ngoài | Cấu hình SSH / ufw sai | **Console web** (VNC / "Console" trong trang quản lý) là đường vào không qua mạng / SSH: đăng nhập bằng `root` + mật khẩu ban đầu tại đó, sửa file / `ufw disable` |
+| Web không vào được dù dịch vụ chạy | Thiếu cổng ở một trong hai tường lửa | `curl` từ Mac: `28` (treo) = tường lửa; `7` (refused) = không có gì nghe ở cổng |
+| `*** System restart required ***` | Bản vá kernel đã cài | `sudo reboot` |
+| Hết RAM / process bị giết | Đột biến bộ nhớ | `free -h`, `journalctl -k \| grep -i oom` |
+| Hỏng nặng | — | Cài lại hệ điều hành từ trang quản lý → làm lại theo mục 11 (~20 phút) |
+
+---
+
+## 11. Dựng lại từ đầu (tóm tắt lệnh)
+
+Dùng khi cài lại hệ điều hành hoặc chuyển nhà cung cấp (VPS mới: cập nhật IP ở DuckDNS + `~/.ssh/config`, mở 80 / 443 ở tường lửa nhà cung cấp).
+
+```sh
+# Mac (đã có key thì bỏ qua ssh-keygen)
+ssh-keygen -t ed25519 -C "pokepoke-vps" -f ~/.ssh/pokepoke_vps
+ssh-keygen -R 221.121.0.96                       # xóa "dấu vân tay" của máy cũ nếu cài lại (tránh cảnh báo host key đổi)
+ssh-copy-id -i ~/.ssh/pokepoke_vps.pub root@<IP>
+
+# VPS, bằng root
+export DEBIAN_FRONTEND=noninteractive
+apt update && apt full-upgrade -y
+apt install -y ufw fail2ban unattended-upgrades sqlite3 curl
+adduser deploy && usermod -aG sudo deploy
+install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+install -m 600 -o deploy -g deploy /root/.ssh/authorized_keys /home/deploy/.ssh/authorized_keys
+fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+echo 'vm.swappiness=10' > /etc/sysctl.d/99-swap.conf && sysctl -p /etc/sysctl.d/99-swap.conf
+timedatectl set-timezone UTC
+reboot
+
+# VPS, bằng deploy (giữ một phiên SSH mở!)
+sudo ufw default deny incoming && sudo ufw default allow outgoing
+sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw enable
+printf 'PermitRootLogin no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nPubkeyAuthentication yes\n' \
+  | sudo tee /etc/ssh/sshd_config.d/10-hardening.conf >/dev/null
+sudo sshd -t && sudo systemctl restart ssh        # thử ssh ở cửa sổ mới trước khi đóng phiên này
+sudo systemctl enable --now fail2ban
+printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' \
+  | sudo tee /etc/apt/apt.conf.d/20auto-upgrades >/dev/null
+sudo systemctl enable --now unattended-upgrades
+```
+
+Sau đó kiểm tra theo mục 8.
+
+---
+
+## 12. Thuật ngữ
+
+| Từ | Nghĩa |
+|---|---|
+| VPS | Máy chủ ảo: một phần của máy vật lý, có hệ điều hành riêng, mình toàn quyền |
+| KVM / LXC / OpenVZ | Công nghệ ảo hóa. KVM = máy ảo đầy đủ (kernel riêng); LXC / OpenVZ = container dùng chung kernel, bị hạn chế |
+| NAT | Nhiều máy dùng chung một IP public; chỉ một số cổng được chuyển tiếp vào từng máy |
+| Cổng (port) | Số 0–65535 phân biệt dịch vụ trên cùng IP: 22 SSH, 80 HTTP, 443 HTTPS |
+| SSH | Giao thức đăng nhập / điều khiển máy từ xa, có mã hóa |
+| Reverse proxy | Chương trình đứng trước app, nhận request từ Internet rồi chuyển vào app nội bộ (ở đây: Caddy, task D02) |
+| `sudo` | Chạy một lệnh với quyền root, có ghi log, cần mật khẩu của user |
+| systemd / `systemctl` | Trình quản lý dịch vụ của Ubuntu: bật / tắt / tự khởi động / tự restart chương trình |
+| journal / `journalctl` | Hệ thống log tập trung của systemd |
+| Heredoc (`<<'EOF'`) | Cú pháp shell để đưa một đoạn văn bản nhiều dòng vào lệnh |
+| Let's Encrypt | Tổ chức cấp chứng chỉ HTTPS miễn phí, tự động |
+| DNS / bản ghi A | Hệ thống đổi tên miền → IP; bản ghi A = IPv4 |

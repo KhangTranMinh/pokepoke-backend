@@ -1,0 +1,68 @@
+# Poke Poke Backend — Tổng quan
+
+> Trạng thái: **Phase 1 đang làm** (cập nhật 2026-12-08). VPS đã dựng xong (D01, [vps-setup.md](vps-setup.md)). Backend được code ở **repo riêng** `pokepoke-backend`: chép cả thư mục này sang làm `docs/` của repo đó, từ đó tài liệu gốc nằm ở repo backend.
+
+## Mục tiêu
+
+1. **Wrap PokeAPI**, trả dữ liệu đúng hình dạng client cần:
+   - List Pokémon có sẵn `imageUrl` / `thumbnailUrl` / `types` (PokeAPI chỉ trả `name` + `url`, client phải tự dựng URL ảnh).
+   - Detail gộp `pokemon` + `pokemon-species` + `evolution-chain` thành **một** response (thay vì 3 request).
+   - **Tìm kiếm gần đúng (fuzzy)**: PokeAPI chỉ tìm chính xác theo tên / id.
+   - Cache dữ liệu và **ảnh** ở server: client không phụ thuộc PokeAPI / GitHub raw, và PokeAPI không bị gọi lặp (đúng fair-use policy).
+2. **Tài khoản**: đăng nhập Google, session token, quản lý phiên; sau đó email + mật khẩu, OTP email, 2FA (TOTP + mã khôi phục).
+3. **Favourite lưu ở server**: đồng bộ giữa các máy, không mất khi cài lại app.
+4. **Học deploy** trên VPS tự quản: Linux, SSH, firewall, reverse proxy, HTTPS, systemd, CI/CD, backup, monitoring.
+
+## Phase
+
+| Phase | Phạm vi | Kết quả |
+|---|---|---|
+| **1** | Pokémon API (list, detail gộp, search, cache ảnh) · **đăng nhập Google** · session token (Bearer) · `/v1/me`, phiên đăng nhập · favourite · deploy 3 môi trường dev / qa / prod có HTTPS · backup DB prod | App Android dùng được hoàn toàn với backend: **không còn gọi PokeAPI**, đăng nhập Google thật, favourite trên server |
+| **2** | Email + mật khẩu, OTP email (SMTP), quên mật khẩu, liên kết Google với tài khoản email · **2FA TOTP** + mã khôi phục · Litestream · CI/CD deploy · giám sát | Đủ tính năng tài khoản theo thiết kế; vận hành tự động |
+
+Ngoài phạm vi: Apple / Facebook login, OTP qua SMS, passkey, push notification, admin UI.
+
+Task chi tiết: [tasks.md](tasks.md). Mỗi endpoint trong [api.md](api.md) ghi rõ phase.
+
+## Môi trường
+
+Một VPS, **mỗi môi trường một instance backend riêng** (DB, ảnh, cấu hình riêng; user / favourite không lẫn nhau). Client chỉ khác base URL.
+
+| Môi trường | Base URL | Flavor app dùng |
+|---|---|---|
+| dev | `https://pokepoke-dev.duckdns.org/` | `dev` |
+| qa | `https://pokepoke-qa.duckdns.org/` | `qa`, `stg` (staging backend tạm bỏ cho nhẹ) |
+| prod | `https://pokepoke-prod.duckdns.org/` | `prod` |
+
+- Backend local chỉ chạy **unit / integration test** (`go test`, PokeAPI / Google giả). **dev trên VPS là môi trường tích hợp** (Google thật, PokeAPI thật); không chạy backend trên máy cho app gọi.
+- Cùng một binary đi qua dev → qa → prod.
+
+## Tài liệu
+
+| File | Nội dung |
+|---|---|
+| [plan.md](plan.md) | Kiến trúc, tech stack, storage (SQLite), cache / sync PokeAPI, auth, cấu hình, quy ước |
+| [api.md](api.md) | Hợp đồng REST API (endpoint, JSON, mã lỗi) + ghi chú cho client |
+| [deploy.md](deploy.md) | VPS, bố cục 3 môi trường, Caddy, systemd, deploy, backup |
+| [vps-setup.md](vps-setup.md) | Nhật ký D01: từng lệnh đã chạy trên VPS và lý do |
+| [tasks.md](tasks.md) | Task `Bxx` (backend), `Dxx` (deploy) theo phase |
+
+## Tóm tắt lựa chọn
+
+| Hạng mục | Chọn | Lý do ngắn |
+|---|---|---|
+| Ngôn ngữ | **Go** (stdlib `net/http`) | Một file binary, RAM ~20–40 MB, không cần runtime, deploy = copy file + systemd. So sánh với Node.js: [plan.md §2.1](plan.md#21-go-hay-nodejs) |
+| Storage | **SQLite** (WAL), driver thuần Go `modernc.org/sqlite` | Không phải chạy DB server, một file, test không cần Docker |
+| Truy vấn | `sqlc` (sinh code Go type-safe từ SQL) + `goose` (migration) | Viết SQL thuần, không ORM |
+| Fuzzy search | Trong bộ nhớ (~1.300 tên), Levenshtein / Jaro-Winkler | Dữ liệu nhỏ, không cần engine search |
+| Ảnh | File trên disk, Caddy phục vụ tĩnh, header cache dài | Không đi qua process Go |
+| Auth | Session token ngẫu nhiên (lưu hash trong DB), Google ID token; Phase 2: Argon2id, OTP email, TOTP | Không JWT / refresh token: đơn giản hơn, thu hồi tức thì |
+| Reverse proxy | **Caddy** | HTTPS tự động (Let's Encrypt) cho cả 3 tên miền |
+| Tên miền | **Không mua**: DuckDNS (`pokepoke-{dev,qa,prod}.duckdns.org`) | [deploy.md §2](deploy.md#2-tên-miền-không-mua-domain) |
+| Chạy service | systemd, **một unit template** `pokepoke-backend@<env>` | 3 môi trường cùng một file unit |
+| Backup | Phase 1: cron `sqlite3 .backup` DB prod ra ngoài VPS; Phase 2: Litestream → Cloudflare R2 | VPS không có backup / snapshot |
+| VPS | VPS Việt Nam, KVM, 1 vCPU / 1 GB / 20 GB, IPv4 riêng, Ubuntu 24.04 | [deploy.md §1](deploy.md#1-vps) |
+
+## Client
+
+API dùng chung cho mọi client (Android hiện tại, sau này iOS / web). Tài liệu backend **không** chứa task của client: mỗi client đọc [api.md](api.md) (đặc biệt §8 "Ghi chú cho client") rồi tự lập task tích hợp trong repo của mình. Gợi ý cho Android ở [api.md §9](api.md#9-gợi-ý-tích-hợp-android-phase-1).

@@ -1,0 +1,4 @@
+# --- Credentials (never commit) ---
+/configs/credentials/
+.env
+*.env
