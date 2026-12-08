@@ -122,3 +122,128 @@ Không có biến env mới ngoài `GOOGLE_CLIENT_IDS` đã điền ở mục D0
 ## B10: favourite
 
 Không có việc nào cho user: không có biến env mới (migration `003_favourite.sql` tự chạy khi backend khởi động, chỉ thêm bảng).
+
+## D05: backup DB prod (cài script + cron)
+
+Cài `deploy/backup-prod.sh` lên VPS làm `/usr/local/bin/pokepoke-backup` và đặt cron 03:00 UTC hằng ngày (chỉ prod; dev / qa không cần). Lần chạy thử và diễn tập restore nằm ở mục cuối file (cần bản deploy mới có dữ liệu thật).
+
+```sh
+# [MAC] vào thư mục repo
+cd /Users/khang.tm/qualgo-macbook/other-projects/pokepoke-backend
+# [MAC] đưa script backup lên VPS (thư mục tạm)
+scp deploy/backup-prod.sh pokepoke:/tmp/pokepoke-backup.sh
+# [MAC] vào VPS
+ssh pokepoke
+# [VPS] cài script vào /usr/local/bin, owner root, chạy được (sẽ hỏi mật khẩu sudo)
+sudo install -m 755 -o root -g root /tmp/pokepoke-backup.sh /usr/local/bin/pokepoke-backup && rm -f /tmp/pokepoke-backup.sh
+# [VPS] kiểm cron đang chạy (mong đợi: "active")
+systemctl is-active cron
+# [VPS] kiểm thư mục đích tồn tại, root:deploy 750 (mong đợi: "root deploy 750")
+stat -c '%U %G %a' /var/backups/pokepoke
+# [VPS] đặt cron của root: 03:00 UTC hằng ngày, log vào /var/log/pokepoke-backup.log
+echo '0 3 * * * root /usr/local/bin/pokepoke-backup >> /var/log/pokepoke-backup.log 2>&1' | sudo tee /etc/cron.d/pokepoke-backup > /dev/null
+# [VPS] quyền chuẩn cho file cron.d (root:root 644, nếu không cron bỏ qua)
+sudo chmod 644 /etc/cron.d/pokepoke-backup && sudo chown root:root /etc/cron.d/pokepoke-backup
+# [VPS] kiểm file cron.d có đúng 1 dòng (mong đợi: "1")
+sudo grep -c 'pokepoke-backup' /etc/cron.d/pokepoke-backup
+# [VPS] thoát
+exit
+```
+
+Dừng và báo lại nếu `cron` không `active` (cài: `sudo apt install -y cron`) hoặc thư mục `/var/backups/pokepoke` không tồn tại / sai owner (chạy lại dòng `install -d -m 750 -o root -g deploy /var/backups/pokepoke` ở deploy.md §5).
+Trên Mac, `deploy/pull-backup.sh` (kéo về `~/pokepoke-backups/`, kiểm gzip + `integrity_check`) chạy tay mỗi tuần; chạy thử ở mục cuối file. Quy trình restore: `deploy/restore.md`.
+
+## Cuối: deploy dev → qa → prod và kiểm DoD
+
+Điều kiện: đã làm xong **mọi mục ở trên** (biến env B06 / B08, D04 điền `GOOGLE_CLIENT_IDS`, D05 cài script + cron), và PR Phase 1 đã merge vào `main`. Deploy **cùng một bản** (cùng version) lần lượt dev → qa → prod: bản lên prod chính là bản đã thử ở dev / qa. Mỗi lệnh deploy hỏi mật khẩu sudo của VPS một lần, tự chạy smoke (đủ mọi bước B05–B09) và dừng với mã ≠ 0 nếu smoke đỏ.
+
+### 1. Deploy
+
+```sh
+# [MAC] vào repo, lấy main mới nhất (sau khi merge)
+cd /Users/khang.tm/qualgo-macbook/other-projects/pokepoke-backend
+git switch main && git pull --ff-only
+# [MAC] (tùy chọn) chạy toàn bộ kiểm tra như CI: phải xanh
+make ci
+# [MAC] build + deploy dev + smoke. Lần đầu mất thêm ~1-2 phút vì catalog PokeAPI được sync. Mong đợi: dòng cuối "smoke OK: https://pokepoke-dev.duckdns.org"
+deploy/deploy.sh dev
+```
+
+Dừng nếu dòng cuối là `smoke FAILED`: script in sẵn lệnh rollback (`deploy/deploy.sh dev --rollback`) và lệnh xem log (`ssh pokepoke journalctl -u pokepoke-backend@dev -n 50 --no-pager`); báo lại, đừng deploy qa / prod. Lỗi thường gặp: thiếu biến env (log ghi `invalid configuration: ...` ở dòng cuối: thêm biến đó theo các mục B06 / B08 / D04 rồi chạy lại cùng lệnh).
+
+```sh
+# [MAC] ghi nhớ version vừa deploy (cùng giá trị sẽ dùng cho qa và prod)
+V=$(git rev-parse --short HEAD); echo "$V"
+# [MAC] deploy đúng bản đó lên qa (không build lại) + smoke. Mong đợi: "smoke OK: https://pokepoke-qa.duckdns.org"
+deploy/deploy.sh qa "$V"
+# [MAC] deploy đúng bản đó lên prod + smoke. Mong đợi: "smoke OK: https://pokepoke-prod.duckdns.org"
+deploy/deploy.sh prod "$V"
+```
+
+### 2. Kiểm nền (VPS, chỉ đọc), sau ~15 phút để warmup và tải ảnh chạy xong
+
+```sh
+# [MAC] vào VPS
+ssh pokepoke
+# [VPS] warmup detail của dev đã xong: mong đợi có dòng "detail warmup done" với "failed":0 (hoặc ít; id lỗi sẽ được làm tiếp ở lần sau)
+sudo journalctl -u pokepoke-backend@dev --no-pager | grep "detail warmup" | tail -n 3
+# [VPS] ảnh đã được tải: số file artwork của dev tăng dần tới ~1300 (mong đợi: một con số lớn hơn 0)
+ls /srv/pokepoke/dev/images/artwork | wc -l
+# [VPS] thoát
+exit
+```
+
+Chưa đủ cũng không sao: job tiếp tục chạy nền; chỉ cần số liệu đang tăng. Báo lại nếu cả hai lệnh đều trống sau 30 phút.
+
+### 3. DoD của D04 + B09: đăng nhập Google thật (app flavor `dev`)
+
+- **[TRÌNH DUYỆT / điện thoại]** Build và chạy app Android flavor `dev` (trỏ vào `https://pokepoke-dev.duckdns.org/`), bấm đăng nhập Google, chọn tài khoản đã thêm vào **Test users** của project `pokepoke2026`. Mong đợi: vào được màn hình đã đăng nhập (backend trả `authenticated`).
+- Nếu app báo lỗi: dừng, báo lại lỗi hiển thị trên app và `sudo journalctl -u pokepoke-backend@dev -n 30 --no-pager` (log có dòng `google login rejected` kèm lý do, không có token). Nguyên nhân thường gặp: `GOOGLE_CLIENT_IDS` của dev không phải Web client ID mà app dùng làm `serverClientId`, hoặc thiếu Android OAuth client (package + SHA-1) ở D04.5.
+- Kiểm bằng lệnh (chỉ đọc), trên VPS:
+
+```sh
+# [MAC] vào VPS
+ssh pokepoke
+# [VPS] dev có đúng 1 user và 1 identity google (mong đợi: "1|1")
+sudo -u pokepoke sqlite3 /var/lib/pokepoke/dev/pokepoke.db "SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM user_identities WHERE provider='google');"
+# [VPS] thoát
+exit
+```
+
+- **Khi xong báo "D04 + B09 xong"** để agent tick D04 trong `docs/tasks.md`.
+
+### 4. DoD của D05: backup + restore thử
+
+Cần có dữ liệu thật trong prod để diễn tập có ý nghĩa:
+
+- **[TRÌNH DUYỆT / điện thoại]** Chạy app flavor `prod` (project `pokepoke2026-prod`), đăng nhập Google, thêm **một Pokémon vào favourite**. Tài khoản Google này cũng phải là Test user của project `pokepoke2026` (để bước 4.5 đăng nhập được ở dev bằng cùng tài khoản).
+
+```sh
+# [MAC] vào VPS
+ssh pokepoke
+# [VPS] 4.1 chạy backup prod bằng tay (như cron sẽ chạy). Mong đợi: "backup: wrote /var/backups/pokepoke/prod-<hôm nay>.db.gz"
+sudo /usr/local/bin/pokepoke-backup
+# [VPS] 4.2 file có ngày hôm nay, group deploy, quyền 640 (mong đợi một dòng "deploy 640 <số byte> prod-<hôm nay>.db.gz")
+stat -c '%G %a %s %n' /var/backups/pokepoke/prod-*.db.gz
+# [VPS] thoát
+exit
+# [MAC] 4.3 kéo về Mac, kiểm gzip + integrity_check. Mong đợi: "latest prod-<hôm nay>.db.gz OK (integrity_check ok, users: N)" với N >= 1
+deploy/pull-backup.sh
+# [MAC] 4.4 đưa đúng bản đó lên VPS để restore thử vào DEV (thay <hôm nay> bằng ngày, dạng YYYY-MM-DD)
+scp ~/pokepoke-backups/prod-<hôm nay>.db.gz pokepoke:/tmp/restore.db.gz
+# [MAC] vào VPS
+ssh pokepoke
+```
+
+Rồi làm **mục 2 của `deploy/restore.md` với `ENV=dev`** (sáu bước: giải nén + `integrity_check` in `ok`, dừng service, giữ DB cũ, đặt DB mới, chạy lại, kiểm `is-active` = `active`). Dừng nếu `integrity_check` không in `ok` hoặc service không lên (làm mục 4 của `restore.md` để quay lại DB cũ rồi báo lại). Sau đó:
+
+```sh
+# [VPS] thoát
+exit
+# [MAC] smoke dev sau restore phải xanh. Mong đợi: "smoke OK: https://pokepoke-dev.duckdns.org"
+deploy/smoke.sh https://pokepoke-dev.duckdns.org
+```
+
+- **[TRÌNH DUYỆT / điện thoại]** 4.5 Chạy lại app flavor `dev`, đăng nhập Google bằng **cùng tài khoản** đã dùng ở prod. Mong đợi: vào đúng user cũ và **thấy Pokémon favourite đã thêm ở prod** (DB dev lúc này là bản backup của prod). Đây là điều kiện "đăng nhập + favourite còn".
+- Dọn: nếu muốn bỏ DB dev cũ trước restore: `ssh pokepoke "sudo rm -f /var/lib/pokepoke/dev/pokepoke.db.before-restore"` (một dòng, xóa vĩnh viễn; không bắt buộc).
+- **Khi xong báo "D05 xong"** để agent tick D05 trong `docs/tasks.md` và cập nhật mốc Phase 1.
