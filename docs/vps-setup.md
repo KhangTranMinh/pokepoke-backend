@@ -1,4 +1,4 @@
-# Nhật ký dựng VPS (D01) — giải thích từng lệnh
+# Nhật ký dựng VPS (D01–D03) — giải thích từng lệnh
 
 > Ghi lại **chính xác** những gì đã làm ngày 2026-12-08 để có VPS an toàn, sẵn sàng chạy backend; mỗi lệnh có giải thích **nó làm gì** và **vì sao cần**. Dùng file này để: hiểu lại sau này, dựng lại khi VPS hỏng / đổi nhà cung cấp (VPS không có backup / snapshot), và làm mẫu cho môi trường khác.
 >
@@ -15,10 +15,11 @@
 6. [Phần 2 — Cập nhật hệ thống, user `deploy`, swap, múi giờ](#6-phần-2--cập-nhật-hệ-thống-user-deploy-swap-múi-giờ)
 7. [Phần 3 — Khóa cửa: tường lửa, SSH chỉ bằng key, fail2ban, tự vá](#7-phần-3--khóa-cửa)
 8. [Kiểm tra cuối cùng (từ bên ngoài)](#8-kiểm-tra-cuối-cùng-từ-bên-ngoài)
-9. [Trạng thái hiện tại](#9-trạng-thái-hiện-tại)
-10. [Khi có sự cố](#10-khi-có-sự-cố)
-11. [Dựng lại từ đầu (tóm tắt lệnh)](#11-dựng-lại-từ-đầu-tóm-tắt-lệnh)
-12. [Thuật ngữ](#12-thuật-ngữ)
+9. [Phần 4 (D02): Caddy + HTTPS](#9-phần-4--d02-caddy--https-cho-3-tên-miền)
+10. [Trạng thái hiện tại](#10-trạng-thái-hiện-tại)
+11. [Khi có sự cố](#11-khi-có-sự-cố)
+12. [Dựng lại từ đầu (tóm tắt lệnh)](#12-dựng-lại-từ-đầu-tóm-tắt-lệnh)
+13. [Thuật ngữ](#13-thuật-ngữ)
 
 ---
 
@@ -462,7 +463,126 @@ for p in 80 443 8080 3306; do curl -s -o /dev/null -m 5 http://221.121.0.96:$p/;
 
 ---
 
-## 9. Trạng thái hiện tại
+## 9. Phần 4 — D02: Caddy + HTTPS cho 3 tên miền
+
+Làm ngày 2026-12-08, sau D01. Mục tiêu: `https://pokepoke-{dev,qa,prod}.duckdns.org` có cert Let's Encrypt hợp lệ, `http://` tự chuyển sang `https://`. Backend chưa chạy (D03) nên mọi đường dẫn qua proxy trả **502**: đó là kết quả đúng ở bước này. Bản "chạy từ đầu" ngắn gọn: [deploy/install.md](../deploy/install.md).
+
+**Caddy là gì và vì sao chọn:** *reverse proxy*: đứng ở cổng 80 / 443, nhận request từ Internet, chuyển vào backend đang nghe ở `127.0.0.1:808x`. Caddy **tự xin và gia hạn** cert Let's Encrypt cho từng tên miền, nên không phải tự chạy `certbot`. Backend không bao giờ lộ ra Internet trực tiếp.
+
+### 9.1. Điều kiện
+
+```sh
+dig +short pokepoke-dev.duckdns.org        # lặp lại với qa, prod: phải ra 221.121.0.96
+sudo ufw status                            # phải có 80 và 443 ALLOW
+```
+
+- `dig +short <tên>`: hỏi DNS tên đó trỏ về IP nào, `+short` chỉ in IP. Sai IP thì Let's Encrypt xác thực thất bại.
+- Cổng 80 **bắt buộc mở** dù cuối cùng người dùng dùng HTTPS: Let's Encrypt xác thực quyền sở hữu tên miền bằng cách gọi vào `http://<tên>/.well-known/acme-challenge/...` (kiểu **HTTP-01**).
+
+### 9.2. Cài Caddy từ kho apt chính thức
+
+Kho Ubuntu có Caddy nhưng cũ; dùng kho do chính Caddy duy trì để được bản mới + cập nhật qua `apt upgrade` / `unattended-upgrades`.
+
+```sh
+sudo apt install --yes debian-keyring debian-archive-keyring apt-transport-https curl
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+sudo chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+sudo chmod o+r /etc/apt/sources.list.d/caddy-stable.list
+sudo apt update
+sudo apt install caddy
+caddy version
+systemctl is-active caddy
+```
+
+| Lệnh | Ý nghĩa / lý do |
+|---|---|
+| `apt install --yes debian-keyring debian-archive-keyring apt-transport-https curl` | Công cụ để apt làm việc với kho bên thứ ba qua HTTPS và kiểm chữ ký: `*-keyring` là khóa của Debian / Ubuntu, `apt-transport-https` cho apt tải qua HTTPS (bản apt mới đã tích hợp, gói chỉ là gói rỗng để tương thích), `curl` để tải khóa. `--yes` tự trả lời yes |
+| `curl -1sLf '<url>/gpg.key'` | Tải **khóa công khai** của kho Caddy. `-1` = `--tlsv1`: chỉ chấp nhận TLS từ 1.0 trở lên (không lùi về SSL cũ), `-s` im lặng, `-L` theo redirect, `-f` lỗi HTTP (404...) thì **thất bại** thay vì in trang lỗi vào file |
+| `\| sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg` | Khóa tải về ở dạng chữ (ASCII). `--dearmor` đổi sang dạng nhị phân mà apt đọc; `-o` ghi vào `/usr/share/keyrings/` (thư mục chuẩn cho khóa của kho ngoài). `sudo` vì thư mục thuộc root. Mục đích: apt chỉ tin gói **ký bởi đúng khóa này** (nếu không, ai chen vào đường tải có thể đưa gói giả) |
+| `curl ... debian.deb.txt \| sudo tee /etc/apt/sources.list.d/caddy-stable.list` | Tải file mô tả kho (dòng `deb [signed-by=...] https://... any-version main`) rồi ghi vào `sources.list.d`. `tee` thay cho `>` vì phần chuyển hướng `>` do shell của `deploy` làm, không có quyền ghi (như mục 7.2). `signed-by` buộc kho này chỉ được ký bằng khóa ở bước trên, không phải mọi khóa apt đang tin |
+| `sudo chmod o+r <khóa> <list>` | Thêm quyền **đọc cho "others"**. Hai file tạo bằng umask hạn chế có thể không đọc được với user `_apt` (apt tải gói bằng user này để giảm quyền); thiếu bước này `apt update` báo lỗi "NO_PUBKEY" / "not readable" |
+| `sudo apt update` | Tải lại danh sách gói, giờ có thêm kho Caddy |
+| `sudo apt install caddy` | Cài Caddy. Gói tự tạo: **user hệ thống `caddy`**, service **`caddy.service`** (systemd, chạy bằng user `caddy`, tự bật khi khởi động, cho phép bind cổng < 1024 bằng capability `CAP_NET_BIND_SERVICE` nên không cần root), file cấu hình mẫu **`/etc/caddy/Caddyfile`**, thư mục dữ liệu / cert `/var/lib/caddy` |
+| `caddy version`, `systemctl is-active caddy` | Kiểm tra: bản cài (v2.11.9) và service ở trạng thái `active` |
+
+### 9.3. Thư mục log và ảnh
+
+```sh
+sudo install -d -m 755 -o caddy -g caddy /var/log/caddy
+for env in dev qa prod; do
+  sudo install -d -m 755 /srv/pokepoke/$env/images
+done
+```
+
+- `install -d`: tạo thư mục (và cả thư mục cha) **kèm quyền / chủ sở hữu trong một lệnh** (thay cho `mkdir` + `chmod` + `chown`), chạy lại nhiều lần không lỗi. `-m 755` quyền (chủ đọc / ghi / vào, người khác đọc / vào), `-o caddy -g caddy` chủ / nhóm.
+- `/var/log/caddy`: nơi Caddy ghi access log (`<env>.access.log`, xoay vòng 10 MiB × 5 file, theo Caddyfile). Phải thuộc `caddy`, vì Caddy chạy bằng user `caddy`; thuộc root thì báo `permission denied`.
+- `/srv/pokepoke/<env>/images`: ảnh Pokémon sau này do backend ghi, Caddy phục vụ thẳng từ đây (`file_server`, nhanh hơn qua Go). D02 chỉ cần Caddy **đọc**, nên để `root:root 755`; D03 đổi chủ sang `pokepoke` để backend ghi được. File ảnh sẽ có quyền 644 để `caddy` đọc.
+- `for env in dev qa prod; do ... done`: vòng lặp shell, `$env` lần lượt là `dev`, `qa`, `prod`.
+
+### 9.4. Đưa Caddyfile lên, kiểm tra, nạp
+
+```sh
+# Mac (thư mục repo)
+scp deploy/Caddyfile pokepoke:/tmp/Caddyfile
+# VPS
+sudo install -m 644 -o root -g root /tmp/Caddyfile /etc/caddy/Caddyfile
+caddy fmt --diff /etc/caddy/Caddyfile
+sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo systemctl reload caddy
+journalctl -u caddy -n 50 --no-pager | grep -i certificate
+```
+
+| Lệnh | Ý nghĩa / lý do |
+|---|---|
+| `scp <file> pokepoke:/tmp/Caddyfile` | Chép file từ Mac sang VPS qua SSH (dùng alias `pokepoke`). Đưa vào `/tmp` vì `deploy` không ghi được `/etc/caddy`; bước sau mới dùng `sudo` đặt vào đúng chỗ |
+| `sudo install -m 644 -o root -g root <nguồn> <đích>` | Như `cp` nhưng **đặt luôn quyền và chủ sở hữu** (file cấu hình hệ thống: root sở hữu, mọi người đọc, chỉ root sửa). `cp` để owner là người chạy và quyền theo umask, dễ sai |
+| `caddy fmt --diff <file>` | Kiểm kiểu **định dạng** chuẩn (thụt lề tab...). Không in gì = đã chuẩn. Chỉ là vệ sinh, không ảnh hưởng chạy |
+| `sudo -u caddy caddy validate --config <file> --adapter caddyfile` | Nạp thử cấu hình và kiểm lỗi **mà không chạy**. `--adapter caddyfile` nói rõ file ở định dạng Caddyfile (Caddy nội bộ dùng JSON). Chạy `-u caddy` (đúng user của service) vì `validate` cũng mở thử các file log: chạy bằng `deploy` sẽ báo `permission denied` ở `/var/log/caddy` dù cấu hình đúng. Thành công in `Valid configuration` |
+| `sudo systemctl reload caddy` | Bảo Caddy **đọc lại cấu hình** không dừng tiến trình: kết nối đang mở không bị ngắt; nếu cấu hình lỗi thì Caddy giữ bản cũ. `restart` thì dừng hẳn rồi chạy lại (ngắt kết nối), chỉ dùng khi reload không đủ |
+| `journalctl -u caddy -n 50 --no-pager` | Xem 50 dòng log cuối của service `caddy` (`-u` đơn vị, `-n` số dòng, `--no-pager` in thẳng ra thay vì mở trình xem) |
+| `\| grep -i certificate` | Lọc dòng có "certificate" (không phân biệt hoa thường): tìm `certificate obtained successfully` cho từng tên miền |
+
+### 9.5. Kiểm tra (DoD)
+
+Chạy trên Mac, vì mục tiêu là xem thế giới bên ngoài thấy gì:
+
+```sh
+for env in dev qa prod; do
+  echo "== $env"
+  curl -sSI https://pokepoke-$env.duckdns.org | head -n 1
+  curl -sSI http://pokepoke-$env.duckdns.org | grep -iE '^(HTTP|location)'
+  echo | openssl s_client -connect pokepoke-$env.duckdns.org:443 -servername pokepoke-$env.duckdns.org 2>/dev/null \
+    | openssl x509 -noout -issuer -dates
+done
+```
+
+- `curl -sSI`: `-I` chỉ lấy **header** (gửi HEAD), `-s` tắt thanh tiến trình, `-S` nhưng **vẫn in lỗi** nếu có (kết hợp `-sS` để im lặng khi ổn, ồn khi hỏng). Không dùng `-k`: nếu cert sai thì `curl` phải báo lỗi.
+- `head -n 1`: chỉ lấy dòng trạng thái. `grep -iE '^(HTTP|location)'`: giữ dòng trạng thái và header `location` (nơi bị chuyển tới).
+- **`HTTP/2 502 Bad Gateway`**: Caddy nhận request nhưng **không nối được** backend ở `127.0.0.1:808x` (chưa chạy). Đó là bằng chứng HTTPS / cert đã hoạt động, chỉ thiếu phía sau. (Cert lỗi thì `curl` đã dừng trước khi có status.)
+- **`308 Permanent Redirect` + `location: https://...`**: HTTP chuyển vĩnh viễn sang HTTPS (Caddy làm mặc định). 308 giữ nguyên method và body, khác 301 có thể đổi POST thành GET.
+- `openssl s_client -connect host:443 -servername host`: mở kết nối TLS và in chứng chỉ; `-servername` gửi **SNI** để server biết trả cert của tên nào (3 tên miền chung 1 IP). `echo |` đóng đầu vào để lệnh thoát ngay. `openssl x509 -noout -issuer -dates`: chỉ in bên cấp (issuer) và ngày hiệu lực.
+
+**Kết quả thực tế (2026-12-08):**
+
+| Mục | Giá trị |
+|---|---|
+| Caddy | v2.11.9, `active` |
+| Cert | cả 3 tên miền do Let's Encrypt cấp (issuer `YE1` / `YE2`), hiệu lực đến **2027-03-08**; Caddy tự gia hạn (khoảng 30 ngày trước hạn) |
+| `https://...` | `HTTP/2 502` (chưa có backend) |
+| `http://...` | `308` → `https://...` |
+| `/var/log/caddy` | `caddy:caddy` 755 |
+| `/srv/pokepoke/{dev,qa,prod}/images` | `root:root` 755 |
+
+### 9.6. Sự cố thường gặp
+
+- **Không lấy được cert** (`journalctl -u caddy` có lỗi ACME / timeout): kiểm tra theo thứ tự (1) `dig +short <tên>` ra `221.121.0.96`; (2) cổng 80 / 443 mở ở trang quản lý nhà cung cấp **và** `sudo ufw status`; (3) từ máy ngoài `curl -I http://<tên>` có tới Caddy không.
+- **Rate limit Let's Encrypt**: đừng thử liên tục; thử bằng CA staging (`acme_ca https://acme-staging-v02.api.letsencrypt.org/directory` trong khối global) rồi bỏ dòng đó.
+- **Lỗi cú pháp sau khi sửa**: luôn `validate` trước `reload`.
+
+---
+
+## 10. Trạng thái hiện tại
 
 | Mục | Giá trị |
 |---|---|
@@ -471,16 +591,17 @@ for p in 80 443 8080 3306; do curl -s -o /dev/null -m 5 http://221.121.0.96:$p/;
 | Cổng mở | 22 (SSH), 80, 443 — ở **cả** tường lửa nhà cung cấp và `ufw` |
 | Đăng nhập | `ssh pokepoke` (user `deploy`, key `~/.ssh/pokepoke_vps`); root và mật khẩu bị cấm |
 | `sudo` | Cần mật khẩu của `deploy` (trong password manager) |
-| Dịch vụ | `ssh`, `fail2ban` (jail sshd), `unattended-upgrades` |
+| Dịch vụ | `ssh`, `fail2ban` (jail sshd), `unattended-upgrades`, `caddy` (D02, v2.11.9) |
 | Swap | 1 GB, swappiness 10 |
 | Múi giờ | UTC |
-| Chưa có | Caddy, backend, backup → các task D02–D05 (deploy.md) |
+| HTTPS | Cert Let's Encrypt hợp lệ cho 3 tên miền (đến 2027-03-08), HTTP → 308 → HTTPS; hiện trả 502 vì chưa có backend (D02) |
+| Chưa có | Backend (D03), Google Cloud (D04), backup (D05): xem deploy.md |
 
 **Bí mật cần giữ ngoài VPS** (password manager): passphrase của `~/.ssh/pokepoke_vps`, mật khẩu `deploy`, mật khẩu root ban đầu (chỉ dùng cho console web của nhà cung cấp), token DuckDNS, tài khoản trang quản lý VPS. **Backup file `~/.ssh/pokepoke_vps`**: mất file này và mất cả console web thì không vào được VPS.
 
 ---
 
-## 10. Khi có sự cố
+## 11. Khi có sự cố
 
 | Triệu chứng | Nguyên nhân thường gặp | Cách xử lý |
 |---|---|---|
@@ -490,11 +611,11 @@ for p in 80 443 8080 3306; do curl -s -o /dev/null -m 5 http://221.121.0.96:$p/;
 | Web không vào được dù dịch vụ chạy | Thiếu cổng ở một trong hai tường lửa | `curl` từ Mac: `28` (treo) = tường lửa; `7` (refused) = không có gì nghe ở cổng |
 | `*** System restart required ***` | Bản vá kernel đã cài | `sudo reboot` |
 | Hết RAM / process bị giết | Đột biến bộ nhớ | `free -h`, `journalctl -k \| grep -i oom` |
-| Hỏng nặng | — | Cài lại hệ điều hành từ trang quản lý → làm lại theo mục 11 (~20 phút) |
+| Hỏng nặng | — | Cài lại hệ điều hành từ trang quản lý → làm lại theo mục 12 (~20 phút) |
 
 ---
 
-## 11. Dựng lại từ đầu (tóm tắt lệnh)
+## 12. Dựng lại từ đầu (tóm tắt lệnh)
 
 Dùng khi cài lại hệ điều hành hoặc chuyển nhà cung cấp (VPS mới: cập nhật IP ở DuckDNS + `~/.ssh/config`, mở 80 / 443 ở tường lửa nhà cung cấp).
 
@@ -531,9 +652,22 @@ sudo systemctl enable --now unattended-upgrades
 
 Sau đó kiểm tra theo mục 8.
 
+**D02 (Caddy + HTTPS)**, giải thích từng lệnh ở mục 9; bản đầy đủ có kiểm tra: [deploy/install.md](../deploy/install.md):
+
+```sh
+# VPS, bằng deploy: cài Caddy từ kho chính thức (lệnh apt / gpg ở mục 9.2), rồi
+sudo install -d -m 755 -o caddy -g caddy /var/log/caddy
+for env in dev qa prod; do sudo install -d -m 755 /srv/pokepoke/$env/images; done
+# Mac: scp deploy/Caddyfile pokepoke:/tmp/Caddyfile
+sudo install -m 644 -o root -g root /tmp/Caddyfile /etc/caddy/Caddyfile
+sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy
+```
+
+**D03 (backend)**: [deploy/bootstrap.md](../deploy/bootstrap.md) gom toàn bộ từ VPS trắng đến 3 môi trường chạy.
+
 ---
 
-## 12. Thuật ngữ
+## 13. Thuật ngữ
 
 | Từ | Nghĩa |
 |---|---|

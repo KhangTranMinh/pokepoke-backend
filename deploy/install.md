@@ -1,6 +1,6 @@
 # Cài đặt trên VPS
 
-> User chạy các lệnh dưới đây trên VPS (`ssh pokepoke`). Agent không đổi gì trên VPS. File này được D03 mở rộng thêm (systemd, deploy).
+> User chạy các lệnh dưới đây trên VPS (`ssh pokepoke`). Agent không đổi gì trên VPS. Mục D03 (systemd, deploy) ở cuối file. Giải thích chi tiết từng lệnh của D01–D02 nằm trong [docs/vps-setup.md](../docs/vps-setup.md); sau khi D03 xong, nhật ký D03 được thêm vào đó.
 
 ## D02: Caddy + HTTPS cho 3 tên miền
 
@@ -34,7 +34,7 @@ Gói chạy Caddy bằng user `caddy`, đọc `/etc/caddy/Caddyfile`, tự gia h
 ```sh
 sudo install -d -m 755 -o caddy -g caddy /var/log/caddy      # Caddy ghi access log vào đây
 for env in dev qa prod; do
-  sudo install -d -m 755 /srv/pokepoke/$env/images           # Caddy (user caddy) chỉ cần đọc; D03 đổi owner sang `pokepoke`
+  sudo install -d -m 755 /srv/pokepoke/$env/images           # Caddy (user caddy) chỉ cần đọc; D03 đổi owner sang `pokepoke` (mục D03 bước 1)
 done
 ```
 
@@ -81,3 +81,131 @@ done
 - **Rate limit của Let's Encrypt** (thử lại nhiều lần mà vẫn lỗi): đừng thử liên tục. Tạm thêm vào khối global đầu Caddyfile `acme_ca https://acme-staging-v02.api.letsencrypt.org/directory` để thử bằng CA staging (cert staging **không** được tin, `curl` sẽ báo lỗi cert; chỉ dùng để xem quy trình có chạy). Xong thì bỏ dòng đó, reload, chờ hết hạn mức rồi lấy cert thật.
 - **`permission denied` ghi log**: `/var/log/caddy` phải thuộc `caddy:caddy`.
 - **Lỗi cú pháp sau khi sửa**: `caddy validate` trước khi `reload`; lỗi thì Caddy vẫn chạy cấu hình cũ.
+
+---
+
+## D03: systemd + deploy tay
+
+Mục tiêu: backend bản B01 (`/health/live`) chạy cả 3 môi trường dưới systemd, sống sau reboot, deploy / rollback bằng `deploy/deploy.sh`. Thiết kế: [docs/deploy.md](../docs/deploy.md) §5, §8.
+
+Ghi chú:
+- User `deploy` **cần mật khẩu** khi `sudo` (D01; chưa có sudoers không mật khẩu, việc đó là D07). `deploy.sh` gom mọi lệnh sudo vào **một** phiên `ssh -t` nên chỉ nhập mật khẩu **một lần** mỗi lần deploy.
+- Dòng bắt đầu bằng `#` là chú thích: mỗi lệnh có một dòng nói nó làm gì và vì sao.
+
+### 1. User hệ thống + thư mục (VPS, một lần)
+
+```sh
+# User chạy backend: --system = UID thấp, không hết hạn; --no-create-home = không có /home;
+# --shell nologin = không đăng nhập được. Vì sao: backend bị chiếm quyền thì kẻ tấn công chỉ có quyền của user này (không sudo, không đọc env file).
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin pokepoke
+
+for env in dev qa prod; do
+  # Thư mục chứa symlink current/previous: root sở hữu, pokepoke chỉ cần chạy (đọc) binary bên trong.
+  sudo install -d -m 755 -o root -g root /opt/pokepoke/$env
+  # DB SQLite: chỉ pokepoke vào được (700), vì có dữ liệu user.
+  sudo install -d -m 700 -o pokepoke -g pokepoke /var/lib/pokepoke/$env
+  # Ảnh: D02 đã tạo thư mục (root:root); đổi owner để backend ghi được. 755 để Caddy (user khác) đọc được.
+  sudo install -d -m 755 -o pokepoke -g pokepoke /srv/pokepoke/$env/images
+done
+
+# Nơi mỗi bản build (dùng chung cho mọi env).
+sudo install -d -m 755 /opt/pokepoke/releases
+# Env file: chỉ root vào được thư mục (systemd đọc bằng root trước khi hạ quyền).
+sudo install -d -m 700 /etc/pokepoke
+# Backup DB prod (D05 dùng): root sở hữu, nhóm deploy đọc được để kéo về Mac.
+sudo install -d -m 750 -o root -g deploy /var/backups/pokepoke
+
+id pokepoke                                 # có uid/gid, không phải user thường
+ls -ld /opt/pokepoke/* /var/lib/pokepoke/* /srv/pokepoke/*/images /etc/pokepoke   # kiểm owner / quyền
+```
+
+### 2. Env file (Mac → VPS)
+
+Mẫu không chứa bí mật (`deploy/env/<env>.env.example`); lúc này chỉ có `ENV` và `ADDR`, chưa cần sửa gì.
+
+```sh
+# Mac: chép 3 mẫu lên /tmp của VPS (deploy không ghi được /etc/pokepoke)
+for env in dev qa prod; do scp deploy/env/$env.env.example pokepoke:/tmp/$env.env; done
+# VPS: đặt vào đúng chỗ. install = cp + đặt owner/quyền; 600 = chỉ root đọc/ghi (sau này env file chứa cấu hình nhạy cảm).
+for env in dev qa prod; do sudo install -m 600 -o root -g root /tmp/$env.env /etc/pokepoke/$env.env; done
+rm -f /tmp/dev.env /tmp/qa.env /tmp/prod.env      # dọn bản tạm
+sudo ls -l /etc/pokepoke                          # 3 file, root root, -rw-------
+```
+
+(Không cần `cat` các file này; sau này thêm biến vào đúng file bằng `sudo nano /etc/pokepoke/<env>.env`.)
+
+### 3. Unit systemd
+
+```sh
+# Mac
+scp deploy/pokepoke-backend@.service pokepoke:/tmp/pokepoke-backend@.service
+# VPS
+# Đặt unit vào thư mục của admin (/etc/systemd/system); 644 root:root là quyền chuẩn của unit file.
+sudo install -m 644 -o root -g root /tmp/pokepoke-backend@.service /etc/systemd/system/pokepoke-backend@.service
+rm -f /tmp/pokepoke-backend@.service
+# Kiểm cú pháp / tên directive (Mac không có systemd-analyze nên kiểm ở đây). Bản chưa deploy sẽ cảnh báo
+# "Command /opt/pokepoke/dev/current/pokepoke-backend is not executable": bình thường, hết sau lần deploy đầu.
+# Mọi cảnh báo / lỗi khác (directive lạ, đường dẫn sai) thì báo lại.
+systemd-analyze verify pokepoke-backend@dev.service
+# Bảo systemd đọc lại các file unit (bắt buộc sau mỗi lần thêm / sửa unit).
+sudo systemctl daemon-reload
+```
+
+### 4. Deploy lần đầu (Mac)
+
+Chạy trên `main` đã pull, working tree sạch. Mỗi lệnh build (hoặc dùng lại bản có sẵn), `scp`, đổi symlink, restart, rồi chạy `smoke.sh`; sudo hỏi mật khẩu một lần.
+
+```sh
+git switch main && git pull --ff-only
+deploy/deploy.sh dev                      # build từ commit hiện tại -> dev; in "deployed <version>"
+V=$(git rev-parse --short HEAD)           # chính là <version> vừa deploy
+deploy/deploy.sh qa $V                    # dùng lại ĐÚNG binary đã thử ở dev (không build lại)
+deploy/deploy.sh prod $V
+```
+
+Mỗi lần kết thúc bằng `smoke OK: https://pokepoke-<env>.duckdns.org`. Nếu `smoke FAILED`, script in sẵn lệnh rollback; xem log: `ssh pokepoke journalctl -u pokepoke-backend@<env> -n 50 --no-pager`.
+
+### 5. Tự chạy khi khởi động (VPS)
+
+```sh
+# enable = tạo liên kết để systemd tự start unit khi máy khởi động (restart ở deploy.sh chỉ chạy ngay, không bật lúc boot).
+sudo systemctl enable pokepoke-backend@dev pokepoke-backend@qa pokepoke-backend@prod
+systemctl is-enabled pokepoke-backend@{dev,qa,prod}       # enabled x3
+systemctl status pokepoke-backend@dev --no-pager          # active (running); dòng cuối log có version
+```
+
+### 6. DoD: kiểm tra
+
+1. **Smoke xanh cả 3 env** (Mac):
+   ```sh
+   for env in dev qa prod; do deploy/smoke.sh https://pokepoke-$env.duckdns.org; done   # 3 dòng "smoke OK"
+   ```
+2. **Chỉ nghe ở `127.0.0.1`** (VPS):
+   ```sh
+   # -t TCP, -l đang listen, -n số (không dịch tên), -p tiến trình (cần sudo để thấy tiến trình của user khác).
+   sudo ss -tlnp | grep pokepoke    # 127.0.0.1:8081, :8082, :8083; KHÔNG được có 0.0.0.0 hay [::]
+   ```
+3. **Rollback bằng `previous`**: cần có hai bản. Deploy một bản thứ hai lên dev (sửa nhỏ bất kỳ rồi commit, hoặc `ALLOW_DIRTY=1 deploy/deploy.sh dev` để thử nhanh), rồi:
+   ```sh
+   ssh pokepoke 'readlink /opt/pokepoke/dev/current /opt/pokepoke/dev/previous'   # hai version khác nhau
+   # Rollback (cũng là lệnh deploy.sh in ra khi smoke fail): đưa current về bản previous rồi restart.
+   ssh -t pokepoke "sudo bash -c 'cd /opt/pokepoke/dev && ln -sfn \$(readlink previous) current && systemctl restart pokepoke-backend@dev'"
+   ssh pokepoke 'readlink /opt/pokepoke/dev/current'                               # đã về bản cũ
+   deploy/smoke.sh https://pokepoke-dev.duckdns.org                                # vẫn xanh
+   deploy/deploy.sh dev $V                                                          # đưa dev về bản chuẩn nếu cần
+   ```
+4. **Sống sau reboot** (VPS): `sudo reboot`, chờ ~1 phút, SSH lại, rồi:
+   ```sh
+   systemctl is-active pokepoke-backend@{dev,qa,prod}        # active x3
+   uptime -p                                                 # xác nhận máy vừa khởi động lại
+   ```
+   và chạy lại smoke 3 env từ Mac.
+5. **Sandbox đã áp** (tùy chọn): `systemctl show pokepoke-backend@dev -p User -p NoNewPrivileges -p ProtectSystem`; `systemd-analyze security pokepoke-backend@dev` cho điểm đánh giá.
+
+### Xử lý sự cố (D03)
+
+- `status=226/NAMESPACE`: một đường dẫn trong `ReadWritePaths` chưa tồn tại → làm lại bước 1.
+- `status=203/EXEC`: chưa deploy (không có `current`) hoặc binary không chạy được (sai kiến trúc).
+- `status=1` + log "ENV is required": env file thiếu / sai (`sudo cat` được phép với bạn, đừng dán nội dung vào chỗ công khai).
+- Smoke 502 từ Caddy: backend chưa nghe cổng (kiểm `ADDR` trong env file khớp port của Caddyfile 8081 / 8082 / 8083).
+- Xem log: `journalctl -u pokepoke-backend@<env> -f`.

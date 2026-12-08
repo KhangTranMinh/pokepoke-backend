@@ -1,9 +1,9 @@
 .DEFAULT_GOAL := help
 .PHONY: help run test lint vuln ci build-linux
 
-# Version stamped into the binary (-X main.version), logged at startup.
+# Version stamped into the binary (-X main.version), logged at startup. Short git sha, same as deploy/deploy.sh (docs/deploy.md §5).
 GOARCH ?= amd64
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+VERSION ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
 
 # Dev tools are pinned by the `tool` directive in go.mod (run via `go tool`).
 

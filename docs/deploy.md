@@ -15,7 +15,7 @@
 | Nhà cung cấp | VPS Việt Nam, dòng "Cheap", 60.500 đ / tháng (gồm VAT), trả theo tháng |
 | Cấu hình | KVM, 1 vCPU (Xeon Platinum / EPYC), 1 GB RAM, 20 GB SSD, **1 IPv4 riêng** `221.121.0.96` |
 | Hệ điều hành | Ubuntu 24.04 LTS |
-| Không có | Backup, snapshot → bù bằng [vps-setup.md §11](vps-setup.md#11-dựng-lại-từ-đầu-tóm-tắt-lệnh) (dựng lại ~20 phút) + backup DB prod ra ngoài VPS (§9) |
+| Không có | Backup, snapshot → bù bằng [vps-setup.md §12](vps-setup.md#12-dựng-lại-từ-đầu-tóm-tắt-lệnh) (dựng lại ~20 phút) + backup DB prod ra ngoài VPS (§9) |
 | Đặc biệt | Nhà cung cấp có **tường lửa mạng** trước VPS: thêm cổng mới phải mở ở **cả** trang quản lý lẫn `ufw` ([vps-setup.md §3](vps-setup.md#3-mở-cổng-80--443-ở-tường-lửa-của-nhà-cung-cấp)) |
 
 Ping trong nước thấp. Kết nối quốc tế (PokeAPI, GitHub, Let's Encrypt, Google) đôi khi chậm: chỉ ảnh hưởng lần sync đầu, sau đó server đã cache.
@@ -30,7 +30,7 @@ Ping trong nước thấp. Kết nối quốc tế (PokeAPI, GitHub, Let's Encry
 
 ### 1.3. Phương án dự phòng
 
-Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính theo giờ, có snapshot). Đổi nhà cung cấp: VPS mới → [vps-setup.md §11](vps-setup.md#11-dựng-lại-từ-đầu-tóm-tắt-lệnh) → D02–D03 → sửa IP 3 tên miền trên DuckDNS → restore DB prod (§9). **App không phải sửa gì** vì tên miền không đổi.
+Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính theo giờ, có snapshot). Đổi nhà cung cấp: VPS mới → [vps-setup.md §12](vps-setup.md#12-dựng-lại-từ-đầu-tóm-tắt-lệnh) → D02–D03 → sửa IP 3 tên miền trên DuckDNS → restore DB prod (§9). **App không phải sửa gì** vì tên miền không đổi.
 
 ## 2. Tên miền (không mua domain)
 
@@ -92,13 +92,13 @@ sudo useradd --system --no-create-home --shell /usr/sbin/nologin pokepoke
 for env in dev qa prod; do
   sudo install -d -m 755 -o root -g root /opt/pokepoke/$env
   sudo install -d -m 700 -o pokepoke -g pokepoke /var/lib/pokepoke/$env
-  sudo install -d -m 755 -o pokepoke -g pokepoke /srv/pokepoke/$env/images
+  sudo install -d -m 755 -o pokepoke -g pokepoke /srv/pokepoke/$env/images   # D02 đã tạo (root:root): chạy lại để đổi owner
 done
 sudo install -d -m 755 /opt/pokepoke/releases
 sudo install -d -m 700 /etc/pokepoke
 sudo install -d -m 750 -o root -g deploy /var/backups/pokepoke   # deploy đọc được để kéo backup về Mac (§9)
-# env file: chép từ deploy/env/<env>.env.example, sửa giá trị, quyền 600
-sudo install -m 600 /tmp/dev.env /etc/pokepoke/dev.env      # tương tự qa, prod
+# env file: chép từ deploy/env/<env>.env.example, sửa giá trị, quyền 600 root:root
+sudo install -m 600 -o root -g root /tmp/dev.env /etc/pokepoke/dev.env      # tương tự qa, prod
 ```
 
 ## 6. D04: Google Cloud (đăng nhập Google)
@@ -190,6 +190,7 @@ ExecStart=/opt/pokepoke/%i/current/pokepoke-backend
 Restart=on-failure
 RestartSec=3
 TimeoutStopSec=15
+KillSignal=SIGTERM
 UMask=0022
 NoNewPrivileges=true
 ProtectSystem=strict
@@ -209,6 +210,7 @@ WantedBy=multi-user.target
 | `EnvironmentFile` | Nạp cấu hình của đúng env |
 | `Restart=on-failure`, `RestartSec=3` | Crash thì tự chạy lại sau 3 giây |
 | `TimeoutStopSec=15` | Cho graceful shutdown (≤ 10 s) kịp xong trước khi bị kill |
+| `KillSignal=SIGTERM` | Tín hiệu dừng là `SIGTERM` (mặc định của systemd, ghi rõ để khớp graceful shutdown của backend) |
 | `UMask=0022` | File ảnh tạo ra có quyền 644 → Caddy đọc được |
 | `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp` | Sandbox: process không leo quyền được, thấy toàn bộ hệ thống là **chỉ đọc**, không thấy `/home`, có `/tmp` riêng |
 | `ReadWritePaths` | Ngoại lệ duy nhất được ghi: DB và ảnh **của chính env đó** (dev không ghi được dữ liệu prod) |
@@ -227,31 +229,29 @@ Lần đầu bật từng env một (sync lần đầu tốn CPU / RAM, plan.md 
 
 `deploy/deploy.sh <env> [<version>]` chạy **trên Mac**, làm đúng các bước dưới (agent viết script; user chạy). Không có `<version>` thì build bản mới từ commit hiện tại; có thì dùng lại bản đã có trên VPS (đưa bản đã thử ở dev lên qa / prod).
 
+Script thực hiện (bản rút gọn; chi tiết trong `deploy/deploy.sh`):
+
 ```sh
 # 1. Build trên Mac (cross-compile cho Linux x86-64, không cần Go trên VPS)
-VERSION=$(git rev-parse --short HEAD)
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" \
-  -o dist/pokepoke-backend ./cmd/server
+VERSION=$(git rev-parse --short HEAD)     # Makefile dùng cùng cách: make build-linux VERSION=$VERSION
+make build-linux VERSION=$VERSION         # CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=$VERSION"
 # 2. Đưa lên VPS
 scp dist/pokepoke-backend pokepoke:/tmp/pokepoke-backend-$VERSION
-# 3. Cài + đổi symlink + restart (ssh -t để nhập mật khẩu sudo)
-ssh -t pokepoke "
-  sudo install -D -m 755 /tmp/pokepoke-backend-$VERSION /opt/pokepoke/releases/$VERSION/pokepoke-backend &&
-  cd /opt/pokepoke/$ENV &&
-  { [ -L current ] && sudo ln -sfn \$(readlink current) previous || true; } &&
-  sudo ln -sfn ../releases/$VERSION current &&
-  sudo systemctl restart pokepoke-backend@$ENV"
+# 3. MỘT phiên ssh -t chạy bằng root (sudo bash -c): install vào releases/$VERSION, đổi previous/current
+#    (chỉ khi current đang trỏ bản khác), restart, dọn release cũ. Nhập mật khẩu sudo một lần.
 # 4. Kiểm tra
 deploy/smoke.sh https://pokepoke-$ENV.duckdns.org
 ```
 
+- Chưa commit thì từ chối build (working tree bẩn) trừ khi `ALLOW_DIRTY=1` (version = `<sha>-dirty-<giờ UTC>`). `DRY_RUN=1` chỉ build và in các lệnh `scp` / `ssh`, không đụng VPS. Có `<version>` thì không build, chỉ kiểm bản đó có trên VPS rồi trỏ symlink.
+- Smoke fail: script in sẵn lệnh rollback và thoát mã 1 (tự rollback là D07, Phase 2).
 - **Rollback**: `ssh -t pokepoke "cd /opt/pokepoke/<env> && sudo ln -sfn \$(readlink previous) current && sudo systemctl restart pokepoke-backend@<env>"`.
 - `ln -sfn`: tạo / thay symlink (`-f` ghi đè, `-n` coi symlink cũ là file chứ không đi vào thư mục nó trỏ tới).
 - Dọn bản cũ: giữ 5 thư mục `releases/` gần nhất (script tự xóa phần còn lại, **trừ** bản đang được `current` / `previous` của env nào đó trỏ tới).
 - Migration chạy khi backend khởi động. Chỉ viết migration **tương thích ngược** (thêm cột nullable trước, xóa ở bản sau) để rollback binary không vỡ DB.
 - Backend cần graceful shutdown: bắt `SIGTERM`, ngừng nhận request, chờ request đang chạy (≤ 10 s), dừng job nền, đóng DB. Restart như vậy chỉ gián đoạn ~1 s.
 
-`deploy/smoke.sh <base-url>`: `GET /health/live` 200; `/health/ready` 200 (cho phép chờ tối đa vài phút sau lần sync đầu); `GET /v1/pokemon?limit=1` có item với `imageUrl` bắt đầu bằng `<base-url>/images/`; `GET` URL ảnh đó 200; `GET /v1/me` không token → 401. Thoát mã ≠ 0 nếu có bước sai.
+`deploy/smoke.sh <base-url>` (D03 mới có bước đầu, thử lại tối đa ~30 s vì restart mất ~1 s; các task B04+ thêm dần): `GET /health/live` 200; `/health/ready` 200 (cho phép chờ tối đa vài phút sau lần sync đầu); `GET /v1/pokemon?limit=1` có item với `imageUrl` bắt đầu bằng `<base-url>/images/`; `GET` URL ảnh đó 200; `GET /v1/me` không token → 401. Thoát mã ≠ 0 nếu có bước sai.
 
 Lệnh hữu ích: `systemctl status`, `journalctl -u pokepoke-backend@<env> -f`, `ss -tlnp` (backend chỉ nghe `127.0.0.1`), `htop`, `free -h`, `df -h`, `sudo -u pokepoke sqlite3 /var/lib/pokepoke/<env>/pokepoke.db '.tables'`.
 
