@@ -1,0 +1,26 @@
+# Poke Poke backend, unit template (docs/deploy.md §8.1).
+# Chép vào /etc/systemd/system/; %i = tên env (dev | qa | prod).
+[Unit]
+Description=Poke Poke backend (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pokepoke
+Group=pokepoke
+EnvironmentFile=/etc/pokepoke/%i.env
+ExecStart=/opt/pokepoke/%i/current/pokepoke-backend
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+KillSignal=SIGTERM
+UMask=0022
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/pokepoke/%i /srv/pokepoke/%i/images
+MemoryMax=200M
+
+[Install]
+WantedBy=multi-user.target
