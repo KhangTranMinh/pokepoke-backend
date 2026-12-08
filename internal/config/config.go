@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"strings"
 )
 
@@ -22,7 +23,14 @@ type Config struct {
 	Env    string // ENV: local | dev | qa | prod
 	Addr   string // ADDR: listen address, e.g. 127.0.0.1:8081
 	DBPath string // DB_PATH: SQLite file, e.g. /var/lib/pokepoke/dev/pokepoke.db
+
+	// PokeAPIBaseURL is POKEAPI_BASE_URL (optional, default DefaultPokeAPIBaseURL).
+	PokeAPIBaseURL string
 }
+
+// DefaultPokeAPIBaseURL is the production PokeAPI (plan.md §10 lists the same
+// value for every environment), so VPS env files need not set it.
+const DefaultPokeAPIBaseURL = "https://pokeapi.co/api/v2/"
 
 // Load reads the configuration through getenv (usually os.Getenv). Every
 // problem is collected, so one run reports all missing or invalid variables.
@@ -56,6 +64,15 @@ func Load(getenv func(string) string) (Config, error) {
 		fail("DB_PATH is required (SQLite file, e.g. /var/lib/pokepoke/dev/pokepoke.db)")
 	} else {
 		cfg.DBPath = v
+	}
+
+	cfg.PokeAPIBaseURL = DefaultPokeAPIBaseURL
+	if v := get("POKEAPI_BASE_URL"); v != "" {
+		if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			fail("POKEAPI_BASE_URL=%q is invalid, expected http(s)://host/path (e.g. %s)", v, DefaultPokeAPIBaseURL)
+		} else {
+			cfg.PokeAPIBaseURL = v
+		}
 	}
 
 	if len(errs) > 0 {
