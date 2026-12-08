@@ -31,6 +31,47 @@ func (q *Queries) CountVisiblePokemon(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const getPokemon = `-- name: GetPokemon :one
+SELECT id, name, position, types, image_status FROM pokemon WHERE id = ?
+`
+
+type GetPokemonRow struct {
+	ID          int64
+	Name        string
+	Position    int64
+	Types       string
+	ImageStatus string
+}
+
+func (q *Queries) GetPokemon(ctx context.Context, id int64) (GetPokemonRow, error) {
+	row := q.db.QueryRowContext(ctx, getPokemon, id)
+	var i GetPokemonRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Position,
+		&i.Types,
+		&i.ImageStatus,
+	)
+	return i, err
+}
+
+const getPokemonDetail = `-- name: GetPokemonDetail :one
+SELECT payload, fetched_at FROM pokemon_detail WHERE pokemon_id = ?
+`
+
+type GetPokemonDetailRow struct {
+	Payload   string
+	FetchedAt int64
+}
+
+func (q *Queries) GetPokemonDetail(ctx context.Context, pokemonID int64) (GetPokemonDetailRow, error) {
+	row := q.db.QueryRowContext(ctx, getPokemonDetail, pokemonID)
+	var i GetPokemonDetailRow
+	err := row.Scan(&i.Payload, &i.FetchedAt)
+	return i, err
+}
+
 const hideAllPokemon = `-- name: HideAllPokemon :exec
 UPDATE pokemon SET position = -id WHERE position >= 0
 `
@@ -86,6 +127,48 @@ func (q *Queries) ListVisiblePokemon(ctx context.Context, arg ListVisiblePokemon
 	return items, nil
 }
 
+const listVisibleWithoutDetail = `-- name: ListVisibleWithoutDetail :many
+SELECT p.id FROM pokemon p LEFT JOIN pokemon_detail d ON d.pokemon_id = p.id
+WHERE p.position >= 0 AND d.pokemon_id IS NULL ORDER BY p.position
+`
+
+func (q *Queries) ListVisibleWithoutDetail(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listVisibleWithoutDetail)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setPokemonTypes = `-- name: SetPokemonTypes :exec
+UPDATE pokemon SET types = ? WHERE id = ?
+`
+
+type SetPokemonTypesParams struct {
+	Types string
+	ID    int64
+}
+
+func (q *Queries) SetPokemonTypes(ctx context.Context, arg SetPokemonTypesParams) error {
+	_, err := q.db.ExecContext(ctx, setPokemonTypes, arg.Types, arg.ID)
+	return err
+}
+
 const upsertPokemon = `-- name: UpsertPokemon :exec
 INSERT INTO pokemon (id, name, position, updated_at) VALUES (?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET name = excluded.name, position = excluded.position, updated_at = excluded.updated_at
@@ -105,5 +188,21 @@ func (q *Queries) UpsertPokemon(ctx context.Context, arg UpsertPokemonParams) er
 		arg.Position,
 		arg.UpdatedAt,
 	)
+	return err
+}
+
+const upsertPokemonDetail = `-- name: UpsertPokemonDetail :exec
+INSERT INTO pokemon_detail (pokemon_id, payload, fetched_at) VALUES (?, ?, ?)
+ON CONFLICT (pokemon_id) DO UPDATE SET payload = excluded.payload, fetched_at = excluded.fetched_at
+`
+
+type UpsertPokemonDetailParams struct {
+	PokemonID int64
+	Payload   string
+	FetchedAt int64
+}
+
+func (q *Queries) UpsertPokemonDetail(ctx context.Context, arg UpsertPokemonDetailParams) error {
+	_, err := q.db.ExecContext(ctx, upsertPokemonDetail, arg.PokemonID, arg.Payload, arg.FetchedAt)
 	return err
 }

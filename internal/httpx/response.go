@@ -17,6 +17,9 @@ const (
 	CodePayloadTooLarge  = "payload_too_large"
 	CodeInternalError    = "internal_error"
 	CodeNotReady         = "not_ready"
+
+	CodePokemonNotFound     = "pokemon_not_found"
+	CodeUpstreamUnavailable = "upstream_unavailable"
 )
 
 // ErrorBody is the JSON shape of every error response.

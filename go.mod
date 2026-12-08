@@ -10,6 +10,7 @@ tool (
 
 require (
 	github.com/pressly/goose/v3 v3.30.2
+	golang.org/x/sync v0.25.0
 	modernc.org/sqlite v1.64.0
 )
 
@@ -248,7 +249,6 @@ require (
 	golang.org/x/exp/typeparams v0.0.0-20260811152304-ee035b5b010f // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/net v0.63.0 // indirect
-	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/telemetry v0.0.0-20261116191925-e77a43154acb // indirect
 	golang.org/x/text v0.44.0 // indirect

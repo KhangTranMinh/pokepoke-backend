@@ -49,6 +49,17 @@ else
   fail=1
 fi
 
+# Detail: tải theo yêu cầu nếu warmup chưa tới id 1 (3 lời gọi PokeAPI), nên chờ như sync.
+check "pokemon detail" /v1/pokemon/1 200 "$SYNC_TRIES"
+detail_body=$(curl -sS --max-time 10 "$BASE/v1/pokemon/1" 2>/dev/null || true)
+if [[ "$detail_body" == *'"evolutionChain":'* && "$detail_body" == *'"fetchedAt":"20'* ]]; then
+  echo "ok   pokemon detail has evolutionChain and fetchedAt"
+else
+  echo "FAIL pokemon detail body unexpected: ${detail_body:0:200}" >&2
+  fail=1
+fi
+check "pokemon detail bad id" /v1/pokemon/abc 400
+
 if [ "$fail" -ne 0 ]; then
   echo "smoke FAILED: $BASE" >&2
   exit 1

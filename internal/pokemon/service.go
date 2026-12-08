@@ -22,9 +22,10 @@ var ErrNotReady = errors.New("pokemon: catalog not synced yet")
 // Image statuses stored in pokemon.image_status.
 const imageCached = "cached"
 
-// Catalog is the part of the PokeAPI client the sync needs.
-type Catalog interface {
+// Upstream is the part of the PokeAPI client the service needs (*pokeapi.Client).
+type Upstream interface {
 	ListPokemon(ctx context.Context) ([]pokeapi.ListItem, error)
+	FetchDetail(ctx context.Context, id int) (pokeapi.Detail, error)
 }
 
 // Store is the persistence the service needs (implemented by *db.DB).
@@ -32,6 +33,10 @@ type Store interface {
 	ApplyCatalog(ctx context.Context, items []db.CatalogItem, nowMillis int64) error
 	CatalogSyncedAt(ctx context.Context) (millis int64, ok bool, err error)
 	ListVisible(ctx context.Context, offset, limit int) ([]db.ListedPokemon, int, error)
+	FindPokemon(ctx context.Context, id int64) (db.PokemonRecord, bool, error)
+	GetDetail(ctx context.Context, id int64) (db.DetailRecord, bool, error)
+	SaveDetail(ctx context.Context, id int64, payload string, fetchedAt int64, typesJSON string) error
+	MissingDetailIDs(ctx context.Context) ([]int64, error)
 }
 
 // Item is one entry of the list response (api.md §3.1).
@@ -54,15 +59,19 @@ type Page struct {
 // Service implements the catalog use cases.
 type Service struct {
 	store        Store
-	catalog      Catalog
+	catalog      Upstream
 	clock        clock.Clock
 	log          *slog.Logger
 	imageBaseURL string // PUBLIC_IMAGE_BASE_URL without trailing slash
+	bg           background
 }
 
-// NewService builds the service. imageBaseURL is PUBLIC_IMAGE_BASE_URL.
-func NewService(store Store, catalog Catalog, clk clock.Clock, imageBaseURL string, log *slog.Logger) *Service {
-	return &Service{store: store, catalog: catalog, clock: clk, log: log, imageBaseURL: strings.TrimRight(imageBaseURL, "/")}
+// NewService builds the service. imageBaseURL is PUBLIC_IMAGE_BASE_URL. Call
+// Close before closing the store: it stops and waits for background work.
+func NewService(store Store, up Upstream, clk clock.Clock, imageBaseURL string, log *slog.Logger) *Service {
+	s := &Service{store: store, catalog: up, clock: clk, log: log, imageBaseURL: strings.TrimRight(imageBaseURL, "/")}
+	s.bg.init()
+	return s
 }
 
 // SyncCatalog fetches the whole catalog from PokeAPI and stores it in one

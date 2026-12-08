@@ -13,3 +13,7 @@
 cd /Users/khang.tm/qualgo-macbook/other-projects/pokepoke-backend
 git switch main && git pull --ff-only
 ```
+
+## B05: detail + warmup
+
+Không có việc nào cho user: không có biến env mới, không cần deploy riêng (deploy một lần ở mục cuối file). Sau khi deploy, warmup chạy nền khoảng 5–15 phút; trong lúc đó `types` ở list có thể còn rỗng, đó là bình thường.

@@ -15,3 +15,20 @@ SELECT COUNT(*) FROM pokemon WHERE position >= 0;
 
 -- name: ListVisiblePokemon :many
 SELECT id, name, types, image_status FROM pokemon WHERE position >= 0 ORDER BY position LIMIT ? OFFSET ?;
+
+-- name: GetPokemon :one
+SELECT id, name, position, types, image_status FROM pokemon WHERE id = ?;
+
+-- name: GetPokemonDetail :one
+SELECT payload, fetched_at FROM pokemon_detail WHERE pokemon_id = ?;
+
+-- name: UpsertPokemonDetail :exec
+INSERT INTO pokemon_detail (pokemon_id, payload, fetched_at) VALUES (?, ?, ?)
+ON CONFLICT (pokemon_id) DO UPDATE SET payload = excluded.payload, fetched_at = excluded.fetched_at;
+
+-- name: SetPokemonTypes :exec
+UPDATE pokemon SET types = ? WHERE id = ?;
+
+-- name: ListVisibleWithoutDetail :many
+SELECT p.id FROM pokemon p LEFT JOIN pokemon_detail d ON d.pokemon_id = p.id
+WHERE p.position >= 0 AND d.pokemon_id IS NULL ORDER BY p.position;

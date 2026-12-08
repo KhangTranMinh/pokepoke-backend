@@ -59,6 +59,9 @@ func run() error {
 		return fmt.Errorf("pokeapi client: %w", err)
 	}
 	pokemonSvc := pokemon.NewService(database, pokeClient, clock.System{}, cfg.PublicImageBaseURL, logger)
+	// Stops background detail refreshes; deferred after the database close so
+	// it runs before it.
+	defer pokemonSvc.Close()
 	pokemonHandler := pokemon.NewHandler(pokemonSvc, logger)
 
 	// The sync job runs beside the HTTP server (ready stays 503 until the first
@@ -76,6 +79,7 @@ func run() error {
 			Interval:      pokemon.DefaultSyncInterval,
 			RetryInterval: pokemon.DefaultRetryInterval,
 			Log:           logger,
+			Warmer:        pokemonSvc,
 		}).Run(jobCtx)
 	}()
 	defer func() {
