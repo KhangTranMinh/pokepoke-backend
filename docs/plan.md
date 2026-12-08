@@ -34,7 +34,7 @@ Nguyên tắc:
 
 | Thành phần | Chọn | Ghi chú |
 |---|---|---|
-| Ngôn ngữ | Go (bản stable mới nhất lúc làm B01) | Pin trong `go.mod`, ghi vào decisions của repo backend |
+| Ngôn ngữ | Go (bản stable mới nhất lúc làm B01) | Pin trong `go.mod`, ghi vào decisions.md |
 | HTTP | `net/http` + `ServeMux` (pattern `GET /v1/pokemon/{id}`) | Middleware tự viết: request id, log, recover, rate limit, auth, giới hạn body |
 | JSON | `encoding/json` | |
 | Log | `log/slog` JSON ra stdout → journald | |
@@ -90,7 +90,7 @@ pokepoke-backend/
   testdata/pokeapi/*.json      ← JSON mẫu thật của PokeAPI
   deploy/                      ← Caddyfile, pokepoke-backend@.service, env/<env>.env.example, deploy.sh, smoke.sh,
                                  backup-prod.sh, install.md; (P2) litestream.yml
-  docs/                        ← chép từ docs/backend của repo app (README, plan, api, deploy, vps-setup, tasks) + decisions.md
+  docs/                        ← README, plan, api, deploy, vps-setup, tasks, decisions (chép từ docs/backend của repo app)
   sqlc.yaml, Makefile, .golangci.yml, .env.example, CLAUDE.md
 ```
 
