@@ -13,7 +13,7 @@
 | # | Task | Mốc |
 |---|---|---|
 | 1 | D01 ✅ | VPS an toàn |
-| 2 | B01 | Khung Go + CI |
+| 2 | B01 ✅ | Khung Go + CI |
 | 3 | D02 → D03 | `https://pokepoke-{dev,qa,prod}.duckdns.org/health/live` → 200 |
 | 4 | B02 → B07 | API Pokémon đủ; app có thể bỏ PokeAPI |
 | 5 | D04 → B08 → B09 | Đăng nhập Google thật |
@@ -30,7 +30,7 @@
 
 ### Backend
 
-- [ ] **B01: Khung project.** `go.mod` (pin Go stable mới nhất), `cmd/server`, `internal/config` (env + validate, thiếu biến bắt buộc → thoát với thông báo rõ; `ENV` ∈ `local|dev|qa|prod`), `internal/httpx` (middleware request id, `slog` JSON, recover, giới hạn body 16 KB, `writeJSON` / `writeError` theo api.md §7), `/health/live`, graceful shutdown (`SIGTERM`, ≤ 10 s), `-X main.version` (log khi khởi động), `Makefile` (`run`, `test`, `lint`, `ci` = toàn bộ kiểm tra như CI, `build-linux`), `.golangci.yml`, `.env.example`, cập nhật bảng lệnh trong `CLAUDE.md` theo `Makefile`, GitHub Actions `ci.yml` (deploy.md §10.2 phần CI).
+- [x] **B01: Khung project.** `go.mod` (pin Go stable mới nhất), `cmd/server`, `internal/config` (env + validate, thiếu biến bắt buộc → thoát với thông báo rõ; `ENV` ∈ `local|dev|qa|prod`), `internal/httpx` (middleware request id, `slog` JSON, recover, giới hạn body 16 KB, `writeJSON` / `writeError` theo api.md §7), `/health/live`, graceful shutdown (`SIGTERM`, ≤ 10 s), `-X main.version` (log khi khởi động), `Makefile` (`run`, `test`, `lint`, `ci` = toàn bộ kiểm tra như CI, `build-linux`), `.golangci.yml`, `.env.example`, cập nhật bảng lệnh trong `CLAUDE.md` theo `Makefile`, GitHub Actions `ci.yml` (deploy.md §10.2 phần CI).
   Test: health 200; panic trong handler → 500 `internal_error`, không lộ chi tiết; mọi response có `X-Request-Id`; body quá lớn → 413; thiếu biến env → lỗi rõ ràng.
 - [ ] **B02: SQLite + migration.** `internal/db` (`Open` với pragma plan.md §4, pool ghi 1 connection + pool đọc), `goose` nhúng, `sqlc.yaml`, migration `001_pokemon.sql`, `/health/ready`.
   Test: migration chạy từ DB rỗng và chạy lại không lỗi; `/health/ready` 503 `not_ready` khi catalog chưa sync, 200 khi đã sync; ghi song song từ nhiều goroutine không gặp `SQLITE_BUSY`.

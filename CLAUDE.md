@@ -59,9 +59,11 @@ Có từ B01 (`Makefile`); cập nhật bảng này khi thêm lệnh.
 
 | Mục đích | Lệnh |
 |---|---|
+| Chạy local (đọc `.env` nếu có, mẫu `.env.example`) | `make run` |
 | Chạy test | `make test` (`go test -race -cover ./...`) |
-| Lint | `make lint` (`go vet ./...` + `golangci-lint run`) |
-| **Giống CI** (bắt buộc trước khi push) | `make ci` |
-| Build binary Linux cho VPS | `make build-linux` |
-| Sinh code SQL | `make sqlc` |
+| Lint | `make lint` (`go vet ./...` + `go tool golangci-lint run`) |
+| Quét lỗ hổng | `make vuln` (`go tool govulncheck ./...`) |
+| **Giống CI** (bắt buộc trước khi push) | `make ci` (= `lint` + `test` + `vuln`) |
+| Build binary Linux cho VPS | `make build-linux` (→ `dist/pokepoke-backend`, `linux/amd64`) |
+| Sinh code SQL | `make sqlc` (từ B02) |
 | Deploy (user) | `deploy/deploy.sh <dev\|qa\|prod> [<version>]` (từ D03) |

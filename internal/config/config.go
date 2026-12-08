@@ -1,0 +1,58 @@
+// Package config loads and validates the process configuration from
+// environment variables (docs/plan.md §10).
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	"strings"
+)
+
+// Environment names accepted by ENV.
+const (
+	EnvLocal = "local"
+	EnvDev   = "dev"
+	EnvQA    = "qa"
+	EnvProd  = "prod"
+)
+
+// Config is the validated configuration. Fields are added as later tasks need them.
+type Config struct {
+	Env  string // ENV: local | dev | qa | prod
+	Addr string // ADDR: listen address, e.g. 127.0.0.1:8081
+}
+
+// Load reads the configuration through getenv (usually os.Getenv). Every
+// problem is collected, so one run reports all missing or invalid variables.
+func Load(getenv func(string) string) (Config, error) {
+	var (
+		cfg   Config
+		errs  []error
+		get   = func(k string) string { return strings.TrimSpace(getenv(k)) }
+		fail  = func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
+		valid = map[string]bool{EnvLocal: true, EnvDev: true, EnvQA: true, EnvProd: true}
+	)
+
+	switch v := get("ENV"); {
+	case v == "":
+		fail("ENV is required (one of local, dev, qa, prod)")
+	case !valid[v]:
+		fail("ENV=%q is invalid (one of local, dev, qa, prod)", v)
+	default:
+		cfg.Env = v
+	}
+
+	if v := get("ADDR"); v == "" {
+		fail("ADDR is required (listen address, e.g. 127.0.0.1:8081)")
+	} else if _, _, err := net.SplitHostPort(v); err != nil {
+		fail("ADDR=%q is invalid, expected host:port (e.g. 127.0.0.1:8081): %v", v, err)
+	} else {
+		cfg.Addr = v
+	}
+
+	if len(errs) > 0 {
+		return Config{}, fmt.Errorf("invalid configuration: %w", errors.Join(errs...))
+	}
+	return cfg, nil
+}
