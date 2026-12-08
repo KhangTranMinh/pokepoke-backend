@@ -1,0 +1,158 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	"github.com/KhangTranMinh/pokepoke-backend/internal/httpx"
+)
+
+type ctxKey struct{}
+
+// PrincipalFrom returns the authenticated caller set by Require.
+func PrincipalFrom(ctx context.Context) (Principal, bool) {
+	p, ok := ctx.Value(ctxKey{}).(Principal)
+	return p, ok
+}
+
+// Authenticator is what the middleware needs (implemented by *Service).
+type Authenticator interface {
+	Authenticate(ctx context.Context, token string) (Principal, error)
+}
+
+// BearerToken extracts the token of an "Authorization: Bearer <token>" header.
+func BearerToken(r *http.Request) string {
+	h := r.Header.Get("Authorization")
+	if len(h) > 7 && strings.EqualFold(h[:7], "Bearer ") {
+		return strings.TrimSpace(h[7:])
+	}
+	return ""
+}
+
+func noStore(w http.ResponseWriter) { w.Header().Set("Cache-Control", "no-store") }
+
+func unauthorized(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	w.Header().Set("WWW-Authenticate", "Bearer")
+	httpx.WriteError(w, r, http.StatusUnauthorized, httpx.CodeUnauthorized, "Missing, invalid or expired token")
+}
+
+// Require wraps next so it only runs for a valid bearer token (401
+// unauthorized + WWW-Authenticate otherwise) and finds the Principal in its context.
+func Require(a Authenticator, log *slog.Logger, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		p, err := a.Authenticate(r.Context(), BearerToken(r))
+		switch {
+		case errors.Is(err, ErrUnauthorized):
+			unauthorized(w, r)
+			return
+		case err != nil:
+			log.ErrorContext(r.Context(), "authenticate failed", "requestId", httpx.RequestIDFrom(r.Context()), "error", err)
+			noStore(w)
+			httpx.WriteError(w, r, http.StatusInternalServerError, httpx.CodeInternalError, "Internal server error")
+			return
+		}
+		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, p)))
+	}
+}
+
+// Handler serves /v1/me*, /v1/auth/logout.
+type Handler struct {
+	svc *Service
+	log *slog.Logger
+}
+
+// NewHandler builds the handler.
+func NewHandler(svc *Service, log *slog.Logger) *Handler { return &Handler{svc: svc, log: log} }
+
+// Register adds the routes to mux.
+func (h *Handler) Register(mux *http.ServeMux) {
+	req := func(f http.HandlerFunc) http.HandlerFunc { return Require(h.svc, h.log, f) }
+	mux.HandleFunc("POST /v1/auth/logout", h.logout)
+	mux.HandleFunc("GET /v1/me", req(h.me))
+	mux.HandleFunc("PATCH /v1/me", req(h.patchMe))
+	mux.HandleFunc("GET /v1/me/sessions", req(h.sessions))
+	mux.HandleFunc("DELETE /v1/me/sessions/{id}", req(h.deleteSession))
+}
+
+// Fail logs an unexpected error and writes 500 (shared with other auth handlers).
+func (h *Handler) fail(w http.ResponseWriter, r *http.Request, what string, err error) {
+	h.log.ErrorContext(r.Context(), what+" failed", "requestId", httpx.RequestIDFrom(r.Context()), "error", err)
+	noStore(w)
+	httpx.WriteError(w, r, http.StatusInternalServerError, httpx.CodeInternalError, "Internal server error")
+}
+
+func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	if err := h.svc.Logout(r.Context(), BearerToken(r)); err != nil {
+		h.log.WarnContext(r.Context(), "logout failed", "requestId", httpx.RequestIDFrom(r.Context()), "error", err)
+	}
+	w.WriteHeader(http.StatusNoContent) // always 204, even for an unknown token
+}
+
+func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
+	p, _ := PrincipalFrom(r.Context())
+	u, err := h.svc.Me(r.Context(), p.UserID)
+	h.writeUser(w, r, u, err)
+}
+
+func (h *Handler) patchMe(w http.ResponseWriter, r *http.Request) {
+	p, _ := PrincipalFrom(r.Context())
+	var body struct {
+		DisplayName *string `json:"displayName"`
+	}
+	noStore(w)
+	if !httpx.DecodeJSON(w, r, &body) {
+		return
+	}
+	if body.DisplayName == nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, httpx.CodeInvalidDisplayName, "displayName is required")
+		return
+	}
+	u, err := h.svc.UpdateDisplayName(r.Context(), p.UserID, *body.DisplayName)
+	h.writeUser(w, r, u, err)
+}
+
+func (h *Handler) writeUser(w http.ResponseWriter, r *http.Request, u UserView, err error) {
+	switch {
+	case errors.Is(err, ErrInvalidDisplayName):
+		noStore(w)
+		httpx.WriteError(w, r, http.StatusBadRequest, httpx.CodeInvalidDisplayName, "displayName must be 1 to 50 characters")
+	case errors.Is(err, ErrUnauthorized):
+		unauthorized(w, r)
+	case err != nil:
+		h.fail(w, r, "account request", err)
+	default:
+		noStore(w)
+		httpx.WriteJSON(w, http.StatusOK, u)
+	}
+}
+
+func (h *Handler) sessions(w http.ResponseWriter, r *http.Request) {
+	p, _ := PrincipalFrom(r.Context())
+	items, err := h.svc.Sessions(r.Context(), p)
+	if err != nil {
+		h.fail(w, r, "list sessions", err)
+		return
+	}
+	noStore(w)
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (h *Handler) deleteSession(w http.ResponseWriter, r *http.Request) {
+	p, _ := PrincipalFrom(r.Context())
+	err := h.svc.DeleteSession(r.Context(), p, r.PathValue("id"))
+	switch {
+	case errors.Is(err, ErrNotFound):
+		noStore(w)
+		httpx.WriteError(w, r, http.StatusNotFound, httpx.CodeNotFound, "Session not found")
+	case err != nil:
+		h.fail(w, r, "delete session", err)
+	default:
+		noStore(w)
+		w.WriteHeader(http.StatusNoContent)
+	}
+}

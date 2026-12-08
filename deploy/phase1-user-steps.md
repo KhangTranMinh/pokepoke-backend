@@ -95,3 +95,22 @@ exit
 Dừng và báo lại nếu số dòng khác 1 (dòng bị sai thì sửa bằng `sudo nano /etc/pokepoke/<env>.env`, đừng thêm dòng thứ hai). Nhiều Web client ID cho một env thì ngăn cách bằng dấu phẩy, không có khoảng trắng. Chưa cần restart: lần deploy cuối file sẽ khởi động lại backend.
 
 DoD của D04 (user xác nhận, sau B09 + deploy): đăng nhập Google từ app flavor `dev` thành công; kiểm ở mục cuối file.
+
+## B08: session + `/v1/me` (biến env mới `TRUSTED_PROXY`)
+
+Làm **trước** lần deploy ở mục cuối file. Thiếu `TRUSTED_PROXY=true` thì mọi request đến từ `127.0.0.1` (Caddy) nên chung một giới hạn tốc độ cho toàn bộ người dùng.
+
+```sh
+# [MAC] vào VPS
+ssh pokepoke
+# [VPS] thêm TRUSTED_PROXY=true cho từng env nếu chưa có (không in nội dung env file)
+for env in dev qa prod; do
+  sudo grep -q '^TRUSTED_PROXY=' /etc/pokepoke/$env.env || echo "TRUSTED_PROXY=true" | sudo tee -a /etc/pokepoke/$env.env > /dev/null
+done
+# [VPS] kiểm mỗi env có đúng 1 dòng (mong đợi: ba dòng "1")
+for env in dev qa prod; do sudo grep -c '^TRUSTED_PROXY=' /etc/pokepoke/$env.env; done
+# [VPS] thoát
+exit
+```
+
+Dừng và báo lại nếu số dòng khác 1. Migration `002_auth.sql` tự chạy khi backend khởi động (chỉ thêm bảng, không đổi bảng cũ).

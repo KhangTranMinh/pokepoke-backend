@@ -80,6 +80,9 @@ else
 fi
 check "pokemon search empty q" "/v1/pokemon/search?q=" 400
 
+# Auth: /v1/me không token -> 401 (rào bảo vệ hoạt động); logout token lạ vẫn 204.
+check "me without token" /v1/me 401
+
 if [ "$fail" -ne 0 ]; then
   echo "smoke FAILED: $BASE" >&2
   exit 1

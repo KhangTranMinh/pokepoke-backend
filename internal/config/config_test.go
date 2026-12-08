@@ -116,3 +116,18 @@ func TestLoad_ImageDirAndServeImages(t *testing.T) {
 		t.Fatalf("invalid: %v", err)
 	}
 }
+
+func TestLoad_TrustedProxy(t *testing.T) {
+	base := map[string]string{"ENV": "dev", "ADDR": ":8080", "DB_PATH": "x.db", "PUBLIC_IMAGE_BASE_URL": "http://img.test/images"}
+	if cfg, err := Load(env(base)); err != nil || cfg.TrustedProxy {
+		t.Fatalf("default: %+v %v", cfg, err)
+	}
+	base["TRUSTED_PROXY"] = "true"
+	if cfg, err := Load(env(base)); err != nil || !cfg.TrustedProxy {
+		t.Fatalf("%+v %v", cfg, err)
+	}
+	base["TRUSTED_PROXY"] = "yes-please"
+	if _, err := Load(env(base)); err == nil || !strings.Contains(err.Error(), "TRUSTED_PROXY") {
+		t.Fatalf("%v", err)
+	}
+}

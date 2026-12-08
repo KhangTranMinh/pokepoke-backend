@@ -40,6 +40,10 @@ type Config struct {
 	// /images from this process (local development; Caddy does it on the VPS).
 	ServeImages bool
 
+	// TrustedProxy is TRUSTED_PROXY (optional, default false): trust
+	// X-Forwarded-For from a loopback peer (Caddy) for the client IP.
+	TrustedProxy bool
+
 	// SyncEnabled is SYNC_ENABLED (optional, default true): run the catalog sync job.
 	SyncEnabled bool
 }
@@ -106,6 +110,14 @@ func Load(getenv func(string) string) (Config, error) {
 			fail("SYNC_ENABLED=%q is invalid, expected true or false", v)
 		}
 		cfg.SyncEnabled = b
+	}
+
+	if v := get("TRUSTED_PROXY"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			fail("TRUSTED_PROXY=%q is invalid, expected true or false", v)
+		}
+		cfg.TrustedProxy = b
 	}
 
 	cfg.ImageDir = get("IMAGE_DIR")

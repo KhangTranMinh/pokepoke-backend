@@ -18,6 +18,10 @@ const (
 	CodeInternalError    = "internal_error"
 	CodeNotReady         = "not_ready"
 
+	CodeUnauthorized       = "unauthorized"
+	CodeInvalidDisplayName = "invalid_display_name"
+	CodeRateLimited        = "rate_limited"
+
 	CodePokemonNotFound     = "pokemon_not_found"
 	CodeUpstreamUnavailable = "upstream_unavailable"
 )
