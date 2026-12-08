@@ -26,6 +26,7 @@ const (
 type Lister interface {
 	List(ctx context.Context, offset, limit int) (Page, error)
 	Detail(ctx context.Context, id int64) (DetailView, error)
+	Search(ctx context.Context, q string, limit int) (SearchResult, error)
 }
 
 // Handler serves the pokemon endpoints.
@@ -40,6 +41,7 @@ func NewHandler(svc Lister, log *slog.Logger) *Handler { return &Handler{svc: sv
 // Register adds the routes to mux.
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/pokemon", h.list)
+	mux.HandleFunc("GET /v1/pokemon/search", h.search) // literal beats {id}
 	mux.HandleFunc("GET /v1/pokemon/{id}", h.detail)
 }
 
@@ -60,6 +62,33 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.writeCached(w, r, page)
+}
+
+func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	limit := defaultSearchLimit
+	if q.Has("limit") {
+		n, err := strconv.Atoi(q.Get("limit"))
+		if err != nil || n < 1 || n > maxSearchLimit {
+			httpx.WriteError(w, r, http.StatusBadRequest, httpx.CodeInvalidParameter, "limit must be an integer between 1 and 50")
+			return
+		}
+		limit = n
+	}
+	res, err := h.svc.Search(r.Context(), q.Get("q"), limit)
+	switch {
+	case errors.Is(err, ErrInvalidQuery):
+		httpx.WriteError(w, r, http.StatusBadRequest, httpx.CodeInvalidParameter, "q must be 1 to 50 characters of letters, digits or '-'")
+		return
+	case errors.Is(err, ErrNotReady):
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, httpx.CodeNotReady, "Catalog is not ready yet")
+		return
+	case err != nil:
+		h.log.ErrorContext(r.Context(), "search failed", "requestId", httpx.RequestIDFrom(r.Context()), "error", err)
+		httpx.WriteError(w, r, http.StatusInternalServerError, httpx.CodeInternalError, "Internal server error")
+		return
+	}
+	h.writeCached(w, r, res)
 }
 
 func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {

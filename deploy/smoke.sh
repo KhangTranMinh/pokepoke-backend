@@ -69,6 +69,17 @@ else
 fi
 check "pokemon detail bad id" /v1/pokemon/abc 400
 
+# Search: lỗi gõ vẫn ra pikachu (id 25); q rỗng -> 400.
+check "pokemon search" "/v1/pokemon/search?q=pikahcu" 200 "$SYNC_TRIES"
+search_body=$(curl -sS --max-time 5 "$BASE/v1/pokemon/search?q=pikahcu" 2>/dev/null || true)
+if [[ "$search_body" == *'"name":"pikachu"'* ]]; then
+  echo "ok   pokemon search finds pikachu for 'pikahcu'"
+else
+  echo "FAIL pokemon search: ${search_body:0:200}" >&2
+  fail=1
+fi
+check "pokemon search empty q" "/v1/pokemon/search?q=" 400
+
 if [ "$fail" -ne 0 ]; then
   echo "smoke FAILED: $BASE" >&2
   exit 1

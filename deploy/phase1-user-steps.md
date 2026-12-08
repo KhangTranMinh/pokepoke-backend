@@ -45,3 +45,7 @@ exit
 
 Dừng và báo lại nếu số dòng khác 1 hoặc owner / quyền khác mong đợi (chạy lại `install -d -m 755 -o pokepoke -g pokepoke /srv/pokepoke/<env>/images`, deploy.md §5).
 Sau deploy, ảnh được tải nền (2 tải song song, trang đầu trước); vài phút đầu một số ảnh vẫn là placeholder, đó là bình thường. `SERVE_IMAGES` để mặc định (Caddy phục vụ `/images`).
+
+## B07: fuzzy search
+
+Không có việc nào cho user: không có biến env mới, không cần deploy riêng (deploy ở mục cuối file).

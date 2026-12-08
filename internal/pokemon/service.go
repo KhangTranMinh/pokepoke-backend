@@ -9,11 +9,13 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/pokeapi"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/search"
 )
 
 // ErrNotReady means the catalog has never been synced, so there is nothing to list.
@@ -64,6 +66,7 @@ type Service struct {
 	log          *slog.Logger
 	imageBaseURL string // PUBLIC_IMAGE_BASE_URL without trailing slash
 	bg           background
+	index        atomic.Pointer[search.Index] // rebuilt after every catalog sync
 }
 
 // NewService builds the service. imageBaseURL is PUBLIC_IMAGE_BASE_URL. Call
@@ -93,6 +96,9 @@ func (s *Service) SyncCatalog(ctx context.Context) error {
 		return fmt.Errorf("store catalog: %w", err)
 	}
 	s.log.InfoContext(ctx, "catalog synced", "items", len(rows))
+	if _, err := s.rebuildIndex(ctx); err != nil {
+		s.log.ErrorContext(ctx, "search index rebuild failed, keeping the old index", "error", err)
+	}
 	return nil
 }
 
@@ -125,8 +131,7 @@ func (s *Service) List(ctx context.Context, offset, limit int) (Page, error) {
 	}
 	items := make([]Item, len(rows))
 	for i, r := range rows {
-		img, thumb := s.imageURLs(r)
-		items[i] = Item{ID: r.ID, Name: r.Name, ImageURL: img, ThumbnailURL: thumb, Types: parseTypes(r.Types)}
+		items[i] = s.item(r)
 	}
 	return Page{Offset: offset, Limit: limit, Total: total, Items: items}, nil
 }

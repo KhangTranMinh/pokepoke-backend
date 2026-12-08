@@ -334,6 +334,9 @@ func TestListHandler_StoreErrorReturns500WithoutDetails(t *testing.T) {
 type failingLister struct{ err error }
 
 func (f failingLister) List(context.Context, int, int) (Page, error) { return Page{}, f.err }
+func (f failingLister) Search(context.Context, string, int) (SearchResult, error) {
+	return SearchResult{}, f.err
+}
 func (f failingLister) Detail(context.Context, int64) (DetailView, error) {
 	return DetailView{}, f.err
 }
