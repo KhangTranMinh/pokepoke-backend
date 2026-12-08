@@ -114,3 +114,7 @@ exit
 ```
 
 Dừng và báo lại nếu số dòng khác 1. Migration `002_auth.sql` tự chạy khi backend khởi động (chỉ thêm bảng, không đổi bảng cũ).
+
+## B09: đăng nhập Google + xóa tài khoản
+
+Không có biến env mới ngoài `GOOGLE_CLIENT_IDS` đã điền ở mục D04. Nếu chưa làm D04 thì backend vẫn chạy nhưng `POST /v1/auth/google` trả 503 `not_ready` (smoke sẽ báo FAIL ở bước đó). Kiểm đăng nhập thật bằng app ở mục cuối file.

@@ -40,6 +40,11 @@ type Config struct {
 	// /images from this process (local development; Caddy does it on the VPS).
 	ServeImages bool
 
+	// GoogleClientIDs is GOOGLE_CLIENT_IDS (optional, comma-separated Web
+	// client IDs of this environment's Google Cloud project). Empty disables
+	// Google sign-in (POST /v1/auth/google answers 503).
+	GoogleClientIDs []string
+
 	// TrustedProxy is TRUSTED_PROXY (optional, default false): trust
 	// X-Forwarded-For from a loopback peer (Caddy) for the client IP.
 	TrustedProxy bool
@@ -118,6 +123,12 @@ func Load(getenv func(string) string) (Config, error) {
 			fail("TRUSTED_PROXY=%q is invalid, expected true or false", v)
 		}
 		cfg.TrustedProxy = b
+	}
+
+	for _, id := range strings.Split(get("GOOGLE_CLIENT_IDS"), ",") {
+		if id = strings.TrimSpace(id); id != "" {
+			cfg.GoogleClientIDs = append(cfg.GoogleClientIDs, id)
+		}
 	}
 
 	cfg.ImageDir = get("IMAGE_DIR")

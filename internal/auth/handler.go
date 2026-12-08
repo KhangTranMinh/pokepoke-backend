@@ -72,6 +72,8 @@ func NewHandler(svc *Service, log *slog.Logger) *Handler { return &Handler{svc: 
 func (h *Handler) Register(mux *http.ServeMux) {
 	req := func(f http.HandlerFunc) http.HandlerFunc { return Require(h.svc, h.log, f) }
 	mux.HandleFunc("POST /v1/auth/logout", h.logout)
+	mux.HandleFunc("POST /v1/auth/google", h.google)
+	mux.HandleFunc("DELETE /v1/me", req(h.deleteMe))
 	mux.HandleFunc("GET /v1/me", req(h.me))
 	mux.HandleFunc("PATCH /v1/me", req(h.patchMe))
 	mux.HandleFunc("GET /v1/me/sessions", req(h.sessions))
@@ -153,6 +155,66 @@ func (h *Handler) deleteSession(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, "delete session", err)
 	default:
 		noStore(w)
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (h *Handler) google(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	var body struct {
+		IDToken string `json:"idToken"`
+	}
+	if !httpx.DecodeJSON(w, r, &body) {
+		return
+	}
+	if body.IDToken == "" {
+		httpx.WriteErrorDetail(w, r, http.StatusBadRequest, httpx.ErrorDetail{Code: httpx.CodeInvalidBody, Message: "idToken is required", Fields: []string{"idToken"}})
+		return
+	}
+	res, err := h.svc.LoginWithGoogle(r.Context(), body.IDToken, r.Header.Get("X-Device-Name"))
+	switch {
+	case errors.Is(err, ErrNotConfigured):
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, httpx.CodeNotReady, "Google sign-in is not configured")
+	case errors.Is(err, ErrInvalidGoogleToken):
+		// The reason (audience, issuer, expiry...) is logged; the ID token never is.
+		h.log.WarnContext(r.Context(), "google login rejected", "requestId", httpx.RequestIDFrom(r.Context()), "reason", err.Error())
+		httpx.WriteError(w, r, http.StatusUnauthorized, httpx.CodeInvalidGoogleToken, "Invalid Google ID token")
+	case errors.Is(err, ErrAccountConflict):
+		httpx.WriteError(w, r, http.StatusConflict, httpx.CodeAccountConflict, "This email already belongs to another account")
+	case err != nil:
+		h.fail(w, r, "google login", err)
+	default:
+		httpx.WriteJSON(w, http.StatusOK, res)
+	}
+}
+
+func (h *Handler) deleteMe(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	p, _ := PrincipalFrom(r.Context())
+	var body struct {
+		Reauth *struct {
+			GoogleIDToken string `json:"googleIdToken"`
+		} `json:"reauth"`
+	}
+	if !httpx.DecodeJSON(w, r, &body) {
+		return
+	}
+	if body.Reauth == nil {
+		httpx.WriteErrorDetail(w, r, http.StatusBadRequest, httpx.ErrorDetail{Code: httpx.CodeInvalidBody, Message: "reauth is required", Fields: []string{"reauth"}})
+		return
+	}
+	err := h.svc.DeleteAccount(r.Context(), p, body.Reauth.GoogleIDToken)
+	switch {
+	case errors.Is(err, ErrNotConfigured):
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, httpx.CodeNotReady, "Google sign-in is not configured")
+	case errors.Is(err, ErrReauthFailed):
+		h.log.WarnContext(r.Context(), "reauth rejected", "requestId", httpx.RequestIDFrom(r.Context()), "reason", err.Error())
+		httpx.WriteError(w, r, http.StatusForbidden, httpx.CodeReauthFailed, "Re-authentication failed")
+	case errors.Is(err, ErrUnauthorized):
+		unauthorized(w, r)
+	case err != nil:
+		h.fail(w, r, "delete account", err)
+	default:
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

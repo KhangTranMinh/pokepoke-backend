@@ -83,6 +83,16 @@ check "pokemon search empty q" "/v1/pokemon/search?q=" 400
 # Auth: /v1/me không token -> 401 (rào bảo vệ hoạt động); logout token lạ vẫn 204.
 check "me without token" /v1/me 401
 
+# Google login: ID token rác -> 401 (không cần mạng ra ngoài; 503 nghĩa là thiếu GOOGLE_CLIENT_IDS).
+got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
+  -d '{"idToken":"not-a-real-token"}' "$BASE/v1/auth/google" 2>/dev/null || true)
+if [ "$got" = "401" ]; then
+  echo "ok   google login rejects a garbage idToken -> 401"
+else
+  echo "FAIL google login with garbage idToken -> ${got:-no response} (want 401; 503 = GOOGLE_CLIENT_IDS missing)" >&2
+  fail=1
+fi
+
 if [ "$fail" -ne 0 ]; then
   echo "smoke FAILED: $BASE" >&2
   exit 1

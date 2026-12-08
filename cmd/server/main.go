@@ -96,6 +96,11 @@ func run() error {
 	// awaited before the database closes, like the sync job).
 	var routes []server.Route
 	authSvc := auth.NewService(database, clock.System{}, logger)
+	if len(cfg.GoogleClientIDs) > 0 {
+		authSvc.EnableGoogle(&auth.IDTokenVerifier{ClientIDs: cfg.GoogleClientIDs}, database)
+	} else {
+		logger.Warn("GOOGLE_CLIENT_IDS not set: POST /v1/auth/google answers 503")
+	}
 	routes = append(routes, pokemonHandler.Register, auth.NewHandler(authSvc, logger).Register)
 	cleanupDone := make(chan struct{})
 	go func() {

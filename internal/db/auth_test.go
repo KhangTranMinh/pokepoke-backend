@@ -89,3 +89,27 @@ func TestAuthStore_UsersSessionsAndCascade(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthStore_CreateUserWithIdentityIsAtomic(t *testing.T) {
+	d := openMigrated(t)
+	ctx := t.Context()
+	u := NewUser{ID: "u1", Email: "ash@example.com", EmailVerified: true, DisplayName: "Ash", CreatedAt: 5}
+	id := Identity{Provider: "google", Subject: "sub-1", Email: "ash@example.com", CreatedAt: 5}
+	if err := d.CreateUserWithIdentity(ctx, u, id); err != nil {
+		t.Fatal(err)
+	}
+	got, ok, err := d.GetIdentity(ctx, "google", "sub-1")
+	if err != nil || !ok || got.UserID != "u1" || got.Email != "ash@example.com" {
+		t.Fatalf("%+v %v %v", got, ok, err)
+	}
+	if _, ok, _ := d.GetIdentity(ctx, "google", "nope"); ok {
+		t.Fatal("unknown identity found")
+	}
+	// Same identity for another user: the whole transaction rolls back, no orphan user.
+	if err := d.CreateUserWithIdentity(ctx, NewUser{ID: "u2", Email: "b@example.com", DisplayName: "B", CreatedAt: 6}, id); err == nil {
+		t.Fatal("duplicate identity must fail")
+	}
+	if _, ok, _ := d.GetUser(ctx, "u2"); ok {
+		t.Fatal("user u2 survived a failed identity insert")
+	}
+}

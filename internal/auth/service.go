@@ -95,6 +95,9 @@ type Service struct {
 	store Store
 	clock clock.Clock
 	log   *slog.Logger
+
+	google GoogleVerifier // nil: Google sign-in not configured
+	gstore GoogleStore
 }
 
 // NewService builds the service.

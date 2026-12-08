@@ -95,6 +95,25 @@ func (e *env) do(method, path, token, body string) *httptest.ResponseRecorder {
 	return rec
 }
 
+type httpRecorder = httptest.ResponseRecorder
+
+// e0 is the fake clock's start time (use before an env exists).
+func e0() time.Time { return time.UnixMilli(1_700_000_000_000) }
+
+// doH is do with extra header pairs; the token may be empty.
+func (e *env) doH(method, path, token, body string, hdr ...string) *httpRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	for i := 0; i+1 < len(hdr); i += 2 {
+		req.Header.Set(hdr[i], hdr[i+1])
+	}
+	rec := httptest.NewRecorder()
+	e.h.ServeHTTP(rec, req)
+	return rec
+}
+
 func TestMe_ValidWrongExpiredAndLoggedOutTokens(t *testing.T) {
 	e := newEnv(t)
 	e.user(t, "u1", "ash@example.com", "Ash")

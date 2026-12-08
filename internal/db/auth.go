@@ -206,3 +206,44 @@ func (d *DB) DeleteExpiredSessions(ctx context.Context, now int64) (int64, error
 	}
 	return n, nil
 }
+
+// GetIdentity finds a linked external account; ok is false if none.
+func (d *DB) GetIdentity(ctx context.Context, provider, subject string) (id Identity, ok bool, err error) {
+	r, err := d.ReadQ.GetIdentity(ctx, sqlc.GetIdentityParams{Provider: provider, Subject: subject})
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return Identity{}, false, nil
+	case err != nil:
+		return Identity{}, false, fmt.Errorf("get identity: %w", err)
+	}
+	return Identity{Provider: r.Provider, Subject: r.Subject, UserID: r.UserID, Email: r.Email, CreatedAt: r.CreatedAt}, true, nil
+}
+
+// CreateUserWithIdentity creates a user and its external identity in ONE
+// transaction, so a user never exists half-linked.
+func (d *DB) CreateUserWithIdentity(ctx context.Context, u NewUser, ident Identity) (err error) {
+	tx, err := d.Write.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin user tx: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			_ = tx.Rollback() // the original error is what matters
+		}
+	}()
+	q := d.WriteQ.WithTx(tx)
+	verified := sql.NullInt64{}
+	if u.EmailVerified {
+		verified = sql.NullInt64{Int64: u.CreatedAt, Valid: true}
+	}
+	if err = q.InsertUser(ctx, sqlc.InsertUserParams{ID: u.ID, Email: u.Email, EmailVerifiedAt: verified, DisplayName: u.DisplayName, CreatedAt: u.CreatedAt}); err != nil {
+		return fmt.Errorf("insert user: %w", err)
+	}
+	if err = q.InsertIdentity(ctx, sqlc.InsertIdentityParams{Provider: ident.Provider, Subject: ident.Subject, UserID: u.ID, Email: ident.Email, CreatedAt: ident.CreatedAt}); err != nil {
+		return fmt.Errorf("insert identity: %w", err)
+	}
+	if err = tx.Commit(); err != nil {
+		return fmt.Errorf("commit user tx: %w", err)
+	}
+	return nil
+}
