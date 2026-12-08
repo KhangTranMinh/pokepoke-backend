@@ -1,4 +1,4 @@
-# Dựng lại VPS từ đầu (D01 + D02 + D03)
+# Dựng lại VPS từ đầu (D01 + D02 + D03 + D11)
 
 > Dùng khi cài lại hệ điều hành hoặc chuyển nhà cung cấp. Bản rút gọn của [docs/vps-setup.md §13](../docs/vps-setup.md#13-dựng-lại-từ-đầu-tóm-tắt-lệnh) + [install.md](install.md). Giải thích từng lệnh: [docs/vps-setup.md](../docs/vps-setup.md). Toàn bộ do **user** chạy. Thời gian ~30 phút.
 >
@@ -41,7 +41,7 @@ Kiểm tra theo [vps-setup.md §8](../docs/vps-setup.md#8-kiểm-tra-cuối-cùn
 
 ## 2. D02: Caddy + HTTPS
 
-Làm đúng [install.md mục D02](install.md#d02-caddy--https-cho-3-tên-miền) (cài Caddy từ kho chính thức, `/var/log/caddy`, `scp` + cài `deploy/Caddyfile`, `validate`, `reload`). Cert Let's Encrypt cần DNS đã trỏ đúng IP mới và cổng 80 / 443 mở. Đạt khi 3 tên miền trả `502` qua HTTPS không lỗi cert.
+Làm [install.md mục D02](install.md#d02-caddy--https-cho-3-tên-miền) bước 0–2 (cài Caddy từ kho chính thức, `/var/log/caddy`, thư mục ảnh), rồi **mục D11** thay cho bước 3: `scp` + cài `deploy/caddy/sites/pokepoke.caddy` vào `/etc/caddy/sites/` TRƯỚC, file gốc `deploy/Caddyfile` (chỉ `import sites/*.caddy`) SAU, `validate`, `reload`. Nếu VPS có app khác, cài thêm file site của app đó (do repo của nó quản lý). Cert Let's Encrypt cần DNS đã trỏ đúng IP mới và cổng 80 / 443 mở. Đạt khi 3 tên miền trả `502` qua HTTPS không lỗi cert.
 
 ## 3. D03: backend
 

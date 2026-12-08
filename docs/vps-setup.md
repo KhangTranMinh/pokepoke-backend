@@ -523,6 +523,8 @@ done
 
 ### 9.4. Đưa Caddyfile lên, kiểm tra, nạp
 
+> **Cập nhật D11:** `deploy/Caddyfile` nay chỉ là file gốc (`import sites/*.caddy`) và cấu hình pokepoke nằm ở `deploy/caddy/sites/pokepoke.caddy`; log đổi thành `pokepoke-<env>.access.log`. Các lệnh dưới là bản D02 gốc (nhật ký lịch sử); cách làm hiện tại ở [deploy/install.md mục D11](../deploy/install.md#d11-caddy-cho-nhiều-app).
+
 ```sh
 # Mac (thư mục repo)
 scp deploy/Caddyfile pokepoke:/tmp/Caddyfile
@@ -808,8 +810,10 @@ Sau đó kiểm tra theo mục 8.
 # VPS, bằng deploy: cài Caddy từ kho chính thức (lệnh apt / gpg ở mục 9.2), rồi
 sudo install -d -m 755 -o caddy -g caddy /var/log/caddy
 for env in dev qa prod; do sudo install -d -m 755 /srv/pokepoke/$env/images; done
-# Mac: scp deploy/Caddyfile pokepoke:/tmp/Caddyfile
-sudo install -m 644 -o root -g root /tmp/Caddyfile /etc/caddy/Caddyfile
+# Mac (D11: Caddy chia theo app): scp deploy/caddy/sites/pokepoke.caddy pokepoke:/tmp/pokepoke.caddy; scp deploy/Caddyfile pokepoke:/tmp/Caddyfile.new
+sudo install -d -m 755 /etc/caddy/sites
+sudo install -m 644 -o root -g root /tmp/pokepoke.caddy /etc/caddy/sites/pokepoke.caddy   # site TRƯỚC
+sudo install -m 644 -o root -g root /tmp/Caddyfile.new /etc/caddy/Caddyfile              # file gốc (import sites/*.caddy) SAU
 sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy
 ```
 
