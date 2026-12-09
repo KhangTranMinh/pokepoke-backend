@@ -139,10 +139,17 @@ func (s *Service) List(ctx context.Context, offset, limit int) (Page, error) {
 // imageURLs always point at this server (plan.md §5.3): the cached files, or
 // the placeholder while the image is pending / missing. Never empty.
 func (s *Service) imageURLs(r db.ListedPokemon) (image, thumb string) {
-	if r.ImageStatus == imageCached {
-		return fmt.Sprintf("%s/artwork/%d.png", s.imageBaseURL, r.ID), fmt.Sprintf("%s/thumb/%d.png", s.imageBaseURL, r.ID)
+	return ImageURLs(s.imageBaseURL, r.ID, r.ImageStatus)
+}
+
+// ImageURLs builds the image and thumbnail URLs of a Pokémon from
+// PUBLIC_IMAGE_BASE_URL (no trailing slash) and its image_status; the push job
+// reuses it so notifications carry the same thumbnail as the list endpoint.
+func ImageURLs(baseURL string, id int64, imageStatus string) (image, thumb string) {
+	if imageStatus == imageCached {
+		return fmt.Sprintf("%s/artwork/%d.png", baseURL, id), fmt.Sprintf("%s/thumb/%d.png", baseURL, id)
 	}
-	p := s.imageBaseURL + "/placeholder.png"
+	p := baseURL + "/placeholder.png"
 	return p, p
 }
 

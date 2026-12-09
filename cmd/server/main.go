@@ -21,6 +21,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/images"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/pokeapi"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/pokemon"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/server"
 )
 
@@ -137,6 +138,34 @@ func run() error {
 		}
 	} else {
 		logger.Info("image cache disabled (IMAGE_DIR not set): responses use the placeholder URL")
+	}
+
+	if len(cfg.PushTopics) > 0 {
+		creds, err := push.CredentialOptions(cfg.FCMCredentialsFile, os.Getenv("CREDENTIALS_DIRECTORY"))
+		if err != nil {
+			return err
+		}
+		sender, err := push.NewFCMSender(ctx, cfg.FCMProjectID, creds...)
+		if err != nil {
+			return err
+		}
+		topics := make([]push.Topic, len(cfg.PushTopics))
+		for i, t := range cfg.PushTopics {
+			topics[i] = push.Topic{Name: t.Name, Interval: t.Interval}
+		}
+		pushJob := &push.RandomPokemonJob{
+			Repo: database, Sender: sender, Clock: clock.System{}, Topics: topics,
+			ImageBaseURL: cfg.PublicImageBaseURL, Log: logger,
+		}
+		pushDone := make(chan struct{})
+		go func() { defer close(pushDone); pushJob.Run(jobCtx) }()
+		defer func() {
+			stopJob()
+			<-pushDone
+		}()
+		logger.Info("push enabled", "topics", len(topics), "project", cfg.FCMProjectID)
+	} else {
+		logger.Info("push disabled (PUSH_TOPICS not set)")
 	}
 
 	limiter := &httpx.RateLimiter{TrustProxy: cfg.TrustedProxy, Clock: clock.System{}}

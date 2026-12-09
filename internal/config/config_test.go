@@ -1,8 +1,10 @@
 package config
 
 import (
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func env(m map[string]string) func(string) string {
@@ -142,4 +144,58 @@ func TestLoad_GoogleClientIDs(t *testing.T) {
 	if err != nil || len(cfg.GoogleClientIDs) != 2 || cfg.GoogleClientIDs[0] != "a.apps.googleusercontent.com" || cfg.GoogleClientIDs[1] != "b.apps.googleusercontent.com" {
 		t.Fatalf("%+v %v", cfg, err)
 	}
+}
+
+func TestLoad_PushTopics(t *testing.T) {
+	base := func(extra map[string]string) map[string]string {
+		m := map[string]string{"ENV": "dev", "ADDR": ":8080", "DB_PATH": "x.db", "PUBLIC_IMAGE_BASE_URL": "http://img.test/images"}
+		for k, v := range extra {
+			m[k] = v
+		}
+		return m
+	}
+	t.Run("empty disables push and needs no project", func(t *testing.T) {
+		cfg, err := Load(env(base(nil)))
+		if err != nil || len(cfg.PushTopics) != 0 {
+			t.Fatalf("cfg=%+v err=%v", cfg, err)
+		}
+	})
+	t.Run("valid list", func(t *testing.T) {
+		cfg, err := Load(env(base(map[string]string{
+			"PUSH_TOPICS":          " random-pokemon-qa=6h , random-pokemon-stg=5m ,",
+			"FCM_PROJECT_ID":       " pokepoke2026 ",
+			"FCM_CREDENTIALS_FILE": " /tmp/k.json ",
+		})))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []PushTopic{{"random-pokemon-qa", 6 * time.Hour}, {"random-pokemon-stg", 5 * time.Minute}}
+		if !reflect.DeepEqual(cfg.PushTopics, want) || cfg.FCMProjectID != "pokepoke2026" || cfg.FCMCredentialsFile != "/tmp/k.json" {
+			t.Errorf("cfg = %+v", cfg)
+		}
+	})
+	for _, tt := range []struct{ name, topics, project, want string }{
+		{"project required with topics", "a=6h", "", "FCM_PROJECT_ID is required"},
+		{"missing equals", "random-pokemon-dev", "p", "expected topic=interval"},
+		{"bad duration", "a=soon", "p", "not a duration"},
+		{"below one minute", "a=30s", "p", "below 1m"},
+		{"does not divide 24h", "a=7h", "p", "does not divide 24h"},
+		{"does not divide 24h (minutes)", "a=7m", "p", "does not divide 24h"},
+		{"zero", "a=0s", "p", "below 1m"},
+		{"bad topic charset", "random pokemon=6h", "p", "only letters"},
+		{"empty topic name", "=6h", "p", "only letters"},
+		{"duplicate topic", "a=6h,a=12h", "p", "listed twice"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Load(env(base(map[string]string{"PUSH_TOPICS": tt.topics, "FCM_PROJECT_ID": tt.project})))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("err = %v, want %q", err, tt.want)
+			}
+		})
+	}
+	t.Run("24h and 1m are valid bounds", func(t *testing.T) {
+		if _, err := Load(env(base(map[string]string{"PUSH_TOPICS": "a=24h,b=1m", "FCM_PROJECT_ID": "p"}))); err != nil {
+			t.Fatal(err)
+		}
+	})
 }

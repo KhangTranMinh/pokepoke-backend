@@ -9,6 +9,7 @@ Wants=network-online.target
 User=pokepoke
 Group=pokepoke
 EnvironmentFile=/etc/pokepoke/%i.env
+LoadCredential=fcm.json:/etc/pokepoke/%i-fcm.json
 ExecStart=/opt/pokepoke/%i/current/pokepoke-backend
 Restart=on-failure
 RestartSec=3

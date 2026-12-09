@@ -57,7 +57,7 @@
 
 Thứ tự: **B13 → D12** (D12 cài key + unit, rồi deploy B13 lần lượt dev → qa → prod). Repo app làm task push riêng (Txx) theo [api.md §10](api.md#10-push-notification-pokémon-ngẫu-nhiên-phase-1b).
 
-- [ ] **B13: Push Pokémon ngẫu nhiên.** Đọc plan.md §4 (`004_push.sql`), §8a, §10 (`FCM_PROJECT_ID`, `FCM_CREDENTIALS_FILE`, `PUSH_TOPICS`), §11; api.md §10. Migration `004_push.sql`; `internal/push` (`Sender` + bản FCM HTTP v1 qua `google.golang.org/api/fcm/v1`, `RandomPokemonJob`); config + validate; nối vào `cmd/server` (tắt khi `PUSH_TOPICS` rỗng); `deploy/env/<env>.env.example` thêm biến (dạng comment), `deploy/pokepoke-backend@.service` thêm `LoadCredential` (deploy.md §8.1); smoke không đổi.
+- [x] **B13: Push Pokémon ngẫu nhiên.** Đọc plan.md §4 (`004_push.sql`), §8a, §10 (`FCM_PROJECT_ID`, `FCM_CREDENTIALS_FILE`, `PUSH_TOPICS`), §11; api.md §10. Migration `004_push.sql`; `internal/push` (`Sender` + bản FCM HTTP v1 qua `google.golang.org/api/fcm/v1`, `RandomPokemonJob`); config + validate; nối vào `cmd/server` (tắt khi `PUSH_TOPICS` rỗng); `deploy/env/<env>.env.example` thêm biến (dạng comment), `deploy/pokepoke-backend@.service` thêm `LoadCredential` (deploy.md §8.1); smoke không đổi.
   Test: như hàng "Push (1b)" ở plan.md §11; HTTP test bản FCM thật bằng `httptest.Server` (đúng URL `projects/<id>/messages:send`, đúng body api.md §10.3, map 4xx / 5xx).
 - [ ] **D12: FCM service account + deploy push.** deploy.md §6a. DoD (user): 3 file key trên VPS (root 600), unit có `LoadCredential`, cả 3 env `active`; dev đặt `PUSH_TOPICS=random-pokemon-dev=5m` → app dev nhận push mỗi 5 phút, bấm mở đúng Details; trả dev về `6h`; qa / prod log có dòng gửi ở mốc kế tiếp (prod: app prod nhận tin).
 
