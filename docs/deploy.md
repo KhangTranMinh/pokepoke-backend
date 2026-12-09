@@ -344,5 +344,5 @@ Chỉ **prod** có dữ liệu user thật cần giữ; dev / qa mất thì thô
 - [ ] Backend chỉ listen `127.0.0.1` (`ss -tlnp`), chạy bằng user `pokepoke` không shell, systemd sandbox (D03).
 - [ ] Env file `/etc/pokepoke/*.env` root:root 600; không commit, không ghi log. Secret Phase 2 thêm vào password manager.
 - [ ] HTTPS hợp lệ cho 3 tên miền (D02); bật HSTS sau khi chắc chắn HTTPS ổn.
-- [ ] Backup prod có bản ngoài VPS và **đã thử restore** (D05).
+- [x] Backup prod có bản ngoài VPS và **đã thử restore** (D05).
 - [ ] (P2) App Password Gmail chỉ trong env file; Gmail của project bật 2-Step Verification.
