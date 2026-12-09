@@ -53,6 +53,14 @@
 - [x] **B10: Favourite.** Migration `003_favourite.sql`, 3 endpoint (api.md §6), giới hạn 2.000.
   Test: PUT idempotent giữ `addedAt`; DELETE idempotent; thứ tự mới nhất trước; pokemon lạ → 404; quá giới hạn → 409; user A không thấy dữ liệu user B; xóa user → xóa favourite; item trả đủ ảnh + types như list.
 
+## Phase 1b: push Pokémon ngẫu nhiên
+
+Thứ tự: **B13 → D12** (D12 cài key + unit, rồi deploy B13 lần lượt dev → qa → prod). Repo app làm task push riêng (Txx) theo [api.md §10](api.md#10-push-notification-pokémon-ngẫu-nhiên-phase-1b).
+
+- [ ] **B13: Push Pokémon ngẫu nhiên.** Đọc plan.md §4 (`004_push.sql`), §8a, §10 (`FCM_PROJECT_ID`, `FCM_CREDENTIALS_FILE`, `PUSH_TOPICS`), §11; api.md §10. Migration `004_push.sql`; `internal/push` (`Sender` + bản FCM HTTP v1 qua `google.golang.org/api/fcm/v1`, `RandomPokemonJob`); config + validate; nối vào `cmd/server` (tắt khi `PUSH_TOPICS` rỗng); `deploy/env/<env>.env.example` thêm biến (dạng comment), `deploy/pokepoke-backend@.service` thêm `LoadCredential` (deploy.md §8.1); smoke không đổi.
+  Test: như hàng "Push (1b)" ở plan.md §11; HTTP test bản FCM thật bằng `httptest.Server` (đúng URL `projects/<id>/messages:send`, đúng body api.md §10.3, map 4xx / 5xx).
+- [ ] **D12: FCM service account + deploy push.** deploy.md §6a. DoD (user): 3 file key trên VPS (root 600), unit có `LoadCredential`, cả 3 env `active`; dev đặt `PUSH_TOPICS=random-pokemon-dev=5m` → app dev nhận push mỗi 5 phút, bấm mở đúng Details; trả dev về `6h`; qa / prod log có dòng gửi ở mốc kế tiếp (prod: app prod nhận tin).
+
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
 
 Thứ tự: D09 → B11 → B12; D06–D08 xen kẽ bất kỳ lúc nào.
@@ -61,8 +69,8 @@ Thứ tự: D09 → B11 → B12; D06–D08 xen kẽ bất kỳ lúc nào.
 - [ ] **D07: CI/CD deploy** (deploy.md §10.2). DoD: deploy dev / qa / prod bằng Actions thành công (prod cần user duyệt); smoke fail giả lập → tự rollback.
 - [ ] **D08: Giám sát** (deploy.md §10.3). DoD: tắt backend prod → nhận cảnh báo ≤ 10 phút.
 - [ ] **D09: Gmail SMTP** (deploy.md §10.4). DoD: email thử từ VPS tới Gmail / Outlook không vào spam.
-- [ ] **B11: Email + mật khẩu + OTP.** Migration `004_email_otp.sql`; Argon2id; `Mailer` (`log` + SMTP) với template en / vi; `register`, `email/verify`, `login`, `otp/request`, `otp/verify`, `password/reset`, `PUT /v1/me/password`; `reauth` dạng `password` / `emailOtp`; Google login nhánh 3 / 4 (liên kết với tài khoản email, plan.md §7.3) thay cho `409 account_conflict`; email thông báo sự kiện bảo mật; job dọn OTP.
+- [ ] **B11: Email + mật khẩu + OTP.** Migration `005_email_otp.sql` (004 đã dùng cho push); Argon2id; `Mailer` (`log` + SMTP) với template en / vi; `register`, `email/verify`, `login`, `otp/request`, `otp/verify`, `password/reset`, `PUT /v1/me/password`; `reauth` dạng `password` / `emailOtp`; Google login nhánh 3 / 4 (liên kết với tài khoản email, plan.md §7.3) thay cho `409 account_conflict`; email thông báo sự kiện bảo mật; job dọn OTP.
   Test: validate email / mật khẩu / displayName; email trùng → vẫn 202 + email "đã có tài khoản"; OTP đúng / sai (`attemptsLeft`) / hết hạn / quá 5 lần / mã cũ bị hủy khi có mã mới / cooldown 60 s / giới hạn theo giờ; login sai email và sai mật khẩu trả cùng lỗi; `email_not_verified` tự gửi OTP; reset mật khẩu xóa mọi session; đổi mật khẩu giữ phiên hiện tại; `reauth` đủ dạng; liên kết Google đủ 5 nhánh; log không chứa mật khẩu / OTP.
-- [ ] **B12: 2FA TOTP.** Migration `005_mfa.sql`; mã hóa secret AES-GCM (`DATA_KEY`), `mfa_challenges`, `recovery_codes`, `setup` / `enable` / `DELETE` / `recovery-codes`, `POST /v1/auth/mfa`; mọi luồng đăng nhập (kể cả Google) trả `mfa_required` khi đã bật; `reauth` dạng `totpCode`.
+- [ ] **B12: 2FA TOTP.** Migration `006_mfa.sql`; mã hóa secret AES-GCM (`DATA_KEY`), `mfa_challenges`, `recovery_codes`, `setup` / `enable` / `DELETE` / `recovery-codes`, `POST /v1/auth/mfa`; mọi luồng đăng nhập (kể cả Google) trả `mfa_required` khi đã bật; `reauth` dạng `totpCode`.
   Test (`Clock` giả): mã đúng / lệch ±1 bước / lệch 2 bước bị từ chối / dùng lại cùng mã bị từ chối; `mfaToken` hết hạn / quá 5 lần; mã khôi phục dùng một lần, `recoveryCodesLeft` giảm; bật 2FA xóa session khác; setup lại khi đã bật → 409; secret trong DB không phải plaintext.
 - [ ] **D10 (tùy chọn): Docker** (deploy.md §10.5).

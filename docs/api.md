@@ -33,6 +33,8 @@
 
 Đọc dữ liệu Pokémon **không cần đăng nhập** (người chưa đăng nhập vẫn xem được list / detail / search).
 
+Push notification (Phase 1b) không phải endpoint: server gửi qua FCM tới topic, client chỉ đăng ký topic. Hợp đồng tin: §10.
+
 ## 2. Model dùng chung
 
 ```jsonc
@@ -226,3 +228,50 @@ Không phải task của backend; repo app tự lập task (Txx) từ danh sách
 5. **Favourite**: chuyển nguồn sự thật lên server (§6); cập nhật lạc quan rồi hoàn tác khi lỗi; cache cục bộ để hiển thị offline (tùy chọn).
 6. **Tab Me**: hiển thị `User` từ `GET /v1/me`; (tùy chọn) danh sách phiên, xóa tài khoản (`reauth.googleIdToken`).
 7. **Lỗi**: map `error.code` (§7) sang string trong `:ui:translation` (en + vi).
+8. **Push (Phase 1b)**: xem §10 (đăng ký topic theo flavor, dựng notification từ `data`, bấm mở deeplink `pokemon/{id}`).
+
+## 10. Push notification: Pokémon ngẫu nhiên (Phase 1b)
+
+Server gửi qua **FCM HTTP v1** tới **topic** (không gửi theo token từng máy, server không lưu token). Client đăng ký topic của mình bằng SDK FCM; người chưa đăng nhập vẫn nhận.
+
+### 10.1. Topic
+
+Mỗi flavor app một topic, **kể cả** khi nhiều flavor chung một Firebase project hoặc chung một backend env (topic là của cả Firebase project, nên phải có hậu tố để bản dev không nhận tin của qa):
+
+| Flavor app | Firebase project | Topic | Backend env gửi |
+|---|---|---|---|
+| `dev` | `pokepoke2026` | `random-pokemon-dev` | dev |
+| `qa` | `pokepoke2026` | `random-pokemon-qa` | qa |
+| `stg` | `pokepoke2026` | `random-pokemon-stg` | qa (stg dùng backend qa) |
+| `prod` | `pokepoke2026-prod` | `random-pokemon-prod` | prod |
+
+Chu kỳ gửi cấu hình **riêng cho từng topic** ở server (`PUSH_TOPICS`, plan.md §10): mặc định 6 tiếng, dev có thể đặt 5 phút để thử.
+
+### 10.2. Lịch gửi
+
+- Mốc gửi = `00:00 UTC + k × interval` (6 tiếng: 00:00, 06:00, 12:00, 18:00 UTC). `interval` phải chia hết 24 tiếng.
+- Mỗi mốc gửi **đúng một** tin cho mỗi topic. Server restart / deploy không gửi trùng; lỡ mốc quá `min(interval / 2, 15 phút)` thì bỏ, chờ mốc sau (không gửi bù).
+- Pokémon chọn ngẫu nhiên trong catalog đang hiển thị (không chọn item đã ẩn), không lặp lại 50 tin gần nhất của cùng topic.
+
+### 10.3. Nội dung tin
+
+Tin **chỉ có `data`** (không có khối `notification`): client tự dựng notification (text đã dịch theo ngôn ngữ app, deeplink theo scheme của flavor). Mọi giá trị là chuỗi (giới hạn của FCM).
+
+```jsonc
+// message gửi tới FCM (projects/<FCM_PROJECT_ID>/messages:send)
+{ "message": {
+    "topic": "random-pokemon-prod",
+    "data": {
+      "type": "random_pokemon",
+      "pokemonId": "25",
+      "pokemonName": "pikachu",                                              // như `name` của PokemonItem (§2): client tự định dạng tên hiển thị
+      "imageUrl": "https://pokepoke-prod.duckdns.org/images/thumb/25.png",   // thumbnailUrl của PokemonItem; có thể là placeholder
+      "slotAt": "2026-12-10T06:00:00Z"                                       // mốc gửi (để debug / chống trùng ở client nếu cần)
+    },
+    "android": { "priority": "HIGH", "ttl": "21600s", "collapse_key": "random_pokemon" }   // ttl = interval của topic
+} }
+```
+
+- `ttl` = interval: máy offline lâu không nhận tin đã cũ; `collapse_key`: chỉ giữ tin mới nhất khi máy offline.
+- Client **bỏ qua** tin có `type` lạ hoặc `pokemonId` không phải số nguyên dương (để sau này thêm loại tin khác không làm app cũ lỗi).
+- Bấm notification → mở deeplink `<scheme của flavor>://pokemon/{pokemonId}` (deeplink sẵn có của app: chưa đăng nhập thì qua màn đăng nhập trước).

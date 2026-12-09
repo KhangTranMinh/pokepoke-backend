@@ -18,7 +18,7 @@ pokepoke-prod.duckdns.org ─┘        │   <host>/*        → 127.0.0.1:<por
                                     │ cron: backup DB prod → ngoài VPS  (P2: Litestream → Cloudflare R2) │
                                     └──────────────────────────────────────────────────────────────────┘
                                                │                         │
-                                 PokeAPI + GitHub sprites        Google certs  (P2: Gmail SMTP)
+                                 PokeAPI + GitHub sprites        Google certs, FCM (push, 1b)  (P2: Gmail SMTP)
 ```
 
 Nguyên tắc:
@@ -86,6 +86,7 @@ pokepoke-backend/
     images/                    ← Store (ghi file nguyên tử, thumbnail), CacheJob
     auth/                      ← handler, service, session, google, reauth; (P2) password, otp, totp, recovery, mailer
     favourite/                 ← handler, service
+    push/                      ← (1b) Sender (FCM HTTP v1), RandomPokemonJob, lịch theo mốc UTC
     clock/                     ← interface Clock (test được thời gian)
   testdata/pokeapi/*.json      ← JSON mẫu thật của PokeAPI
   deploy/                      ← Caddyfile, pokepoke-backend@.service, env/<env>.env.example, deploy.sh, smoke.sh,
@@ -151,7 +152,19 @@ CREATE TABLE favourites (
   PRIMARY KEY (user_id, pokemon_id)
 );
 
--- 004_email_otp.sql (P2)
+-- 004_push.sql (Phase 1b)
+CREATE TABLE push_sends (                     -- một hàng = một mốc của một topic đã xử lý (kể cả khi gửi lỗi)
+  topic      TEXT NOT NULL,
+  slot_at    INTEGER NOT NULL,                -- mốc gửi (epoch millis, 00:00 UTC + k × interval)
+  pokemon_id INTEGER NOT NULL,
+  status     TEXT NOT NULL CHECK (status IN ('pending','sent','failed')),
+  message_id TEXT,                            -- name FCM trả về khi sent
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (topic, slot_at)
+);
+
+-- 005_email_otp.sql (P2)
 CREATE TABLE otp_codes (
   id          TEXT PRIMARY KEY,
   email       TEXT NOT NULL COLLATE NOCASE,
@@ -164,7 +177,7 @@ CREATE TABLE otp_codes (
 );
 CREATE INDEX otp_email_purpose ON otp_codes(email, purpose, created_at);
 
--- 005_mfa.sql (P2)
+-- 006_mfa.sql (P2)
 ALTER TABLE users ADD COLUMN totp_secret_enc BLOB;     -- AES-GCM; có khi đang setup hoặc đã bật
 ALTER TABLE users ADD COLUMN totp_enabled_at INTEGER;  -- NULL = chưa bật 2FA
 ALTER TABLE users ADD COLUMN totp_last_step  INTEGER;  -- chống dùng lại cùng một mã TOTP
@@ -320,6 +333,21 @@ Phase 1 chỉ `DELETE /v1/me` cần `reauth`. Không cần SMTP ở Phase 1 nh�
 - Giới hạn 2.000 / user. `pokemonId` không tồn tại → `404 pokemon_not_found`.
 - Vì PUT / DELETE idempotent nên client có thể cập nhật lạc quan rồi retry an toàn.
 
+## 8a. Push: Pokémon ngẫu nhiên (Phase 1b)
+
+Hợp đồng tin (topic, lịch, payload): [api.md §10](api.md#10-push-notification-pokémon-ngẫu-nhiên-phase-1b).
+
+- **Gửi theo topic**, không lưu FCM token: không cần bảng thiết bị, không cần API đăng ký, người chưa đăng nhập vẫn nhận. Gửi theo user (vd. "Pokémon trong favourite của bạn") để phase sau.
+- **`push.Sender`** (interface `Send(ctx, Message) (messageID string, err error)`): bản thật gọi `POST https://fcm.googleapis.com/v1/projects/<FCM_PROJECT_ID>/messages:send` qua `google.golang.org/api/fcm/v1` (đã có module `google.golang.org/api`, không thêm dependency), xác thực bằng service account (scope `https://www.googleapis.com/auth/firebase.messaging`). Test dùng fake. Lỗi 4xx (sai topic / payload) không retry; 5xx / 429 / mạng retry 3 lần backoff (≤ thời gian còn lại của mốc).
+- **`RandomPokemonJob`** (một goroutine, dừng theo `context` như các job khác; mỗi topic trong `PUSH_TOPICS` một lịch riêng):
+  1. Mốc hiện tại `slot = floor((now - 00:00 UTC hôm nay) / interval) × interval` (dùng `Clock`); ngủ tới mốc kế tiếp.
+  2. Tới mốc: `INSERT INTO push_sends (topic, slot_at, pokemon_id, status='pending')`; trùng khóa → mốc này đã xử lý (instance trước, trước khi restart) → bỏ qua. **Ghi trước rồi mới gửi**: crash giữa chừng thì lần sau thấy hàng `pending` và không gửi lại (thà mất một tin còn hơn gửi trùng).
+  3. Chọn Pokémon: ngẫu nhiên trong `pokemon` có `position >= 0`, trừ `pokemon_id` của 50 hàng mới nhất của topic đó; catalog chưa sync (rỗng) → bỏ mốc, log warn, không ghi hàng.
+  4. Gửi; cập nhật `status = 'sent'` + `message_id`, hoặc `'failed'` (log lỗi, không gửi lại ở mốc này).
+  5. Khởi động: mốc hiện tại chưa có hàng và `now - slot <= min(interval / 2, 15 phút)` → gửi ngay (restart / deploy ngay sau mốc không làm mất tin); quá hạn → chờ mốc sau.
+- Dọn `push_sends` cũ hơn 30 ngày (chung job dọn hiện có hoặc trong job này).
+- Log mỗi lần gửi: topic, slot, pokemon id, message id hoặc lỗi. Không log nội dung credential.
+
 ## 9. Quy ước API chung
 
 - Prefix `/v1`. JSON `camelCase`, thời gian ISO-8601 UTC, id user là UUID string.
@@ -345,6 +373,9 @@ Mỗi môi trường một env file (`/etc/pokepoke/<env>.env`, deploy.md §5). 
 | `SYNC_ENABLED` / `SERVE_IMAGES` / `TRUSTED_PROXY` | `true` / `false` / `true` | | 1 |
 | `GOOGLE_CLIENT_IDS` | dev, qa: Web client ID của Firebase project `pokepoke2026`; prod: Web client ID của `pokepoke2026-prod` (phân tách bằng dấu phẩy nếu nhiều) | | 1 |
 | `CORS_ALLOWED_ORIGINS` | rỗng | | 1 |
+| `FCM_PROJECT_ID` | dev, qa: `pokepoke2026`; prod: `pokepoke2026-prod` (bắt buộc khi `PUSH_TOPICS` khác rỗng) | | 1b |
+| `FCM_CREDENTIALS_FILE` | rỗng = `$CREDENTIALS_DIRECTORY/fcm.json` (systemd `LoadCredential`, deploy.md §6a); local / test: đường dẫn file JSON | (file là bí mật) | 1b |
+| `PUSH_TOPICS` | `topic=interval`, ngăn cách bằng dấu phẩy. dev: `random-pokemon-dev=6h` (thử: `=5m`); qa: `random-pokemon-qa=6h,random-pokemon-stg=6h`; prod: `random-pokemon-prod=6h`. Rỗng = tắt push | | 1b |
 | `DATA_KEY` | 32 byte base64 (mã hóa secret TOTP), **mỗi môi trường một key** | ✅ | 2 |
 | `OTP_KEY` | 32 byte base64 (HMAC OTP), mỗi môi trường một key | ✅ | 2 |
 | `MAIL_PROVIDER` | `log` / `smtp` | | 2 |
@@ -354,7 +385,8 @@ Mỗi môi trường một env file (`/etc/pokepoke/<env>.env`, deploy.md §5). 
 
 - Biến nào thiếu / sai định dạng → backend thoát ngay lúc khởi động với thông báo rõ (không chạy với cấu hình nửa vời). Biến Phase 2 chỉ bắt buộc khi tính năng Phase 2 được bật.
 - Local: `.env` (gitignore) + `.env.example`. VPS: `/etc/pokepoke/<env>.env` quyền `600`, owner `root` (systemd đọc bằng root trước khi hạ quyền). Mẫu không có bí mật: `deploy/env/<env>.env.example` (commit).
-- Phase 1 **không có biến bí mật nào** (Web client ID không phải bí mật). Phase 2: **mất `DATA_KEY` thì mọi user bật 2FA không đăng nhập được** → backup key riêng, an toàn (password manager), không để chung chỗ với backup DB.
+- `PUSH_TOPICS`: interval dạng Go duration (`5m`, `6h`), ≥ 1 phút và **chia hết 24 tiếng** (để mốc luôn bắt đầu từ 00:00 UTC mỗi ngày); topic theo luật tên topic của FCM (`[a-zA-Z0-9-_.~%]+`), không trùng nhau. Sai → thoát lúc khởi động.
+- Phase 1 **không có biến bí mật nào** (Web client ID không phải bí mật). Phase 1b: key JSON của service account FCM là bí mật, nhưng **không** nằm trong env file (systemd nạp riêng, deploy.md §6a). Phase 2: **mất `DATA_KEY` thì mọi user bật 2FA không đăng nhập được** → backup key riêng, an toàn (password manager), không để chung chỗ với backup DB.
 
 ## 11. Testing
 
@@ -364,6 +396,7 @@ Mỗi môi trường một env file (`/etc/pokepoke/<env>.env`, deploy.md §5). 
 | PokeAPI client | `httptest.Server` trả JSON mẫu thật | Retry, timeout, 404 |
 | Store | SQLite file tạm (`t.TempDir()`), chạy migration thật | Mọi query sqlc, cascade |
 | HTTP | `httptest` + server dựng đủ với fake Google verifier (P2: fake mailer) | Mọi endpoint của phase hiện tại trong api.md: thành công, validate, 401 / 403 / 404 / 429 |
+| Push (1b) | Fake `Sender`, `Clock` giả, SQLite tạm | Tính mốc (6h, 5m, qua nửa đêm UTC); restart trước / sau hạn `min(interval/2, 15m)`; không gửi trùng khi đã có hàng `pending` / `sent`; không lặp 50 Pokémon gần nhất; bỏ item ẩn; catalog rỗng; payload đúng api.md §10.3 (`ttl` = interval); 4xx không retry, 5xx retry; validate `PUSH_TOPICS` |
 | Smoke | `deploy/smoke.sh <base-url>` chạy **sau mỗi lần deploy** lên VPS | Health, list, detail, search, ảnh, `/v1/me` không token → 401 |
 
 - Local **chỉ** chạy test (`go test`), không cần mạng / Google / PokeAPI thật. Tích hợp thật (Google, PokeAPI, app Android) kiểm trên môi trường **dev** của VPS.
