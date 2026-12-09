@@ -375,7 +375,7 @@ Mỗi môi trường một env file (`/etc/pokepoke/<env>.env`, deploy.md §5). 
 | `CORS_ALLOWED_ORIGINS` | rỗng | | 1 |
 | `FCM_PROJECT_ID` | dev, qa: `pokepoke2026`; prod: `pokepoke2026-prod` (bắt buộc khi `PUSH_TOPICS` khác rỗng) | | 1b |
 | `FCM_CREDENTIALS_FILE` | rỗng = `$CREDENTIALS_DIRECTORY/fcm.json` (systemd `LoadCredential`, deploy.md §6a); local / test: đường dẫn file JSON | (file là bí mật) | 1b |
-| `PUSH_TOPICS` | `topic=interval`, ngăn cách bằng dấu phẩy. dev: `random-pokemon-dev=6h` (thử: `=5m`); qa: `random-pokemon-qa=6h,random-pokemon-stg=6h`; prod: `random-pokemon-prod=6h`. Rỗng = tắt push | | 1b |
+| `PUSH_TOPICS` | `topic=interval`, ngăn cách bằng dấu phẩy. dev: `random-pokemon-dev=10m` (đang dùng để thử từ 2026-12-09; muốn yên thì `=6h`); qa: `random-pokemon-qa=6h,random-pokemon-stg=6h`; prod: `random-pokemon-prod=6h`. Rỗng = tắt push | | 1b |
 | `DATA_KEY` | 32 byte base64 (mã hóa secret TOTP), **mỗi môi trường một key** | ✅ | 2 |
 | `OTP_KEY` | 32 byte base64 (HMAC OTP), mỗi môi trường một key | ✅ | 2 |
 | `MAIL_PROVIDER` | `log` / `smtp` | | 2 |
