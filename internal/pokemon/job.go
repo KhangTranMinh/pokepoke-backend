@@ -20,6 +20,11 @@ type Syncer interface {
 	CatalogDue(ctx context.Context, maxAge time.Duration) (bool, error)
 }
 
+// Warmer fetches the details that are still missing (implemented by *Service).
+type Warmer interface {
+	WarmupAndLog(ctx context.Context)
+}
+
 // Job keeps the catalog fresh: it syncs at startup when the catalog was never
 // synced (or the last sync is older than Interval), then every Interval. A
 // failed sync is logged and retried after RetryInterval.
@@ -28,6 +33,10 @@ type Job struct {
 	Interval      time.Duration
 	RetryInterval time.Duration
 	Log           *slog.Logger
+	// Warmer, when set, runs after every successful sync and at startup when
+	// the catalog is fresh (so a restart mid-warmup resumes). It runs in the
+	// job goroutine, stops with ctx, and never delays the HTTP server.
+	Warmer Warmer
 }
 
 // Run blocks until ctx is cancelled. Run it in a goroutine and wait for it
@@ -44,6 +53,9 @@ func (j *Job) Run(ctx context.Context) {
 
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
+	if err == nil && !due && j.Warmer != nil {
+		j.Warmer.WarmupAndLog(ctx)
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -59,5 +71,8 @@ func (j *Job) Run(ctx context.Context) {
 			continue
 		}
 		timer.Reset(j.Interval)
+		if j.Warmer != nil {
+			j.Warmer.WarmupAndLog(ctx)
+		}
 	}
 }

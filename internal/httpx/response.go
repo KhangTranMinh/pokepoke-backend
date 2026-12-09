@@ -17,6 +17,17 @@ const (
 	CodePayloadTooLarge  = "payload_too_large"
 	CodeInternalError    = "internal_error"
 	CodeNotReady         = "not_ready"
+
+	CodeUnauthorized          = "unauthorized"
+	CodeInvalidGoogleToken    = "invalid_google_token"
+	CodeAccountConflict       = "account_conflict"
+	CodeReauthFailed          = "reauth_failed"
+	CodeFavouriteLimitReached = "favourite_limit_reached"
+	CodeInvalidDisplayName    = "invalid_display_name"
+	CodeRateLimited           = "rate_limited"
+
+	CodePokemonNotFound     = "pokemon_not_found"
+	CodeUpstreamUnavailable = "upstream_unavailable"
 )
 
 // ErrorBody is the JSON shape of every error response.

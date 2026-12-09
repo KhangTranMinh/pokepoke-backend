@@ -95,3 +95,51 @@ func TestLoad_SyncEnabled(t *testing.T) {
 		t.Errorf("invalid SYNC_ENABLED: err=%v", err)
 	}
 }
+
+func TestLoad_ImageDirAndServeImages(t *testing.T) {
+	base := map[string]string{"ENV": "dev", "ADDR": ":8080", "DB_PATH": "x.db", "PUBLIC_IMAGE_BASE_URL": "http://img.test/images"}
+	cfg, err := Load(env(base))
+	if err != nil || cfg.ImageDir != "" || cfg.ServeImages {
+		t.Fatalf("defaults: %+v %v", cfg, err)
+	}
+	base["SERVE_IMAGES"] = "true"
+	if _, err := Load(env(base)); err == nil || !strings.Contains(err.Error(), "requires IMAGE_DIR") {
+		t.Fatalf("serve without dir: %v", err)
+	}
+	base["IMAGE_DIR"] = "/srv/x"
+	cfg, err = Load(env(base))
+	if err != nil || cfg.ImageDir != "/srv/x" || !cfg.ServeImages {
+		t.Fatalf("%+v %v", cfg, err)
+	}
+	base["SERVE_IMAGES"] = "maybe"
+	if _, err := Load(env(base)); err == nil || !strings.Contains(err.Error(), "SERVE_IMAGES") {
+		t.Fatalf("invalid: %v", err)
+	}
+}
+
+func TestLoad_TrustedProxy(t *testing.T) {
+	base := map[string]string{"ENV": "dev", "ADDR": ":8080", "DB_PATH": "x.db", "PUBLIC_IMAGE_BASE_URL": "http://img.test/images"}
+	if cfg, err := Load(env(base)); err != nil || cfg.TrustedProxy {
+		t.Fatalf("default: %+v %v", cfg, err)
+	}
+	base["TRUSTED_PROXY"] = "true"
+	if cfg, err := Load(env(base)); err != nil || !cfg.TrustedProxy {
+		t.Fatalf("%+v %v", cfg, err)
+	}
+	base["TRUSTED_PROXY"] = "yes-please"
+	if _, err := Load(env(base)); err == nil || !strings.Contains(err.Error(), "TRUSTED_PROXY") {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestLoad_GoogleClientIDs(t *testing.T) {
+	base := map[string]string{"ENV": "dev", "ADDR": ":8080", "DB_PATH": "x.db", "PUBLIC_IMAGE_BASE_URL": "http://img.test/images"}
+	if cfg, err := Load(env(base)); err != nil || len(cfg.GoogleClientIDs) != 0 {
+		t.Fatalf("default: %+v %v", cfg, err)
+	}
+	base["GOOGLE_CLIENT_IDS"] = " a.apps.googleusercontent.com , ,b.apps.googleusercontent.com,"
+	cfg, err := Load(env(base))
+	if err != nil || len(cfg.GoogleClientIDs) != 2 || cfg.GoogleClientIDs[0] != "a.apps.googleusercontent.com" || cfg.GoogleClientIDs[1] != "b.apps.googleusercontent.com" {
+		t.Fatalf("%+v %v", cfg, err)
+	}
+}

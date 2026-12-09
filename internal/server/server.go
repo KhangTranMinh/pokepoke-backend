@@ -44,6 +44,13 @@ type Route func(mux *http.ServeMux)
 // NewHandler returns the router wrapped in the standard middleware chain
 // (request id → logging → recover → body limit).
 func NewHandler(logger *slog.Logger, catalog CatalogChecker, routes ...Route) http.Handler {
+	return NewHandlerWith(logger, catalog, nil, routes...)
+}
+
+// NewHandlerWith is NewHandler with extra middleware (e.g. the rate limiter)
+// run inside request id / logging / recover / body limit, so rejected
+// requests are still logged and carry a request id.
+func NewHandlerWith(logger *slog.Logger, catalog CatalogChecker, extra []func(http.Handler) http.Handler, routes ...Route) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) {
 		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -55,12 +62,13 @@ func NewHandler(logger *slog.Logger, catalog CatalogChecker, routes ...Route) ht
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, http.StatusNotFound, httpx.CodeNotFound, "Not found")
 	})
-	return httpx.Chain(mux,
+	mws := append([]func(http.Handler) http.Handler{
 		httpx.RequestID,
 		httpx.Logging(logger),
 		httpx.Recover(logger),
 		httpx.BodyLimit(httpx.MaxBodyBytes),
-	)
+	}, extra...)
+	return httpx.Chain(mux, mws...)
 }
 
 // Serve serves h on ln until ctx is cancelled, then shuts down gracefully,

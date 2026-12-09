@@ -15,9 +15,9 @@
 | 1 | D01 ✅ | VPS an toàn |
 | 2 | B01 ✅ | Khung Go + CI |
 | 3 | D02 ✅ → D03 ✅ | `https://pokepoke-{dev,qa,prod}.duckdns.org/health/live` → 200 |
-| 4 | B02 ✅ → D11 ✅ → B03 ✅ → B04 ✅ → B07 | API Pokémon đủ; app có thể bỏ PokeAPI. D11 (Caddy nhiều app) chen sau B02 vì VPS sắp chứa thêm app thứ hai |
-| 5 | D04 → B08 → B09 | Đăng nhập Google thật |
-| 6 | B10 | Favourite trên server |
+| 4 | B02 ✅ → D11 ✅ → B03 ✅ → B04 ✅ → B05 ✅ → B06 ✅ → B07 ✅ | API Pokémon đủ; app có thể bỏ PokeAPI. D11 (Caddy nhiều app) chen sau B02 vì VPS sắp chứa thêm app thứ hai |
+| 5 | D04 → B08 ✅ → B09 ✅ | Đăng nhập Google thật |
+| 6 | B10 ✅ | Favourite trên server |
 | 7 | D05 | Backup prod + đã thử restore → **xong Phase 1** |
 
 ### Deploy
@@ -39,18 +39,18 @@
   Test: map đủ trường (types theo slot, ability hidden, stats, cây tiến hóa nhiều nhánh như Eevee, không tiến hóa, `evolution_details` rỗng); 404; 5xx → retry; timeout.
 - [x] **B04: Catalog sync + list.** `CatalogSync` (plan.md §5.1), job định kỳ có `context`, `GET /v1/pokemon`, `Cache-Control` + `ETag`. Smoke: thêm list.
   Test: upsert idempotent, item biến mất bị ẩn, phân trang, `offset >= total`, limit sai → 400, `If-None-Match` → 304.
-- [ ] **B05: Detail read-through + warmup.** `GET /v1/pokemon/{id}`, TTL 30 ngày + làm mới nền, `singleflight`, warmup 4 song song, cập nhật `pokemon.types`. Smoke: thêm detail.
+- [x] **B05: Detail read-through + warmup.** `GET /v1/pokemon/{id}`, TTL 30 ngày + làm mới nền, `singleflight`, warmup 4 song song, cập nhật `pokemon.types`. Smoke: thêm detail.
   Test: cache hit không gọi PokeAPI; 10 request song song cùng id chỉ gọi 3 API một lần; PokeAPI lỗi khi có / không có bản cũ (200 / 502); id lạ → 404; warmup bỏ qua id lỗi.
-- [ ] **B06: Cache ảnh.** `internal/images` (tải, ghi nguyên tử, thumbnail 256 px, quyền file 644), `ImageCacheJob`, `image_status`, URL theo trạng thái (plan.md §5.3), `SERVE_IMAGES`. Smoke: thêm tải ảnh.
+- [x] **B06: Cache ảnh.** `internal/images` (tải, ghi nguyên tử, thumbnail 256 px, quyền file 644), `ImageCacheJob`, `image_status`, URL theo trạng thái (plan.md §5.3), `SERVE_IMAGES`. Smoke: thêm tải ảnh.
   Test: tải OK → `cached` + file đúng kích thước; 404 → `missing` + placeholder; lỗi mạng → vẫn `pending` + placeholder; tải theo thứ tự `position`; mọi URL trong response đều bắt đầu bằng `PUBLIC_IMAGE_BASE_URL`; `placeholder.png` được ghi khi khởi động.
-- [ ] **B07: Fuzzy search.** Index trong bộ nhớ, chấm điểm theo plan.md §6, `GET /v1/pokemon/search`. Smoke: thêm search.
+- [x] **B07: Fuzzy search.** Index trong bộ nhớ, chấm điểm theo plan.md §6, `GET /v1/pokemon/search`. Smoke: thêm search.
   Test (bảng): `pikachu` exact đứng đầu, `pika` tiền tố, `pikahcu` / `charzard` / `bulbsaur` gõ sai vẫn ra, `25` theo id, `q` rỗng / quá dài → 400, không khớp → `[]`; index dựng lại sau sync.
-- [ ] **B08: Session + `/v1/me`.** Migration `002_auth.sql` (Phase 1: `users`, `user_identities`, `sessions`; plan.md §4); session token (plan.md §7.1: 32 byte, lưu SHA-256, sliding 60 ngày, ghi `last_used_at` ≤ 1 lần / giờ); middleware Bearer (`401 unauthorized` + `WWW-Authenticate`); `POST /v1/auth/logout`, `GET` / `PATCH /v1/me`, `GET /v1/me/sessions`, `DELETE /v1/me/sessions/{id}`; rate limit theo IP thật sau Caddy (plan.md §7.7); job dọn session hết hạn. Smoke: thêm `/v1/me` không token → 401.
+- [x] **B08: Session + `/v1/me`.** Migration `002_auth.sql` (Phase 1: `users`, `user_identities`, `sessions`; plan.md §4); session token (plan.md §7.1: 32 byte, lưu SHA-256, sliding 60 ngày, ghi `last_used_at` ≤ 1 lần / giờ); middleware Bearer (`401 unauthorized` + `WWW-Authenticate`); `POST /v1/auth/logout`, `GET` / `PATCH /v1/me`, `GET /v1/me/sessions`, `DELETE /v1/me/sessions/{id}`; rate limit theo IP thật sau Caddy (plan.md §7.7); job dọn session hết hạn. Smoke: thêm `/v1/me` không token → 401.
   Test (tạo user / session trực tiếp qua store, `Clock` giả): token đúng / sai / hết hạn / đã logout → 401; sliding gia hạn và chỉ ghi DB ≤ 1 lần / giờ; logout token lạ vẫn 204; danh sách phiên có `current`; xóa phiên của user khác → 404; `displayName` sai → 400; rate limit → 429 + `Retry-After`; `X-Forwarded-For` chỉ được tin khi đến từ `127.0.0.1`; log không chứa token (handler `slog` ghi vào buffer).
-- [ ] **B09: Đăng nhập Google + xóa tài khoản.** Interface `GoogleVerifier` (bản thật dùng `idtoken.Validate`, kiểm `aud` thuộc `GOOGLE_CLIENT_IDS` theo plan.md §2), `POST /v1/auth/google` (nhánh Phase 1 của plan.md §7.3), `reauth` dạng `googleIdToken` (plan.md §7.6a), `DELETE /v1/me`.
+- [x] **B09: Đăng nhập Google + xóa tài khoản.** Interface `GoogleVerifier` (bản thật dùng `idtoken.Validate`, kiểm `aud` thuộc `GOOGLE_CLIENT_IDS` theo plan.md §2), `POST /v1/auth/google` (nhánh Phase 1 của plan.md §7.3), `reauth` dạng `googleIdToken` (plan.md §7.6a), `DELETE /v1/me`.
   Test với verifier giả: token sai / `aud` không thuộc danh sách / hết hạn / `email_verified=false` → 401; identity có sẵn → đúng user, không tạo mới; user mới → tạo user (đã xác thực, không mật khẩu, `displayName` = `name`) + identity + session; email trùng user khác không có identity này → 409 `account_conflict`; `reauth` đúng → xóa user cascade (session, identity); `reauth` của tài khoản Google khác / `iat` quá 5 phút → 403 `reauth_failed`; log không chứa ID token.
   DoD thêm (user, sau deploy dev + D04): đăng nhập bằng app flavor `dev` thật → `authenticated`.
-- [ ] **B10: Favourite.** Migration `003_favourite.sql`, 3 endpoint (api.md §6), giới hạn 2.000.
+- [x] **B10: Favourite.** Migration `003_favourite.sql`, 3 endpoint (api.md §6), giới hạn 2.000.
   Test: PUT idempotent giữ `addedAt`; DELETE idempotent; thứ tự mới nhất trước; pokemon lạ → 404; quá giới hạn → 409; user A không thấy dữ liệu user B; xóa user → xóa favourite; item trả đủ ảnh + types như list.
 
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động

@@ -49,6 +49,51 @@ else
   fail=1
 fi
 
+# Ảnh: thumbnailUrl của item đầu (placeholder hoặc ảnh thật) phải là URL của server này và tải được (Caddy phục vụ /images).
+thumb_url=$(printf '%s' "$list_body" | sed -n 's/.*"thumbnailUrl":"\([^"]*\)".*/\1/p')
+if [[ "$thumb_url" == "$BASE/images/"* ]]; then
+  check "image (thumbnailUrl)" "${thumb_url#"$BASE"}" 200
+else
+  echo "FAIL thumbnailUrl is not under $BASE/images/: '${thumb_url:0:200}'" >&2
+  fail=1
+fi
+
+# Detail: tải theo yêu cầu nếu warmup chưa tới id 1 (3 lời gọi PokeAPI), nên chờ như sync.
+check "pokemon detail" /v1/pokemon/1 200 "$SYNC_TRIES"
+detail_body=$(curl -sS --max-time 10 "$BASE/v1/pokemon/1" 2>/dev/null || true)
+if [[ "$detail_body" == *'"evolutionChain":'* && "$detail_body" == *'"fetchedAt":"20'* ]]; then
+  echo "ok   pokemon detail has evolutionChain and fetchedAt"
+else
+  echo "FAIL pokemon detail body unexpected: ${detail_body:0:200}" >&2
+  fail=1
+fi
+check "pokemon detail bad id" /v1/pokemon/abc 400
+
+# Search: lỗi gõ vẫn ra pikachu (id 25); q rỗng -> 400.
+check "pokemon search" "/v1/pokemon/search?q=pikahcu" 200 "$SYNC_TRIES"
+search_body=$(curl -sS --max-time 5 "$BASE/v1/pokemon/search?q=pikahcu" 2>/dev/null || true)
+if [[ "$search_body" == *'"name":"pikachu"'* ]]; then
+  echo "ok   pokemon search finds pikachu for 'pikahcu'"
+else
+  echo "FAIL pokemon search: ${search_body:0:200}" >&2
+  fail=1
+fi
+check "pokemon search empty q" "/v1/pokemon/search?q=" 400
+
+# Auth: /v1/me không token -> 401 (rào bảo vệ hoạt động); logout token lạ vẫn 204.
+check "me without token" /v1/me 401
+check "favourites without token" /v1/me/favourites 401
+
+# Google login: ID token rác -> 401 (không cần mạng ra ngoài; 503 nghĩa là thiếu GOOGLE_CLIENT_IDS).
+got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
+  -d '{"idToken":"not-a-real-token"}' "$BASE/v1/auth/google" 2>/dev/null || true)
+if [ "$got" = "401" ]; then
+  echo "ok   google login rejects a garbage idToken -> 401"
+else
+  echo "FAIL google login with garbage idToken -> ${got:-no response} (want 401; 503 = GOOGLE_CLIENT_IDS missing)" >&2
+  fail=1
+fi
+
 if [ "$fail" -ne 0 ]; then
   echo "smoke FAILED: $BASE" >&2
   exit 1

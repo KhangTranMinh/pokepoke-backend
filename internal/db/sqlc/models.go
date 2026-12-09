@@ -4,6 +4,16 @@
 
 package sqlc
 
+import (
+	"database/sql"
+)
+
+type Favourite struct {
+	UserID    string
+	PokemonID int64
+	AddedAt   int64
+}
+
 type Pokemon struct {
 	ID          int64
 	Name        string
@@ -19,8 +29,35 @@ type PokemonDetail struct {
 	FetchedAt int64
 }
 
+type Session struct {
+	ID         string
+	UserID     string
+	TokenHash  []byte
+	DeviceName sql.NullString
+	CreatedAt  int64
+	LastUsedAt int64
+	ExpiresAt  int64
+}
+
 type SyncState struct {
 	Key       string
 	Value     string
 	UpdatedAt int64
+}
+
+type User struct {
+	ID              string
+	Email           string
+	EmailVerifiedAt sql.NullInt64
+	PasswordHash    sql.NullString
+	DisplayName     string
+	CreatedAt       int64
+}
+
+type UserIdentity struct {
+	Provider  string
+	Subject   string
+	UserID    string
+	Email     string
+	CreatedAt int64
 }

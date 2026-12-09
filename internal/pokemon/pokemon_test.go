@@ -42,6 +42,14 @@ type fakeCatalog struct {
 	items []pokeapi.ListItem
 	err   error
 	calls atomic.Int32
+
+	// FetchDetail scripting (see detail_test.go).
+	detailCalls atomic.Int32
+	inFlight    atomic.Int32
+	maxInFlight atomic.Int32
+	gate        chan struct{}
+	detailErr   error
+	failIDs     map[int]bool
 }
 
 func (f *fakeCatalog) ListPokemon(context.Context) ([]pokeapi.ListItem, error) {
@@ -84,6 +92,7 @@ func newEnv(t *testing.T) *env {
 	}
 	e := &env{db: d, cat: &fakeCatalog{}, clk: &fakeClock{t: time.UnixMilli(1_700_000_000_000)}}
 	e.svc = NewService(d, e.cat, e.clk, imgBase+"/", quiet)
+	t.Cleanup(e.svc.Close)
 	return e
 }
 
@@ -325,6 +334,12 @@ func TestListHandler_StoreErrorReturns500WithoutDetails(t *testing.T) {
 type failingLister struct{ err error }
 
 func (f failingLister) List(context.Context, int, int) (Page, error) { return Page{}, f.err }
+func (f failingLister) Search(context.Context, string, int) (SearchResult, error) {
+	return SearchResult{}, f.err
+}
+func (f failingLister) Detail(context.Context, int64) (DetailView, error) {
+	return DetailView{}, f.err
+}
 
 func TestListHandler_ServiceErrorsMapToCodes(t *testing.T) {
 	for err, want := range map[error]int{ErrNotReady: 503, errors.New("boom"): 500} {

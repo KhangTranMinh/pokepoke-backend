@@ -1,0 +1,249 @@
+package db
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+
+	"github.com/KhangTranMinh/pokepoke-backend/internal/db/sqlc"
+)
+
+// User is a row of users plus what the API exposes about it.
+type User struct {
+	ID              string
+	Email           string
+	EmailVerified   bool
+	HasPassword     bool
+	DisplayName     string
+	CreatedAt       int64    // epoch millis
+	LinkedProviders []string // e.g. ["google"]
+}
+
+// NewUser holds the columns written when a user is created.
+type NewUser struct {
+	ID            string
+	Email         string // already trimmed + lowercased
+	EmailVerified bool
+	DisplayName   string
+	CreatedAt     int64
+}
+
+// SessionInfo is one session as listed to its owner.
+type SessionInfo struct {
+	ID         string
+	DeviceName string
+	CreatedAt  int64
+	LastUsedAt int64
+	ExpiresAt  int64
+}
+
+// SessionRecord is a session found by token hash.
+type SessionRecord struct {
+	SessionInfo
+	UserID string
+}
+
+// NewSession holds the columns written when a session is created.
+type NewSession struct {
+	ID         string
+	UserID     string
+	TokenHash  []byte
+	DeviceName string
+	Now        int64
+	ExpiresAt  int64
+}
+
+// Identity is a linked external account.
+type Identity struct {
+	Provider, Subject, UserID, Email string
+	CreatedAt                        int64
+}
+
+func toUser(r sqlc.User, providers []string) User {
+	return User{
+		ID: r.ID, Email: r.Email, EmailVerified: r.EmailVerifiedAt.Valid,
+		HasPassword: r.PasswordHash.Valid, DisplayName: r.DisplayName, CreatedAt: r.CreatedAt,
+		LinkedProviders: providers,
+	}
+}
+
+// CreateUser inserts a user without a password. A duplicate email is an error.
+func (d *DB) CreateUser(ctx context.Context, u NewUser) error {
+	verified := sql.NullInt64{}
+	if u.EmailVerified {
+		verified = sql.NullInt64{Int64: u.CreatedAt, Valid: true}
+	}
+	if err := d.WriteQ.InsertUser(ctx, sqlc.InsertUserParams{
+		ID: u.ID, Email: u.Email, EmailVerifiedAt: verified, DisplayName: u.DisplayName, CreatedAt: u.CreatedAt,
+	}); err != nil {
+		return fmt.Errorf("insert user: %w", err)
+	}
+	return nil
+}
+
+// GetUser returns the user with its linked providers; ok is false if unknown.
+func (d *DB) GetUser(ctx context.Context, id string) (u User, ok bool, err error) {
+	row, err := d.ReadQ.GetUser(ctx, id)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return User{}, false, nil
+	case err != nil:
+		return User{}, false, fmt.Errorf("get user: %w", err)
+	}
+	providers, err := d.ReadQ.ListIdentityProviders(ctx, id)
+	if err != nil {
+		return User{}, false, fmt.Errorf("list identities: %w", err)
+	}
+	if providers == nil {
+		providers = []string{}
+	}
+	return toUser(row, providers), true, nil
+}
+
+// GetUserByEmail finds a user by (case-insensitive) email.
+func (d *DB) GetUserByEmail(ctx context.Context, email string) (u User, ok bool, err error) {
+	row, err := d.ReadQ.GetUserByEmail(ctx, email)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return User{}, false, nil
+	case err != nil:
+		return User{}, false, fmt.Errorf("get user by email: %w", err)
+	}
+	return toUser(row, nil), true, nil
+}
+
+// UpdateDisplayName sets the display name; false if the user does not exist.
+func (d *DB) UpdateDisplayName(ctx context.Context, id, name string) (bool, error) {
+	n, err := d.WriteQ.UpdateDisplayName(ctx, sqlc.UpdateDisplayNameParams{DisplayName: name, ID: id})
+	if err != nil {
+		return false, fmt.Errorf("update display name: %w", err)
+	}
+	return n > 0, nil
+}
+
+// DeleteUser deletes the user; sessions, identities (and, from B10,
+// favourites) go with it through ON DELETE CASCADE.
+func (d *DB) DeleteUser(ctx context.Context, id string) (bool, error) {
+	n, err := d.WriteQ.DeleteUser(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("delete user: %w", err)
+	}
+	return n > 0, nil
+}
+
+// CreateSession inserts a session.
+func (d *DB) CreateSession(ctx context.Context, s NewSession) error {
+	dev := sql.NullString{String: s.DeviceName, Valid: s.DeviceName != ""}
+	if err := d.WriteQ.InsertSession(ctx, sqlc.InsertSessionParams{
+		ID: s.ID, UserID: s.UserID, TokenHash: s.TokenHash, DeviceName: dev,
+		CreatedAt: s.Now, LastUsedAt: s.Now, ExpiresAt: s.ExpiresAt,
+	}); err != nil {
+		return fmt.Errorf("insert session: %w", err)
+	}
+	return nil
+}
+
+// SessionByTokenHash finds a session (expired or not) by SHA-256 of its token.
+func (d *DB) SessionByTokenHash(ctx context.Context, hash []byte) (s SessionRecord, ok bool, err error) {
+	r, err := d.ReadQ.GetSessionByHash(ctx, hash)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return SessionRecord{}, false, nil
+	case err != nil:
+		return SessionRecord{}, false, fmt.Errorf("get session: %w", err)
+	}
+	return SessionRecord{
+		UserID:      r.UserID,
+		SessionInfo: SessionInfo{ID: r.ID, DeviceName: r.DeviceName.String, CreatedAt: r.CreatedAt, LastUsedAt: r.LastUsedAt, ExpiresAt: r.ExpiresAt},
+	}, true, nil
+}
+
+// TouchSession records use: sets last_used_at and the new sliding expiry.
+func (d *DB) TouchSession(ctx context.Context, id string, lastUsed, expires int64) error {
+	if err := d.WriteQ.TouchSession(ctx, sqlc.TouchSessionParams{LastUsedAt: lastUsed, ExpiresAt: expires, ID: id}); err != nil {
+		return fmt.Errorf("touch session: %w", err)
+	}
+	return nil
+}
+
+// DeleteSessionByTokenHash removes the session of a token (no error if none).
+func (d *DB) DeleteSessionByTokenHash(ctx context.Context, hash []byte) error {
+	if err := d.WriteQ.DeleteSessionByHash(ctx, hash); err != nil {
+		return fmt.Errorf("delete session: %w", err)
+	}
+	return nil
+}
+
+// DeleteUserSession removes session id only if it belongs to userID.
+func (d *DB) DeleteUserSession(ctx context.Context, userID, id string) (bool, error) {
+	n, err := d.WriteQ.DeleteUserSession(ctx, sqlc.DeleteUserSessionParams{ID: id, UserID: userID})
+	if err != nil {
+		return false, fmt.Errorf("delete user session: %w", err)
+	}
+	return n > 0, nil
+}
+
+// ListSessions returns the sessions of a user, most recently used first.
+func (d *DB) ListSessions(ctx context.Context, userID string) ([]SessionInfo, error) {
+	rows, err := d.ReadQ.ListUserSessions(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list sessions: %w", err)
+	}
+	out := make([]SessionInfo, len(rows))
+	for i, r := range rows {
+		out[i] = SessionInfo{ID: r.ID, DeviceName: r.DeviceName.String, CreatedAt: r.CreatedAt, LastUsedAt: r.LastUsedAt, ExpiresAt: r.ExpiresAt}
+	}
+	return out, nil
+}
+
+// DeleteExpiredSessions removes sessions that expired at or before now and
+// returns how many.
+func (d *DB) DeleteExpiredSessions(ctx context.Context, now int64) (int64, error) {
+	n, err := d.WriteQ.DeleteExpiredSessions(ctx, now)
+	if err != nil {
+		return 0, fmt.Errorf("delete expired sessions: %w", err)
+	}
+	return n, nil
+}
+
+// GetIdentity finds a linked external account; ok is false if none.
+func (d *DB) GetIdentity(ctx context.Context, provider, subject string) (id Identity, ok bool, err error) {
+	r, err := d.ReadQ.GetIdentity(ctx, sqlc.GetIdentityParams{Provider: provider, Subject: subject})
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return Identity{}, false, nil
+	case err != nil:
+		return Identity{}, false, fmt.Errorf("get identity: %w", err)
+	}
+	return Identity{Provider: r.Provider, Subject: r.Subject, UserID: r.UserID, Email: r.Email, CreatedAt: r.CreatedAt}, true, nil
+}
+
+// CreateUserWithIdentity creates a user and its external identity in ONE
+// transaction, so a user never exists half-linked.
+func (d *DB) CreateUserWithIdentity(ctx context.Context, u NewUser, ident Identity) (err error) {
+	tx, err := d.Write.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin user tx: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			_ = tx.Rollback() // the original error is what matters
+		}
+	}()
+	q := d.WriteQ.WithTx(tx)
+	verified := sql.NullInt64{}
+	if u.EmailVerified {
+		verified = sql.NullInt64{Int64: u.CreatedAt, Valid: true}
+	}
+	if err = q.InsertUser(ctx, sqlc.InsertUserParams{ID: u.ID, Email: u.Email, EmailVerifiedAt: verified, DisplayName: u.DisplayName, CreatedAt: u.CreatedAt}); err != nil {
+		return fmt.Errorf("insert user: %w", err)
+	}
+	if err = q.InsertIdentity(ctx, sqlc.InsertIdentityParams{Provider: ident.Provider, Subject: ident.Subject, UserID: u.ID, Email: ident.Email, CreatedAt: ident.CreatedAt}); err != nil {
+		return fmt.Errorf("insert identity: %w", err)
+	}
+	if err = tx.Commit(); err != nil {
+		return fmt.Errorf("commit user tx: %w", err)
+	}
+	return nil
+}

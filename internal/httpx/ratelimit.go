@@ -1,0 +1,120 @@
+package httpx
+
+import (
+	"math"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"golang.org/x/time/rate"
+
+	"github.com/KhangTranMinh/pokepoke-backend/internal/clock"
+)
+
+// Rate limit defaults (docs/plan.md §7.7), per client IP per minute.
+const (
+	AuthPerMinute  = 10
+	OtherPerMinute = 120
+	// limiterIdle is how long an unused limiter is kept before being swept.
+	limiterIdle = 10 * time.Minute
+	sweepEvery  = 5 * time.Minute
+)
+
+// ClientIP returns the caller's IP. X-Forwarded-For is trusted only when
+// trustProxy is set AND the TCP peer is loopback (Caddy on the same host);
+// then its last entry is the address the proxy saw. Otherwise it is the peer.
+func ClientIP(r *http.Request, trustProxy bool) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	if trustProxy && net.ParseIP(host).IsLoopback() {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			parts := strings.Split(xff, ",")
+			if ip := strings.TrimSpace(parts[len(parts)-1]); net.ParseIP(ip) != nil {
+				return ip
+			}
+		}
+	}
+	return host
+}
+
+type bucket struct {
+	lim  *rate.Limiter
+	seen time.Time
+}
+
+// RateLimiter limits requests per client IP: /v1/auth/* 10 per minute,
+// everything else 120 per minute (health checks are exempt).
+type RateLimiter struct {
+	TrustProxy bool
+	Clock      clock.Clock
+
+	mu        sync.Mutex
+	auth      map[string]*bucket
+	other     map[string]*bucket
+	lastSweep time.Time
+}
+
+// Middleware returns the limiting middleware; over the limit it answers
+// 429 rate_limited with Retry-After.
+func (l *RateLimiter) Middleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/health/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		perMinute, group := OtherPerMinute, false
+		if strings.HasPrefix(r.URL.Path, "/v1/auth/") {
+			perMinute, group = AuthPerMinute, true
+		}
+		if wait, ok := l.allow(ClientIP(r, l.TrustProxy), perMinute, group); !ok {
+			w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(wait.Seconds())))))
+			WriteError(w, r, http.StatusTooManyRequests, CodeRateLimited, "Too many requests")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (l *RateLimiter) allow(ip string, perMinute int, auth bool) (wait time.Duration, ok bool) {
+	now := l.Clock.Now()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.auth == nil {
+		l.auth, l.other = map[string]*bucket{}, map[string]*bucket{}
+	}
+	if now.Sub(l.lastSweep) >= sweepEvery {
+		for _, m := range []map[string]*bucket{l.auth, l.other} {
+			for k, b := range m {
+				if now.Sub(b.seen) >= limiterIdle {
+					delete(m, k)
+				}
+			}
+		}
+		l.lastSweep = now
+	}
+	m := l.other
+	if auth {
+		m = l.auth
+	}
+	b := m[ip]
+	if b == nil {
+		// Burst = the whole per-minute allowance; refill evenly over the minute.
+		b = &bucket{lim: rate.NewLimiter(rate.Limit(float64(perMinute)/60), perMinute)}
+		m[ip] = b
+	}
+	b.seen = now
+	res := b.lim.ReserveN(now, 1)
+	if !res.OK() {
+		return time.Minute, false
+	}
+	if d := res.DelayFrom(now); d > 0 {
+		res.CancelAt(now) // do not consume budget for a rejected request
+		return d, false
+	}
+	return 0, true
+}

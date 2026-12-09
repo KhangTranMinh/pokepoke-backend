@@ -22,6 +22,13 @@ Backend của app Poke Poke (Go + SQLite, chạy trên VPS). Tài liệu: [`docs
 
 ## Implement project (dành cho agent)
 
+> **Chế độ batch (user yêu cầu 2026-12-08, áp dụng cho phần còn lại của Phase 1: B05 → B06 → B07 → D04 → B08 → B09 → B10 → D05)** — thay cho bước 1, 3, 5 bên dưới; các quy tắc khác giữ nguyên:
+> - Mọi task làm **nối tiếp trên một branch `phase1/remaining`**, mỗi task **đúng 1 commit** `Bxx: …` / `Dxx: …` (vẫn theo mọi quy tắc commit bên dưới). Không tạo branch / PR riêng cho từng task.
+> - **Một PR duy nhất** vào `main` (mở dạng draft từ đầu để CI chạy; chuyển ready khi xong hết). Không dừng chờ user merge giữa các task. User merge bằng merge commit / rebase (**không squash**) để giữ mỗi task một commit.
+> - Sửa commit của task trước trong branch: `git commit --fixup=<commit đó>` → `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash main` → `git push --force-with-lease`.
+> - **Không có gì chạy trên VPS / Google Cloud trong lúc làm.** Mọi việc user phải làm tay (biến env, Google Cloud console, deploy, cron, kiểm DoD) ghi **nối tiếp theo thứ tự** vào `deploy/phase1-user-steps.md`: mỗi bước gắn nhãn **[MAC]** / **[VPS]** / **[TRÌNH DUYỆT]**, mỗi lệnh một dòng chú thích (làm gì, vì sao), không bắt user copy output (user không copy được từ terminal), ghi rõ chỗ dừng khi lỗi và kết quả mong đợi. Biến env mới phải thêm **trước** lần deploy cần nó (`sudo grep -q … || … | sudo tee -a`, không in nội dung env file).
+> - Dxx trong batch: agent viết file + hướng dẫn, kiểm local được phần nào thì kiểm; Dxx được tick khi user xác nhận DoD (sau khi chạy `phase1-user-steps.md`).
+
 - **Bắt đầu từ [`docs/tasks.md`](docs/tasks.md)**: làm task chưa tick **theo thứ tự ở bảng đầu file** (không theo số task), đủ DoD rồi mới sang task sau.
 - **Mỗi lần chỉ làm 1 task** (bắt buộc), mỗi task một branch + một PR:
   1. Bắt đầu: `git switch main && git pull --ff-only`, rồi `git switch -c task/Bxx-<slug>` hoặc `task/Dxx-<slug>` (vd. `task/B01-skeleton`). Commit docs-only: branch `docs/<slug>`.
