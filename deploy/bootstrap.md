@@ -15,7 +15,7 @@ ssh-copy-id -i ~/.ssh/pokepoke_vps.pub root@<IP>
 # VPS, bằng root
 export DEBIAN_FRONTEND=noninteractive
 apt update && apt full-upgrade -y
-apt install -y ufw fail2ban unattended-upgrades sqlite3 curl
+apt install -y ufw fail2ban unattended-upgrades sqlite3 curl cron rsync
 adduser deploy && usermod -aG sudo deploy
 install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
 install -m 600 -o deploy -g deploy /root/.ssh/authorized_keys /home/deploy/.ssh/authorized_keys

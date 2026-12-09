@@ -136,6 +136,8 @@ scp deploy/backup-prod.sh pokepoke:/tmp/pokepoke-backup.sh
 ssh pokepoke
 # [VPS] cài script vào /usr/local/bin, owner root, chạy được (sẽ hỏi mật khẩu sudo)
 sudo install -m 755 -o root -g root /tmp/pokepoke-backup.sh /usr/local/bin/pokepoke-backup && rm -f /tmp/pokepoke-backup.sh
+# [VPS] cài cron + rsync nếu thiếu (image Ubuntu tối giản không có sẵn; rsync cần cho deploy/pull-backup.sh) và bật cron
+sudo apt-get install -y cron rsync && sudo systemctl enable --now cron
 # [VPS] kiểm cron đang chạy (mong đợi: "active")
 systemctl is-active cron
 # [VPS] kiểm thư mục đích tồn tại, root:deploy 750 (mong đợi: "root deploy 750")

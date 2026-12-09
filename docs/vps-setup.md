@@ -260,7 +260,7 @@ Chạy bằng `root` (`ssh pokepoke-root`), từng khối.
 ```sh
 export DEBIAN_FRONTEND=noninteractive
 apt update && apt full-upgrade -y
-apt install -y ufw fail2ban unattended-upgrades sqlite3 curl
+apt install -y ufw fail2ban unattended-upgrades sqlite3 curl cron rsync
 ```
 
 | Lệnh | Ý nghĩa / lý do |
@@ -275,6 +275,8 @@ apt install -y ufw fail2ban unattended-upgrades sqlite3 curl
 | · `unattended-upgrades` | Tự cài bản vá bảo mật hằng ngày (mục 7.4) |
 | · `sqlite3` | Công cụ dòng lệnh mở file SQLite: để xem / backup DB của backend |
 | · `curl` | Gọi HTTP từ dòng lệnh: kiểm tra API, tải file |
+| · `cron` | Chạy lệnh theo lịch: backup DB prod lúc 03:00 UTC (D05). Image Ubuntu tối giản của nhà cung cấp **không có sẵn** (thêm 2026-12-09: VPS này cài bù ở bước D05) |
+| · `rsync` | Chép file qua SSH, chỉ chép phần mới: `deploy/pull-backup.sh` kéo backup về Mac (cần `rsync` ở **cả hai** đầu). Cũng không có sẵn (cài bù 2026-12-09) |
 
 ### 6.2. Tạo user `deploy`
 
@@ -884,7 +886,7 @@ ssh-copy-id -i ~/.ssh/pokepoke_vps.pub root@<IP>
 # VPS, bằng root
 export DEBIAN_FRONTEND=noninteractive
 apt update && apt full-upgrade -y
-apt install -y ufw fail2ban unattended-upgrades sqlite3 curl
+apt install -y ufw fail2ban unattended-upgrades sqlite3 curl cron rsync
 adduser deploy && usermod -aG sudo deploy
 install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
 install -m 600 -o deploy -g deploy /root/.ssh/authorized_keys /home/deploy/.ssh/authorized_keys
