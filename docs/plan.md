@@ -1,6 +1,6 @@
 # Poke Poke Backend — Kế hoạch kỹ thuật
 
-> Trạng thái: **Phase 1 đang làm** (phạm vi phase: [README.md](README.md#phase)). API: [api.md](api.md). Deploy: [deploy.md](deploy.md). Task: [tasks.md](tasks.md). Mục / bảng / cột chỉ dùng ở Phase 2 được đánh dấu **(P2)**.
+> Trạng thái: **Phase 1 xong** (2026-12-09) (phạm vi phase: [README.md](README.md#phase)). API: [api.md](api.md). Deploy: [deploy.md](deploy.md). Task: [tasks.md](tasks.md). Mục / bảng / cột chỉ dùng ở Phase 2 được đánh dấu **(P2)**.
 
 ## 1. Kiến trúc
 
