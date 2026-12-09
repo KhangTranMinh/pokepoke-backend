@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Environment names accepted by ENV.
@@ -51,6 +53,69 @@ type Config struct {
 
 	// SyncEnabled is SYNC_ENABLED (optional, default true): run the catalog sync job.
 	SyncEnabled bool
+
+	// FCMProjectID is FCM_PROJECT_ID: Firebase project the push is sent to
+	// (required when PushTopics is not empty).
+	FCMProjectID string
+
+	// FCMCredentialsFile is FCM_CREDENTIALS_FILE (optional): service account
+	// key. Empty = $CREDENTIALS_DIRECTORY/fcm.json (systemd LoadCredential).
+	FCMCredentialsFile string
+
+	// PushTopics is PUSH_TOPICS (`topic=interval,...`). Empty = push disabled.
+	PushTopics []PushTopic
+}
+
+// PushTopic is one FCM topic with its send interval.
+type PushTopic struct {
+	Name     string
+	Interval time.Duration // >= 1 minute, divides 24 hours
+}
+
+// topicName is the FCM topic charset (docs/plan.md §10).
+var topicName = regexp.MustCompile(`^[a-zA-Z0-9\-_.~%]+$`)
+
+// parsePushTopics parses `topic=interval,...` (docs/plan.md §10). Every
+// problem is returned together.
+func parsePushTopics(raw string) ([]PushTopic, error) {
+	var (
+		out  []PushTopic
+		errs []error
+		seen = map[string]bool{}
+	)
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		name, dur, ok := strings.Cut(part, "=")
+		name, dur = strings.TrimSpace(name), strings.TrimSpace(dur)
+		if !ok {
+			errs = append(errs, fmt.Errorf("%q: expected topic=interval (e.g. random-pokemon-dev=6h)", part))
+			continue
+		}
+		if !topicName.MatchString(name) {
+			errs = append(errs, fmt.Errorf("topic %q: only letters, digits and - _ . ~ %% are allowed", name))
+			continue
+		}
+		if seen[name] {
+			errs = append(errs, fmt.Errorf("topic %q is listed twice", name))
+			continue
+		}
+		seen[name] = true
+		d, err := time.ParseDuration(dur)
+		switch {
+		case err != nil:
+			errs = append(errs, fmt.Errorf("topic %q: interval %q is not a duration (e.g. 5m, 6h)", name, dur))
+		case d < time.Minute:
+			errs = append(errs, fmt.Errorf("topic %q: interval %s is below 1m", name, d))
+		case (24*time.Hour)%d != 0:
+			errs = append(errs, fmt.Errorf("topic %q: interval %s does not divide 24h", name, d))
+		default:
+			out = append(out, PushTopic{Name: name, Interval: d})
+		}
+	}
+	return out, errors.Join(errs...)
 }
 
 // DefaultPokeAPIBaseURL is the production PokeAPI (plan.md §10 lists the same
@@ -141,6 +206,17 @@ func Load(getenv func(string) string) (Config, error) {
 		if b && cfg.ImageDir == "" {
 			fail("SERVE_IMAGES=true requires IMAGE_DIR")
 		}
+	}
+
+	topics, err := parsePushTopics(get("PUSH_TOPICS"))
+	if err != nil {
+		fail("PUSH_TOPICS=%q is invalid: %v", get("PUSH_TOPICS"), err)
+	}
+	cfg.PushTopics = topics
+	cfg.FCMProjectID = get("FCM_PROJECT_ID")
+	cfg.FCMCredentialsFile = get("FCM_CREDENTIALS_FILE")
+	if len(cfg.PushTopics) > 0 && cfg.FCMProjectID == "" {
+		fail("FCM_PROJECT_ID is required when PUSH_TOPICS is set (e.g. pokepoke2026)")
 	}
 
 	if len(errs) > 0 {

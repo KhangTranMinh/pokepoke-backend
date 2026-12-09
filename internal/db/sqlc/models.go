@@ -29,6 +29,16 @@ type PokemonDetail struct {
 	FetchedAt int64
 }
 
+type PushSend struct {
+	Topic     string
+	SlotAt    int64
+	PokemonID int64
+	Status    string
+	MessageID sql.NullString
+	CreatedAt int64
+	UpdatedAt int64
+}
+
 type Session struct {
 	ID         string
 	UserID     string
