@@ -55,6 +55,7 @@ Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính t
 | 1 | D03 | systemd (unit template), user hệ thống, env file, `journalctl`, deploy bằng `scp` + symlink, rollback | Backend 3 môi trường chạy thật, tự restart, sống sau reboot |
 | 1 | D04 | Google Cloud OAuth (consent screen, client ID) | Đăng nhập Google thật chạy trên dev / qa / prod |
 | 1 | D05 | Backup / restore SQLite, cron | DB prod có bản sao ngoài VPS; đã thử restore |
+| 1b | D12 | Service account tối thiểu quyền, systemd `LoadCredential` | Backend gửi được FCM ở dev / qa / prod, key không nằm trong env file |
 | 2 | D06 | Litestream → Cloudflare R2 | Backup liên tục (mất tối đa vài giây dữ liệu) |
 | 2 | D07 | GitHub Actions, SSH deploy, sudoers tối thiểu | Deploy một nút bấm, tự rollback khi smoke fail |
 | 2 | D08 | Uptime monitor, giới hạn log, cảnh báo | Biết khi nào server chết và vì sao |
@@ -117,6 +118,25 @@ Các bước (user làm, mỗi project một lần). Trên console mới, các m
 3. **Clients → Android**: mỗi package + SHA-1 một client. Backend **không** dùng các ID này (ID token do Credential Manager cấp có `aud` = Web client ID), nhưng thiếu thì Google Sign-In trên app báo lỗi khó hiểu.
 4. Điền `GOOGLE_CLIENT_IDS` vào `/etc/pokepoke/<env>.env` → `sudo systemctl restart pokepoke-backend@<env>`.
 5. Kiểm tra: build app flavor `dev` trỏ vào `pokepoke-dev`, đăng nhập Google → `200 authenticated`. Client ID là định danh, **không phải bí mật**.
+
+## 6a. D12: Firebase Cloud Messaging (push, Phase 1b)
+
+Backend gửi push bằng **FCM HTTP v1** (plan.md §8a), cần một service account của mỗi Firebase project:
+
+| Firebase / Cloud project | Backend env | File trên VPS |
+|---|---|---|
+| `pokepoke2026` | dev, qa | `/etc/pokepoke/dev-fcm.json`, `/etc/pokepoke/qa-fcm.json` (cùng một key, chép thành 2 file) |
+| `pokepoke2026-prod` | prod | `/etc/pokepoke/prod-fcm.json` |
+
+Các bước (user làm, mỗi project một lần):
+
+1. Google Cloud Console (đúng project) → **APIs & Services**: kiểm **Firebase Cloud Messaging API** (V1) đang bật.
+2. **IAM & Admin → Service accounts** → tạo `fcm-sender`, role **Firebase Cloud Messaging API Admin** (chỉ gửi tin). **Không** dùng `firebase-adminsdk-…` (quyền toàn project, lộ key là mất cả project), không dùng `github-cd`.
+3. Tạo key JSON → chép lên VPS bằng `scp` vào `/tmp`, rồi `sudo install -m 600 -o root -g root /tmp/<file>.json /etc/pokepoke/<env>-fcm.json`, xóa file ở `/tmp` và ở `~/Downloads`. Giữ một bản trong password manager (không để trong repo, không để chung chỗ backup DB).
+4. Cài unit mới (§8.1 có dòng `LoadCredential`), `sudo systemctl daemon-reload`. **Cả 3 env phải có file** trước khi restart (thiếu file → unit không chạy được).
+5. Thêm `FCM_PROJECT_ID`, `PUSH_TOPICS` vào `/etc/pokepoke/<env>.env` (plan.md §10) → deploy bản có B13 → xem log `journalctl -u pokepoke-backend@<env>` thấy dòng gửi push ở mốc kế tiếp.
+
+**Vì sao `LoadCredential`:** env file và `/etc/pokepoke` là của root (700), user `pokepoke` không đọc được. systemd (chạy bằng root) đọc file key rồi đưa cho process một bản trong thư mục riêng `$CREDENTIALS_DIRECTORY` (chỉ process đó đọc được, không ghi ra đĩa thường). Backend đọc `$CREDENTIALS_DIRECTORY/fcm.json` khi `FCM_CREDENTIALS_FILE` rỗng.
 
 ## 7. D02: Caddy + HTTPS cho 3 tên miền
 
@@ -219,6 +239,7 @@ Wants=network-online.target
 User=pokepoke
 Group=pokepoke
 EnvironmentFile=/etc/pokepoke/%i.env
+LoadCredential=fcm.json:/etc/pokepoke/%i-fcm.json
 ExecStart=/opt/pokepoke/%i/current/pokepoke-backend
 Restart=on-failure
 RestartSec=3
@@ -241,6 +262,7 @@ WantedBy=multi-user.target
 | `After/Wants=network-online.target` | Chờ có mạng mới chạy (job sync gọi PokeAPI ngay khi khởi động) |
 | `User/Group=pokepoke` | Không chạy bằng root (§5) |
 | `EnvironmentFile` | Nạp cấu hình của đúng env |
+| `LoadCredential` (từ D12) | Đưa key service account FCM của env vào `$CREDENTIALS_DIRECTORY/fcm.json`, chỉ process này đọc được (§6a). Thiếu file → unit không khởi động |
 | `Restart=on-failure`, `RestartSec=3` | Crash thì tự chạy lại sau 3 giây |
 | `TimeoutStopSec=15` | Cho graceful shutdown (≤ 10 s) kịp xong trước khi bị kill |
 | `KillSignal=SIGTERM` | Tín hiệu dừng là `SIGTERM` (mặc định của systemd, ghi rõ để khớp graceful shutdown của backend) |
@@ -345,4 +367,5 @@ Chỉ **prod** có dữ liệu user thật cần giữ; dev / qa mất thì thô
 - [ ] Env file `/etc/pokepoke/*.env` root:root 600; không commit, không ghi log. Secret Phase 2 thêm vào password manager.
 - [ ] HTTPS hợp lệ cho 3 tên miền (D02); bật HSTS sau khi chắc chắn HTTPS ổn.
 - [x] Backup prod có bản ngoài VPS và **đã thử restore** (D05).
+- [ ] (1b) Key FCM: service account `fcm-sender` chỉ có role gửi tin; file `/etc/pokepoke/<env>-fcm.json` root:root 600, nạp bằng `LoadCredential`, không nằm trong env file / repo / log (D12).
 - [ ] (P2) App Password Gmail chỉ trong env file; Gmail của project bật 2-Step Verification.

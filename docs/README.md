@@ -1,6 +1,6 @@
 # Poke Poke Backend — Tổng quan
 
-> Trạng thái: **Phase 1 xong** (2026-12-09). VPS đã dựng xong (D01, [vps-setup.md](vps-setup.md)). Đây là **tài liệu gốc** của backend (chép từ `docs/backend/` của repo app `pokepoke` ngày 2026-12-08; từ nay chỉ sửa ở đây). Quyết định trong lúc làm: [decisions.md](decisions.md).
+> Trạng thái: **Phase 1 xong** (2026-12-09); **Phase 1b (push Pokémon ngẫu nhiên) đang làm**. VPS đã dựng xong (D01, [vps-setup.md](vps-setup.md)). Đây là **tài liệu gốc** của backend (chép từ `docs/backend/` của repo app `pokepoke` ngày 2026-12-08; từ nay chỉ sửa ở đây). Quyết định trong lúc làm: [decisions.md](decisions.md).
 
 ## Mục tiêu
 
@@ -18,9 +18,10 @@
 | Phase | Phạm vi | Kết quả |
 |---|---|---|
 | **1** | Pokémon API (list, detail gộp, search, cache ảnh) · **đăng nhập Google** · session token (Bearer) · `/v1/me`, phiên đăng nhập · favourite · deploy 3 môi trường dev / qa / prod có HTTPS · backup DB prod | App Android dùng được hoàn toàn với backend: **không còn gọi PokeAPI**, đăng nhập Google thật, favourite trên server |
+| **1b** | **Push notification**: cứ mỗi khoảng thời gian cấu hình theo môi trường (mặc định 6 tiếng, mốc tính từ 00:00 UTC), gửi một Pokémon ngẫu nhiên tới topic FCM của từng flavor app | App nhận push, bấm vào mở Details của Pokémon đó (chưa đăng nhập thì đăng nhập trước) |
 | **2** | Email + mật khẩu, OTP email (SMTP), quên mật khẩu, liên kết Google với tài khoản email · **2FA TOTP** + mã khôi phục · Litestream · CI/CD deploy · giám sát | Đủ tính năng tài khoản theo thiết kế; vận hành tự động |
 
-Ngoài phạm vi: Apple / Facebook login, OTP qua SMS, passkey, push notification, admin UI.
+Ngoài phạm vi: Apple / Facebook login, OTP qua SMS, passkey, push notification theo từng user (Phase 1b chỉ gửi theo topic), admin UI.
 
 Task chi tiết: [tasks.md](tasks.md). Mỗi endpoint trong [api.md](api.md) ghi rõ phase.
 
