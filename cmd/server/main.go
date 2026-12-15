@@ -17,6 +17,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/config"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/favourite"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/heartbeat"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/httpx"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/images"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/pokeapi"
@@ -104,11 +105,18 @@ func run() error {
 		logger.Warn("GOOGLE_CLIENT_IDS not set: POST /v1/auth/google answers 503")
 	}
 	favSvc := favourite.NewService(database, pokemonSvc, clock.System{})
-	routes = append(routes, pokemonHandler.Register, auth.NewHandler(authSvc, logger).Register, favourite.NewHandler(favSvc, authSvc, logger).Register)
+	hbSvc := heartbeat.NewService(database, clock.System{})
+	routes = append(routes, pokemonHandler.Register, auth.NewHandler(authSvc, logger).Register, favourite.NewHandler(favSvc, authSvc, logger).Register,
+		heartbeat.NewHandler(hbSvc, authSvc, logger).Register)
 	cleanupDone := make(chan struct{})
 	go func() {
 		defer close(cleanupDone)
-		(&auth.CleanupJob{Cleaner: authSvc, Interval: auth.DefaultCleanupInterval, Log: logger}).Run(jobCtx)
+		(&auth.CleanupJob{
+			Cleaner:  authSvc,
+			Extra:    []auth.ExtraCleanup{{Name: "heartbeat", Cleaner: hbSvc}},
+			Interval: auth.DefaultCleanupInterval,
+			Log:      logger,
+		}).Run(jobCtx)
 	}()
 	defer func() {
 		stopJob()

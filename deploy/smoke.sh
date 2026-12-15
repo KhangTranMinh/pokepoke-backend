@@ -94,6 +94,32 @@ else
   fail=1
 fi
 
+# Heartbeat (1c): một heartbeat mẫu (không token) -> 204; thiếu field -> 400. flavor = env
+# suy từ tên miền (pokepoke-<env>.duckdns.org, env = dev|qa|prod), mặc định dev. installationId cố định nên
+# lặp lại smoke chỉ ghi đè một hàng.
+hb_flavor=dev
+case "$BASE" in
+  *pokepoke-qa.*) hb_flavor=qa ;;
+  *pokepoke-prod.*) hb_flavor=prod ;;
+esac
+hb_body=$(printf '{"installationId":"00000000-0000-4000-8000-000000000001","platform":"android","flavor":"%s","appVersion":"0.0.0","buildNumber":0,"osVersion":"smoke","deviceModel":"smoke","locale":"en","pushEnabled":false}' "$hb_flavor")
+got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
+  -d "$hb_body" "$BASE/v1/heartbeat" 2>/dev/null || true)
+if [ "$got" = "204" ]; then
+  echo "ok   heartbeat sample -> 204"
+else
+  echo "FAIL heartbeat sample -> ${got:-no response} (want 204)" >&2
+  fail=1
+fi
+got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
+  -d '{}' "$BASE/v1/heartbeat" 2>/dev/null || true)
+if [ "$got" = "400" ]; then
+  echo "ok   heartbeat with empty body -> 400"
+else
+  echo "FAIL heartbeat with empty body -> ${got:-no response} (want 400)" >&2
+  fail=1
+fi
+
 if [ "$fail" -ne 0 ]; then
   echo "smoke FAILED: $BASE" >&2
   exit 1
