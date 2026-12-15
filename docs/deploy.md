@@ -375,6 +375,6 @@ Chỉ **prod** có dữ liệu user thật cần giữ; dev / qa mất thì thô
 - [ ] Env file `/etc/pokepoke/*.env` root:root 600; không commit, không ghi log. Secret Phase 2 thêm vào password manager.
 - [ ] HTTPS hợp lệ cho 3 tên miền (D02); bật HSTS sau khi chắc chắn HTTPS ổn.
 - [x] Backup prod có bản ngoài VPS và **đã thử restore** (D05).
-- [ ] (1b) Key FCM: service account `fcm-sender` chỉ có role gửi tin; file `/etc/pokepoke/<env>-fcm.json` root:root 600, nạp bằng `LoadCredential`, không nằm trong env file / repo / log (D12).
-- [ ] (1c) `ADMIN_PASSWORD_HASH` mỗi env khác nhau, prod là mật khẩu mạnh; chưa đăng nhập thì `/admin*` không lộ dữ liệu (smoke kiểm) (D13).
+- [x] (1b) Key FCM: service account `fcm-sender` chỉ có role gửi tin; file `/etc/pokepoke/<env>-fcm.json` root:root 600, nạp bằng `LoadCredential`, không nằm trong env file / repo / log (D12).
+- [x] (1c) `ADMIN_PASSWORD_HASH` mỗi env khác nhau, prod là mật khẩu mạnh; chưa đăng nhập thì `/admin*` không lộ dữ liệu (smoke kiểm) (D13).
 - [ ] (P2) App Password Gmail chỉ trong env file; Gmail của project bật 2-Step Verification.
