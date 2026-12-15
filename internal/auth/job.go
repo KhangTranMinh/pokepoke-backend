@@ -2,12 +2,19 @@ package auth
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"time"
+
+	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
 )
 
 // DefaultCleanupInterval is how often expired sessions are deleted (plan.md §7.7: daily).
 const DefaultCleanupInterval = 24 * time.Hour
+
+// JobName is the job name on the /admin dashboard (internal/jobstatus).
+const JobName = "daily cleanup"
 
 // Cleaner deletes expired sessions (implemented by *Service).
 type Cleaner interface {
@@ -28,11 +35,14 @@ type CleanupJob struct {
 	Extra    []ExtraCleanup
 	Interval time.Duration
 	Log      *slog.Logger
+	// Status, when set, receives every round for the dashboard.
+	Status *jobstatus.Registry
 }
 
 // Run blocks until ctx is cancelled. Run it in a goroutine and wait for it
 // before closing the database.
 func (j *CleanupJob) Run(ctx context.Context) {
+	j.Status.Register(JobName)
 	timer := time.NewTimer(0)
 	defer timer.Stop()
 	for {
@@ -41,26 +51,42 @@ func (j *CleanupJob) Run(ctx context.Context) {
 			return
 		case <-timer.C:
 		}
-		n, err := j.Cleaner.CleanupExpired(ctx)
+		j.Status.Start(JobName)
+		err := j.round(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		j.Status.Finish(JobName, err)
+		timer.Reset(j.Interval)
+		j.Status.SetNextIn(JobName, j.Interval)
+	}
+}
+
+// round runs the session cleanup and every Extra one; the error joins the
+// failures (already logged) for the dashboard.
+func (j *CleanupJob) round(ctx context.Context) error {
+	var errs []error
+	n, err := j.Cleaner.CleanupExpired(ctx)
+	switch {
+	case ctx.Err() != nil:
+		return nil
+	case err != nil:
+		j.Log.ErrorContext(ctx, "session cleanup failed", "error", err)
+		errs = append(errs, fmt.Errorf("session cleanup: %w", err))
+	case n > 0:
+		j.Log.InfoContext(ctx, "expired sessions deleted", "count", n)
+	}
+	for _, x := range j.Extra {
+		n, err := x.Cleaner.CleanupExpired(ctx)
 		switch {
 		case ctx.Err() != nil:
-			return
+			return nil
 		case err != nil:
-			j.Log.ErrorContext(ctx, "session cleanup failed", "error", err)
+			j.Log.ErrorContext(ctx, x.Name+" cleanup failed", "error", err)
+			errs = append(errs, fmt.Errorf("%s cleanup: %w", x.Name, err))
 		case n > 0:
-			j.Log.InfoContext(ctx, "expired sessions deleted", "count", n)
+			j.Log.InfoContext(ctx, x.Name+" cleanup deleted rows", "count", n)
 		}
-		for _, x := range j.Extra {
-			n, err := x.Cleaner.CleanupExpired(ctx)
-			switch {
-			case ctx.Err() != nil:
-				return
-			case err != nil:
-				j.Log.ErrorContext(ctx, x.Name+" cleanup failed", "error", err)
-			case n > 0:
-				j.Log.InfoContext(ctx, x.Name+" cleanup deleted rows", "count", n)
-			}
-		}
-		timer.Reset(j.Interval)
 	}
+	return errors.Join(errs...)
 }

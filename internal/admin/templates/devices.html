@@ -1,0 +1,42 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Devices</h1>
+<h2>Active installations</h2>
+<table class="wide">
+  <thead><tr><th>Platform</th><th>Flavor</th><th>Version</th><th>24 hours</th><th>7 days</th><th>30 days</th></tr></thead>
+  <tbody>
+  {{range .Breakdown}}
+  <tr><td>{{.Platform}}</td><td>{{.Flavor}}</td><td>{{.AppVersion}}</td><td>{{.Active1d}}</td><td>{{.Active7d}}</td><td>{{.Active30d}}</td></tr>
+  {{else}}
+  <tr><td colspan="6" class="muted">No heartbeat in the last 30 days.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+
+<h2>Installations</h2>
+<form method="get" action="/admin/devices" class="filters">
+  <label>Platform
+    <select name="platform"><option value="">any</option>{{$p := .Platform}}{{range .Platforms}}<option{{if eq . $p}} selected{{end}}>{{.}}</option>{{end}}</select>
+  </label>
+  <label>Flavor
+    <select name="flavor"><option value="">any</option>{{$f := .Flavor}}{{range .Flavors}}<option{{if eq . $f}} selected{{end}}>{{.}}</option>{{end}}</select>
+  </label>
+  <button type="submit">Filter</button>
+</form>
+<table class="wide">
+  <thead><tr><th>Platform</th><th>Flavor</th><th>Device</th><th>OS</th><th>App</th><th>Locale</th><th>Push on</th><th>Signed in</th><th>First seen</th><th>Last seen</th></tr></thead>
+  <tbody>
+  {{range .Rows}}
+  <tr>
+    <td>{{.Platform}}</td><td>{{.Flavor}}</td><td>{{.DeviceModel}}</td><td>{{.OSVersion}}</td>
+    <td>{{.AppVersion}} ({{.BuildNumber}})</td><td>{{.Locale}}</td><td>{{yesno .PushEnabled}}</td><td>{{yesno .SignedIn}}</td>
+    <td>{{tsMs .FirstSeenAt}}</td><td>{{tsMs .LastSeenAt}}</td>
+  </tr>
+  {{else}}
+  <tr><td colspan="10" class="muted">No installations.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+{{template "pager" .Pager}}
+{{end}}
+{{end}}

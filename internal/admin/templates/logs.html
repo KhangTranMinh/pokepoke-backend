@@ -1,0 +1,35 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Log</h1>
+<p class="muted">Newest first. {{.Held}} of at most {{.Capacity}} lines are kept in memory (lost on restart; journalctl has the full history).</p>
+{{if .Detail}}
+<section class="detail">
+  <h2>Line {{.Detail.ID}}</h2>
+  <pre>{{.Detail.Pretty}}</pre>
+</section>
+{{end}}
+<form method="get" action="/admin/logs" class="filters">
+  <label>Level (and above)
+    <select name="level"><option value="">any</option>{{$l := .Level}}{{range .Levels}}<option{{if eq . $l}} selected{{end}}>{{.}}</option>{{end}}</select>
+  </label>
+  <label>Request id <input name="requestId" value="{{.RequestID}}"></label>
+  <label>Contains <input name="q" value="{{.Query}}"></label>
+  <button type="submit">Filter</button>
+</form>
+<p>{{.Total}} matching lines.</p>
+<table class="wide logs">
+  <thead><tr><th>Time</th><th>Level</th><th>Message</th><th>Request id</th><th></th></tr></thead>
+  <tbody>
+  {{range .Entries}}
+  <tr class="lvl-{{.Level}}">
+    <td class="nowrap">{{ts .Time}}</td><td>{{.Level}}</td><td>{{.Message}}</td><td class="mono">{{.RequestID}}</td>
+    <td><a href="{{.URL}}">JSON</a></td>
+  </tr>
+  {{else}}
+  <tr><td colspan="5" class="muted">No lines.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+{{template "pager" .Pager}}
+{{end}}
+{{end}}

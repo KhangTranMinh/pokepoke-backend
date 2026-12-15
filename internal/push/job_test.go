@@ -7,11 +7,13 @@ import (
 	"io"
 	"log/slog"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
 )
 
 type fakeClock struct {
@@ -520,5 +522,60 @@ func TestWait_DefaultTimerHonoursContext(t *testing.T) {
 	cancel()
 	if err := j.wait(ctx, time.Hour); err == nil {
 		t.Fatal("a cancelled context must end the wait")
+	}
+}
+
+func pushJobState(t *testing.T, reg *jobstatus.Registry, topic string) jobstatus.Job {
+	t.Helper()
+	for _, j := range reg.Snapshot() {
+		if j.Name == JobName(topic) {
+			return j
+		}
+	}
+	t.Fatalf("no job %q in the registry", JobName(topic))
+	return jobstatus.Job{}
+}
+
+func TestStatus_SentSlotIsReportedWithoutError(t *testing.T) {
+	r := newRig(t, "2026-12-10T06:00:00Z", 3, sixHours)
+	r.job.Status = jobstatus.New(r.clock)
+	r.job.process(t.Context(), sixHours)
+	if j := pushJobState(t, r.job.Status, sixHours.Name); j.Runs != 1 || j.Running || j.LastError != "" {
+		t.Fatalf("job = %+v", j)
+	}
+}
+
+func TestStatus_FailedSendIsReportedAsError(t *testing.T) {
+	r := newRig(t, "2026-12-10T06:00:00Z", 3, sixHours)
+	r.job.Status = jobstatus.New(r.clock)
+	r.sender.errs = []error{fmt.Errorf("bad topic: %w", ErrPermanent)}
+	r.job.process(t.Context(), sixHours)
+	if j := pushJobState(t, r.job.Status, sixHours.Name); j.Runs != 1 || !strings.Contains(j.LastError, "bad topic") {
+		t.Fatalf("job = %+v", j)
+	}
+}
+
+func TestStatus_EmptyCatalogIsReportedAsError(t *testing.T) {
+	r := newRig(t, "2026-12-10T06:00:00Z", 0, sixHours)
+	r.job.Status = jobstatus.New(r.clock)
+	r.job.process(t.Context(), sixHours)
+	if j := pushJobState(t, r.job.Status, sixHours.Name); !strings.Contains(j.LastError, "catalog is empty") {
+		t.Fatalf("job = %+v", j)
+	}
+}
+
+func TestStatus_MissedSlotIsNotARunAndNextSlotIsKnown(t *testing.T) {
+	r := newRig(t, "2026-12-10T06:15:01Z", 3, sixHours)
+	r.job.Status = jobstatus.New(r.clock)
+	ctx, cancel := context.WithCancel(t.Context())
+	r.job.Wait = func(context.Context, time.Duration) error { cancel(); return ctx.Err() }
+	r.job.Topics = []Topic{sixHours}
+	r.job.Run(ctx)
+	j := pushJobState(t, r.job.Status, sixHours.Name)
+	if j.Runs != 0 {
+		t.Fatalf("a missed slot counted as a run: %+v", j)
+	}
+	if want := utc("2026-12-10T12:00:00Z"); !j.NextRun.Equal(want) {
+		t.Fatalf("NextRun = %v, want %v", j.NextRun, want)
 	}
 }

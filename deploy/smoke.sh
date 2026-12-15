@@ -120,6 +120,19 @@ else
   fail=1
 fi
 
+# Dashboard (1c): không đăng nhập thì /admin* không bao giờ trả 200 (303 về trang đăng nhập khi đã bật,
+# 404 khi ADMIN_PASSWORD_HASH rỗng). Không gửi cookie nên không cần mật khẩu.
+for admin_path in /admin /admin/devices /admin/push /admin/logs; do
+  got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$BASE$admin_path" 2>/dev/null || true)
+  case "$got" in
+    303 | 404) echo "ok   $admin_path without login -> $got (not 200)" ;;
+    *)
+      echo "FAIL $admin_path without login -> ${got:-no response} (want 303 or 404, never 200)" >&2
+      fail=1
+      ;;
+  esac
+done
+
 if [ "$fail" -ne 0 ]; then
   echo "smoke FAILED: $BASE" >&2
   exit 1

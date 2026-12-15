@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 func env(m map[string]string) func(string) string {
@@ -198,4 +200,66 @@ func TestLoad_PushTopics(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+func adminBase() map[string]string {
+	return map[string]string{"ENV": "dev", "ADDR": ":8080", "DB_PATH": "x.db", "PUBLIC_IMAGE_BASE_URL": "https://pokepoke-dev.duckdns.org/images"}
+}
+
+func TestLoad_AdminDisabledByDefault(t *testing.T) {
+	cfg, err := Load(env(adminBase()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.AdminPasswordHash != "" || cfg.AdminUsername != "admin" {
+		t.Fatalf("admin = %q / %q, want disabled with default username", cfg.AdminUsername, cfg.AdminPasswordHash)
+	}
+}
+
+func TestLoad_AdminValidBcryptHashAccepted(t *testing.T) {
+	hash, err := bcrypt.GenerateFromPassword([]byte("secret"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := adminBase()
+	m["ADMIN_PASSWORD_HASH"] = " " + string(hash) + " "
+	m["ADMIN_USERNAME"] = "boss"
+	cfg, err := Load(env(m))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.AdminPasswordHash != string(hash) || cfg.AdminUsername != "boss" {
+		t.Fatalf("admin = %q / %q", cfg.AdminUsername, cfg.AdminPasswordHash)
+	}
+}
+
+func TestLoad_AdminInvalidHashFailsWithoutEchoingIt(t *testing.T) {
+	for _, bad := range []string{"plaintext-password", "$2a$14$tooshort", "$argon2id$v=19$m=65536,t=3,p=4$abc$def"} {
+		m := adminBase()
+		m["ADMIN_PASSWORD_HASH"] = bad
+		_, err := Load(env(m))
+		if err == nil || !strings.Contains(err.Error(), "ADMIN_PASSWORD_HASH") {
+			t.Fatalf("hash %q: err = %v", bad, err)
+		}
+		if strings.Contains(err.Error(), bad) {
+			t.Fatalf("error echoes the hash: %v", err)
+		}
+	}
+}
+
+func TestLoad_PublicBaseURL(t *testing.T) {
+	cfg, err := Load(env(adminBase()))
+	if err != nil || cfg.PublicBaseURL != "https://pokepoke-dev.duckdns.org" {
+		t.Fatalf("derived: %q, %v", cfg.PublicBaseURL, err)
+	}
+	m := adminBase()
+	m["PUBLIC_BASE_URL"] = "https://other.example/"
+	cfg, err = Load(env(m))
+	if err != nil || cfg.PublicBaseURL != "https://other.example" {
+		t.Fatalf("explicit: %q, %v", cfg.PublicBaseURL, err)
+	}
+	m["PUBLIC_BASE_URL"] = "not a url"
+	if _, err := Load(env(m)); err == nil || !strings.Contains(err.Error(), "PUBLIC_BASE_URL") {
+		t.Fatalf("invalid: err = %v", err)
+	}
 }

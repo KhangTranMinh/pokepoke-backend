@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/auth"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/config"
@@ -20,6 +21,8 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/heartbeat"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/httpx"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/images"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/logbuf"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/pokeapi"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/pokemon"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/push"
@@ -42,8 +45,12 @@ func run() error {
 		return err
 	}
 
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("env", cfg.Env)
+	// Every log line also goes to an in-memory ring buffer for /admin/logs.
+	logs := logbuf.New(logbuf.DefaultCapacity)
+	logger := slog.New(logbuf.NewHandler(slog.NewJSONHandler(os.Stdout, nil), logs)).With("env", cfg.Env)
 	slog.SetDefault(logger)
+	startedAt := time.Now()
+	jobs := jobstatus.New(clock.System{})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
@@ -88,6 +95,7 @@ func run() error {
 			RetryInterval: pokemon.DefaultRetryInterval,
 			Log:           logger,
 			Warmer:        pokemonSvc,
+			Status:        jobs,
 		}).Run(jobCtx)
 	}()
 	defer func() {
@@ -116,6 +124,7 @@ func run() error {
 			Extra:    []auth.ExtraCleanup{{Name: "heartbeat", Cleaner: hbSvc}},
 			Interval: auth.DefaultCleanupInterval,
 			Log:      logger,
+			Status:   jobs,
 		}).Run(jobCtx)
 	}()
 	defer func() {
@@ -134,6 +143,7 @@ func run() error {
 			Idle:   time.Minute,
 			Retry:  5 * time.Minute,
 			Log:    logger,
+			Status: jobs,
 		}
 		imgDone := make(chan struct{})
 		go func() { defer close(imgDone); imgJob.Run(jobCtx) }()
@@ -163,7 +173,7 @@ func run() error {
 		}
 		pushJob := &push.RandomPokemonJob{
 			Repo: database, Sender: sender, Clock: clock.System{}, Topics: topics,
-			ImageBaseURL: cfg.PublicImageBaseURL, Log: logger,
+			ImageBaseURL: cfg.PublicImageBaseURL, Log: logger, Status: jobs,
 		}
 		pushDone := make(chan struct{})
 		go func() { defer close(pushDone); pushJob.Run(jobCtx) }()
@@ -174,6 +184,26 @@ func run() error {
 		logger.Info("push enabled", "topics", len(topics), "project", cfg.FCMProjectID)
 	} else {
 		logger.Info("push disabled (PUSH_TOPICS not set)")
+	}
+
+	if cfg.AdminPasswordHash != "" {
+		adminTopics := make([]admin.Topic, len(cfg.PushTopics))
+		for i, t := range cfg.PushTopics {
+			adminTopics[i] = admin.Topic{Name: t.Name, Interval: t.Interval}
+		}
+		dash, err := admin.New(admin.Config{
+			Username: cfg.AdminUsername, PasswordHash: cfg.AdminPasswordHash,
+			Env: cfg.Env, Version: version, BaseURL: cfg.PublicBaseURL, DBPath: cfg.DBPath,
+			StartedAt: startedAt, PushTopics: adminTopics, TrustProxy: cfg.TrustedProxy,
+			Source: database, Jobs: jobs, Logs: logs, Clock: clock.System{}, Log: logger,
+		})
+		if err != nil {
+			return fmt.Errorf("admin dashboard: %w", err)
+		}
+		routes = append(routes, dash.Register)
+		logger.Info("admin dashboard enabled at /admin", "username", cfg.AdminUsername)
+	} else {
+		logger.Warn("ADMIN_PASSWORD_HASH not set: /admin is disabled (404)")
 	}
 
 	limiter := &httpx.RateLimiter{TrustProxy: cfg.TrustedProxy, Clock: clock.System{}}

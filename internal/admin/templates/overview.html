@@ -1,0 +1,58 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Overview</h1>
+<p class="muted">Refreshes every 30 s.</p>
+<div class="grid">
+  <section>
+    <h2>Server</h2>
+    <table>
+      <tr><th>Environment</th><td>{{.Env}}</td></tr>
+      <tr><th>Version</th><td>{{.Version}}</td></tr>
+      <tr><th>Started</th><td>{{ts .StartedAt}}</td></tr>
+      <tr><th>Uptime</th><td>{{dur .Uptime}}</td></tr>
+      <tr><th>Database</th><td>{{if lt .DBSize 0}}unknown{{else}}{{bytes .DBSize}}{{end}}</td></tr>
+      <tr><th>Ready (/health/ready)</th><td class="{{if .Ready}}ok{{else}}bad{{end}}">{{if .Ready}}ready{{else}}not ready{{end}}</td></tr>
+    </table>
+  </section>
+  <section>
+    <h2>Catalog and images</h2>
+    <table>
+      <tr><th>Pokémon</th><td>{{.Catalog.Pokemon}}</td></tr>
+      <tr><th>Last sync</th><td>{{tsMs .Catalog.SyncedAtMillis}}</td></tr>
+      <tr><th>Images cached</th><td>{{.Catalog.ImagesCached}}</td></tr>
+      <tr><th>Images pending</th><td>{{.Catalog.ImagesPending}}</td></tr>
+      <tr><th>Images missing</th><td>{{.Catalog.ImagesMissing}}</td></tr>
+    </table>
+  </section>
+  <section>
+    <h2>Devices and push</h2>
+    <table>
+      <tr><th>Active devices, 24 hours</th><td>{{.Active24h}}</td></tr>
+      <tr><th>Active devices, 7 days</th><td>{{.Active7d}}</td></tr>
+      <tr><th>Push sent, 24 hours</th><td>{{.PushSent24h}}</td></tr>
+      <tr><th>Push failed, 24 hours</th><td class="{{if .PushFailed24h}}bad{{end}}">{{.PushFailed24h}}</td></tr>
+      <tr><th>Push pending, 24 hours</th><td>{{.PushPending24h}}</td></tr>
+    </table>
+  </section>
+</div>
+<h2>Background jobs</h2>
+<table class="wide">
+  <thead><tr><th>Job</th><th>State</th><th>Last started</th><th>Duration</th><th>Runs</th><th>Next run</th><th>Last error</th></tr></thead>
+  <tbody>
+  {{range .Jobs}}
+  <tr>
+    <td>{{.Name}}</td>
+    <td>{{if .Running}}running{{else if .Runs}}idle{{else}}not run yet{{end}}</td>
+    <td>{{ts .StartedAt}}</td>
+    <td>{{if .FinishedAt.IsZero}}-{{else}}{{dur .Duration}}{{end}}</td>
+    <td>{{.Runs}}</td>
+    <td>{{ts .NextRun}}</td>
+    <td>{{if .LastError}}<span class="bad">{{.LastError}}</span> <span class="muted">({{ts .LastErrorAt}})</span>{{else}}-{{end}}</td>
+  </tr>
+  {{else}}
+  <tr><td colspan="7" class="muted">No jobs registered.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+{{end}}
+{{end}}

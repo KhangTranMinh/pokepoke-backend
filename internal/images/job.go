@@ -3,10 +3,13 @@ package images
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
 )
 
 // Job defaults (plan.md §5.3: 2 downloads in parallel).
@@ -17,6 +20,9 @@ const (
 	// maxConsecutiveFailures ends a pass early while the source is down.
 	maxConsecutiveFailures = 10
 )
+
+// JobName is the job name on the /admin dashboard (internal/jobstatus).
+const JobName = "image cache"
 
 // Repo is the persistence the job needs (implemented by *db.DB).
 type Repo interface {
@@ -44,16 +50,25 @@ type Job struct {
 	Idle    time.Duration // wait after a pass with nothing left to do
 	Retry   time.Duration // wait after a pass with failures
 	Log     *slog.Logger
+	// Status, when set, receives every pass for the dashboard.
+	Status *jobstatus.Registry
 }
 
 // Run blocks until ctx is cancelled. Run it in a goroutine and wait for it
 // before closing the database.
 func (j *Job) Run(ctx context.Context) {
+	j.Status.Register(JobName)
 	for {
+		j.Status.Start(JobName)
 		res, err := j.RunOnce(ctx)
 		if ctx.Err() != nil {
 			return
 		}
+		passErr := err
+		if err == nil && res.Failed > 0 {
+			passErr = fmt.Errorf("%d images failed to download (cached %d, missing %d)", res.Failed, res.Cached, res.Missing)
+		}
+		j.Status.Finish(JobName, passErr)
 		wait := j.Idle
 		switch {
 		case err != nil:
@@ -68,6 +83,7 @@ func (j *Job) Run(ctx context.Context) {
 		if err == nil && res.Failed == 0 && res.Cached+res.Missing > 0 {
 			continue // made progress and nothing failed: look again right away
 		}
+		j.Status.SetNextIn(JobName, wait)
 		select {
 		case <-ctx.Done():
 			return

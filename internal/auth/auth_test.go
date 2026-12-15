@@ -16,6 +16,7 @@ import (
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/httpx"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/server"
 )
 
@@ -433,5 +434,41 @@ func TestCleanupJob_RunsExtraCleanups(t *testing.T) {
 	case <-extra.calls:
 	default:
 		t.Fatal("extra cleanup did not run (a failing earlier one must not stop it)")
+	}
+}
+
+type fakeStatusClock struct{ t time.Time }
+
+func (c fakeStatusClock) Now() time.Time { return c.t }
+
+func TestCleanupJob_ReportsRunAndJoinedErrorsToStatus(t *testing.T) {
+	reg := jobstatus.New(fakeStatusClock{t: time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)})
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		(&CleanupJob{
+			Cleaner: failingCleaner{}, Extra: []ExtraCleanup{{Name: "heartbeat", Cleaner: failingCleaner{}}},
+			Interval: time.Hour, Log: quiet, Status: reg,
+		}).Run(ctx)
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if s := reg.Snapshot(); len(s) == 1 && s[0].Runs == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("cleanup run was not reported")
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	cancel()
+	<-done
+	j := reg.Snapshot()[0]
+	if j.Name != JobName || !strings.Contains(j.LastError, "session cleanup") || !strings.Contains(j.LastError, "heartbeat cleanup") {
+		t.Fatalf("job = %+v", j)
+	}
+	if j.NextRun.IsZero() {
+		t.Fatal("next run not recorded")
 	}
 }

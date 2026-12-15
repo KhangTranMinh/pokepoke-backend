@@ -10,6 +10,7 @@ import (
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/pokemon"
 )
 
@@ -51,12 +52,17 @@ type RandomPokemonJob struct {
 	Topics       []Topic
 	ImageBaseURL string // PUBLIC_IMAGE_BASE_URL, no trailing slash
 	Log          *slog.Logger
+	// Status, when set, receives every slot run (one job per topic) for the dashboard.
+	Status *jobstatus.Registry
 
 	// Backoff is the first retry delay, doubled each time (default 1s).
 	Backoff time.Duration
 	// Wait sleeps for d or until ctx is done (default: a timer). Tests replace it.
 	Wait func(ctx context.Context, d time.Duration) error
 }
+
+// JobName is the job name of a topic on the /admin dashboard.
+func JobName(topic string) string { return "push " + topic }
 
 // SlotAt returns the latest slot at or before now: 00:00 UTC of now's day plus
 // a whole number of intervals.
@@ -88,10 +94,12 @@ func (j *RandomPokemonJob) Run(ctx context.Context) {
 }
 
 func (j *RandomPokemonJob) runTopic(ctx context.Context, t Topic) {
+	j.Status.Register(JobName(t.Name))
 	for {
 		j.process(ctx, t)
 		// Sleep until the next slot (looping in case the wait ends early).
 		next := SlotAt(j.Clock.Now(), t.Interval).Add(t.Interval)
+		j.Status.SetNext(JobName(t.Name), next)
 		for j.Clock.Now().Before(next) {
 			if err := j.wait(ctx, next.Sub(j.Clock.Now())); err != nil {
 				return
@@ -112,7 +120,9 @@ func (j *RandomPokemonJob) process(ctx context.Context, t Topic) {
 		j.Log.InfoContext(ctx, "push slot missed, waiting for the next", "topic", t.Name, "slot", slot.Format(time.RFC3339), "late", late.String())
 		return
 	}
-	j.sendSlot(ctx, t, slot)
+	j.Status.Start(JobName(t.Name))
+	err := j.sendSlot(ctx, t, slot)
+	j.Status.Finish(JobName(t.Name), err)
 }
 
 func (j *RandomPokemonJob) cleanup(ctx context.Context, now time.Time) {
@@ -126,29 +136,31 @@ func (j *RandomPokemonJob) cleanup(ctx context.Context, now time.Time) {
 	}
 }
 
-func (j *RandomPokemonJob) sendSlot(ctx context.Context, t Topic, slot time.Time) {
+// sendSlot handles one slot. The returned error is only for the dashboard (it
+// is already logged): nil when the slot was sent or was already handled.
+func (j *RandomPokemonJob) sendSlot(ctx context.Context, t Topic, slot time.Time) error {
 	log := j.Log.With("topic", t.Name, "slot", slot.Format(time.RFC3339))
 	p, ok, err := j.Repo.PickPushPokemon(ctx, t.Name)
 	switch {
 	case ctx.Err() != nil:
-		return
+		return nil
 	case err != nil:
 		log.ErrorContext(ctx, "push: pick pokemon failed", "error", err)
-		return
+		return err
 	case !ok:
 		log.WarnContext(ctx, "push slot skipped: catalog is empty")
-		return
+		return errors.New("slot skipped: catalog is empty")
 	}
 	created, err := j.Repo.BeginPushSend(ctx, t.Name, slot.UnixMilli(), p.ID, j.Clock.Now().UnixMilli())
 	switch {
 	case ctx.Err() != nil:
-		return
+		return nil
 	case err != nil:
 		log.ErrorContext(ctx, "push: record slot failed", "error", err)
-		return
+		return err
 	case !created:
 		log.DebugContext(ctx, "push slot already handled")
-		return
+		return nil
 	}
 
 	_, thumb := pokemon.ImageURLs(j.ImageBaseURL, p.ID, p.ImageStatus)
@@ -182,7 +194,9 @@ func (j *RandomPokemonJob) sendSlot(ctx context.Context, t Topic, slot time.Time
 	}
 	if ferr := j.Repo.FinishPushSend(finishCtx, t.Name, slot.UnixMilli(), status, mid, j.Clock.Now().UnixMilli()); ferr != nil {
 		log.ErrorContext(ctx, "push: update slot failed", "error", ferr)
+		return errors.Join(err, ferr)
 	}
+	return err
 }
 
 // sendWithRetry sends m; ErrPermanent is not retried, anything else is retried
