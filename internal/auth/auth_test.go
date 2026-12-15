@@ -410,3 +410,28 @@ func TestCleanupJob_ErrorIsLoggedAndRetriedNextTick(t *testing.T) {
 	defer cancel()
 	(&CleanupJob{Cleaner: failingCleaner{}, Interval: 10 * time.Millisecond, Log: quiet}).Run(ctx)
 }
+
+type countingCleaner struct{ calls chan struct{} }
+
+func (c countingCleaner) CleanupExpired(context.Context) (int64, error) {
+	select {
+	case c.calls <- struct{}{}:
+	default:
+	}
+	return 1, nil
+}
+
+func TestCleanupJob_RunsExtraCleanups(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	extra := countingCleaner{calls: make(chan struct{}, 1)}
+	(&CleanupJob{
+		Cleaner: failingCleaner{}, Extra: []ExtraCleanup{{Name: "x", Cleaner: failingCleaner{}}, {Name: "y", Cleaner: extra}},
+		Interval: 10 * time.Millisecond, Log: quiet,
+	}).Run(ctx)
+	select {
+	case <-extra.calls:
+	default:
+		t.Fatal("extra cleanup did not run (a failing earlier one must not stop it)")
+	}
+}

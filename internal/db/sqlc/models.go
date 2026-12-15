@@ -8,6 +8,21 @@ import (
 	"database/sql"
 )
 
+type ClientInstallation struct {
+	InstallationID string
+	Platform       string
+	Flavor         string
+	AppVersion     string
+	BuildNumber    int64
+	OsVersion      string
+	DeviceModel    string
+	Locale         string
+	PushEnabled    int64
+	UserID         sql.NullString
+	FirstSeenAt    int64
+	LastSeenAt     int64
+}
+
 type Favourite struct {
 	UserID    string
 	PokemonID int64

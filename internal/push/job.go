@@ -164,9 +164,11 @@ func (j *RandomPokemonJob) sendSlot(ctx context.Context, t Topic, slot time.Time
 		TTL:         t.Interval,
 		CollapseKey: CollapseKey,
 	}
-	// Retries stop at the end of the slot window.
-	sendCtx, cancel := context.WithDeadline(ctx, slot.Add(t.Interval))
-	id, err := j.sendWithRetry(sendCtx, msg)
+	// Retries stop at the end of the slot window. The window is measured with
+	// the injected Clock (a relative timeout), not as an absolute wall-clock
+	// deadline, so a fake clock in tests behaves like the real one.
+	sendCtx, cancel := context.WithTimeout(ctx, slot.Add(t.Interval).Sub(j.Clock.Now()))
+	id, err := j.sendWithRetry(sendCtx, msg, slot.Add(t.Interval))
 	cancel()
 
 	// The slot row must be finished even while shutting down.
@@ -184,8 +186,8 @@ func (j *RandomPokemonJob) sendSlot(ctx context.Context, t Topic, slot time.Time
 }
 
 // sendWithRetry sends m; ErrPermanent is not retried, anything else is retried
-// up to maxRetries times with doubling backoff while ctx (the slot window) allows.
-func (j *RandomPokemonJob) sendWithRetry(ctx context.Context, m Message) (string, error) {
+// up to maxRetries times with doubling backoff while the slot window (end, by the injected Clock) allows.
+func (j *RandomPokemonJob) sendWithRetry(ctx context.Context, m Message, end time.Time) (string, error) {
 	backoff := j.Backoff
 	if backoff <= 0 {
 		backoff = defaultBackoff
@@ -200,7 +202,7 @@ func (j *RandomPokemonJob) sendWithRetry(ctx context.Context, m Message) (string
 		if errors.Is(err, ErrPermanent) || attempt >= maxRetries {
 			return "", lastErr
 		}
-		if dl, ok := ctx.Deadline(); ok && j.Clock.Now().Add(backoff).After(dl) {
+		if j.Clock.Now().Add(backoff).After(end) {
 			return "", lastErr // no time left in this slot
 		}
 		if werr := j.wait(ctx, backoff); werr != nil {

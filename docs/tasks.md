@@ -65,7 +65,7 @@ Thứ tự: **B13 → D12** (D12 cài key + unit, rồi deploy B13 lần lượt
 
 Thứ tự: **B14 → B15 → D13**. Đọc plan.md §8b trước. App làm task gửi heartbeat riêng (Android: repo `pokepoke-android`; iOS: repo `pokepoke-ios`) theo [api.md §11](api.md#11-heartbeat-của-client-phase-1c).
 
-- [ ] **B14: Heartbeat client.** Migration `005_heartbeat.sql` (plan.md §4); `internal/heartbeat` (handler, service, dọn > 90 ngày trong job dọn hằng ngày); `POST /v1/heartbeat` (api.md §11): auth tùy chọn (Bearer sai không 401); smoke thêm một heartbeat mẫu (`platform` = `android`, `flavor` = env, `deviceModel` = `smoke`).
+- [x] **B14: Heartbeat client.** Migration `005_heartbeat.sql` (plan.md §4); `internal/heartbeat` (handler, service, dọn > 90 ngày trong job dọn hằng ngày); `POST /v1/heartbeat` (api.md §11): auth tùy chọn (Bearer sai không 401); smoke thêm một heartbeat mẫu (`platform` = `android`, `flavor` = env, `deviceModel` = `smoke`).
   Test: hàng "Heartbeat (1c)" ở plan.md §11.
 - [ ] **B15: Dashboard `/admin`.** `internal/jobstatus` (nối vào mọi job nền hiện có), `internal/logbuf` (bọc slog handler, 2.000 dòng), `internal/admin` (đăng nhập + 4 trang theo plan.md §8b, template + CSS `embed`); config `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` (validate là bcrypt hợp lệ, sai → thoát lúc khởi động); `golang.org/x/crypto/bcrypt` (module đã có gián tiếp, chuyển thành trực tiếp); `deploy/env/<env>.env.example` + `.env.example` thêm biến (dạng comment); smoke thêm kiểm `/admin` không trả 200 khi chưa đăng nhập.
   Test: hàng "Dashboard (1c)" ở plan.md §11.
