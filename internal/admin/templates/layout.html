@@ -1,0 +1,36 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{if .Refresh}}<meta http-equiv="refresh" content="30">{{end}}
+<title>{{if .Title}}{{.Title}} · {{end}}Poke Poke admin ({{.Env}})</title>
+<link rel="stylesheet" href="/admin/static/style.css">
+</head>
+<body class="env-{{.Env}}">
+<header>
+  <strong>Poke Poke</strong> <span class="badge">{{.Env}}</span>
+  {{if .LoggedIn}}
+  <nav>
+    <a href="/admin"{{if eq .Active "overview"}} class="active"{{end}}>Overview</a>
+    <a href="/admin/devices"{{if eq .Active "devices"}} class="active"{{end}}>Devices</a>
+    <a href="/admin/push"{{if eq .Active "push"}} class="active"{{end}}>Push</a>
+    <a href="/admin/logs"{{if eq .Active "logs"}} class="active"{{end}}>Log</a>
+  </nav>
+  <form method="post" action="/admin/logout" class="logout"><button type="submit">Log out</button></form>
+  {{end}}
+</header>
+<main>
+{{if .Error}}<p class="banner">{{.Error}}</p>{{end}}
+{{template "content" .}}
+</main>
+</body>
+</html>{{end}}
+
+{{define "pager"}}
+<p class="pager">
+  {{if .PrevURL}}<a href="{{.PrevURL}}">&larr; Newer</a>{{end}}
+  Page {{.Page}} of {{.Pages}} ({{.Total}} rows)
+  {{if .NextURL}}<a href="{{.NextURL}}">Older &rarr;</a>{{end}}
+</p>
+{{end}}

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/pokeapi"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/server"
 )
@@ -477,4 +478,47 @@ func TestJob_DueCheckErrorStillSyncs(t *testing.T) {
 	stop := runJob(t, &Job{Syncer: s, Interval: time.Hour, RetryInterval: time.Hour, Log: quiet})
 	defer stop()
 	waitFor(t, "sync", func() bool { return s.calls.Load() >= 1 })
+}
+
+func jobByName(reg *jobstatus.Registry, name string) (jobstatus.Job, bool) {
+	for _, j := range reg.Snapshot() {
+		if j.Name == name {
+			return j, true
+		}
+	}
+	return jobstatus.Job{}, false
+}
+
+func TestJob_ReportsSyncSuccessAndFailureToStatus(t *testing.T) {
+	e := newEnv(t)
+	reg := jobstatus.New(e.clk)
+	e.cat.set(nil, pokeapi.ErrUpstream)
+	j := newJob(e, time.Hour, 10*time.Millisecond)
+	j.Status = reg
+	stop := runJob(t, j)
+	defer stop()
+	waitFor(t, "failed run reported", func() bool {
+		s, ok := jobByName(reg, JobSync)
+		return ok && s.Runs >= 1 && s.LastError != ""
+	})
+	e.cat.set(li(1, "a"), nil)
+	waitFor(t, "recovered run reported", func() bool {
+		s, _ := jobByName(reg, JobSync)
+		return s.Runs >= 2 && s.LastError == "" && !s.NextRun.IsZero()
+	})
+}
+
+func TestJob_ReportsWarmupToStatus(t *testing.T) {
+	e := newEnv(t)
+	reg := jobstatus.New(e.clk)
+	e.cat.set(li(1, "a"), nil)
+	w := &fakeWarmer{}
+	j := newJob(e, time.Hour, time.Hour)
+	j.Status, j.Warmer = reg, w
+	stop := runJob(t, j)
+	defer stop()
+	waitFor(t, "warmup reported", func() bool {
+		s, ok := jobByName(reg, JobWarmup)
+		return ok && s.Runs >= 1 && w.calls.Load() >= 1
+	})
 }

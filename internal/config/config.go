@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 // Environment names accepted by ENV.
@@ -61,6 +63,18 @@ type Config struct {
 	// FCMCredentialsFile is FCM_CREDENTIALS_FILE (optional): service account
 	// key. Empty = $CREDENTIALS_DIRECTORY/fcm.json (systemd LoadCredential).
 	FCMCredentialsFile string
+
+	// PublicBaseURL is PUBLIC_BASE_URL (optional): the public origin of this
+	// environment, used by the /admin dashboard (Origin check, Secure cookie).
+	// Empty = the origin (scheme://host) of PUBLIC_IMAGE_BASE_URL.
+	PublicBaseURL string
+
+	// AdminUsername is ADMIN_USERNAME (optional, default "admin").
+	AdminUsername string
+
+	// AdminPasswordHash is ADMIN_PASSWORD_HASH: a bcrypt hash of the dashboard
+	// password. Empty disables the /admin dashboard. A secret.
+	AdminPasswordHash string
 
 	// PushTopics is PUSH_TOPICS (`topic=interval,...`). Empty = push disabled.
 	PushTopics []PushTopic
@@ -217,6 +231,29 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.FCMCredentialsFile = get("FCM_CREDENTIALS_FILE")
 	if len(cfg.PushTopics) > 0 && cfg.FCMProjectID == "" {
 		fail("FCM_PROJECT_ID is required when PUSH_TOPICS is set (e.g. pokepoke2026)")
+	}
+
+	cfg.AdminUsername = get("ADMIN_USERNAME")
+	if cfg.AdminUsername == "" {
+		cfg.AdminUsername = "admin"
+	}
+	// The hash itself is never echoed in an error (it is a secret).
+	if v := get("ADMIN_PASSWORD_HASH"); v != "" {
+		if _, err := bcrypt.Cost([]byte(v)); err != nil {
+			fail("ADMIN_PASSWORD_HASH is not a valid bcrypt hash (expected $2a$/$2b$..., in single quotes in the env file; e.g. from `caddy hash-password`)")
+		} else {
+			cfg.AdminPasswordHash = v
+		}
+	}
+
+	if v := get("PUBLIC_BASE_URL"); v != "" {
+		if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			fail("PUBLIC_BASE_URL=%q is invalid, expected http(s)://host (e.g. https://pokepoke-dev.duckdns.org)", v)
+		} else {
+			cfg.PublicBaseURL = u.Scheme + "://" + u.Host
+		}
+	} else if u, err := url.Parse(cfg.PublicImageBaseURL); err == nil && u.Host != "" {
+		cfg.PublicBaseURL = u.Scheme + "://" + u.Host
 	}
 
 	if len(errs) > 0 {

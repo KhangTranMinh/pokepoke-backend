@@ -1,0 +1,302 @@
+// Package admin serves the monitoring dashboard at /admin (docs/plan.md §8b):
+// one account (ADMIN_USERNAME + a bcrypt ADMIN_PASSWORD_HASH), in-memory
+// sessions, and four server-rendered pages (overview, devices, push, log).
+// Without a password hash the dashboard is off: no /admin route is registered,
+// so every /admin* path answers the router's 404.
+package admin
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"embed"
+	"fmt"
+	"html/template"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/KhangTranMinh/pokepoke-backend/internal/clock"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/httpx"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/logbuf"
+)
+
+const (
+	// CookieName is the session cookie (Path=/admin).
+	CookieName = "pp_admin"
+	// SessionTTL is the absolute lifetime of a session.
+	SessionTTL = 12 * time.Hour
+	// LoginAttemptsPerMinute is the POST /admin/login limit per IP.
+	LoginAttemptsPerMinute = 5
+	// PageSize is the number of rows per table page.
+	PageSize = 50
+
+	loginPath = "/admin/login"
+)
+
+//go:embed templates/*.html static/style.css
+var assets embed.FS
+
+// Source is the read-only data the pages show (implemented by *db.DB).
+type Source interface {
+	CatalogSynced(ctx context.Context) (bool, error)
+	AdminCatalogStats(ctx context.Context) (db.CatalogStats, error)
+	CountActiveInstallations(ctx context.Context, sinceMillis int64) (int64, error)
+	InstallationBreakdown(ctx context.Context, now time.Time) ([]db.BreakdownRow, error)
+	ListInstallations(ctx context.Context, platform, flavor string, limit, offset int) ([]db.InstallationRow, int64, error)
+	PushCountsSince(ctx context.Context, sinceMillis int64) (db.PushCounts, error)
+	LastPushSends(ctx context.Context) (map[string]db.LastPushSend, error)
+	ListPushSends(ctx context.Context, topic, status string, limit, offset int) ([]db.PushSendRow, int64, error)
+}
+
+// Topic is a configured push topic.
+type Topic struct {
+	Name     string
+	Interval time.Duration
+}
+
+// Config wires the dashboard.
+type Config struct {
+	Username     string // default "admin"
+	PasswordHash string // bcrypt; empty = dashboard off
+	Env          string
+	Version      string
+	// BaseURL is the public base URL of this environment; only its origin
+	// (scheme://host) is used, for the Origin check and the Secure cookie flag.
+	BaseURL    string
+	DBPath     string // SQLite file, for its size on the overview
+	StartedAt  time.Time
+	PushTopics []Topic
+	TrustProxy bool
+
+	Source Source
+	Jobs   *jobstatus.Registry
+	Logs   *logbuf.Buffer
+	Clock  clock.Clock
+	Log    *slog.Logger
+}
+
+// Handler is the dashboard.
+type Handler struct {
+	cfg      Config
+	origin   string
+	secure   bool
+	userSum  [32]byte
+	sessions *sessions
+	limiter  *attemptLimiter
+	tmpl     map[string]*template.Template
+}
+
+// Validate checks that hash is a usable bcrypt hash.
+func Validate(hash string) error {
+	if _, err := bcrypt.Cost([]byte(hash)); err != nil {
+		return fmt.Errorf("not a valid bcrypt hash: %w", err)
+	}
+	return nil
+}
+
+// New builds the dashboard. The password hash must be a valid bcrypt hash.
+func New(cfg Config) (*Handler, error) {
+	if err := Validate(cfg.PasswordHash); err != nil {
+		return nil, err
+	}
+	if cfg.Username == "" {
+		cfg.Username = "admin"
+	}
+	u, err := url.Parse(cfg.BaseURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, fmt.Errorf("admin base url %q must be http(s)://host", cfg.BaseURL)
+	}
+	tmpl, err := parseTemplates()
+	if err != nil {
+		return nil, err
+	}
+	return &Handler{
+		cfg:      cfg,
+		origin:   u.Scheme + "://" + u.Host,
+		secure:   u.Scheme == "https",
+		userSum:  sha256.Sum256([]byte(cfg.Username)),
+		sessions: newSessions(cfg.Clock),
+		limiter:  newAttemptLimiter(cfg.Clock, LoginAttemptsPerMinute, time.Minute),
+		tmpl:     tmpl,
+	}, nil
+}
+
+// Register adds the /admin routes to mux.
+func (h *Handler) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /admin/static/style.css", h.secured(h.style))
+	mux.HandleFunc("GET "+loginPath, h.secured(h.loginForm))
+	mux.HandleFunc("POST "+loginPath, h.secured(h.login))
+	mux.HandleFunc("POST /admin/logout", h.secured(h.logout))
+	mux.HandleFunc("GET /admin", h.secured(h.authed(h.overview)))
+	mux.HandleFunc("GET /admin/{$}", h.secured(h.authed(h.overview)))
+	mux.HandleFunc("GET /admin/devices", h.secured(h.authed(h.devices)))
+	mux.HandleFunc("GET /admin/push", h.secured(h.authed(h.push)))
+	mux.HandleFunc("GET /admin/logs", h.secured(h.authed(h.logs)))
+}
+
+// secured adds the security headers and the same-origin check for POST.
+func (h *Handler) secured(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		hd := w.Header()
+		hd.Set("Cache-Control", "no-store")
+		hd.Set("X-Frame-Options", "DENY")
+		hd.Set("X-Content-Type-Options", "nosniff")
+		hd.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'")
+		hd.Set("Referrer-Policy", "no-referrer")
+		if r.Method == http.MethodPost && !h.sameOrigin(r) {
+			h.cfg.Log.WarnContext(r.Context(), "admin: cross-origin POST rejected", "requestId", httpx.RequestIDFrom(r.Context()), "path", r.URL.Path)
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		next(w, r)
+	}
+}
+
+// sameOrigin is the CSRF check on top of SameSite=Strict: a present Origin
+// must equal the public origin; without one, a browser-sent Sec-Fetch-Site
+// must not be cross-site (plain clients such as curl send neither).
+func (h *Handler) sameOrigin(r *http.Request) bool {
+	if o := r.Header.Get("Origin"); o != "" {
+		return o == h.origin
+	}
+	if s := r.Header.Get("Sec-Fetch-Site"); s != "" {
+		return s == "same-origin" || s == "none"
+	}
+	return true
+}
+
+// authed redirects to the login page unless the request carries a live session.
+func (h *Handler) authed(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !h.loggedIn(r) {
+			http.Redirect(w, r, loginPath, http.StatusSeeOther)
+			return
+		}
+		next(w, r)
+	}
+}
+
+func (h *Handler) loggedIn(r *http.Request) bool {
+	c, err := r.Cookie(CookieName)
+	return err == nil && h.sessions.valid(c.Value)
+}
+
+func (h *Handler) style(w http.ResponseWriter, _ *http.Request) {
+	b, err := assets.ReadFile("static/style.css")
+	if err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	_, _ = w.Write(b) // a failed write means the client went away
+}
+
+func (h *Handler) loginForm(w http.ResponseWriter, r *http.Request) {
+	if h.loggedIn(r) {
+		http.Redirect(w, r, "/admin", http.StatusSeeOther)
+		return
+	}
+	h.render(w, r, http.StatusOK, "login", h.page(r, "", nil))
+}
+
+func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
+	ip := httpx.ClientIP(r, h.cfg.TrustProxy)
+	rid := httpx.RequestIDFrom(r.Context())
+	if wait, ok := h.limiter.allow(ip); !ok {
+		h.cfg.Log.WarnContext(r.Context(), "admin login rate limited", "requestId", rid, "ip", ip)
+		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(wait.Seconds()+0.999))))
+		http.Error(w, "too many login attempts, try again in a minute", http.StatusTooManyRequests)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	user, pass := r.PostFormValue("username"), r.PostFormValue("password")
+	// Both checks always run, so a wrong username costs the same as a wrong password.
+	sum := sha256.Sum256([]byte(user))
+	userOK := subtle.ConstantTimeCompare(sum[:], h.userSum[:]) == 1
+	passOK := bcrypt.CompareHashAndPassword([]byte(h.cfg.PasswordHash), []byte(pass)) == nil
+	if !userOK || !passOK {
+		h.cfg.Log.WarnContext(r.Context(), "admin login failed", "requestId", rid, "ip", ip)
+		p := h.page(r, "", nil)
+		p.Error = "Invalid username or password."
+		h.render(w, r, http.StatusUnauthorized, "login", p)
+		return
+	}
+	token, err := h.sessions.create()
+	if err != nil {
+		h.cfg.Log.ErrorContext(r.Context(), "admin: create session failed", "requestId", rid, "error", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	h.cfg.Log.InfoContext(r.Context(), "admin login ok", "requestId", rid, "ip", ip)
+	http.SetCookie(w, h.cookie(token, int(SessionTTL.Seconds())))
+	http.Redirect(w, r, "/admin", http.StatusSeeOther)
+}
+
+func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(CookieName); err == nil {
+		h.sessions.delete(c.Value)
+	}
+	http.SetCookie(w, h.cookie("", -1))
+	http.Redirect(w, r, loginPath, http.StatusSeeOther)
+}
+
+func (h *Handler) cookie(value string, maxAge int) *http.Cookie {
+	return &http.Cookie{ //nolint:gosec // Secure follows the base URL scheme on purpose: plain http only for local development
+		Name: CookieName, Value: value, Path: "/admin", MaxAge: maxAge,
+		HttpOnly: true, Secure: h.secure, SameSite: http.SameSiteStrictMode,
+	}
+}
+
+// page is the data shared by every template.
+type page struct {
+	Title    string
+	Active   string // nav item
+	Env      string
+	Version  string
+	LoggedIn bool
+	Refresh  bool   // auto-refresh every 30 s
+	Error    string // banner
+	Data     any
+}
+
+func (h *Handler) page(r *http.Request, active string, data any) page {
+	return page{Active: active, Env: h.cfg.Env, Version: h.cfg.Version, LoggedIn: h.loggedIn(r), Data: data}
+}
+
+func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, name string, p page) {
+	var buf bytes.Buffer
+	if err := h.tmpl[name].ExecuteTemplate(&buf, "layout", p); err != nil {
+		h.cfg.Log.ErrorContext(r.Context(), "admin: render failed", "requestId", httpx.RequestIDFrom(r.Context()), "page", name, "error", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = w.Write(buf.Bytes()) // a failed write means the client went away
+}
+
+// loadErr records a data-loading failure: logged, and shown as a banner
+// without the raw error (the log page has it).
+func (h *Handler) loadErr(r *http.Request, what string, err error, errs *[]string) {
+	h.cfg.Log.ErrorContext(r.Context(), "admin: load failed", "requestId", httpx.RequestIDFrom(r.Context()), "what", what, "error", err)
+	*errs = append(*errs, what)
+}
+
+func (h *Handler) withErrors(p page, errs []string) page {
+	if len(errs) > 0 {
+		p.Error = "Could not load: " + strings.Join(errs, ", ") + " (see the log page)."
+	}
+	return p
+}

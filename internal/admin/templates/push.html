@@ -1,0 +1,46 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Push</h1>
+{{if not .PushConfigured}}<p class="muted">Push is disabled (PUSH_TOPICS is empty).</p>{{end}}
+<h2>Topics</h2>
+<table class="wide">
+  <thead><tr><th>Topic</th><th>Interval</th><th>Next slot</th><th>Newest slot</th><th>Result</th></tr></thead>
+  <tbody>
+  {{range .Topics}}
+  <tr>
+    <td>{{.Name}}</td><td>{{dur .Interval}}</td><td>{{ts .Next}}</td><td>{{tsMs .LastSlot}}</td>
+    <td class="{{if eq .LastOK "failed"}}bad{{end}}">{{if .LastOK}}{{.LastOK}}{{else}}-{{end}}</td>
+  </tr>
+  {{else}}
+  <tr><td colspan="5" class="muted">No topics.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+<p>Last 7 days: <strong>{{.Sent7d}}</strong> sent, <strong class="{{if .Failed7d}}bad{{end}}">{{.Failed7d}}</strong> failed, {{.Pending7d}} pending.</p>
+
+<h2>Sends</h2>
+<form method="get" action="/admin/push" class="filters">
+  <label>Topic
+    <select name="topic"><option value="">any</option>{{$t := .Topic}}{{range .TopicOptions}}<option{{if eq . $t}} selected{{end}}>{{.}}</option>{{end}}</select>
+  </label>
+  <label>Status
+    <select name="status"><option value="">any</option>{{$s := .Status}}{{range .StatusOptions}}<option{{if eq . $s}} selected{{end}}>{{.}}</option>{{end}}</select>
+  </label>
+  <button type="submit">Filter</button>
+</form>
+<table class="wide">
+  <thead><tr><th>Topic</th><th>Slot</th><th>Pokémon</th><th>Status</th><th>Message id</th><th>Updated</th></tr></thead>
+  <tbody>
+  {{range .Rows}}
+  <tr>
+    <td>{{.Topic}}</td><td>{{tsMs .SlotAt}}</td><td>#{{.PokemonID}} {{.PokemonName}}</td>
+    <td class="{{if eq .Status "failed"}}bad{{end}}">{{.Status}}</td><td class="mono">{{.MessageID}}</td><td>{{tsMs .UpdatedAt}}</td>
+  </tr>
+  {{else}}
+  <tr><td colspan="6" class="muted">No sends.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+{{template "pager" .Pager}}
+{{end}}
+{{end}}

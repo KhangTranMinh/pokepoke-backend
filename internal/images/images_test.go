@@ -13,10 +13,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
 )
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -389,5 +392,35 @@ func TestHandler_ServesOnlyKnownFilesWithImmutableCache(t *testing.T) {
 		if rec.Code == 200 && rec.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" {
 			t.Errorf("%s: cache %q", path, rec.Header().Get("Cache-Control"))
 		}
+	}
+}
+
+type statusClock struct{}
+
+func (statusClock) Now() time.Time { return time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC) }
+
+func TestJob_ReportsPassesToStatus(t *testing.T) {
+	reg := jobstatus.New(statusClock{})
+	repo := newRepo(1, 2)
+	src := &fakeSource{art: pngBytes(t, 100, 100), fail: map[int64]bool{2: true}}
+	j := &Job{Repo: repo, Source: src, Files: &memFiles{}, Workers: 1, Idle: time.Hour, Retry: time.Hour, Log: quiet, Status: reg}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { defer close(done); j.Run(ctx) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if s := reg.Snapshot(); len(s) == 1 && s[0].Runs >= 1 && s[0].LastError != "" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("pass not reported: %+v", reg.Snapshot())
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	cancel()
+	<-done
+	s := reg.Snapshot()[0]
+	if s.Name != JobName || !strings.Contains(s.LastError, "1 images failed") || s.NextRun.IsZero() {
+		t.Fatalf("job = %+v", s)
 	}
 }
