@@ -174,6 +174,10 @@ import sites/*.caddy
 	# {args[0]} = env, {args[1]} = port backend
 	encode zstd gzip
 
+	# HSTS: browsers use only HTTPS for this host for 1 year. No includeSubDomains / preload:
+	# the parent domain belongs to DuckDNS. Removing this later does not undo it in browsers.
+	header Strict-Transport-Security "max-age=31536000"
+
 	handle_path /images/* {
 		root * /srv/pokepoke/{args[0]}/images
 		header Cache-Control "public, max-age=31536000, immutable"
@@ -371,9 +375,9 @@ Chỉ **prod** có dữ liệu user thật cần giữ; dev / qa mất thì thô
 - [x] SSH chỉ bằng key, không cho root login, fail2ban bật (D01).
 - [x] Chỉ mở 22 / 80 / 443 ở **cả** tường lửa nhà cung cấp và `ufw` (D01).
 - [x] `unattended-upgrades` bật (D01).
-- [ ] Backend chỉ listen `127.0.0.1` (`ss -tlnp`), chạy bằng user `pokepoke` không shell, systemd sandbox (D03).
-- [ ] Env file `/etc/pokepoke/*.env` root:root 600; không commit, không ghi log. Secret Phase 2 thêm vào password manager.
-- [ ] HTTPS hợp lệ cho 3 tên miền (D02); bật HSTS sau khi chắc chắn HTTPS ổn.
+- [x] Backend chỉ listen `127.0.0.1` (`ss -tlnp`), chạy bằng user `pokepoke` không shell, systemd sandbox (D03).
+- [x] Env file `/etc/pokepoke/*.env` root:root 600; không commit, không ghi log. Secret Phase 2 thêm vào password manager.
+- [x] HTTPS hợp lệ cho 3 tên miền (D02); bật HSTS sau khi chắc chắn HTTPS ổn (HSTS 1 năm, không `includeSubDomains` / `preload`, 2026-12-15).
 - [x] Backup prod có bản ngoài VPS và **đã thử restore** (D05).
 - [x] (1b) Key FCM: service account `fcm-sender` chỉ có role gửi tin; file `/etc/pokepoke/<env>-fcm.json` root:root 600, nạp bằng `LoadCredential`, không nằm trong env file / repo / log (D12).
 - [x] (1c) `ADMIN_PASSWORD_HASH` mỗi env khác nhau, prod là mật khẩu mạnh; chưa đăng nhập thì `/admin*` không lộ dữ liệu (smoke kiểm) (D13).
