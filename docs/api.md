@@ -245,11 +245,11 @@ Mỗi flavor app một topic, **kể cả** khi nhiều flavor chung một Fireb
 | `stg` | `pokepoke2026` | `random-pokemon-stg` | qa (stg dùng backend qa) |
 | `prod` | `pokepoke2026-prod` | `random-pokemon-prod` | prod |
 
-Chu kỳ gửi cấu hình **riêng cho từng topic** ở server (`PUSH_TOPICS`, plan.md §10): mặc định 6 tiếng, dev có thể đặt 5 phút để thử.
+Chu kỳ gửi cấu hình **riêng cho từng topic** ở server (`PUSH_TOPICS`, plan.md §10): mặc định 12 tiếng, dev có thể đặt 5 phút để thử.
 
 ### 10.2. Lịch gửi
 
-- Mốc gửi = `00:00 UTC + k × interval` (6 tiếng: 00:00, 06:00, 12:00, 18:00 UTC). `interval` phải chia hết 24 tiếng.
+- Mốc gửi = `00:00 UTC + k × interval` (12 tiếng: 00:00, 12:00 UTC). `interval` phải chia hết 24 tiếng.
 - Mỗi mốc gửi **đúng một** tin cho mỗi topic. Server restart / deploy không gửi trùng; lỡ mốc quá `min(interval / 2, 15 phút)` thì bỏ, chờ mốc sau (không gửi bù).
 - Pokémon chọn ngẫu nhiên trong catalog đang hiển thị (không chọn item đã ẩn), không lặp lại 50 tin gần nhất của cùng topic.
 
