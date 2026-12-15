@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Backend của app Poke Poke (Go + SQLite, chạy trên VPS). Tài liệu: [`docs/README.md`](docs/README.md). App Android ở repo riêng `KhangTranMinh/pokepoke-android` (thư mục local `../pokepoke`), app iOS ở `KhangTranMinh/pokepoke-ios` (`../pokepoke-ios`).
+Backend của app Poke Poke (Go + SQLite, chạy trên VPS). Tài liệu: [`docs/README.md`](docs/README.md). App Android ở repo riêng `KhangTranMinh/pokepoke-android` (thư mục local `../pokepoke-android`), app iOS ở `KhangTranMinh/pokepoke-ios` (`../pokepoke-ios`).
 
 ## Git / GitHub authentication (BẮT BUỘC)
 
