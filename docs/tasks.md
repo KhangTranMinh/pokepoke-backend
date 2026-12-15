@@ -69,7 +69,7 @@ Thứ tự: **B14 → B15 → D13**. Đọc plan.md §8b trước. App làm task
   Test: hàng "Heartbeat (1c)" ở plan.md §11.
 - [x] **B15: Dashboard `/admin`.** `internal/jobstatus` (nối vào mọi job nền hiện có), `internal/logbuf` (bọc slog handler, 2.000 dòng), `internal/admin` (đăng nhập + 4 trang theo plan.md §8b, template + CSS `embed`); config `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` (validate là bcrypt hợp lệ, sai → thoát lúc khởi động); `golang.org/x/crypto/bcrypt` (module đã có gián tiếp, chuyển thành trực tiếp); `deploy/env/<env>.env.example` + `.env.example` thêm biến (dạng comment); smoke thêm kiểm `/admin` không trả 200 khi chưa đăng nhập.
   Test: hàng "Dashboard (1c)" ở plan.md §11.
-- [ ] **D13: Bật dashboard.** deploy.md §6b. DoD (user): 3 env có `ADMIN_PASSWORD_HASH` riêng; deploy B14 + B15 dev → qa → prod, smoke xanh; đăng nhập `/admin` cả 3 env, thấy Tổng quan / Thiết bị / Push / Log; sai mật khẩu 6 lần liền → 429; app dev (Android hoặc iOS simulator) mở lên → hiện ở trang Thiết bị.
+- [x] **D13: Bật dashboard.** deploy.md §6b. DoD (user): 3 env có `ADMIN_PASSWORD_HASH` riêng; deploy B14 + B15 dev → qa → prod, smoke xanh; đăng nhập `/admin` cả 3 env, thấy Tổng quan / Thiết bị / Push / Log; sai mật khẩu 6 lần liền → 429; app dev (Android hoặc iOS simulator) mở lên → hiện ở trang Thiết bị.
 
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
 
