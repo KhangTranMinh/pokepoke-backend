@@ -385,7 +385,7 @@ Mỗi môi trường có dashboard riêng ở `https://pokepoke-<env>.duckdns.or
 - `GET /admin/login` (form) · `POST /admin/login` (form `username`, `password`; so sánh bằng `bcrypt.CompareHashAndPassword`, username so sánh hằng thời gian; sai → cùng thông báo cho sai username / mật khẩu) · `POST /admin/logout`.
 - Phiên: token ngẫu nhiên 32 byte trong cookie `pp_admin` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/admin`), lưu **trong RAM** (map token-hash → hạn), hạn 12 giờ tuyệt đối. Restart = đăng xuất hết (chấp nhận được với một admin).
 - Rate limit `POST /admin/login`: 5 / phút / IP (cùng cách lấy IP §7.7) → `429`. Log mỗi lần đăng nhập thành công / thất bại (không log mật khẩu).
-- Mọi trang `/admin*` (trừ login): chưa đăng nhập → 303 về `/admin/login`. Header: `Cache-Control: no-store`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'`, `Referrer-Policy: no-referrer`. Form POST chỉ nhận khi `Origin` (nếu có) trùng `PUBLIC_BASE_URL` (chống CSRF thêm cho `SameSite`).
+- Mọi trang `/admin*` (trừ login): chưa đăng nhập → 303 về `/admin/login`. Header: `Cache-Control: no-store`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'`, `Referrer-Policy: same-origin`. Form POST chỉ nhận khi `Origin` (nếu có) trùng `PUBLIC_BASE_URL`, hoặc `Origin: null` kèm `Sec-Fetch-Site: same-origin` (chống CSRF thêm cho `SameSite`).
 
 **Trang** (HTML render ở server bằng `html/template`, CSS nhúng, không JS framework; bảng có phân trang đơn giản bằng query `?page=`):
 

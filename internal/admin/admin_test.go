@@ -234,7 +234,7 @@ func TestLoginForm_RendersWithSecurityHeaders(t *testing.T) {
 		"Cache-Control":           "no-store",
 		"X-Frame-Options":         "DENY",
 		"Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'",
-		"Referrer-Policy":         "no-referrer",
+		"Referrer-Policy":         "same-origin",
 		"X-Content-Type-Options":  "nosniff",
 	}
 	for k, v := range wantHeaders {
@@ -426,6 +426,8 @@ func TestPOST_ForeignOriginIs403(t *testing.T) {
 	}{
 		{"login with a foreign Origin", "/admin/login", []reqOpt{header("Origin", "https://evil.example")}},
 		{"login with Origin null", "/admin/login", []reqOpt{header("Origin", "null")}},
+		{"login with Origin null from a cross-site fetch", "/admin/login", []reqOpt{header("Origin", "null"), header("Sec-Fetch-Site", "cross-site")}},
+		{"login with Origin null from a same-site (sibling) fetch", "/admin/login", []reqOpt{header("Origin", "null"), header("Sec-Fetch-Site", "same-site")}},
 		{"login with a cross-site fetch", "/admin/login", []reqOpt{header("Sec-Fetch-Site", "cross-site")}},
 		{"login with a same-site (sibling) fetch", "/admin/login", []reqOpt{header("Sec-Fetch-Site", "same-site")}},
 		{"logout with a foreign Origin", "/admin/logout", []reqOpt{header("Origin", "http://pokepoke-dev.duckdns.org"), cookie(c)}},
@@ -447,6 +449,16 @@ func TestPOST_ForeignOriginIs403(t *testing.T) {
 func TestPOST_MatchingOriginIsAccepted(t *testing.T) {
 	e := newEnv(t)
 	rec := e.do(http.MethodPost, "/admin/login", creds("admin", testPass), header("Origin", baseURL), header("Sec-Fetch-Site", "same-origin"))
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want 303", rec.Code)
+	}
+}
+
+// A browser posting the login form under a no-referrer policy sends
+// "Origin: null"; the browser-set Sec-Fetch-Site still proves it is same-origin.
+func TestPOST_NullOriginFromSameOriginFetchIsAccepted(t *testing.T) {
+	e := newEnv(t)
+	rec := e.do(http.MethodPost, "/admin/login", creds("admin", testPass), header("Origin", "null"), header("Sec-Fetch-Site", "same-origin"))
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want 303", rec.Code)
 	}
