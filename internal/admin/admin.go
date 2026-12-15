@@ -151,7 +151,7 @@ func (h *Handler) secured(next http.HandlerFunc) http.HandlerFunc {
 		hd.Set("X-Frame-Options", "DENY")
 		hd.Set("X-Content-Type-Options", "nosniff")
 		hd.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'")
-		hd.Set("Referrer-Policy", "no-referrer")
+		hd.Set("Referrer-Policy", "same-origin")
 		if r.Method == http.MethodPost && !h.sameOrigin(r) {
 			h.cfg.Log.WarnContext(r.Context(), "admin: cross-origin POST rejected", "requestId", httpx.RequestIDFrom(r.Context()), "path", r.URL.Path)
 			http.Error(w, "forbidden", http.StatusForbidden)
@@ -164,11 +164,19 @@ func (h *Handler) secured(next http.HandlerFunc) http.HandlerFunc {
 // sameOrigin is the CSRF check on top of SameSite=Strict: a present Origin
 // must equal the public origin; without one, a browser-sent Sec-Fetch-Site
 // must not be cross-site (plain clients such as curl send neither).
+// Browsers send "Origin: null" for a same-origin form POST under some
+// referrer policies (no-referrer), so a null Origin is accepted only when the
+// browser-set Sec-Fetch-Site says same-origin.
 func (h *Handler) sameOrigin(r *http.Request) bool {
-	if o := r.Header.Get("Origin"); o != "" {
+	s := r.Header.Get("Sec-Fetch-Site")
+	switch o := r.Header.Get("Origin"); o {
+	case "":
+	case "null":
+		return s == "same-origin"
+	default:
 		return o == h.origin
 	}
-	if s := r.Header.Get("Sec-Fetch-Site"); s != "" {
+	if s != "" {
 		return s == "same-origin" || s == "none"
 	}
 	return true
