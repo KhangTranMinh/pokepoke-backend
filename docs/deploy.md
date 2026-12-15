@@ -138,6 +138,14 @@ Các bước (user làm, mỗi project một lần):
 
 **Vì sao `LoadCredential`:** env file và `/etc/pokepoke` là của root (700), user `pokepoke` không đọc được. systemd (chạy bằng root) đọc file key rồi đưa cho process một bản trong thư mục riêng `$CREDENTIALS_DIRECTORY` (chỉ process đó đọc được, không ghi ra đĩa thường). Backend đọc `$CREDENTIALS_DIRECTORY/fcm.json` khi `FCM_CREDENTIALS_FILE` rỗng.
 
+## 6b. D13: dashboard giám sát (Phase 1c)
+
+Không cần tên miền mới: dashboard ở `https://pokepoke-<env>.duckdns.org/admin` (plan.md §8b), Caddy không đổi.
+
+1. Mỗi env một mật khẩu (prod nên là mật khẩu mạnh, lưu password manager). Tạo hash bcrypt trên VPS bằng Caddy (có sẵn), **không** để mật khẩu nằm trong lịch sử shell: `caddy hash-password` (không truyền `--plaintext`, Caddy hỏi mật khẩu hai lần).
+2. Thêm vào `/etc/pokepoke/<env>.env` (dấu nháy đơn vì hash có `$`): `ADMIN_PASSWORD_HASH='$2a$14$…'` (và `ADMIN_USERNAME=admin` nếu muốn ghi rõ). Thêm **trước** khi deploy bản có B15; bản cũ bỏ qua biến lạ.
+3. Deploy bản có B14 + B15 lần lượt dev → qa → prod; smoke xanh; mở `/admin`, đăng nhập.
+
 ## 7. D02: Caddy + HTTPS cho 3 tên miền
 
 Cài Caddy từ kho chính thức (hướng dẫn "Install → Debian, Ubuntu" trên caddyserver.com): Caddy chạy bằng user `caddy`, tự lấy / gia hạn cert, tự chuyển HTTP → HTTPS.
@@ -368,4 +376,5 @@ Chỉ **prod** có dữ liệu user thật cần giữ; dev / qa mất thì thô
 - [ ] HTTPS hợp lệ cho 3 tên miền (D02); bật HSTS sau khi chắc chắn HTTPS ổn.
 - [x] Backup prod có bản ngoài VPS và **đã thử restore** (D05).
 - [ ] (1b) Key FCM: service account `fcm-sender` chỉ có role gửi tin; file `/etc/pokepoke/<env>-fcm.json` root:root 600, nạp bằng `LoadCredential`, không nằm trong env file / repo / log (D12).
+- [ ] (1c) `ADMIN_PASSWORD_HASH` mỗi env khác nhau, prod là mật khẩu mạnh; chưa đăng nhập thì `/admin*` không lộ dữ liệu (smoke kiểm) (D13).
 - [ ] (P2) App Password Gmail chỉ trong env file; Gmail của project bật 2-Step Verification.

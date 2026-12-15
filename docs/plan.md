@@ -87,6 +87,10 @@ pokepoke-backend/
     auth/                      ← handler, service, session, google, reauth; (P2) password, otp, totp, recovery, mailer
     favourite/                 ← handler, service
     push/                      ← (1b) Sender (FCM HTTP v1), RandomPokemonJob, lịch theo mốc UTC
+    heartbeat/                 ← (1c) handler + service + dọn bản ghi cũ
+    jobstatus/                 ← (1c) registry trạng thái job nền (lần chạy / lỗi gần nhất) cho dashboard
+    logbuf/                    ← (1c) slog handler giữ N dòng log gần nhất trong RAM
+    admin/                     ← (1c) dashboard /admin: đăng nhập, trang HTML (html/template + embed)
     clock/                     ← interface Clock (test được thời gian)
   testdata/pokeapi/*.json      ← JSON mẫu thật của PokeAPI
   deploy/                      ← Caddyfile, pokepoke-backend@.service, env/<env>.env.example, deploy.sh, smoke.sh,
@@ -164,7 +168,24 @@ CREATE TABLE push_sends (                     -- một hàng = một mốc của
   PRIMARY KEY (topic, slot_at)
 );
 
--- 005_email_otp.sql (P2)
+-- 005_heartbeat.sql (Phase 1c)
+CREATE TABLE client_installations (           -- một hàng = một bản cài app (api.md §11)
+  installation_id TEXT PRIMARY KEY,           -- UUID client tự sinh
+  platform        TEXT NOT NULL CHECK (platform IN ('android','ios')),
+  flavor          TEXT NOT NULL,
+  app_version     TEXT NOT NULL,
+  build_number    INTEGER NOT NULL,
+  os_version      TEXT NOT NULL,
+  device_model    TEXT NOT NULL,
+  locale          TEXT NOT NULL,
+  push_enabled    INTEGER NOT NULL,           -- 0 / 1
+  user_id         TEXT REFERENCES users(id) ON DELETE SET NULL,  -- NULL = chưa đăng nhập
+  first_seen_at   INTEGER NOT NULL,
+  last_seen_at    INTEGER NOT NULL
+);
+CREATE INDEX client_installations_last_seen ON client_installations(last_seen_at);
+
+-- 006_email_otp.sql (P2)
 CREATE TABLE otp_codes (
   id          TEXT PRIMARY KEY,
   email       TEXT NOT NULL COLLATE NOCASE,
@@ -177,7 +198,7 @@ CREATE TABLE otp_codes (
 );
 CREATE INDEX otp_email_purpose ON otp_codes(email, purpose, created_at);
 
--- 006_mfa.sql (P2)
+-- 007_mfa.sql (P2)
 ALTER TABLE users ADD COLUMN totp_secret_enc BLOB;     -- AES-GCM; có khi đang setup hoặc đã bật
 ALTER TABLE users ADD COLUMN totp_enabled_at INTEGER;  -- NULL = chưa bật 2FA
 ALTER TABLE users ADD COLUMN totp_last_step  INTEGER;  -- chống dùng lại cùng một mã TOTP
@@ -313,6 +334,7 @@ Phase 1 chỉ `DELETE /v1/me` cần `reauth`. Không cần SMTP ở Phase 1 nh�
 
 ### 7.7. Bảo vệ chung
 
+- (1c) Dashboard `/admin`: đăng nhập riêng, 5 lần / phút / IP (§8b).
 - Rate limit theo IP: IP thật lấy từ `X-Forwarded-For` (Caddy tự thêm) **chỉ khi** kết nối đến từ `127.0.0.1` và `TRUSTED_PROXY=true`; ngược lại dùng địa chỉ kết nối. Không có Cloudflare nên không dùng `CF-Connecting-IP`. Giới hạn: `/v1/auth/*` 10 / phút; còn lại 120 / phút. (P2) Thêm giới hạn theo email ở login (10 lần sai / 15 phút → `429`).
 - Body tối đa 16 KB.
 - Log **không bao giờ** ghi mật khẩu, OTP, token, secret TOTP, ID token, header `Authorization`.
@@ -348,6 +370,32 @@ Hợp đồng tin (topic, lịch, payload): [api.md §10](api.md#10-push-notific
 - Dọn `push_sends` cũ hơn 30 ngày (chung job dọn hiện có hoặc trong job này).
 - Log mỗi lần gửi: topic, slot, pokemon id, message id hoặc lỗi. Không log nội dung credential.
 
+## 8b. Giám sát: heartbeat + dashboard (Phase 1c)
+
+Mỗi môi trường có dashboard riêng ở `https://pokepoke-<env>.duckdns.org/admin`, chạy **trong cùng binary** (không thêm service, không thêm tên miền DuckDNS, Caddy không đổi vì mọi path đã proxy về backend). Mỗi dashboard chỉ thấy dữ liệu của môi trường đó.
+
+**Heartbeat client** (`internal/heartbeat`, hợp đồng api.md §11): validate → upsert `client_installations` theo `installation_id` (giữ `first_seen_at`); Bearer hợp lệ → gắn `user_id`, sai → bỏ qua (không 401). Job dọn hằng ngày xóa hàng có `last_seen_at` cũ hơn 90 ngày.
+
+**Heartbeat backend** (`internal/jobstatus`): mỗi job nền (catalog sync, warmup, image cache, push theo từng topic, dọn dẹp) báo `Start` / `Finish(err)` vào một registry trong RAM; dashboard hiện lần chạy gần nhất, thời lượng, lỗi gần nhất, lần chạy kế (nếu job biết). Không lưu DB (restart thì reset, có ghi thời điểm khởi động).
+
+**Log gần nhất** (`internal/logbuf`): `slog.Handler` bọc handler JSON hiện có, ghi thêm mỗi record vào ring buffer **2.000 dòng** trong RAM (mất khi restart; lịch sử đầy đủ vẫn ở `journalctl`). Lý do không đọc journald: user `pokepoke` không có quyền đọc journal, cấp quyền thì đọc được log của cả máy. Log vốn không chứa secret (§7.7) nên hiển thị được nguyên văn.
+
+**Đăng nhập** (`internal/admin`):
+- Một tài khoản: `ADMIN_USERNAME` (mặc định `admin`) + `ADMIN_PASSWORD_HASH` (bcrypt, tạo bằng `caddy hash-password` có sẵn trên VPS, deploy.md §6b). `ADMIN_PASSWORD_HASH` rỗng → mọi path `/admin*` trả 404 (tắt dashboard). Chưa có phân quyền.
+- `GET /admin/login` (form) · `POST /admin/login` (form `username`, `password`; so sánh bằng `bcrypt.CompareHashAndPassword`, username so sánh hằng thời gian; sai → cùng thông báo cho sai username / mật khẩu) · `POST /admin/logout`.
+- Phiên: token ngẫu nhiên 32 byte trong cookie `pp_admin` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/admin`), lưu **trong RAM** (map token-hash → hạn), hạn 12 giờ tuyệt đối. Restart = đăng xuất hết (chấp nhận được với một admin).
+- Rate limit `POST /admin/login`: 5 / phút / IP (cùng cách lấy IP §7.7) → `429`. Log mỗi lần đăng nhập thành công / thất bại (không log mật khẩu).
+- Mọi trang `/admin*` (trừ login): chưa đăng nhập → 303 về `/admin/login`. Header: `Cache-Control: no-store`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'`, `Referrer-Policy: no-referrer`. Form POST chỉ nhận khi `Origin` (nếu có) trùng `PUBLIC_BASE_URL` (chống CSRF thêm cho `SameSite`).
+
+**Trang** (HTML render ở server bằng `html/template`, CSS nhúng, không JS framework; bảng có phân trang đơn giản bằng query `?page=`):
+
+| Path | Nội dung |
+|---|---|
+| `/admin` | **Tổng quan**: env, version (commit), thời điểm khởi động / uptime, DB (kích thước file, `/health/ready`), catalog (số Pokémon, lần sync cuối), ảnh (cached / pending / missing), bảng job nền (jobstatus), số thiết bị hoạt động 24 giờ / 7 ngày, push 24 giờ (sent / failed). Tự làm mới mỗi 30 giây (`<meta http-equiv="refresh">`) |
+| `/admin/devices` | **Thiết bị** (heartbeat client): đếm theo nền tảng × flavor × phiên bản trong 24 giờ / 7 ngày / 30 ngày; bảng các bản cài (lọc `platform`, `flavor`; sắp theo `last_seen_at`): model, OS, phiên bản, ngôn ngữ, push bật / tắt, đã đăng nhập (chỉ hiện có / không, không hiện email), lần đầu / gần nhất |
+| `/admin/push` | **Push**: mỗi topic trong `PUSH_TOPICS` (interval, mốc kế tiếp, kết quả mốc gần nhất); bảng `push_sends` gần nhất (topic, mốc, Pokémon, trạng thái, `message_id`), lọc theo topic / trạng thái; đếm sent / failed 7 ngày |
+| `/admin/logs` | **Log**: ring buffer mới nhất trước, lọc theo mức (`INFO` / `WARN` / `ERROR`), theo `requestId`, theo chuỗi con; xem JSON đầy đủ của một dòng |
+
 ## 9. Quy ước API chung
 
 - Prefix `/v1`. JSON `camelCase`, thời gian ISO-8601 UTC, id user là UUID string.
@@ -375,6 +423,8 @@ Mỗi môi trường một env file (`/etc/pokepoke/<env>.env`, deploy.md §5). 
 | `CORS_ALLOWED_ORIGINS` | rỗng | | 1 |
 | `FCM_PROJECT_ID` | dev, qa: `pokepoke2026`; prod: `pokepoke2026-prod` (bắt buộc khi `PUSH_TOPICS` khác rỗng) | | 1b |
 | `FCM_CREDENTIALS_FILE` | rỗng = `$CREDENTIALS_DIRECTORY/fcm.json` (systemd `LoadCredential`, deploy.md §6a); local / test: đường dẫn file JSON | (file là bí mật) | 1b |
+| `ADMIN_USERNAME` | `admin` (mặc định khi rỗng) | | 1c |
+| `ADMIN_PASSWORD_HASH` | bcrypt (`$2a$…` / `$2b$…`), **mỗi môi trường một mật khẩu**; đặt trong dấu nháy đơn trong env file (hash có ký tự `$`). Rỗng = tắt dashboard | ✅ | 1c |
 | `PUSH_TOPICS` | `topic=interval`, ngăn cách bằng dấu phẩy. dev: `random-pokemon-dev=12h` (thử: `=5m`); qa: `random-pokemon-qa=12h,random-pokemon-stg=12h`; prod: `random-pokemon-prod=12h`. Rỗng = tắt push | | 1b |
 | `DATA_KEY` | 32 byte base64 (mã hóa secret TOTP), **mỗi môi trường một key** | ✅ | 2 |
 | `OTP_KEY` | 32 byte base64 (HMAC OTP), mỗi môi trường một key | ✅ | 2 |
@@ -397,7 +447,9 @@ Mỗi môi trường một env file (`/etc/pokepoke/<env>.env`, deploy.md §5). 
 | Store | SQLite file tạm (`t.TempDir()`), chạy migration thật | Mọi query sqlc, cascade |
 | HTTP | `httptest` + server dựng đủ với fake Google verifier (P2: fake mailer) | Mọi endpoint của phase hiện tại trong api.md: thành công, validate, 401 / 403 / 404 / 429 |
 | Push (1b) | Fake `Sender`, `Clock` giả, SQLite tạm | Tính mốc (12h, 5m, qua nửa đêm UTC); restart trước / sau hạn `min(interval/2, 15m)`; không gửi trùng khi đã có hàng `pending` / `sent`; không lặp 50 Pokémon gần nhất; bỏ item ẩn; catalog rỗng; payload đúng api.md §10.3 (`ttl` = interval); 4xx không retry, 5xx retry; validate `PUSH_TOPICS` |
-| Smoke | `deploy/smoke.sh <base-url>` chạy **sau mỗi lần deploy** lên VPS | Health, list, detail, search, ảnh, `/v1/me` không token → 401 |
+| Heartbeat (1c) | `httptest` + SQLite tạm, `Clock` giả | Hợp lệ → 204 + upsert (giữ `first_seen_at`, cập nhật phần còn lại); từng field sai / thiếu / quá dài → 400 `invalid_body` + `fields`; Bearer hợp lệ gắn `user_id`, sai / hết hạn vẫn 204 không gắn; xóa user → `user_id` NULL; dọn > 90 ngày |
+| Dashboard (1c) | `httptest`, `Clock` giả | Hash rỗng → `/admin*` 404; chưa đăng nhập → 303; sai username / mật khẩu → cùng lỗi; đúng → cookie đủ cờ; hết 12 giờ → 303; logout xóa phiên; quá 5 lần / phút → 429; `Origin` lạ → 403; header bảo mật có mặt; mỗi trang render với dữ liệu mẫu; ring buffer giữ đúng N dòng mới nhất + lọc; log không chứa mật khẩu |
+| Smoke | `deploy/smoke.sh <base-url>` chạy **sau mỗi lần deploy** lên VPS | Health, list, detail, search, ảnh, `/v1/me` không token → 401; (1c) `/admin` → 303 hoặc 404 (không bao giờ 200 khi chưa đăng nhập) |
 
 - Local **chỉ** chạy test (`go test`), không cần mạng / Google / PokeAPI thật. Tích hợp thật (Google, PokeAPI, app Android) kiểm trên môi trường **dev** của VPS.
 
