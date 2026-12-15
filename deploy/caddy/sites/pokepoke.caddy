@@ -7,6 +7,10 @@
 	# {args[0]} = env, {args[1]} = port backend
 	encode zstd gzip
 
+	# HSTS: browsers use only HTTPS for this host for 1 year. No includeSubDomains / preload:
+	# the parent domain belongs to DuckDNS. Removing this later does not undo it in browsers.
+	header Strict-Transport-Security "max-age=31536000"
+
 	handle_path /images/* {
 		root * /srv/pokepoke/{args[0]}/images
 		header Cache-Control "public, max-age=31536000, immutable"
