@@ -1,6 +1,6 @@
 # Poke Poke Backend — REST API v1
 
-> Hợp đồng giữa backend và mọi client (Android, iOS, web). Quy ước chung: [plan.md §9](plan.md#9-quy-ước-api-chung). Base URL: dev `https://pokepoke-dev.duckdns.org/`, qa `https://pokepoke-qa.duckdns.org/`, prod `https://pokepoke-prod.duckdns.org/` (README.md §Môi trường); test local: `httptest`. Cột **Phase** cho biết endpoint có từ phase nào; client Phase 1 chỉ dùng endpoint Phase 1.
+> Hợp đồng giữa backend và mọi client (Android: repo `pokepoke-android`; iOS: repo `pokepoke-ios`, chỉ chạy simulator; web). Quy ước chung: [plan.md §9](plan.md#9-quy-ước-api-chung). Base URL: dev `https://pokepoke-dev.duckdns.org/`, qa `https://pokepoke-qa.duckdns.org/`, prod `https://pokepoke-prod.duckdns.org/` (README.md §Môi trường); test local: `httptest`. Cột **Phase** cho biết endpoint có từ phase nào; client Phase 1 chỉ dùng endpoint Phase 1.
 >
 > Header client gửi kèm mọi request: `Accept-Language: en|vi` (ngôn ngữ email OTP), `X-Device-Name: Pixel 9` (hiển thị ở danh sách phiên), `Authorization: Bearer <sessionToken>` (khi đã đăng nhập).
 
@@ -10,6 +10,7 @@
 |---|---|---|---|---|
 | GET | `/health/live` · `/health/ready` | – | 1 | Sống · sẵn sàng (DB OK + catalog đã sync) |
 | GET | `/v1/pokemon?offset&limit` | – | 1 | Danh sách có ảnh |
+| POST | `/v1/heartbeat` | – (Bearer nếu có) | 1c | Client báo đang hoạt động (§11) |
 | GET | `/v1/pokemon/{id}` | – | 1 | Detail gộp |
 | GET | `/v1/pokemon/search?q&limit` | – | 1 | Tìm gần đúng |
 | GET | `/images/artwork/{id}.png`, `/images/thumb/{id}.png`, `/images/placeholder.png` | – | 1 | Ảnh tĩnh (Caddy) |
@@ -30,6 +31,8 @@
 | POST | `/v1/me/2fa/totp/setup` · `/v1/me/2fa/totp/enable` | Bearer | 2 | Bật 2FA |
 | DELETE | `/v1/me/2fa/totp` | Bearer | 2 | Tắt 2FA |
 | POST | `/v1/me/2fa/recovery-codes` | Bearer | 2 | Sinh lại mã khôi phục |
+
+Dashboard `/admin` (Phase 1c) là trang HTML cho người vận hành, **không** thuộc API của client: plan.md §8b.
 
 Đọc dữ liệu Pokémon **không cần đăng nhập** (người chưa đăng nhập vẫn xem được list / detail / search).
 
@@ -229,10 +232,13 @@ Không phải task của backend; repo app tự lập task (Txx) từ danh sách
 6. **Tab Me**: hiển thị `User` từ `GET /v1/me`; (tùy chọn) danh sách phiên, xóa tài khoản (`reauth.googleIdToken`).
 7. **Lỗi**: map `error.code` (§7) sang string trong `:ui:translation` (en + vi).
 8. **Push (Phase 1b)**: xem §10 (đăng ký topic theo flavor, dựng notification từ `data`, bấm mở deeplink `pokemon/{id}`).
+9. **Heartbeat (Phase 1c)**: xem §11.
 
 ## 10. Push notification: Pokémon ngẫu nhiên (Phase 1b)
 
 Server gửi qua **FCM HTTP v1** tới **topic** (không gửi theo token từng máy, server không lưu token). Client đăng ký topic của mình bằng SDK FCM; người chưa đăng nhập vẫn nhận.
+
+Chỉ Android. iOS không nhận push thật (FCM trên iOS cần APNs key, chỉ có với tài khoản Apple Developer trả phí); app iOS chỉ thử hiển thị / bấm notification bằng payload giả trên simulator, không đăng ký topic.
 
 ### 10.1. Topic
 
@@ -275,3 +281,36 @@ Tin **chỉ có `data`** (không có khối `notification`): client tự dựng 
 - `ttl` = interval: máy offline lâu không nhận tin đã cũ; `collapse_key`: chỉ giữ tin mới nhất khi máy offline.
 - Client **bỏ qua** tin có `type` lạ hoặc `pokemonId` không phải số nguyên dương (để sau này thêm loại tin khác không làm app cũ lỗi).
 - Bấm notification → mở deeplink `<scheme của flavor>://pokemon/{pokemonId}` (deeplink sẵn có của app: chưa đăng nhập thì qua màn đăng nhập trước).
+
+## 11. Heartbeat của client (Phase 1c)
+
+Client báo "đang hoạt động" để dashboard (plan.md §8b) đếm thiết bị theo nền tảng / flavor / phiên bản. Không bắt buộc đăng nhập.
+
+### 11.1. `POST /v1/heartbeat`
+
+```jsonc
+// request (Authorization: Bearer … nếu đã đăng nhập; không có hoặc token sai vẫn nhận, chỉ không gắn user)
+{
+  "installationId": "4f1c2b9e-7c1d-4a51-9d0e-3b8f0e2a6c11",  // UUID v4 client tự sinh lần đầu chạy, lưu cục bộ; cài lại app → id mới
+  "platform": "android",                                      // "android" | "ios"
+  "flavor": "dev",                                            // "dev" | "qa" | "stg" | "prod" (iOS: "dev" | "qa" | "prod")
+  "appVersion": "1.5.0",                                      // ≤ 32 ký tự
+  "buildNumber": 501,                                         // số nguyên ≥ 0 (Android versionCode, iOS CFBundleVersion)
+  "osVersion": "16",                                          // ≤ 32 ký tự (Android: Build.VERSION.RELEASE, iOS: "18.2")
+  "deviceModel": "Pixel 9",                                   // ≤ 64 ký tự; simulator: tên máy giả lập
+  "locale": "vi",                                             // ngôn ngữ app đang dùng: "en" | "vi"
+  "pushEnabled": true                                         // đã cho phép hiển thị notification (iOS simulator: theo quyền đã cấp)
+}
+// response: 204, không body
+```
+
+- Lỗi: `400 invalid_body` (thiếu field, sai kiểu, sai giá trị enum, quá dài; kèm `fields`), `429 rate_limited` (chung 120 / phút / IP).
+- Bearer sai / hết hạn **không** trả 401 ở endpoint này (heartbeat không được làm app đăng xuất); server bỏ qua token đó.
+- Server **không lưu IP**. Một `installationId` là một hàng (ghi đè thông tin mới nhất, giữ `firstSeenAt`); không hoạt động 90 ngày thì bị xóa.
+
+### 11.2. Khi nào gửi
+
+- Mỗi lần app vào **foreground**, nếu lần gửi thành công gần nhất cách đây ≥ **15 phút** (lưu thời điểm cục bộ). Ngoài ra không gửi định kỳ ở nền.
+- Ngay sau đăng nhập / đăng xuất / đổi ngôn ngữ / đổi quyền notification: gửi luôn (bỏ qua 15 phút) để dashboard cập nhật.
+- Lỗi mạng / 5xx: bỏ qua, lần foreground sau thử lại; không retry dồn dập, không chặn UI.
+

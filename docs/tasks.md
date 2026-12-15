@@ -61,6 +61,16 @@ Thứ tự: **B13 → D12** (D12 cài key + unit, rồi deploy B13 lần lượt
   Test: như hàng "Push (1b)" ở plan.md §11; HTTP test bản FCM thật bằng `httptest.Server` (đúng URL `projects/<id>/messages:send`, đúng body api.md §10.3, map 4xx / 5xx).
 - [ ] **D12: FCM service account + deploy push.** deploy.md §6a. DoD (user): 3 file key trên VPS (root 600), unit có `LoadCredential`, cả 3 env `active`; dev đặt `PUSH_TOPICS=random-pokemon-dev=5m` → app dev nhận push mỗi 5 phút, bấm mở đúng Details; trả dev về `12h`; qa / prod log có dòng gửi ở mốc kế tiếp (prod: app prod nhận tin).
 
+## Phase 1c: heartbeat + dashboard giám sát
+
+Thứ tự: **B14 → B15 → D13**. Đọc plan.md §8b trước. App làm task gửi heartbeat riêng (Android: repo `pokepoke-android`; iOS: repo `pokepoke-ios`) theo [api.md §11](api.md#11-heartbeat-của-client-phase-1c).
+
+- [ ] **B14: Heartbeat client.** Migration `005_heartbeat.sql` (plan.md §4); `internal/heartbeat` (handler, service, dọn > 90 ngày trong job dọn hằng ngày); `POST /v1/heartbeat` (api.md §11): auth tùy chọn (Bearer sai không 401); smoke thêm một heartbeat mẫu (`platform` = `android`, `flavor` = env, `deviceModel` = `smoke`).
+  Test: hàng "Heartbeat (1c)" ở plan.md §11.
+- [ ] **B15: Dashboard `/admin`.** `internal/jobstatus` (nối vào mọi job nền hiện có), `internal/logbuf` (bọc slog handler, 2.000 dòng), `internal/admin` (đăng nhập + 4 trang theo plan.md §8b, template + CSS `embed`); config `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` (validate là bcrypt hợp lệ, sai → thoát lúc khởi động); `golang.org/x/crypto/bcrypt` (module đã có gián tiếp, chuyển thành trực tiếp); `deploy/env/<env>.env.example` + `.env.example` thêm biến (dạng comment); smoke thêm kiểm `/admin` không trả 200 khi chưa đăng nhập.
+  Test: hàng "Dashboard (1c)" ở plan.md §11.
+- [ ] **D13: Bật dashboard.** deploy.md §6b. DoD (user): 3 env có `ADMIN_PASSWORD_HASH` riêng; deploy B14 + B15 dev → qa → prod, smoke xanh; đăng nhập `/admin` cả 3 env, thấy Tổng quan / Thiết bị / Push / Log; sai mật khẩu 6 lần liền → 429; app dev (Android hoặc iOS simulator) mở lên → hiện ở trang Thiết bị.
+
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
 
 Thứ tự: D09 → B11 → B12; D06–D08 xen kẽ bất kỳ lúc nào.
@@ -69,8 +79,8 @@ Thứ tự: D09 → B11 → B12; D06–D08 xen kẽ bất kỳ lúc nào.
 - [ ] **D07: CI/CD deploy** (deploy.md §10.2). DoD: deploy dev / qa / prod bằng Actions thành công (prod cần user duyệt); smoke fail giả lập → tự rollback.
 - [ ] **D08: Giám sát** (deploy.md §10.3). DoD: tắt backend prod → nhận cảnh báo ≤ 10 phút.
 - [ ] **D09: Gmail SMTP** (deploy.md §10.4). DoD: email thử từ VPS tới Gmail / Outlook không vào spam.
-- [ ] **B11: Email + mật khẩu + OTP.** Migration `005_email_otp.sql` (004 đã dùng cho push); Argon2id; `Mailer` (`log` + SMTP) với template en / vi; `register`, `email/verify`, `login`, `otp/request`, `otp/verify`, `password/reset`, `PUT /v1/me/password`; `reauth` dạng `password` / `emailOtp`; Google login nhánh 3 / 4 (liên kết với tài khoản email, plan.md §7.3) thay cho `409 account_conflict`; email thông báo sự kiện bảo mật; job dọn OTP.
+- [ ] **B11: Email + mật khẩu + OTP.** Migration `006_email_otp.sql` (004 push, 005 heartbeat); Argon2id; `Mailer` (`log` + SMTP) với template en / vi; `register`, `email/verify`, `login`, `otp/request`, `otp/verify`, `password/reset`, `PUT /v1/me/password`; `reauth` dạng `password` / `emailOtp`; Google login nhánh 3 / 4 (liên kết với tài khoản email, plan.md §7.3) thay cho `409 account_conflict`; email thông báo sự kiện bảo mật; job dọn OTP.
   Test: validate email / mật khẩu / displayName; email trùng → vẫn 202 + email "đã có tài khoản"; OTP đúng / sai (`attemptsLeft`) / hết hạn / quá 5 lần / mã cũ bị hủy khi có mã mới / cooldown 60 s / giới hạn theo giờ; login sai email và sai mật khẩu trả cùng lỗi; `email_not_verified` tự gửi OTP; reset mật khẩu xóa mọi session; đổi mật khẩu giữ phiên hiện tại; `reauth` đủ dạng; liên kết Google đủ 5 nhánh; log không chứa mật khẩu / OTP.
-- [ ] **B12: 2FA TOTP.** Migration `006_mfa.sql`; mã hóa secret AES-GCM (`DATA_KEY`), `mfa_challenges`, `recovery_codes`, `setup` / `enable` / `DELETE` / `recovery-codes`, `POST /v1/auth/mfa`; mọi luồng đăng nhập (kể cả Google) trả `mfa_required` khi đã bật; `reauth` dạng `totpCode`.
+- [ ] **B12: 2FA TOTP.** Migration `007_mfa.sql`; mã hóa secret AES-GCM (`DATA_KEY`), `mfa_challenges`, `recovery_codes`, `setup` / `enable` / `DELETE` / `recovery-codes`, `POST /v1/auth/mfa`; mọi luồng đăng nhập (kể cả Google) trả `mfa_required` khi đã bật; `reauth` dạng `totpCode`.
   Test (`Clock` giả): mã đúng / lệch ±1 bước / lệch 2 bước bị từ chối / dùng lại cùng mã bị từ chối; `mfaToken` hết hạn / quá 5 lần; mã khôi phục dùng một lần, `recoveryCodesLeft` giảm; bật 2FA xóa session khác; setup lại khi đã bật → 409; secret trong DB không phải plaintext.
 - [ ] **D10 (tùy chọn): Docker** (deploy.md §10.5).
