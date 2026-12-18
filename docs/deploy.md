@@ -30,7 +30,7 @@ Ping trong nước thấp. Kết nối quốc tế (PokeAPI, GitHub, Let's Encry
 
 ### 1.3. Phương án dự phòng
 
-Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính theo giờ, có snapshot). Đổi nhà cung cấp: VPS mới → [vps-setup.md §13](vps-setup.md#13-dựng-lại-từ-đầu-tóm-tắt-lệnh) → D02–D03 → sửa IP 3 tên miền trên DuckDNS → restore DB prod (§9). **App không phải sửa gì** vì tên miền không đổi.
+Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính theo giờ, có snapshot). Đổi nhà cung cấp (D14): làm theo [deploy/migrate.md](../deploy/migrate.md) (kịch bản A khi VPS cũ còn sống, B khi đã chết): `deploy/provision.sh` dựng máy mới bằng `deploy/bootstrap.sh` (thay [vps-setup.md §13](vps-setup.md#13-dựng-lại-từ-đầu-tóm-tắt-lệnh) + D02–D03 làm tay), `deploy/copy-secrets.sh` chuyển secret, sửa IP 3 tên miền trên DuckDNS, `deploy/restore.sh` đưa DB prod lên (§9). **App không phải sửa gì** vì tên miền không đổi.
 
 ## 2. Tên miền (không mua domain)
 
@@ -335,8 +335,8 @@ Chỉ **prod** có dữ liệu user thật cần giữ; dev / qa mất thì thô
    find /var/backups/pokepoke -name 'prod-*.db.gz' -mtime +14 -delete
    ```
    `.backup` của SQLite chép nhất quán **trong khi backend vẫn chạy** (chép file `.db` bằng `cp` lúc đang ghi có thể ra bản hỏng, nhất là với WAL). Giữ 14 ngày.
-2. **Ra ngoài VPS** (VPS không có backup / snapshot, nên bản nằm trên VPS không đủ): `deploy/pull-backup.sh` chạy trên Mac, `rsync` thư mục `/var/backups/pokepoke` về `~/pokepoke-backups/`. Chạy tay mỗi tuần, hoặc đặt lịch bằng launchd. Phase 2 thay bằng Litestream → R2 (D06).
-3. **Diễn tập restore** (bắt buộc, ghi vào `deploy/restore.md`): giải nén một bản → `sqlite3 <file> 'PRAGMA integrity_check; SELECT count(*) FROM users;'` → dừng `pokepoke-backend@prod`, thay file DB (owner `pokepoke`), chạy lại → đăng nhập + xem favourite. Làm thử trên **dev** trước.
+2. **Ra ngoài VPS** (VPS không có backup / snapshot, nên bản nằm trên VPS không đủ): `deploy/pull-backup.sh` chạy trên Mac, `rsync` thư mục `/var/backups/pokepoke` về `~/pokepoke-backups/`. **Từ D14 chạy tự động mỗi ngày bằng launchd** (`deploy/launchd/install.sh`; chạy bù khi Mac thức dậy / đăng nhập, báo lỗi bằng thông báo macOS), và script báo lỗi (mã 3) khi bản mới nhất cũ hơn 2 ngày (cron VPS hỏng). Cron + script backup trên VPS do `deploy/bootstrap.sh` cài. Phase 2 thay bằng Litestream → R2 (D06).
+3. **Diễn tập restore** (bắt buộc, ghi vào `deploy/restore.md`; từ D14 có `deploy/restore.sh <host> <env> <file>` tự động hóa, có `--undo`): giải nén một bản → `sqlite3 <file> 'PRAGMA integrity_check; SELECT count(*) FROM users;'` → dừng `pokepoke-backend@prod`, thay file DB (owner `pokepoke`), chạy lại → đăng nhập + xem favourite. Làm thử trên **dev** trước.
 
 ## 10. Phase 2
 

@@ -4,7 +4,21 @@ Backup prod nằm ở `/var/backups/pokepoke/prod-YYYY-MM-DD.db.gz` trên VPS (g
 
 **Luôn diễn tập trên `dev` trước**, vì restore thay cả DB. Dữ liệu Pokémon và ảnh không nằm trong luồng này (tự sync / tải lại sau restore).
 
-## 1. Kiểm bản backup (Mac hoặc VPS, không đụng gì)
+## 0. Cách nhanh (D14): `deploy/restore.sh`
+
+Từ D14, mục 1–2 và 4 dưới đây có script làm trọn (chạy trên **Mac**, một phiên `ssh -t`, sudo hỏi mật khẩu một lần):
+
+```sh
+# restore file backup vào env (kiểm integrity_check trước, dừng env, giữ pokepoke.db.before-restore, xóa WAL/SHM, đặt DB 600 owner pokepoke, start, smoke)
+# `prod` bắt buộc gõ lại chữ "prod" để xác nhận
+deploy/restore.sh pokepoke dev ~/pokepoke-backups/prod-YYYY-MM-DD.db.gz
+# quay về DB trước lần restore gần nhất (mục 4)
+deploy/restore.sh pokepoke dev --undo
+```
+
+Hướng dẫn đầy đủ, xử lý sự cố, kiểm dữ liệu: [migrate.md kịch bản C](migrate.md#3-kịch-bản-c-chỉ-restore-db). Các mục dưới đây là **bản lệnh tay tương đương** (dùng khi không có Mac / script, hoặc để hiểu từng bước).
+
+## 1. Kiểm bản backup (Mac hoặc VPS, không đụng gì; `restore.sh` tự làm bước này trên VPS)
 
 ```sh
 # giải nén ra thư mục tạm, không đụng file gốc

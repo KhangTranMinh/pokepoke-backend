@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Mẫu launchd: chạy deploy/pull-backup.sh mỗi ngày. KHÔNG chép tay: dùng deploy/launchd/install.sh
+     (thay __REPO__ = thư mục repo, __HOME__ = $HOME rồi chép vào ~/Library/LaunchAgents). -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.pokepoke.pull-backup</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/bash</string>
+		<string>__REPO__/deploy/pull-backup.sh</string>
+	</array>
+	<!-- Mỗi ngày 12:00 giờ máy (VPS backup lúc 03:00 UTC = 10:00 giờ VN). Mac đang ngủ lúc đó thì
+	     launchd chạy ngay khi máy thức dậy. -->
+	<key>StartCalendarInterval</key>
+	<dict>
+		<key>Hour</key>
+		<integer>12</integer>
+		<key>Minute</key>
+		<integer>0</integer>
+	</dict>
+	<!-- Cũng chạy một lần khi đăng nhập / nạp job: bù trường hợp lúc 12:00 Mac đang TẮT hẳn (launchd không bù lịch lúc tắt máy). -->
+	<key>RunAtLoad</key>
+	<true/>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+		<key>POKEPOKE_NOTIFY</key>
+		<string>1</string>
+	</dict>
+	<key>StandardOutPath</key>
+	<string>__HOME__/Library/Logs/pokepoke-pull-backup.log</string>
+	<key>StandardErrorPath</key>
+	<string>__HOME__/Library/Logs/pokepoke-pull-backup.log</string>
+</dict>
+</plist>
