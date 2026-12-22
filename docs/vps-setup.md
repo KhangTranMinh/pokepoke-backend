@@ -677,7 +677,7 @@ deploy/deploy.sh prod $V
 1. Từ chối chạy nếu working tree bẩn (version phải truy ngược về một commit); `ALLOW_DIRTY=1` cho phép với version `<sha>-dirty-<giờ UTC>`.
 2. `make build-linux VERSION=<sha>`: binary **tĩnh** `linux/amd64` (`CGO_ENABLED=0`), nhúng version vào log khởi động.
 3. `scp` binary lên `/tmp` của VPS.
-4. **Một** phiên `ssh -t pokepoke "sudo bash -c ..."` chạy bằng root: `install` binary vào `releases/<version>/`; nếu `current` đang trỏ bản khác thì `previous` := `current`; `current` := bản mới (`ln -sfn`); `systemctl restart`; dọn release (giữ 5 bản mới nhất + mọi bản đang được `current` / `previous` của env nào trỏ tới). `-t` cấp terminal để `sudo` hỏi mật khẩu; gom vào một phiên nên chỉ nhập **một lần** mỗi deploy (sudoers không mật khẩu để dành D07).
+4. **Một** phiên `ssh -t pokepoke "sudo bash -c ..."` chạy bằng root: `install` binary vào `releases/<version>/`; nếu `current` đang trỏ bản khác thì `previous` := `current`; `current` := bản mới (`ln -sfn`); `systemctl restart`; dọn release (giữ 5 bản mới nhất + mọi bản đang được `current` / `previous` của env nào trỏ tới). `-t` cấp terminal để `sudo` hỏi mật khẩu; gom vào một phiên nên chỉ nhập **một lần** mỗi deploy (sudoers không mật khẩu để dành D16).
 5. Chạy `deploy/smoke.sh https://pokepoke-<env>.duckdns.org` (thử lại tối đa ~30 s vì restart mất ~1 s). Fail thì in lệnh rollback và thoát mã 1.
 
 `deploy.sh qa $V` **không build lại**: dùng đúng binary đã thử ở dev, chỉ trỏ symlink và restart.

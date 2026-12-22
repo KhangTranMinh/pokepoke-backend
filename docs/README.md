@@ -1,6 +1,6 @@
 # Poke Poke Backend — Tổng quan
 
-> Trạng thái: **Phase 1 xong** (2026-12-09); **Phase 1b (push Pokémon ngẫu nhiên)** xong (2026-12-15, D12); **Phase 1c (heartbeat + dashboard giám sát)** xong (2026-12-15, D13). VPS đã dựng xong (D01, [vps-setup.md](vps-setup.md)). Đây là **tài liệu gốc** của backend (chép từ `docs/backend/` của repo app `pokepoke` ngày 2026-12-08; từ nay chỉ sửa ở đây). Quyết định trong lúc làm: [decisions.md](decisions.md).
+> Trạng thái: **Phase 1 xong** (2026-12-09); **Phase 1b (push Pokémon ngẫu nhiên)** xong (2026-12-15, D12); **Phase 1c (heartbeat + dashboard giám sát)** xong (2026-12-15, D13). Đang làm: **Phase 1e (access token JWT + refresh token)**, trước Phase 2. VPS đã dựng xong (D01, [vps-setup.md](vps-setup.md)). Đây là **tài liệu gốc** của backend (chép từ `docs/backend/` của repo app `pokepoke` ngày 2026-12-08; từ nay chỉ sửa ở đây). Quyết định trong lúc làm: [decisions.md](decisions.md).
 
 ## Mục tiêu
 
@@ -9,7 +9,7 @@
    - Detail gộp `pokemon` + `pokemon-species` + `evolution-chain` thành **một** response (thay vì 3 request).
    - **Tìm kiếm gần đúng (fuzzy)**: PokeAPI chỉ tìm chính xác theo tên / id.
    - Cache dữ liệu và **ảnh** ở server: client không phụ thuộc PokeAPI / GitHub raw, và PokeAPI không bị gọi lặp (đúng fair-use policy).
-2. **Tài khoản**: đăng nhập Google, session token, quản lý phiên; sau đó email + mật khẩu, OTP email, 2FA (TOTP + mã khôi phục).
+2. **Tài khoản**: đăng nhập Google, access token JWT (15 phút) + refresh token, quản lý phiên; sau đó email + mật khẩu, OTP email, 2FA (TOTP + mã khôi phục).
 3. **Favourite lưu ở server**: đồng bộ giữa các máy, không mất khi cài lại app.
 4. **Học deploy** trên VPS tự quản: Linux, SSH, firewall, reverse proxy, HTTPS, systemd, CI/CD, backup, monitoring.
 
@@ -20,6 +20,7 @@
 | **1** | Pokémon API (list, detail gộp, search, cache ảnh) · **đăng nhập Google** · session token (Bearer) · `/v1/me`, phiên đăng nhập · favourite · deploy 3 môi trường dev / qa / prod có HTTPS · backup DB prod | App Android dùng được hoàn toàn với backend: **không còn gọi PokeAPI**, đăng nhập Google thật, favourite trên server |
 | **1b** | **Push notification**: cứ mỗi khoảng thời gian cấu hình theo môi trường (mặc định 12 tiếng, mốc tính từ 00:00 UTC), gửi một Pokémon ngẫu nhiên tới topic FCM của từng flavor app | App nhận push, bấm vào mở Details của Pokémon đó (chưa đăng nhập thì đăng nhập trước) |
 | **1c** | **Giám sát**: client (Android, iOS) gửi heartbeat; **dashboard web** `/admin` của từng môi trường (đăng nhập một tài khoản admin, mật khẩu trong env file): sức khỏe backend + job nền, thiết bị đang hoạt động, lịch sử push, log gần nhất | Mở `https://pokepoke-<env>.duckdns.org/admin`, đăng nhập, thấy đủ 4 phần |
+| **1e** | **Access token JWT + refresh token**: Bearer là JWT sống 15 phút, `POST /v1/auth/refresh` đổi refresh token (xoay vòng, sliding 60 ngày) lấy cặp mới; không giữ tương thích session token cũ (app chưa có người dùng) | App (Android / iOS) tích hợp luồng refresh; đăng nhập dùng tiếp được sau 15 phút mà không phải đăng nhập lại |
 | **2** | Email + mật khẩu, OTP email (SMTP), quên mật khẩu, liên kết Google với tài khoản email · **2FA TOTP** + mã khôi phục · Litestream · CI/CD deploy · giám sát | Đủ tính năng tài khoản theo thiết kế; vận hành tự động |
 
 Ngoài phạm vi: Apple / Facebook login, OTP qua SMS, passkey, push notification theo từng user (Phase 1b chỉ gửi theo topic), push trên iOS (cần tài khoản Apple Developer trả phí), phân quyền / nhiều tài khoản admin (Phase 1c chỉ một tài khoản).
@@ -58,7 +59,7 @@ Một VPS, **mỗi môi trường một instance backend riêng** (DB, ảnh, c�
 | Truy vấn | `sqlc` (sinh code Go type-safe từ SQL) + `goose` (migration) | Viết SQL thuần, không ORM |
 | Fuzzy search | Trong bộ nhớ (~1.300 tên), Levenshtein / Jaro-Winkler | Dữ liệu nhỏ, không cần engine search |
 | Ảnh | File trên disk, Caddy phục vụ tĩnh, header cache dài | Không đi qua process Go |
-| Auth | Session token ngẫu nhiên (lưu hash trong DB), Google ID token; Phase 2: Argon2id, OTP email, TOTP | Không JWT / refresh token: đơn giản hơn, thu hồi tức thì |
+| Auth | Google ID token → access token **JWT** HS256 (15 phút, không đọc DB mỗi request) + refresh token ngẫu nhiên (lưu hash, xoay vòng, sliding 60 ngày) (Phase 1e); Phase 2: Argon2id, OTP email, TOTP | Hạn token rõ ràng cho client, ít đọc DB; đổi lại thu hồi access token trễ tối đa 15 phút. Phase 1 dùng session token mờ, đổi sang JWT ở Phase 1e (decisions.md) |
 | Reverse proxy | **Caddy** | HTTPS tự động (Let's Encrypt) cho cả 3 tên miền |
 | Tên miền | **Không mua**: DuckDNS (`pokepoke-{dev,qa,prod}.duckdns.org`) | [deploy.md §2](deploy.md#2-tên-miền-không-mua-domain) |
 | Chạy service | systemd, **một unit template** `pokepoke-backend@<env>` | 3 môi trường cùng một file unit |

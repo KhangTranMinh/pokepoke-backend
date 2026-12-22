@@ -56,11 +56,12 @@ Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính t
 | 1 | D04 | Google Cloud OAuth (consent screen, client ID) | Đăng nhập Google thật chạy trên dev / qa / prod |
 | 1 | D05 | Backup / restore SQLite, cron | DB prod có bản sao ngoài VPS; đã thử restore |
 | 1b | D12 | Service account tối thiểu quyền, systemd `LoadCredential` | Backend gửi được FCM ở dev / qa / prod, key không nằm trong env file |
-| 2 | D06 | Litestream → Cloudflare R2 | Backup liên tục (mất tối đa vài giây dữ liệu) |
-| 2 | D07 | GitHub Actions, SSH deploy, sudoers tối thiểu | Deploy một nút bấm, tự rollback khi smoke fail |
-| 2 | D08 | Uptime monitor, giới hạn log, cảnh báo | Biết khi nào server chết và vì sao |
-| 2 | D09 | Gửi email qua SMTP (Gmail App Password) | OTP email tới hộp thư thật |
-| (tùy chọn) | D10 | Docker / Compose | So sánh với cách systemd |
+| 1e | D06 | Secret trong env file, xoay khóa ký, deploy đổi hợp đồng API theo thứ tự dev → app → qa → prod | Access token JWT chạy trên 3 env, mỗi env một khóa |
+| 2 | D15 | Litestream → Cloudflare R2 | Backup liên tục (mất tối đa vài giây dữ liệu) |
+| 2 | D16 | GitHub Actions, SSH deploy, sudoers tối thiểu | Deploy một nút bấm, tự rollback khi smoke fail |
+| 2 | D17 | Uptime monitor, giới hạn log, cảnh báo | Biết khi nào server chết và vì sao |
+| 2 | D18 | Gửi email qua SMTP (Gmail App Password) | OTP email tới hộp thư thật |
+| (tùy chọn) | D19 | Docker / Compose | So sánh với cách systemd |
 
 Thứ tự trong Phase 1: B01 → **D02 → D03** (deploy bản chỉ có `/health` lên cả 3 môi trường: học deploy khi code còn đơn giản) → B02 → **D11** (Caddy chia theo app, vì VPS sắp có app thứ hai) → B03–B07 → D04 → B08–B10 → D05. Chi tiết: [tasks.md](tasks.md).
 
@@ -145,6 +146,16 @@ Không cần tên miền mới: dashboard ở `https://pokepoke-<env>.duckdns.or
 1. Mỗi env một mật khẩu (prod nên là mật khẩu mạnh, lưu password manager). Tạo hash bcrypt trên VPS bằng Caddy (có sẵn), **không** để mật khẩu nằm trong lịch sử shell: `caddy hash-password` (không truyền `--plaintext`, Caddy hỏi mật khẩu hai lần).
 2. Thêm vào `/etc/pokepoke/<env>.env` (dấu nháy đơn vì hash có `$`): `ADMIN_PASSWORD_HASH='$2a$14$…'` (và `ADMIN_USERNAME=admin` nếu muốn ghi rõ). Thêm **trước** khi deploy bản có B15; bản cũ bỏ qua biến lạ.
 3. Deploy bản có B14 + B15 lần lượt dev → qa → prod; smoke xanh; mở `/admin`, đăng nhập.
+
+## 6c. D06: khóa ký JWT (Phase 1e)
+
+Backend ký access token bằng HMAC-SHA256 (plan.md §7.1, §10). Không cần Google Cloud hay tên miền mới; Caddy không đổi.
+
+1. **Mỗi env một khóa** (dev, qa, prod khác nhau, để token của env này không dùng được ở env khác). Khóa sinh **trên VPS** và ghi thẳng vào env file, không hiện ra màn hình, không nằm trong lịch sử shell: `kid` (tên khóa, vd. `k2026a`) + `:` + `openssl rand -base64 32`. Câu lệnh cụ thể (dạng `sudo grep -q '^JWT_SIGNING_KEYS=' … || … | sudo tee -a … >/dev/null`) do D06 viết trong hướng dẫn.
+2. Lưu một bản vào password manager (đọc bằng `sudo grep` **chỉ khi** chép sang password manager, rồi xóa màn hình). Không để chung chỗ backup DB. `copy-secrets.sh` (D14) tự chuyển khóa khi đổi VPS vì nằm trong `/etc/pokepoke/<env>.env`.
+3. Thêm khóa **trước** khi deploy bản có B11 (thiếu `JWT_SIGNING_KEYS` → backend thoát lúc khởi động, smoke đỏ, `deploy.sh` in lệnh rollback).
+4. **Thứ tự deploy** (B11 đổi hợp đồng đăng nhập, app cũ sẽ bị đăng xuất): deploy **dev** → tích hợp app flavor `dev` tới khi chạy được → deploy **qa** (app `qa` / `stg`) → **prod** cùng lúc phát hành app prod mới.
+5. **Xoay khóa** (định kỳ hoặc nghi lộ): thêm khóa mới **lên đầu** danh sách (`JWT_SIGNING_KEYS=kmoi:…,kcu:…`), restart → token mới ký bằng khóa mới, token cũ vẫn kiểm được; sau ≥ 15 phút bỏ khóa cũ, restart. **Nghi lộ khóa**: thay luôn bằng khóa mới (bỏ khóa cũ ngay), restart: access token cũ chết, client tự refresh, không ai bị đăng xuất.
 
 ## 7. D02: Caddy + HTTPS cho 3 tên miền
 
@@ -311,7 +322,7 @@ deploy/smoke.sh https://pokepoke-$ENV.duckdns.org
 ```
 
 - Chưa commit thì từ chối build (working tree bẩn) trừ khi `ALLOW_DIRTY=1` (version = `<sha>-dirty-<giờ UTC>`). `DRY_RUN=1` chỉ build và in các lệnh `scp` / `ssh`, không đụng VPS. Có `<version>` thì không build, chỉ kiểm bản đó có trên VPS rồi trỏ symlink.
-- Smoke fail: script in sẵn lệnh rollback và thoát mã 1 (tự rollback là D07, Phase 2).
+- Smoke fail: script in sẵn lệnh rollback và thoát mã 1 (tự rollback là D16, Phase 2).
 - **Rollback**: `deploy/deploy.sh <env> --rollback`: một phiên `ssh -t` bằng root **hoán đổi** `current` ↔ `previous`, restart, rồi chạy smoke. Hoán đổi (không chỉ sao chép `previous` sang `current`) để bản vừa rollback từ đó vẫn được symlink giữ, không bị dọn và chạy lại lệnh là tiến lên lại. Từ chối khi chưa có `previous` hoặc `current == previous`.
 - Smoke (từ B04) kiểm `/health/live`, `/health/ready` (503 `not_ready` tới khi catalog sync lần đầu xong; smoke chờ tới 2 phút, `SMOKE_SYNC_TRIES`) và `GET /v1/pokemon?limit=1` có item. Kiểm ảnh thêm ở B06.
 - `ln -sfn`: tạo / thay symlink (`-f` ghi đè, `-n` coi symlink cũ là file chứ không đi vào thư mục nó trỏ tới).
@@ -335,38 +346,38 @@ Chỉ **prod** có dữ liệu user thật cần giữ; dev / qa mất thì thô
    find /var/backups/pokepoke -name 'prod-*.db.gz' -mtime +14 -delete
    ```
    `.backup` của SQLite chép nhất quán **trong khi backend vẫn chạy** (chép file `.db` bằng `cp` lúc đang ghi có thể ra bản hỏng, nhất là với WAL). Giữ 14 ngày.
-2. **Ra ngoài VPS** (VPS không có backup / snapshot, nên bản nằm trên VPS không đủ): `deploy/pull-backup.sh` chạy trên Mac, `rsync` thư mục `/var/backups/pokepoke` về `~/pokepoke-backups/`. **Từ D14 chạy tự động mỗi ngày bằng launchd** (`deploy/launchd/install.sh`; chạy bù khi Mac thức dậy / đăng nhập, báo lỗi bằng thông báo macOS), và script báo lỗi (mã 3) khi bản mới nhất cũ hơn 2 ngày (cron VPS hỏng). Cron + script backup trên VPS do `deploy/bootstrap.sh` cài. Phase 2 thay bằng Litestream → R2 (D06).
+2. **Ra ngoài VPS** (VPS không có backup / snapshot, nên bản nằm trên VPS không đủ): `deploy/pull-backup.sh` chạy trên Mac, `rsync` thư mục `/var/backups/pokepoke` về `~/pokepoke-backups/`. **Từ D14 chạy tự động mỗi ngày bằng launchd** (`deploy/launchd/install.sh`; chạy bù khi Mac thức dậy / đăng nhập, báo lỗi bằng thông báo macOS), và script báo lỗi (mã 3) khi bản mới nhất cũ hơn 2 ngày (cron VPS hỏng). Cron + script backup trên VPS do `deploy/bootstrap.sh` cài. Phase 2 thay bằng Litestream → R2 (D15).
 3. **Diễn tập restore** (bắt buộc, ghi vào `deploy/restore.md`; từ D14 có `deploy/restore.sh <host> <env> <file>` tự động hóa, có `--undo`): giải nén một bản → `sqlite3 <file> 'PRAGMA integrity_check; SELECT count(*) FROM users;'` → dừng `pokepoke-backend@prod`, thay file DB (owner `pokepoke`), chạy lại → đăng nhập + xem favourite. Làm thử trên **dev** trước.
 
 ## 10. Phase 2
 
-### 10.1. D06: Litestream
+### 10.1. D15: Litestream
 
 - Litestream chạy như service riêng, đọc WAL và đẩy liên tục lên Cloudflare R2 (10 GB free) qua API S3. Mất tối đa vài giây dữ liệu nếu VPS chết.
 - `deploy/litestream.yml`: `dbs: - path: /var/lib/pokepoke/prod/pokepoke.db; replicas: - type: s3, bucket, endpoint R2, retention 168h`. Credential R2 trong env file riêng của Litestream (600).
 - Diễn tập restore: `litestream restore -o /tmp/restore.db s3://...` → chạy backend trỏ vào file đó → đăng nhập + xem favourite.
 - `DATA_KEY` / `OTP_KEY` lưu riêng trong password manager: mất `DATA_KEY` thì không giải mã được secret 2FA.
 
-### 10.2. D07: CI/CD (GitHub Actions ở repo backend)
+### 10.2. D16: CI/CD (GitHub Actions ở repo backend)
 
 - `ci.yml` (PR + push `main`): `go vet`, `golangci-lint`, `go test -race -cover ./...`, `govulncheck`, `sqlc diff`. (Có từ B01, không đợi Phase 2.)
 - `deploy.yml` (chạy tay `workflow_dispatch` với input `env`): làm như `deploy.sh`; smoke fail thì tự đổi symlink về `previous` và restart.
 - Secret trong GitHub Environment `dev` / `qa` / `prod` (prod: required reviewer = user): `SSH_PRIVATE_KEY` (key **riêng cho CI**, không dùng `~/.ssh/pokepoke_vps`), `SSH_HOST`, `SSH_KNOWN_HOSTS`.
 - User `deploy` chỉ được `sudo` không mật khẩu đúng các lệnh cần (`/etc/sudoers.d/pokepoke-deploy`: `systemctl restart pokepoke-backend@*`, `ln`, `install` vào `/opt/pokepoke`). Học nguyên tắc quyền tối thiểu.
 
-### 10.3. D08: giám sát
+### 10.3. D17: giám sát
 
 - Uptime: UptimeRobot / Better Stack (free) ping `/health/ready` của prod 5 phút / lần, báo qua email / Telegram.
 - journald `SystemMaxUse=200M`. Log có `requestId` để tra lỗi khi client báo.
 - Script cron: disk > 80%, swap dùng > 50%, cert sắp hết hạn, `System restart required` → gửi Telegram bot.
 
-### 10.4. D09: email (SMTP)
+### 10.4. D18: email (SMTP)
 
 - Tạo Gmail riêng cho project → bật 2-Step Verification → tạo App Password → `SMTP_*` (plan.md §10). Giới hạn ~500 email / ngày; người nhận thấy địa chỉ `@gmail.com`.
 - Kiểm tra VPS gửi được ra cổng 587: `curl -v telnet://smtp.gmail.com:587` (tường lửa chiều ra của nhà cung cấp có thể chặn; nếu chặn, mở ở trang quản lý).
 - Gửi thử tới Gmail / Outlook, kiểm tra không vào spam.
 
-### 10.5. D10 (tùy chọn): Docker
+### 10.5. D19 (tùy chọn): Docker
 
 Đóng gói cùng stack (image `scratch` / `distroless` chỉ chứa binary Go, ~15 MB) + Compose có Caddy. Lưu ý: Docker publish cổng **bỏ qua `ufw`** → luôn publish vào `127.0.0.1`. So sánh RAM / độ phức tạp với systemd, rồi chọn giữ cách nào; ghi vào decisions.
 

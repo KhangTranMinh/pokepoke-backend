@@ -15,7 +15,8 @@
 | GET | `/v1/pokemon/search?q&limit` | – | 1 | Tìm gần đúng |
 | GET | `/images/artwork/{id}.png`, `/images/thumb/{id}.png`, `/images/placeholder.png` | – | 1 | Ảnh tĩnh (Caddy) |
 | POST | `/v1/auth/google` | – | 1 | Đăng nhập Google (ID token) |
-| POST | `/v1/auth/logout` | Bearer | 1 | Xóa phiên hiện tại |
+| POST | `/v1/auth/refresh` | – (refresh token trong body) | 1e | Đổi refresh token lấy cặp token mới |
+| POST | `/v1/auth/logout` | – (refresh token trong body) | 1 (1e: đổi body) | Xóa phiên |
 | GET · PATCH · DELETE | `/v1/me` | Bearer | 1 | Xem · sửa `displayName` · xóa tài khoản |
 | GET · DELETE | `/v1/me/sessions`, `/v1/me/sessions/{id}` | Bearer | 1 | Phiên đăng nhập |
 | GET | `/v1/me/favourites` | Bearer | 1 | Danh sách favourite |
@@ -51,11 +52,19 @@ Push notification (Phase 1b) không phải endpoint: server gửi qua FCM tới 
 
 // LoginResult: mọi endpoint đăng nhập trả một trong hai dạng (HTTP 200). Phase 1 luôn là "authenticated",
 // nhưng client vẫn nên coi status lạ là lỗi (để Phase 2 thêm "mfa_required" không làm app cũ hiểu sai)
-{ "status": "authenticated", "session": { "token": "q8V...", "expiresAt": "2027-01-30T08:00:00Z" }, "user": { /* User */ } }
+{ "status": "authenticated", "session": { /* Session */ }, "user": { /* User */ } }
 { "status": "mfa_required", "mfaToken": "Zk1...", "mfaExpiresAt": "2026-12-01T08:05:00Z", "methods": ["totp", "recovery_code"] }
 ```
 
-`session.expiresAt` là hạn hiện tại; hạn tự gia hạn khi client còn dùng (sliding 60 ngày, plan.md §7.1).
+```jsonc
+// Session (Phase 1e): cặp token của một phiên đăng nhập (plan.md §7.1)
+{ "accessToken": "eyJhbGciOiJIUzI1NiIs...",        // JWT, gửi qua Authorization: Bearer; sống 15 phút
+  "accessTokenExpiresAt": "2026-12-22T08:15:00Z",
+  "refreshToken": "q8V...",                          // chuỗi ngẫu nhiên, chỉ gửi tới /v1/auth/refresh và /v1/auth/logout
+  "refreshTokenExpiresAt": "2027-02-20T08:00:00Z" }  // 60 ngày kể từ lần refresh gần nhất (sliding)
+```
+
+Client coi JWT là chuỗi mờ (không cần tự giải mã); dùng `accessTokenExpiresAt` nếu muốn refresh trước khi hết hạn. Từ Phase 1e không còn field `token` / `expiresAt` cũ, và Bearer không nhận refresh token.
 
 ## 3. Pokémon
 
@@ -151,13 +160,18 @@ Lỗi: `400 invalid_mfa_code` (kèm `attemptsLeft`), `401 mfa_token_invalid` (h�
 `{ "email", "code", "newPassword" }` → `200 LoginResult`. Mọi session cũ bị xóa.
 Lỗi: `invalid_otp`, `otp_expired`, `invalid_password`.
 
-### 4.9. `POST /v1/auth/logout` (Phase 1)
+### 4.9. `POST /v1/auth/logout` (Phase 1; body đổi ở 1e)
 
-→ `204`. Token không hợp lệ cũng trả `204`.
+`{ "refreshToken": "q8V..." }` → `204`, xóa phiên của refresh token đó (access token của phiên còn dùng được đến khi hết hạn, tối đa 15 phút; client xóa token cục bộ nên không ảnh hưởng). Token không hợp lệ / thiếu cũng trả `204`. Không cần Bearer (access token hết hạn vẫn logout được).
+
+### 4.10. `POST /v1/auth/refresh` (Phase 1e)
+
+`{ "refreshToken": "q8V..." }` → `200 { "session": { /* Session */ } }` với **refresh token mới** (token cũ hết hiệu lực; xem plan.md §7.1 về cửa sổ 60 giây).
+Lỗi: `401 unauthorized` (sai / hết hạn / phiên đã bị xóa / token cũ bị dùng lại sau 60 giây → phiên bị xóa), `429 rate_limited` (chung 10 / phút / IP của `/v1/auth/*`). Gặp `401` → đăng xuất cục bộ.
 
 ## 5. Tài khoản (`/v1/me`)
 
-Mọi endpoint: thiếu / sai / hết hạn token → `401 unauthorized` + `WWW-Authenticate: Bearer`.
+Mọi endpoint (và favourite §6): thiếu / sai access token → `401 unauthorized`; access token hết hạn → `401 token_expired`; cả hai kèm `WWW-Authenticate: Bearer`. User đã bị xóa → `401 unauthorized`.
 
 **Xác minh lại** (`reauth`) dùng cho các thao tác nhạy cảm, một trong các dạng (plan.md §7.6a):
 
@@ -174,7 +188,7 @@ Dạng `emailOtp` dành cho user không có mật khẩu: client gọi `otp/requ
 | `PATCH /v1/me` | 1 | `{ "displayName" }` (1..50 ký tự sau trim) | `200 User`. Sai → `400 invalid_display_name` |
 | `DELETE /v1/me` | 1 | `{ "reauth": {...} }` | `204`, xóa user + session + favourite |
 | `GET /v1/me/sessions` | 1 | – | `200 { "items": [ { "id", "deviceName", "createdAt", "lastUsedAt", "current": true } ] }` |
-| `DELETE /v1/me/sessions/{id}` | 1 | – | `204` (xóa phiên hiện tại = logout). Phiên của user khác / không có → `404 not_found` |
+| `DELETE /v1/me/sessions/{id}` | 1 | – | `204` (xóa phiên hiện tại = logout; phiên hiện tại xác định theo claim `sid` của access token, 1e). Phiên của user khác / không có → `404 not_found` |
 | `PUT /v1/me/password` | 2 | `{ "newPassword", "reauth": {...} }` | `204`, xóa mọi session **khác** phiên hiện tại. User chưa có mật khẩu (chỉ Google) dùng `reauth.emailOtp` |
 | `POST /v1/me/2fa/totp/setup` | 2 | `{ "reauth": {...} }` | `200 { "secret": "JBSWY3DP...", "otpauthUri": "otpauth://totp/..." }`. Đã bật → `409 two_factor_already_enabled` |
 | `POST /v1/me/2fa/totp/enable` | 2 | `{ "code" }` | `200 { "recoveryCodes": ["k3f9-2mxq", ... 10 mã] }`, chỉ trả một lần. Sai mã → `400 invalid_mfa_code`; chưa setup → `409 two_factor_not_set_up` |
@@ -196,7 +210,7 @@ Dạng `emailOtp` dành cho user không có mật khẩu: client gọi `otp/requ
 | HTTP | `code` |
 |---|---|
 | 400 | `invalid_parameter`, `invalid_body`, `invalid_email`, `invalid_password`, `invalid_display_name`, `invalid_otp`, `otp_expired`, `invalid_mfa_code` |
-| 401 | `unauthorized`, `invalid_google_token`; (P2) `invalid_credentials`, `mfa_token_invalid` |
+| 401 | `unauthorized`, `token_expired` (1e), `invalid_google_token`; (P2) `invalid_credentials`, `mfa_token_invalid` |
 | 403 | `reauth_failed`; (P2) `email_not_verified` |
 | 404 | `pokemon_not_found`, `not_found` |
 | 409 | `favourite_limit_reached`, `account_conflict`; (P2) `two_factor_already_enabled`, `two_factor_not_set_up` |
@@ -210,7 +224,11 @@ Field phụ tùy lỗi: `attemptsLeft` (`invalid_otp`, `invalid_mfa_code`), `fie
 
 ## 8. Ghi chú cho client
 
-- **Session**: lưu `session.token` ở nơi lưu trữ an toàn của nền tảng (Android Keystore / EncryptedStorage, iOS Keychain; web: bộ nhớ hoặc storage của trình duyệt, xem plan.md §7.8). Gặp `401 unauthorized` ở bất kỳ endpoint nào → xóa session cục bộ, coi như đã đăng xuất. Không có refresh token.
+- **Session (Phase 1e)**: lưu `accessToken` và `refreshToken` ở nơi lưu trữ an toàn của nền tảng (Android Keystore / EncryptedStorage, iOS Keychain; web: bộ nhớ hoặc storage của trình duyệt, xem plan.md §7.8). Gửi `Authorization: Bearer <accessToken>`.
+  - Gặp `401 token_expired` → gọi `POST /v1/auth/refresh` **một lần**, lưu cặp token mới (ghi đè cả refresh token), gửi lại request. Refresh trả `401` → xóa session cục bộ, coi như đã đăng xuất.
+  - Gặp `401 unauthorized` → xóa session cục bộ, coi như đã đăng xuất.
+  - **Chỉ một luồng refresh tại một thời điểm** (mutex / single-flight): nhiều request cùng gặp `token_expired` thì đợi chung một lần refresh. Gửi một refresh token cũ sau khi đã xoay hơn 60 giây làm server **xóa phiên** (plan.md §7.1).
+  - (Tùy chọn) refresh trước khi `accessTokenExpiresAt` tới khoảng 1 phút để tránh một lần 401.
 - **Đăng nhập nhiều bước (Phase 2)**: mọi endpoint trả `LoginResult` phải xử lý cả `authenticated` lẫn `mfa_required` (→ màn nhập mã TOTP / mã khôi phục → `POST /v1/auth/mfa`). Phase 1 chỉ có `authenticated`; `status` khác → coi như lỗi.
 - **Luồng màn hình tối thiểu (đủ Phase 2)**: chọn cách đăng nhập (Google / email + mật khẩu / mã qua email) → đăng ký → nhập OTP (đếm ngược theo `resendAvailableAt`) → nhập mã 2FA; quên mật khẩu; phần Bảo mật (bật / tắt 2FA, mã khôi phục, phiên đăng nhập, đổi mật khẩu, xóa tài khoản).
 - **Google**: lấy ID token bằng SDK của nền tảng (Android: Credential Manager + Sign in with Google, dùng **Web client ID**; iOS: Google Sign-In SDK với iOS client ID; web: Google Identity Services với Web client ID). Client ID nào dùng thì phải có trong `GOOGLE_CLIENT_IDS` của server. Android còn phải đăng ký Android client ID (package + SHA-1) cho mỗi package name / keystore.
@@ -225,9 +243,9 @@ Không phải task của backend; repo app tự lập task (Txx) từ danh sách
 
 1. **Base URL theo flavor** (`configs/env/config.toml`): `dev` → `https://pokepoke-dev.duckdns.org/`, `qa` và `stg` → `https://pokepoke-qa.duckdns.org/`, `prod` → `https://pokepoke-prod.duckdns.org/`. Mọi môi trường đều HTTPS nên không cần cho phép cleartext.
 2. **Dữ liệu Pokémon** (`:business:data`): đổi DTO / API sang §3 (list có sẵn ảnh + types, detail gộp 1 request, search). Bỏ phần tự dựng URL ảnh và 3 request detail. Không còn gọi PokeAPI.
-3. **Đăng nhập Google**: Credential Manager + Sign in with Google, `serverClientId` = **Web client ID** của Firebase project tương ứng (dev / qa / stg: `pokepoke2026`; prod: `pokepoke2026-prod`) → `POST /v1/auth/google` → lưu `session.token` vào secure storage. Thay login username / password giả hiện tại.
+3. **Đăng nhập Google**: Credential Manager + Sign in with Google, `serverClientId` = **Web client ID** của Firebase project tương ứng (dev / qa / stg: `pokepoke2026`; prod: `pokepoke2026-prod`) → `POST /v1/auth/google` → lưu `session.accessToken` + `session.refreshToken` vào secure storage (Phase 1e, §2). Thay login username / password giả hiện tại.
    - Android OAuth client (package + SHA-1) phải được khai báo cho **từng** package: `com.khangtm.pokepoke.dev` (khóa debug, chưa có trong Firebase → tạo Android OAuth client trong project `pokepoke2026`), `.qa`, `.stg` (khóa debug), `com.khangtm.pokepoke` (khóa release + khóa debug cho `prodDebug`; nếu lên Play thì thêm SHA-1 của khóa ký của Google Play).
-4. **Session**: interceptor OkHttp thêm `Authorization: Bearer`, `Accept-Language`, `X-Device-Name`; gặp `401 unauthorized` → xóa session cục bộ (luồng logout hiện có). Logout gọi `POST /v1/auth/logout` rồi xóa cục bộ dù API lỗi.
+4. **Session (Phase 1e)**: interceptor OkHttp thêm `Authorization: Bearer <accessToken>`, `Accept-Language`, `X-Device-Name`; `okhttp3.Authenticator` (hoặc interceptor có `Mutex`) xử lý `401 token_expired` theo §8 (refresh một luồng, ghi đè cả hai token, gửi lại request); `401 unauthorized` hoặc refresh lỗi 401 → xóa session cục bộ (luồng logout hiện có). Logout gọi `POST /v1/auth/logout {refreshToken}` rồi xóa cục bộ dù API lỗi. Request refresh / logout không đi qua Authenticator (tránh vòng lặp).
 5. **Favourite**: chuyển nguồn sự thật lên server (§6); cập nhật lạc quan rồi hoàn tác khi lỗi; cache cục bộ để hiển thị offline (tùy chọn).
 6. **Tab Me**: hiển thị `User` từ `GET /v1/me`; (tùy chọn) danh sách phiên, xóa tài khoản (`reauth.googleIdToken`).
 7. **Lỗi**: map `error.code` (§7) sang string trong `:ui:translation` (en + vi).

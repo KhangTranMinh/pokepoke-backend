@@ -91,7 +91,7 @@ done
 Mục tiêu: backend bản B01 (`/health/live`) chạy cả 3 môi trường dưới systemd, sống sau reboot, deploy / rollback bằng `deploy/deploy.sh`. Thiết kế: [docs/deploy.md](../docs/deploy.md) §5, §8.
 
 Ghi chú:
-- User `deploy` **cần mật khẩu** khi `sudo` (D01; chưa có sudoers không mật khẩu, việc đó là D07). `deploy.sh` gom mọi lệnh sudo vào **một** phiên `ssh -t` nên chỉ nhập mật khẩu **một lần** mỗi lần deploy.
+- User `deploy` **cần mật khẩu** khi `sudo` (D01; chưa có sudoers không mật khẩu, việc đó là D16). `deploy.sh` gom mọi lệnh sudo vào **một** phiên `ssh -t` nên chỉ nhập mật khẩu **một lần** mỗi lần deploy.
 - Dòng bắt đầu bằng `#` là chú thích: mỗi lệnh có một dòng nói nó làm gì và vì sao.
 
 ### 1. User hệ thống + thư mục (VPS, một lần)
