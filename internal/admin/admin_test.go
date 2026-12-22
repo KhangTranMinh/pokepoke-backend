@@ -207,7 +207,7 @@ func (fakeCatalog) CatalogSynced(context.Context) (bool, error) { return true, n
 
 func TestUnauthenticated_PagesRedirectToLogin(t *testing.T) {
 	e := newEnv(t)
-	for _, p := range []string{"/admin", "/admin/", "/admin/devices", "/admin/push", "/admin/traffic", "/admin/logs", "/admin/logs?id=1"} {
+	for _, p := range []string{"/admin", "/admin/", "/admin/devices", "/admin/users", "/admin/push", "/admin/traffic", "/admin/logs", "/admin/logs?id=1"} {
 		rec := e.do(http.MethodGet, p, nil)
 		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/login" {
 			t.Errorf("GET %s = %d -> %q, want 303 -> /admin/login", p, rec.Code, rec.Header().Get("Location"))
@@ -899,5 +899,38 @@ func TestBackupPill_Thresholds(t *testing.T) {
 		if p := backupPill(now, machine.Backup{Configured: true, FinishedAt: now.Add(-tc.age)}); p.Tone != tc.tone {
 			t.Errorf("age %s: %+v", tc.age, p)
 		}
+	}
+}
+
+func TestUsers_ShowsCountsChartsAndTopFavourites(t *testing.T) {
+	e := newEnv(t)
+	c := e.login(t)
+	mustContain(t, e.get(t, c, "/admin/users"), "No favourites yet.", "New users per day", "0 in total")
+
+	e.seed(t)
+	now := e.clk.Now().UnixMilli()
+	for _, q := range []string{
+		"INSERT INTO users (id, email, display_name, created_at) VALUES ('u1', 'u1@example.com', 'n', ?1)",
+		"INSERT INTO favourites (user_id, pokemon_id, added_at) VALUES ('u1', 25, ?1)",
+		"INSERT INTO favourites (user_id, pokemon_id, added_at) VALUES ('u1', 1, ?1)",
+		"INSERT INTO sessions (id, user_id, token_hash, created_at, last_used_at, expires_at) VALUES ('s', 'u1', x'01', ?1, ?1, ?1 + 1000)",
+	} {
+		if _, err := e.db.Write.ExecContext(t.Context(), q, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body := e.get(t, c, "/admin/users")
+	mustContain(t, body, "pikachu", "bulbasaur", `<dd class="value">2.0</dd>`, "Tue Dec 15: 1 new users", "Tue Dec 15: 2 new installations", "Sat Dec 5: 1 new installations")
+	if strings.Contains(body, "u1@example.com") {
+		t.Error("the page shows an email")
+	}
+}
+
+func TestNewDailyChart_CoversThirtyUTCDaysEndingToday(t *testing.T) {
+	now := time.Date(2026, 12, 22, 23, 59, 0, 0, time.UTC)
+	today := now.Unix() / 86400
+	c := newDailyChart(now, map[int64]int64{today: 4, today - 29: 2, today - 30: 100}, "things")
+	if len(c.Bars) != 30 || c.Total != 6 || c.Peak != 4 || c.Bars[29].Pct != 100 || c.Bars[0].Pct != 50 || c.Bars[29].Label != "Dec 22" {
+		t.Fatalf("%+v", c)
 	}
 }

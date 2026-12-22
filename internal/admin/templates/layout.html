@@ -17,6 +17,7 @@
     <nav aria-label="Pages">
       <a href="/admin"{{if eq .Active "overview"}} class="active" aria-current="page"{{end}}>Overview</a>
       <a href="/admin/devices"{{if eq .Active "devices"}} class="active" aria-current="page"{{end}}>Devices</a>
+      <a href="/admin/users"{{if eq .Active "users"}} class="active" aria-current="page"{{end}}>Users</a>
       <a href="/admin/push"{{if eq .Active "push"}} class="active" aria-current="page"{{end}}>Push</a>
       <a href="/admin/traffic"{{if eq .Active "traffic"}} class="active" aria-current="page"{{end}}>Traffic</a>
       <a href="/admin/logs"{{if eq .Active "logs"}} class="active" aria-current="page"{{end}}>Log</a>

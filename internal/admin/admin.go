@@ -1,7 +1,7 @@
 // Package admin serves the monitoring dashboard at /admin (docs/plan.md §8b):
 // one account (ADMIN_USERNAME + a bcrypt ADMIN_PASSWORD_HASH), in-memory
-// sessions, and five server-rendered pages (overview, devices, push, traffic,
-// log).
+// sessions, and six server-rendered pages (overview, devices, users, push,
+// traffic, log).
 // Without a password hash the dashboard is off: no /admin route is registered,
 // so every /admin* path answers the router's 404.
 package admin
@@ -57,6 +57,10 @@ type Source interface {
 	ListInstallations(ctx context.Context, platform, flavor string, limit, offset int) ([]db.InstallationRow, int64, error)
 	PushCountsSince(ctx context.Context, sinceMillis int64) (db.PushCounts, error)
 	LastPushSends(ctx context.Context) (map[string]db.LastPushSend, error)
+	AdminUserStats(ctx context.Context, now time.Time) (db.UserStats, error)
+	TopFavourites(ctx context.Context, limit int) ([]db.FavouritePokemon, error)
+	NewUsersPerDay(ctx context.Context, sinceMillis int64) (map[int64]int64, error)
+	NewInstallationsPerDay(ctx context.Context, sinceMillis int64) (map[int64]int64, error)
 	ListPushSends(ctx context.Context, topic, status string, limit, offset int) ([]db.PushSendRow, int64, error)
 }
 
@@ -154,6 +158,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin", h.secured(h.authed(h.overview)))
 	mux.HandleFunc("GET /admin/{$}", h.secured(h.authed(h.overview)))
 	mux.HandleFunc("GET /admin/devices", h.secured(h.authed(h.devices)))
+	mux.HandleFunc("GET /admin/users", h.secured(h.authed(h.users)))
 	mux.HandleFunc("GET /admin/push", h.secured(h.authed(h.push)))
 	mux.HandleFunc("GET /admin/traffic", h.secured(h.authed(h.traffic)))
 	mux.HandleFunc("GET /admin/logs", h.secured(h.authed(h.logs)))

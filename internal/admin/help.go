@@ -62,6 +62,12 @@ var tableColumns = map[string][]column{
 		{"p95", "95 of 100 requests were at least this fast; the slow tail. Same bucket estimate."},
 		{"Last 60 min", "Requests in the last 60 minutes."},
 	},
+	"favourites": {
+		{"Id", "Pokémon number in PokeAPI."},
+		{"Pokémon", "Name of the Pokémon."},
+		{"Users", "How many users have it as a favourite (the top 10, most first)."},
+		{"Share", "Bar relative to the most favourited Pokémon."},
+	},
 	"logs": {
 		{"Time", "When the line was written."},
 		{"Level", "INFO = normal activity; WARN = something unusual that was handled; ERROR = something failed and may need attention."},

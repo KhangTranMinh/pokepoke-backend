@@ -19,7 +19,7 @@ import (
 
 // ---- templates ----
 
-var pageNames = []string{"login", "overview", "devices", "push", "traffic", "logs"}
+var pageNames = []string{"login", "overview", "devices", "users", "push", "traffic", "logs"}
 
 var funcs = template.FuncMap{
 	"abs":    absTime,
