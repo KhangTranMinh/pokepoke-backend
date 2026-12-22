@@ -21,15 +21,9 @@ const (
 
 // LoginResult is the LoginResult model of api.md §2 (Phase 1: always authenticated).
 type LoginResult struct {
-	Status  string       `json:"status"`
-	Session SessionToken `json:"session"`
-	User    UserView     `json:"user"`
-}
-
-// SessionToken is the "session" object of LoginResult.
-type SessionToken struct {
-	Token     string `json:"token"`
-	ExpiresAt string `json:"expiresAt"`
+	Status  string   `json:"status"`
+	Session Session  `json:"session"`
+	User    UserView `json:"user"`
 }
 
 // GoogleStore is the extra persistence Google login needs (implemented by *db.DB).
@@ -68,7 +62,7 @@ func (s *Service) LoginWithGoogle(ctx context.Context, idToken, deviceName strin
 	if err != nil {
 		return LoginResult{}, err
 	}
-	return LoginResult{Status: "authenticated", Session: SessionToken{Token: sess.Token, ExpiresAt: sess.ExpiresAt.UTC().Format(timeLayout)}, User: u}, nil
+	return LoginResult{Status: "authenticated", Session: sess, User: u}, nil
 }
 
 func (s *Service) googleUserID(ctx context.Context, c GoogleClaims) (string, error) {
@@ -121,6 +115,10 @@ func (s *Service) googleUserID(ctx context.Context, c GoogleClaims) (string, err
 func (s *Service) DeleteAccount(ctx context.Context, p Principal, googleIDToken string) error {
 	if s.google == nil {
 		return ErrNotConfigured
+	}
+	// A deleted user with a still-valid access token is 401, not a failed reauth.
+	if err := s.requireUser(ctx, p.UserID); err != nil {
+		return err
 	}
 	if googleIDToken == "" {
 		return ErrReauthFailed

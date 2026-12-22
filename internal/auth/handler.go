@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -34,20 +35,29 @@ func BearerToken(r *http.Request) string {
 
 func noStore(w http.ResponseWriter) { w.Header().Set("Cache-Control", "no-store") }
 
-func unauthorized(w http.ResponseWriter, r *http.Request) {
+func writeUnauthorized(w http.ResponseWriter, r *http.Request, code, message string) {
 	noStore(w)
 	w.Header().Set("WWW-Authenticate", "Bearer")
-	httpx.WriteError(w, r, http.StatusUnauthorized, httpx.CodeUnauthorized, "Missing, invalid or expired token")
+	httpx.WriteError(w, r, http.StatusUnauthorized, code, message)
 }
 
-// Require wraps next so it only runs for a valid bearer token (401
-// unauthorized + WWW-Authenticate otherwise) and finds the Principal in its context.
+// Unauthorized writes 401 unauthorized with WWW-Authenticate.
+func Unauthorized(w http.ResponseWriter, r *http.Request) {
+	writeUnauthorized(w, r, httpx.CodeUnauthorized, "Missing or invalid token")
+}
+
+// Require wraps next so it only runs for a valid access token and finds the
+// Principal in its context. Otherwise it answers 401 token_expired (refresh and
+// retry) or 401 unauthorized, both with WWW-Authenticate.
 func Require(a Authenticator, log *slog.Logger, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		p, err := a.Authenticate(r.Context(), BearerToken(r))
 		switch {
+		case errors.Is(err, ErrTokenExpired):
+			writeUnauthorized(w, r, httpx.CodeTokenExpired, "Access token expired")
+			return
 		case errors.Is(err, ErrUnauthorized):
-			unauthorized(w, r)
+			Unauthorized(w, r)
 			return
 		case err != nil:
 			log.ErrorContext(r.Context(), "authenticate failed", "requestId", httpx.RequestIDFrom(r.Context()), "error", err)
@@ -59,7 +69,7 @@ func Require(a Authenticator, log *slog.Logger, next http.HandlerFunc) http.Hand
 	}
 }
 
-// Handler serves /v1/me*, /v1/auth/logout.
+// Handler serves /v1/me* and /v1/auth/*.
 type Handler struct {
 	svc *Service
 	log *slog.Logger
@@ -73,6 +83,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	req := func(f http.HandlerFunc) http.HandlerFunc { return Require(h.svc, h.log, f) }
 	mux.HandleFunc("POST /v1/auth/logout", h.logout)
 	mux.HandleFunc("POST /v1/auth/google", h.google)
+	mux.HandleFunc("POST /v1/auth/refresh", h.refresh)
 	mux.HandleFunc("DELETE /v1/me", req(h.deleteMe))
 	mux.HandleFunc("GET /v1/me", req(h.me))
 	mux.HandleFunc("PATCH /v1/me", req(h.patchMe))
@@ -87,12 +98,43 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, what string, err 
 	httpx.WriteError(w, r, http.StatusInternalServerError, httpx.CodeInternalError, "Internal server error")
 }
 
+// refreshBody is the request of /v1/auth/refresh and /v1/auth/logout.
+type refreshBody struct {
+	RefreshToken string `json:"refreshToken"`
+}
+
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
-	if err := h.svc.Logout(r.Context(), BearerToken(r)); err != nil {
-		h.log.WarnContext(r.Context(), "logout failed", "requestId", httpx.RequestIDFrom(r.Context()), "error", err)
+	var body refreshBody
+	// Always 204, whatever the body is (api.md §4.9): a body that cannot be
+	// read just leaves nothing to delete.
+	if err := json.NewDecoder(r.Body).Decode(&body); err == nil {
+		if err := h.svc.Logout(r.Context(), body.RefreshToken); err != nil {
+			h.log.WarnContext(r.Context(), "logout failed", "requestId", httpx.RequestIDFrom(r.Context()), "error", err)
+		}
 	}
-	w.WriteHeader(http.StatusNoContent) // always 204, even for an unknown token
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) refresh(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	var body refreshBody
+	if !httpx.DecodeJSON(w, r, &body) {
+		return
+	}
+	if body.RefreshToken == "" {
+		httpx.WriteErrorDetail(w, r, http.StatusBadRequest, httpx.ErrorDetail{Code: httpx.CodeInvalidBody, Message: "refreshToken is required", Fields: []string{"refreshToken"}})
+		return
+	}
+	sess, err := h.svc.Refresh(r.Context(), body.RefreshToken)
+	switch {
+	case errors.Is(err, ErrUnauthorized):
+		writeUnauthorized(w, r, httpx.CodeUnauthorized, "Invalid or expired refresh token")
+	case err != nil:
+		h.fail(w, r, "refresh", err)
+	default:
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"session": sess})
+	}
 }
 
 func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
@@ -124,7 +166,7 @@ func (h *Handler) writeUser(w http.ResponseWriter, r *http.Request, u UserView, 
 		noStore(w)
 		httpx.WriteError(w, r, http.StatusBadRequest, httpx.CodeInvalidDisplayName, "displayName must be 1 to 50 characters")
 	case errors.Is(err, ErrUnauthorized):
-		unauthorized(w, r)
+		Unauthorized(w, r)
 	case err != nil:
 		h.fail(w, r, "account request", err)
 	default:
@@ -136,6 +178,10 @@ func (h *Handler) writeUser(w http.ResponseWriter, r *http.Request, u UserView, 
 func (h *Handler) sessions(w http.ResponseWriter, r *http.Request) {
 	p, _ := PrincipalFrom(r.Context())
 	items, err := h.svc.Sessions(r.Context(), p)
+	if errors.Is(err, ErrUnauthorized) {
+		Unauthorized(w, r)
+		return
+	}
 	if err != nil {
 		h.fail(w, r, "list sessions", err)
 		return
@@ -148,6 +194,8 @@ func (h *Handler) deleteSession(w http.ResponseWriter, r *http.Request) {
 	p, _ := PrincipalFrom(r.Context())
 	err := h.svc.DeleteSession(r.Context(), p, r.PathValue("id"))
 	switch {
+	case errors.Is(err, ErrUnauthorized):
+		Unauthorized(w, r)
 	case errors.Is(err, ErrNotFound):
 		noStore(w)
 		httpx.WriteError(w, r, http.StatusNotFound, httpx.CodeNotFound, "Session not found")
@@ -211,7 +259,7 @@ func (h *Handler) deleteMe(w http.ResponseWriter, r *http.Request) {
 		h.log.WarnContext(r.Context(), "reauth rejected", "requestId", httpx.RequestIDFrom(r.Context()), "reason", err.Error())
 		httpx.WriteError(w, r, http.StatusForbidden, httpx.CodeReauthFailed, "Re-authentication failed")
 	case errors.Is(err, ErrUnauthorized):
-		unauthorized(w, r)
+		Unauthorized(w, r)
 	case err != nil:
 		h.fail(w, r, "delete account", err)
 	default:

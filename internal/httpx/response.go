@@ -19,6 +19,7 @@ const (
 	CodeNotReady         = "not_ready"
 
 	CodeUnauthorized          = "unauthorized"
+	CodeTokenExpired          = "token_expired"
 	CodeInvalidGoogleToken    = "invalid_google_token"
 	CodeAccountConflict       = "account_conflict"
 	CodeReauthFailed          = "reauth_failed"

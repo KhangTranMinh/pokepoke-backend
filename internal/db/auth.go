@@ -38,10 +38,21 @@ type SessionInfo struct {
 	ExpiresAt  int64
 }
 
-// SessionRecord is a session found by token hash.
+// SessionRecord is a session found by refresh token hash.
 type SessionRecord struct {
 	SessionInfo
-	UserID string
+	UserID    string
+	TokenHash []byte // hash of the current refresh token
+	RotatedAt int64  // epoch millis of the last rotation; 0 = never rotated
+}
+
+// Rotation replaces the refresh token of a session.
+type Rotation struct {
+	ID          string
+	CurrentHash []byte // the rotation only happens if this is still the current hash
+	NewHash     []byte
+	Now         int64
+	ExpiresAt   int64
 }
 
 // NewSession holds the columns written when a session is created.
@@ -144,7 +155,8 @@ func (d *DB) CreateSession(ctx context.Context, s NewSession) error {
 	return nil
 }
 
-// SessionByTokenHash finds a session (expired or not) by SHA-256 of its token.
+// SessionByTokenHash finds a session (expired or not) by SHA-256 of its
+// current refresh token.
 func (d *DB) SessionByTokenHash(ctx context.Context, hash []byte) (s SessionRecord, ok bool, err error) {
 	r, err := d.ReadQ.GetSessionByHash(ctx, hash)
 	switch {
@@ -154,22 +166,45 @@ func (d *DB) SessionByTokenHash(ctx context.Context, hash []byte) (s SessionReco
 		return SessionRecord{}, false, fmt.Errorf("get session: %w", err)
 	}
 	return SessionRecord{
-		UserID:      r.UserID,
+		UserID: r.UserID, TokenHash: r.TokenHash, RotatedAt: r.RotatedAt.Int64,
 		SessionInfo: SessionInfo{ID: r.ID, DeviceName: r.DeviceName.String, CreatedAt: r.CreatedAt, LastUsedAt: r.LastUsedAt, ExpiresAt: r.ExpiresAt},
 	}, true, nil
 }
 
-// TouchSession records use: sets last_used_at and the new sliding expiry.
-func (d *DB) TouchSession(ctx context.Context, id string, lastUsed, expires int64) error {
-	if err := d.WriteQ.TouchSession(ctx, sqlc.TouchSessionParams{LastUsedAt: lastUsed, ExpiresAt: expires, ID: id}); err != nil {
-		return fmt.Errorf("touch session: %w", err)
+// SessionByPrevTokenHash finds a session by SHA-256 of the refresh token it had
+// just before its last rotation.
+func (d *DB) SessionByPrevTokenHash(ctx context.Context, hash []byte) (s SessionRecord, ok bool, err error) {
+	r, err := d.ReadQ.GetSessionByPrevHash(ctx, hash)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return SessionRecord{}, false, nil
+	case err != nil:
+		return SessionRecord{}, false, fmt.Errorf("get session by previous token: %w", err)
 	}
-	return nil
+	return SessionRecord{
+		UserID: r.UserID, TokenHash: r.TokenHash, RotatedAt: r.RotatedAt.Int64,
+		SessionInfo: SessionInfo{ID: r.ID, DeviceName: r.DeviceName.String, CreatedAt: r.CreatedAt, LastUsedAt: r.LastUsedAt, ExpiresAt: r.ExpiresAt},
+	}, true, nil
 }
 
-// DeleteSessionByTokenHash removes the session of a token (no error if none).
-func (d *DB) DeleteSessionByTokenHash(ctx context.Context, hash []byte) error {
-	if err := d.WriteQ.DeleteSessionByHash(ctx, hash); err != nil {
+// RotateSession stores the new refresh token hash, keeps the old one as the
+// previous hash and slides the expiry. false: CurrentHash is no longer current
+// (another rotation won, or the session is gone).
+func (d *DB) RotateSession(ctx context.Context, r Rotation) (bool, error) {
+	n, err := d.WriteQ.RotateSession(ctx, sqlc.RotateSessionParams{
+		NewHash: r.NewHash, RotatedAt: sql.NullInt64{Int64: r.Now, Valid: true}, LastUsedAt: r.Now,
+		ExpiresAt: r.ExpiresAt, ID: r.ID, CurrentHash: r.CurrentHash,
+	})
+	if err != nil {
+		return false, fmt.Errorf("rotate session: %w", err)
+	}
+	return n > 0, nil
+}
+
+// DeleteSessionByRefreshHash removes the session whose current or previous
+// refresh token has this hash (no error if none).
+func (d *DB) DeleteSessionByRefreshHash(ctx context.Context, hash []byte) error {
+	if err := d.WriteQ.DeleteSessionByRefreshHash(ctx, hash); err != nil {
 		return fmt.Errorf("delete session: %w", err)
 	}
 	return nil

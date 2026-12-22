@@ -1,7 +1,7 @@
 // Package heartbeat implements the client heartbeat (docs/api.md §11,
 // docs/plan.md §8b): apps report "I am active" so the dashboard can count
 // installations by platform / flavor / version. Authentication is optional:
-// a valid Bearer token attaches the user, anything else is anonymous.
+// a valid access token attaches the user, anything else is anonymous.
 package heartbeat
 
 import (

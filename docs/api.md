@@ -2,7 +2,7 @@
 
 > Hợp đồng giữa backend và mọi client (Android: repo `pokepoke-android`; iOS: repo `pokepoke-ios`, chỉ chạy simulator; web). Quy ước chung: [plan.md §9](plan.md#9-quy-ước-api-chung). Base URL: dev `https://pokepoke-dev.duckdns.org/`, qa `https://pokepoke-qa.duckdns.org/`, prod `https://pokepoke-prod.duckdns.org/` (README.md §Môi trường); test local: `httptest`. Cột **Phase** cho biết endpoint có từ phase nào; client Phase 1 chỉ dùng endpoint Phase 1.
 >
-> Header client gửi kèm mọi request: `Accept-Language: en|vi` (ngôn ngữ email OTP), `X-Device-Name: Pixel 9` (hiển thị ở danh sách phiên), `Authorization: Bearer <sessionToken>` (khi đã đăng nhập).
+> Header client gửi kèm mọi request: `Accept-Language: en|vi` (ngôn ngữ email OTP), `X-Device-Name: Pixel 9` (hiển thị ở danh sách phiên), `Authorization: Bearer <accessToken>` (khi đã đăng nhập).
 
 ## 1. Tổng hợp endpoint
 
@@ -162,12 +162,12 @@ Lỗi: `invalid_otp`, `otp_expired`, `invalid_password`.
 
 ### 4.9. `POST /v1/auth/logout` (Phase 1; body đổi ở 1e)
 
-`{ "refreshToken": "q8V..." }` → `204`, xóa phiên của refresh token đó (access token của phiên còn dùng được đến khi hết hạn, tối đa 15 phút; client xóa token cục bộ nên không ảnh hưởng). Token không hợp lệ / thiếu cũng trả `204`. Không cần Bearer (access token hết hạn vẫn logout được).
+`{ "refreshToken": "q8V..." }` → `204`, xóa phiên của refresh token đó (token hiện tại hoặc token ngay trước lần xoay gần nhất) (access token của phiên còn dùng được đến khi hết hạn, tối đa 15 phút; client xóa token cục bộ nên không ảnh hưởng). Token không hợp lệ / thiếu cũng trả `204`. Không cần Bearer (access token hết hạn vẫn logout được).
 
 ### 4.10. `POST /v1/auth/refresh` (Phase 1e)
 
 `{ "refreshToken": "q8V..." }` → `200 { "session": { /* Session */ } }` với **refresh token mới** (token cũ hết hiệu lực; xem plan.md §7.1 về cửa sổ 60 giây).
-Lỗi: `401 unauthorized` (sai / hết hạn / phiên đã bị xóa / token cũ bị dùng lại sau 60 giây → phiên bị xóa), `429 rate_limited` (chung 10 / phút / IP của `/v1/auth/*`). Gặp `401` → đăng xuất cục bộ.
+Lỗi: `400 invalid_body` (body không phải JSON hoặc thiếu `refreshToken`), `401 unauthorized` (sai / hết hạn / phiên đã bị xóa / token cũ bị dùng lại sau 60 giây → phiên bị xóa), `429 rate_limited` (chung 10 / phút / IP của `/v1/auth/*`). Gặp `401` → đăng xuất cục bộ.
 
 ## 5. Tài khoản (`/v1/me`)
 

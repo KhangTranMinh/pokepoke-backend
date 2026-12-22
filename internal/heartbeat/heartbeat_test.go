@@ -56,7 +56,11 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	clk := &fakeClock{t: time.UnixMilli(1_700_000_000_000)}
-	a := auth.NewService(d, clk, quiet)
+	tokens, err := auth.NewJWTIssuer([]auth.SigningKey{{ID: "k1", Secret: []byte("test-signing-key-0123456789abcdef")}}, "https://pokepoke.test", auth.DefaultAccessTokenTTL, clk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := auth.NewService(d, tokens, clk, quiet)
 	svc := NewService(d, clk)
 	e := &env{db: d, clk: clk, svc: svc}
 	e.h = server.NewHandler(quiet, d, NewHandler(svc, a, quiet).Register)
@@ -67,7 +71,7 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.tok = s.Token
+	e.tok = s.AccessToken
 	return e
 }
 
@@ -240,7 +244,7 @@ func TestHeartbeat_BadOrExpiredBearerIsAnonymousNot401(t *testing.T) {
 			t.Fatalf("authz %.20q: row = %+v ok=%v, want anonymous", authz, r, ok)
 		}
 	}
-	e.clk.Advance(365 * 24 * time.Hour) // the session is long expired
+	e.clk.Advance(time.Hour) // the access token has expired
 	if rec := e.post(body(nil), "Bearer "+e.tok); rec.Code != http.StatusNoContent {
 		t.Fatalf("expired token: status = %d, want 204", rec.Code)
 	}
@@ -287,6 +291,21 @@ func TestHeartbeat_DeletingUserNullsUserID(t *testing.T) {
 	r, ok := e.row(t, id1)
 	if !ok || r.user.Valid {
 		t.Fatalf("row = %+v ok=%v, want kept with NULL user_id", r, ok)
+	}
+}
+
+func TestHeartbeat_ValidTokenOfDeletedUserIsAnonymous204(t *testing.T) {
+	e := newEnv(t)
+	if ok, err := e.db.DeleteUser(t.Context(), "ua"); err != nil || !ok {
+		t.Fatalf("delete user: ok=%v err=%v", ok, err)
+	}
+	for range 2 { // insert, then update
+		if rec := e.post(body(nil), "Bearer "+e.tok); rec.Code != http.StatusNoContent {
+			t.Fatalf("status = %d %s", rec.Code, rec.Body)
+		}
+	}
+	if r, ok := e.row(t, id1); !ok || r.user.Valid {
+		t.Fatalf("row = %+v ok=%v, want anonymous", r, ok)
 	}
 }
 

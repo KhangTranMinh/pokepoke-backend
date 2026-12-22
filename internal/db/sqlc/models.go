@@ -55,13 +55,15 @@ type PushSend struct {
 }
 
 type Session struct {
-	ID         string
-	UserID     string
-	TokenHash  []byte
-	DeviceName sql.NullString
-	CreatedAt  int64
-	LastUsedAt int64
-	ExpiresAt  int64
+	ID            string
+	UserID        string
+	TokenHash     []byte
+	DeviceName    sql.NullString
+	CreatedAt     int64
+	LastUsedAt    int64
+	ExpiresAt     int64
+	PrevTokenHash []byte
+	RotatedAt     sql.NullInt64
 }
 
 type SyncState struct {

@@ -57,7 +57,11 @@ func TestGoogleLogin_NewUserIsCreatedVerifiedWithoutPasswordAndGetsSession(t *te
 		t.Fatal("login responses must be no-store")
 	}
 	res := decodeLogin(t, rec)
-	if res.Status != "authenticated" || res.Session.Token == "" || res.Session.ExpiresAt != e.clk.Now().Add(SessionTTL).UTC().Format(timeLayout) {
+	sess := res.Session
+	now := e.clk.Now().UTC()
+	if res.Status != "authenticated" || sess.RefreshToken == "" || strings.Count(sess.AccessToken, ".") != 2 ||
+		sess.AccessTokenExpiresAt != now.Add(DefaultAccessTokenTTL).Format(timeLayout) ||
+		sess.RefreshTokenExpiresAt != now.Add(SessionTTL).Format(timeLayout) {
 		t.Fatalf("%+v", res)
 	}
 	u := res.User
@@ -65,8 +69,8 @@ func TestGoogleLogin_NewUserIsCreatedVerifiedWithoutPasswordAndGetsSession(t *te
 		t.Fatalf("%+v", u)
 	}
 	// The token works, and the device name was stored.
-	me := e.do("GET", "/v1/me", res.Session.Token, "")
-	if me.Code != 200 || !strings.Contains(e.do("GET", "/v1/me/sessions", res.Session.Token, "").Body.String(), `"Pixel 8"`) {
+	me := e.do("GET", "/v1/me", res.Session.AccessToken, "")
+	if me.Code != 200 || !strings.Contains(e.do("GET", "/v1/me/sessions", res.Session.AccessToken, "").Body.String(), `"Pixel 8"`) {
 		t.Fatalf("%d", me.Code)
 	}
 }
@@ -77,7 +81,7 @@ func TestGoogleLogin_ExistingIdentityReusesUserAndNeverCreatesAnother(t *testing
 	// Same Google account, different name and email claim: still the same user.
 	e.svc.EnableGoogle(fakeVerifier{map[string]GoogleClaims{"tok2": claims("sub-1", "renamed@example.com", "Other", e0())}}, e.db)
 	second := decodeLogin(t, e.google("tok2", ""))
-	if first.User.ID != second.User.ID || second.User.DisplayName != "Ash" || second.Session.Token == first.Session.Token {
+	if first.User.ID != second.User.ID || second.User.DisplayName != "Ash" || second.Session.RefreshToken == first.Session.RefreshToken {
 		t.Fatalf("%+v / %+v", first, second)
 	}
 	var n int
@@ -156,34 +160,37 @@ func TestDeleteMe_ReauthRules(t *testing.T) {
 		"empty token":          `{"reauth":{"googleIdToken":""}}`,
 		"password form (P2)":   `{"reauth":{"password":"x"}}`,
 	} {
-		rec := del(ash.Session.Token, body)
+		rec := del(ash.Session.AccessToken, body)
 		if rec.Code != 403 || !strings.Contains(rec.Body.String(), `"reauth_failed"`) {
 			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
 		}
 	}
-	if rec := del(ash.Session.Token, `{}`); rec.Code != 400 {
+	if rec := del(ash.Session.AccessToken, `{}`); rec.Code != 400 {
 		t.Errorf("missing reauth: %d", rec.Code)
 	}
 	if rec := del("", `{"reauth":{"googleIdToken":"fresh"}}`); rec.Code != 401 {
 		t.Errorf("no bearer: %d", rec.Code)
 	}
-	if rec := e.do("GET", "/v1/me", ash.Session.Token, ""); rec.Code != 200 {
+	if rec := e.do("GET", "/v1/me", ash.Session.AccessToken, ""); rec.Code != 200 {
 		t.Fatal("failed reauth must not delete anything")
 	}
 
-	if rec := del(ash.Session.Token, `{"reauth":{"googleIdToken":"fresh"}}`); rec.Code != 204 {
+	if rec := del(ash.Session.AccessToken, `{"reauth":{"googleIdToken":"fresh"}}`); rec.Code != 204 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	// Cascade: sessions and identities are gone, the other user is untouched.
-	if rec := e.do("GET", "/v1/me", ash.Session.Token, ""); rec.Code != 401 {
+	if rec := e.do("GET", "/v1/me", ash.Session.AccessToken, ""); rec.Code != 401 {
 		t.Fatal("session survived account deletion")
+	}
+	if rec := e.refresh(ash.Session.RefreshToken); rec.Code != 401 {
+		t.Fatal("refresh token survived account deletion")
 	}
 	var n int
 	_ = e.db.Read.QueryRow(`SELECT COUNT(*) FROM user_identities WHERE subject='sub-1'`).Scan(&n)
 	if n != 0 {
 		t.Fatal("identity survived")
 	}
-	if rec := e.do("GET", "/v1/me", gary.Session.Token, ""); rec.Code != 200 {
+	if rec := e.do("GET", "/v1/me", gary.Session.AccessToken, ""); rec.Code != 200 {
 		t.Fatal("other user affected")
 	}
 	// The same Google account can sign up again as a brand new user.
@@ -198,9 +205,9 @@ func TestLogsNeverContainGoogleIDTokens(t *testing.T) {
 	e.google("SECRET-BAD-TOKEN-2", "")
 	e.doH("DELETE", "/v1/me", "nope", `{"reauth":{"googleIdToken":"SECRET-ID-TOKEN-3"}}`)
 	res := decodeLogin(t, e.google("SECRET-ID-TOKEN-1", ""))
-	e.doH("DELETE", "/v1/me", res.Session.Token, `{"reauth":{"googleIdToken":"SECRET-BAD-TOKEN-4"}}`)
+	e.doH("DELETE", "/v1/me", res.Session.AccessToken, `{"reauth":{"googleIdToken":"SECRET-BAD-TOKEN-4"}}`)
 	logs := e.log.String()
-	for _, secret := range []string{"SECRET-ID-TOKEN", "SECRET-BAD-TOKEN", res.Session.Token} {
+	for _, secret := range []string{"SECRET-ID-TOKEN", "SECRET-BAD-TOKEN", res.Session.AccessToken, res.Session.RefreshToken} {
 		if strings.Contains(logs, secret) {
 			t.Fatalf("logs contain %q:\n%s", secret, logs)
 		}

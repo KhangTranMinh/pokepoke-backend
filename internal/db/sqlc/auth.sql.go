@@ -22,12 +22,12 @@ func (q *Queries) DeleteExpiredSessions(ctx context.Context, expiresAt int64) (i
 	return result.RowsAffected()
 }
 
-const deleteSessionByHash = `-- name: DeleteSessionByHash :exec
-DELETE FROM sessions WHERE token_hash = ?
+const deleteSessionByRefreshHash = `-- name: DeleteSessionByRefreshHash :exec
+DELETE FROM sessions WHERE token_hash = ?1 OR prev_token_hash = ?1
 `
 
-func (q *Queries) DeleteSessionByHash(ctx context.Context, tokenHash []byte) error {
-	_, err := q.db.ExecContext(ctx, deleteSessionByHash, tokenHash)
+func (q *Queries) DeleteSessionByRefreshHash(ctx context.Context, hash []byte) error {
+	_, err := q.db.ExecContext(ctx, deleteSessionByRefreshHash, hash)
 	return err
 }
 
@@ -83,16 +83,18 @@ func (q *Queries) GetIdentity(ctx context.Context, arg GetIdentityParams) (UserI
 }
 
 const getSessionByHash = `-- name: GetSessionByHash :one
-SELECT id, user_id, device_name, created_at, last_used_at, expires_at FROM sessions WHERE token_hash = ?
+SELECT id, user_id, token_hash, device_name, created_at, last_used_at, expires_at, rotated_at FROM sessions WHERE token_hash = ?
 `
 
 type GetSessionByHashRow struct {
 	ID         string
 	UserID     string
+	TokenHash  []byte
 	DeviceName sql.NullString
 	CreatedAt  int64
 	LastUsedAt int64
 	ExpiresAt  int64
+	RotatedAt  sql.NullInt64
 }
 
 func (q *Queries) GetSessionByHash(ctx context.Context, tokenHash []byte) (GetSessionByHashRow, error) {
@@ -101,10 +103,43 @@ func (q *Queries) GetSessionByHash(ctx context.Context, tokenHash []byte) (GetSe
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
+		&i.TokenHash,
 		&i.DeviceName,
 		&i.CreatedAt,
 		&i.LastUsedAt,
 		&i.ExpiresAt,
+		&i.RotatedAt,
+	)
+	return i, err
+}
+
+const getSessionByPrevHash = `-- name: GetSessionByPrevHash :one
+SELECT id, user_id, token_hash, device_name, created_at, last_used_at, expires_at, rotated_at FROM sessions WHERE prev_token_hash = ?
+`
+
+type GetSessionByPrevHashRow struct {
+	ID         string
+	UserID     string
+	TokenHash  []byte
+	DeviceName sql.NullString
+	CreatedAt  int64
+	LastUsedAt int64
+	ExpiresAt  int64
+	RotatedAt  sql.NullInt64
+}
+
+func (q *Queries) GetSessionByPrevHash(ctx context.Context, prevTokenHash []byte) (GetSessionByPrevHashRow, error) {
+	row := q.db.QueryRowContext(ctx, getSessionByPrevHash, prevTokenHash)
+	var i GetSessionByPrevHashRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.TokenHash,
+		&i.DeviceName,
+		&i.CreatedAt,
+		&i.LastUsedAt,
+		&i.ExpiresAt,
+		&i.RotatedAt,
 	)
 	return i, err
 }
@@ -288,19 +323,40 @@ func (q *Queries) ListUserSessions(ctx context.Context, userID string) ([]ListUs
 	return items, nil
 }
 
-const touchSession = `-- name: TouchSession :exec
-UPDATE sessions SET last_used_at = ?, expires_at = ? WHERE id = ?
+const rotateSession = `-- name: RotateSession :execrows
+UPDATE sessions
+SET prev_token_hash = token_hash,
+    token_hash      = ?1,
+    rotated_at      = ?2,
+    last_used_at    = ?3,
+    expires_at      = ?4
+WHERE id = ?5 AND token_hash = ?6
 `
 
-type TouchSessionParams struct {
-	LastUsedAt int64
-	ExpiresAt  int64
-	ID         string
+type RotateSessionParams struct {
+	NewHash     []byte
+	RotatedAt   sql.NullInt64
+	LastUsedAt  int64
+	ExpiresAt   int64
+	ID          string
+	CurrentHash []byte
 }
 
-func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) error {
-	_, err := q.db.ExecContext(ctx, touchSession, arg.LastUsedAt, arg.ExpiresAt, arg.ID)
-	return err
+// Compare-and-swap on the current hash, so two concurrent refreshes cannot both
+// rotate from the same state. SET expressions see the row as it was before.
+func (q *Queries) RotateSession(ctx context.Context, arg RotateSessionParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, rotateSession,
+		arg.NewHash,
+		arg.RotatedAt,
+		arg.LastUsedAt,
+		arg.ExpiresAt,
+		arg.ID,
+		arg.CurrentHash,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const updateDisplayName = `-- name: UpdateDisplayName :execrows
