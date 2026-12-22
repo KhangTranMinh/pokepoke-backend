@@ -400,6 +400,8 @@ Mỗi môi trường có dashboard riêng ở `https://pokepoke-<env>.duckdns.or
 
 **Trang** (HTML render ở server bằng `html/template`, CSS nhúng, không JS framework; bảng có phân trang đơn giản bằng query `?page=`):
 
+**Trình bày** (B18): chữ trên giao diện bằng tiếng Anh, không JavaScript (CSS thuần + `<details>` + `title`), hỗ trợ dark mode (`prefers-color-scheme`) và màn hình hẹp. **Mỗi chỉ số** có một dòng mô tả luôn hiện dưới giá trị (đo cái gì, cửa sổ thời gian, nguồn, khi nào là có vấn đề); mỗi mục có câu giới thiệu; **mỗi cột** của mọi bảng có giải thích (`title` trên `<th>` + khối "What do these columns mean?" dưới bảng, nguồn chung `internal/admin/help.go`). Thời gian hiện dạng tương đối ("3 min ago", "in 12 min", tính theo `Clock`) kèm UTC tuyệt đối. Màu nhấn theo env: dev xanh dương, qa hổ phách, prod đỏ.
+
 | Path | Nội dung |
 |---|---|
 | `/admin` | **Tổng quan**: env, version (commit), thời điểm khởi động / uptime, DB (kích thước file, `/health/ready`), catalog (số Pokémon, lần sync cuối), ảnh (cached / pending / missing), bảng job nền (jobstatus), số thiết bị hoạt động 24 giờ / 7 ngày, push 24 giờ (sent / failed). Tự làm mới mỗi 30 giây (`<meta http-equiv="refresh">`) |

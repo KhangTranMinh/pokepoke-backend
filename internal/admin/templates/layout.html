@@ -3,34 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 {{if .Refresh}}<meta http-equiv="refresh" content="30">{{end}}
 <title>{{if .Title}}{{.Title}} · {{end}}Poke Poke admin ({{.Env}})</title>
 <link rel="stylesheet" href="/admin/static/style.css">
 </head>
 <body class="env-{{.Env}}">
-<header>
-  <strong>Poke Poke</strong> <span class="badge">{{.Env}}</span>
-  {{if .LoggedIn}}
-  <nav>
-    <a href="/admin"{{if eq .Active "overview"}} class="active"{{end}}>Overview</a>
-    <a href="/admin/devices"{{if eq .Active "devices"}} class="active"{{end}}>Devices</a>
-    <a href="/admin/push"{{if eq .Active "push"}} class="active"{{end}}>Push</a>
-    <a href="/admin/logs"{{if eq .Active "logs"}} class="active"{{end}}>Log</a>
-  </nav>
-  <form method="post" action="/admin/logout" class="logout"><button type="submit">Log out</button></form>
-  {{end}}
+<header class="top">
+  <div class="bar">
+    <span class="brand">Poke Poke <span class="brand-sub">admin</span></span>
+    <span class="env-badge" title="Environment this dashboard shows">{{.Env}}</span>
+    {{if .LoggedIn}}
+    <nav aria-label="Pages">
+      <a href="/admin"{{if eq .Active "overview"}} class="active" aria-current="page"{{end}}>Overview</a>
+      <a href="/admin/devices"{{if eq .Active "devices"}} class="active" aria-current="page"{{end}}>Devices</a>
+      <a href="/admin/push"{{if eq .Active "push"}} class="active" aria-current="page"{{end}}>Push</a>
+      <a href="/admin/logs"{{if eq .Active "logs"}} class="active" aria-current="page"{{end}}>Log</a>
+    </nav>
+    <form method="post" action="/admin/logout" class="logout"><button type="submit" class="ghost">Log out</button></form>
+    {{end}}
+  </div>
 </header>
 <main>
-{{if .Error}}<p class="banner">{{.Error}}</p>{{end}}
+{{if .Error}}<p class="banner" role="alert">{{.Error}}</p>{{end}}
 {{template "content" .}}
 </main>
+{{if .LoggedIn}}<footer>Version {{.Version}} · times are UTC (hover or read the small print) · page rendered {{abs .Now}}</footer>{{end}}
 </body>
 </html>{{end}}
 
+{{define "when"}}{{if .Zero}}<span class="muted">-</span>{{else}}<time datetime="{{.ISO}}" title="{{.Abs}}">{{.Rel}}</time><small class="abs">{{.Abs}}</small>{{end}}{{end}}
+
+{{define "pill"}}<span class="pill {{.Tone}}">{{.Text}}</span>{{end}}
+
+{{define "thead"}}<thead><tr>{{range .}}<th scope="col" title="{{.Help}}">{{.Name}}</th>{{end}}</tr></thead>{{end}}
+
+{{define "legend"}}
+<details class="legend">
+  <summary>What do these columns mean?</summary>
+  <dl>{{range .}}<div><dt>{{.Name}}</dt><dd>{{.Help}}</dd></div>{{end}}</dl>
+</details>
+{{end}}
+
 {{define "pager"}}
-<p class="pager">
-  {{if .PrevURL}}<a href="{{.PrevURL}}">&larr; Newer</a>{{end}}
-  Page {{.Page}} of {{.Pages}} ({{.Total}} rows)
-  {{if .NextURL}}<a href="{{.NextURL}}">Older &rarr;</a>{{end}}
-</p>
+<nav class="pager" aria-label="Table pages">
+  {{if .PrevURL}}<a class="button ghost" href="{{.PrevURL}}">&larr; Newer</a>{{end}}
+  <span>Page {{.Page}} of {{.Pages}} ({{.Total}} rows)</span>
+  {{if .NextURL}}<a class="button ghost" href="{{.NextURL}}">Older &rarr;</a>{{end}}
+</nav>
 {{end}}

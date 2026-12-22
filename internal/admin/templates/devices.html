@@ -1,19 +1,43 @@
 {{define "content"}}
 {{with .Data}}
-<h1>Devices</h1>
+<div class="page-head">
+  <h1>Devices</h1>
+  <p class="subtitle">App installations that reported in with a heartbeat. An installation is one install of the app; reinstalling creates a new one.</p>
+</div>
+
 <h2>Active installations</h2>
-<table class="wide">
-  <thead><tr><th>Platform</th><th>Flavor</th><th>Version</th><th>24 hours</th><th>7 days</th><th>30 days</th></tr></thead>
-  <tbody>
-  {{range .Breakdown}}
-  <tr><td>{{.Platform}}</td><td>{{.Flavor}}</td><td>{{.AppVersion}}</td><td>{{.Active1d}}</td><td>{{.Active7d}}</td><td>{{.Active30d}}</td></tr>
-  {{else}}
-  <tr><td colspan="6" class="muted">No heartbeat in the last 30 days.</td></tr>
-  {{end}}
-  </tbody>
-</table>
+<p class="section-intro">Totals and split by platform, flavor and version, counted by each installation's latest heartbeat.</p>
+<dl class="kpis">
+  <div class="kpi"><dt>Active, 24 hours</dt><dd class="value">{{.Totals.Day}}</dd><dd class="help">Installations with a heartbeat in the last 24 hours.</dd></div>
+  <div class="kpi"><dt>Active, 7 days</dt><dd class="value">{{.Totals.Week}}</dd><dd class="help">Installations with a heartbeat in the last 7 days.</dd></div>
+  <div class="kpi"><dt>Active, 30 days</dt><dd class="value">{{.Totals.Month}}</dd><dd class="help">Installations with a heartbeat in the last 30 days. Includes the smoke test's fake device after a deploy.</dd></div>
+  <div class="kpi"><dt>Platform share</dt>
+    <dd class="value shares">
+      {{range .Shares}}
+      <div class="share"><span>{{.Platform}}</span><span class="track"><span class="fill {{.Platform}}" style="width:{{.Pct}}%"></span></span><span class="num">{{.Pct}}% · {{.N}}</span></div>
+      {{else}}<span class="muted">No data.</span>{{end}}
+    </dd>
+    <dd class="help">How the 30-day active installations split between Android and iOS.</dd></div>
+</dl>
+
+<div class="card flush">
+  <div class="scroll">
+    <table class="data breakdown">
+      {{template "thead" (cols "breakdown")}}
+      <tbody>
+      {{range .Breakdown}}
+      <tr><td>{{.Platform}}</td><td>{{.Flavor}}</td><td>{{.AppVersion}}</td><td>{{.Active1d}}</td><td>{{.Active7d}}</td><td>{{.Active30d}}</td></tr>
+      {{else}}
+      <tr><td colspan="6" class="empty">No heartbeat in the last 30 days.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "breakdown")}}
+</div>
 
 <h2>Installations</h2>
+<p class="section-intro">One row per installation with its latest reported details, most recently seen first.</p>
 <form method="get" action="/admin/devices" class="filters">
   <label>Platform
     <select name="platform"><option value="">any</option>{{$p := .Platform}}{{range .Platforms}}<option{{if eq . $p}} selected{{end}}>{{.}}</option>{{end}}</select>
@@ -22,21 +46,27 @@
     <select name="flavor"><option value="">any</option>{{$f := .Flavor}}{{range .Flavors}}<option{{if eq . $f}} selected{{end}}>{{.}}</option>{{end}}</select>
   </label>
   <button type="submit">Filter</button>
+  {{if or .Platform .Flavor}}<a class="button ghost" href="/admin/devices">Clear</a>{{end}}
 </form>
-<table class="wide">
-  <thead><tr><th>Platform</th><th>Flavor</th><th>Device</th><th>OS</th><th>App</th><th>Locale</th><th>Push on</th><th>Signed in</th><th>First seen</th><th>Last seen</th></tr></thead>
-  <tbody>
-  {{range .Rows}}
-  <tr>
-    <td>{{.Platform}}</td><td>{{.Flavor}}</td><td>{{.DeviceModel}}</td><td>{{.OSVersion}}</td>
-    <td>{{.AppVersion}} ({{.BuildNumber}})</td><td>{{.Locale}}</td><td>{{yesno .PushEnabled}}</td><td>{{yesno .SignedIn}}</td>
-    <td>{{tsMs .FirstSeenAt}}</td><td>{{tsMs .LastSeenAt}}</td>
-  </tr>
-  {{else}}
-  <tr><td colspan="10" class="muted">No installations.</td></tr>
-  {{end}}
-  </tbody>
-</table>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "installations")}}
+      <tbody>
+      {{range .Rows}}
+      <tr>
+        <td>{{.Platform}}</td><td>{{.Flavor}}</td><td class="nowrap">{{.DeviceModel}}</td><td class="nowrap">{{.OSVersion}}</td>
+        <td class="nowrap">{{.AppVersion}} ({{.BuildNumber}})</td><td>{{.Locale}}</td><td>{{template "pill" (yesno .PushEnabled)}}</td><td>{{template "pill" (yesno .SignedIn)}}</td>
+        <td class="nowrap">{{template "when" (when $.Now (ms .FirstSeenAt))}}</td><td class="nowrap">{{template "when" (when $.Now (ms .LastSeenAt))}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="10" class="empty">No installations.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "installations")}}
+</div>
 {{template "pager" .Pager}}
 {{end}}
 {{end}}

@@ -518,7 +518,7 @@ func TestOverview_ShowsServerCatalogDevicesPushAndJobs(t *testing.T) {
 	c := e.login(t)
 	body := e.get(t, c, "/admin")
 	mustContain(t, body,
-		"Overview", "abc1234", "dev", "1h30m2s", // version, env, uptime (seed advances the clock 2s)
+		"Overview", "abc1234", "dev", "1 h 30 min", // version, env, uptime (seed advances the clock 2s)
 		"ready", // /health/ready
 		"Pokémon", "Images cached", "http-equiv=\"refresh\" content=\"30\"",
 		"catalog sync", "push random-pokemon-dev", "fcm exploded", "2026-12-15 12:00:00 UTC",
@@ -616,8 +616,12 @@ func TestPush_ShowsTopicsCountsAndSends(t *testing.T) {
 	e.seed(t)
 	c := e.login(t)
 	body := e.get(t, c, "/admin/push")
-	mustContain(t, body, "random-pokemon-dev", "12h0m0s", "2026-12-15 12:00:00 UTC", "#25 pikachu", "projects/p/messages/0:abc", "failed", "sent")
-	mustContain(t, body, "<strong>1</strong> sent, <strong class=\"bad\">1</strong> failed")
+	mustContain(t, body, "random-pokemon-dev", "<td>12 h</td>", "2026-12-15 12:00:00 UTC", "#25 pikachu", "projects/p/messages/0:abc", "failed", "sent")
+	mustContain(t, body,
+		`<dt>Sent</dt><dd class="value">1</dd>`,
+		`<div class="kpi bad"><dt>Failed</dt><dd class="value">1</dd>`,
+		`<dd class="value">50%</dd>`,
+	)
 	failed := e.get(t, c, "/admin/push?status=failed")
 	if strings.Contains(failed, "projects/p/messages/0:abc") {
 		t.Error("status filter does not filter")

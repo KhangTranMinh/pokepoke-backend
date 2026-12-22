@@ -1,0 +1,82 @@
+package admin
+
+import "strings"
+
+// column is a table column: its header and a plain-English explanation, shown
+// as the header's tooltip and in the legend under the table.
+type column struct{ Name, Help string }
+
+// tableColumns explains every column of every table, by table id.
+var tableColumns = map[string][]column{
+	"jobs": {
+		{"Job", "Name of a background task inside this server process, with what it does."},
+		{"State", "running = in progress now; idle = the last finished run succeeded; error = the last finished run failed; not run yet = no run has finished since the server started."},
+		{"Last started", "When the latest run began."},
+		{"Duration", "How long the latest finished run took."},
+		{"Runs", "Runs finished since the server started (resets on restart)."},
+		{"Next run", "When the next run is expected; “due now” means it is about to start or has just been rescheduled."},
+		{"Last error", "Message of the last finished run if it failed, and when. Cleared by the next successful run."},
+	},
+	"breakdown": {
+		{"Platform", "android or ios, as reported by the app."},
+		{"Flavor", "App build variant: dev, qa, stg or prod."},
+		{"Version", "App version name."},
+		{"24 hours", "Installations of this group that sent a heartbeat in the last 24 hours."},
+		{"7 days", "Same, over the last 7 days (includes the 24-hour ones)."},
+		{"30 days", "Same, over the last 30 days (includes the 7-day ones)."},
+	},
+	"installations": {
+		{"Platform", "android or ios."},
+		{"Flavor", "App build variant: dev, qa, stg or prod."},
+		{"Device", "Device model reported by the app. “smoke” is the fake device sent by the deploy smoke test."},
+		{"OS", "Operating system version."},
+		{"App", "App version name, with the build number in brackets."},
+		{"Locale", "Language the app is showing."},
+		{"Push on", "Whether the device allows the app to show notifications."},
+		{"Signed in", "Whether the latest heartbeat carried a valid sign-in. An expired access token shows as no until the app refreshes it. Names and emails are never shown."},
+		{"First seen", "First heartbeat received from this installation."},
+		{"Last seen", "Latest heartbeat. Rows silent for 90 days are deleted."},
+	},
+	"topics": {
+		{"Topic", "Firebase Cloud Messaging topic the apps subscribe to (PUSH_TOPICS)."},
+		{"Interval", "Time between two slots of this topic."},
+		{"Next slot", "When the next message is due. Slots are counted from 00:00 UTC in steps of the interval."},
+		{"Newest slot", "Time of the latest slot that has a record in the send history."},
+		{"Result", "Outcome of that newest slot: sent, failed or pending."},
+	},
+	"sends": {
+		{"Topic", "FCM topic the message went to."},
+		{"Slot", "Scheduled send time. There is at most one send per topic and slot."},
+		{"Pokémon", "Randomly picked Pokémon, avoiding the topic's last 50."},
+		{"Status", "sent = FCM accepted it (not proof that devices showed it); failed = FCM rejected it or retries ran out, not resent; pending = recorded but no result yet, or the server stopped while sending (not resent)."},
+		{"Message id", "Identifier FCM returned for an accepted message."},
+		{"Updated", "When this record last changed."},
+	},
+	"logs": {
+		{"Time", "When the line was written."},
+		{"Level", "INFO = normal activity; WARN = something unusual that was handled; ERROR = something failed and may need attention."},
+		{"Message", "Short event name. Open the JSON to see all its fields."},
+		{"Request id", "Id of the HTTP request that wrote the line (also sent in the X-Request-Id header); empty for background jobs. Click it to see that request only."},
+		{"JSON", "Opens the complete structured line above the table."},
+	},
+}
+
+func columns(table string) []column { return tableColumns[table] }
+
+// jobHelp describes a background job by the name it registers in jobstatus.
+func jobHelp(name string) string {
+	switch name {
+	case "catalog sync":
+		return "Refreshes the Pokémon list from PokeAPI: at startup when due, then every 24 h; retries 5 min after a failure."
+	case "detail warmup":
+		return "Fetches Pokémon details that are still missing, after each sync or at startup. Single failures only appear in the log."
+	case "image cache":
+		return "Downloads pending artwork and makes thumbnails; checks again every minute, or 5 min after failures."
+	case "daily cleanup":
+		return "Deletes expired sign-in sessions and installations silent for 90 days: at startup, then every 24 h."
+	}
+	if topic, ok := strings.CutPrefix(name, "push "); ok {
+		return "Sends a random Pokémon to the topic " + topic + " at every slot. An error means the latest handled slot failed."
+	}
+	return "Background task."
+}

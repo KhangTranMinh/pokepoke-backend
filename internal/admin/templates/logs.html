@@ -1,35 +1,50 @@
 {{define "content"}}
 {{with .Data}}
-<h1>Log</h1>
-<p class="muted">Newest first. {{.Held}} of at most {{.Capacity}} lines are kept in memory (lost on restart; journalctl has the full history).</p>
+<div class="page-head">
+  <h1>Log</h1>
+  <p class="subtitle">Recent server log lines, newest first. {{.Held}} of at most {{.Capacity}} lines are kept in memory; they are lost on restart (journalctl on the server has the full history).</p>
+</div>
 {{if .Detail}}
-<section class="detail">
-  <h2>Line {{.Detail.ID}}</h2>
+<section class="card detail">
+  <div class="detail-head">
+    <h2>Line {{.Detail.ID}}</h2>
+    <a class="button ghost" href="{{.Detail.CloseURL}}">Close</a>
+  </div>
+  <p class="section-intro">Every field of this line, as formatted JSON.</p>
   <pre>{{.Detail.Pretty}}</pre>
 </section>
 {{end}}
+<h2>Lines</h2>
+<p class="section-intro">Narrow the list by severity, by one request, or by any text inside the JSON (case does not matter).</p>
 <form method="get" action="/admin/logs" class="filters">
-  <label>Level (and above)
+  <label title="Show this level and anything more severe">Level (and above)
     <select name="level"><option value="">any</option>{{$l := .Level}}{{range .Levels}}<option{{if eq . $l}} selected{{end}}>{{.}}</option>{{end}}</select>
   </label>
-  <label>Request id <input name="requestId" value="{{.RequestID}}"></label>
-  <label>Contains <input name="q" value="{{.Query}}"></label>
+  <label title="Exact request id">Request id <input name="requestId" value="{{.RequestID}}"></label>
+  <label title="Text anywhere in the line">Contains <input name="q" value="{{.Query}}"></label>
   <button type="submit">Filter</button>
+  {{if or .Level .RequestID .Query}}<a class="button ghost" href="/admin/logs">Clear</a>{{end}}
 </form>
-<p>{{.Total}} matching lines.</p>
-<table class="wide logs">
-  <thead><tr><th>Time</th><th>Level</th><th>Message</th><th>Request id</th><th></th></tr></thead>
-  <tbody>
-  {{range .Entries}}
-  <tr class="lvl-{{.Level}}">
-    <td class="nowrap">{{ts .Time}}</td><td>{{.Level}}</td><td>{{.Message}}</td><td class="mono">{{.RequestID}}</td>
-    <td><a href="{{.URL}}">JSON</a></td>
-  </tr>
-  {{else}}
-  <tr><td colspan="5" class="muted">No lines.</td></tr>
-  {{end}}
-  </tbody>
-</table>
+<p class="count muted">{{.Total}} matching lines.</p>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data logs">
+      {{template "thead" (cols "logs")}}
+      <tbody>
+      {{range .Entries}}
+      <tr class="lvl-{{.Level}}{{if .Selected}} selected{{end}}">
+        <td class="nowrap">{{template "when" (when $.Now .Time)}}</td><td>{{template "pill" (level .Level)}}</td><td class="mono message">{{.Message}}</td>
+        <td class="mono rid">{{if .RequestURL}}<a href="{{.RequestURL}}">{{.RequestID}}</a>{{end}}</td>
+        <td><a href="{{.URL}}">JSON</a></td>
+      </tr>
+      {{else}}
+      <tr><td colspan="5" class="empty">No lines.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "logs")}}
+</div>
 {{template "pager" .Pager}}
 {{end}}
 {{end}}
