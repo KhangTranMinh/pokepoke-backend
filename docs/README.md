@@ -1,6 +1,6 @@
 # Poke Poke Backend — Tổng quan
 
-> Trạng thái: **Phase 1 xong** (2026-12-09); **Phase 1b (push Pokémon ngẫu nhiên)** xong (2026-12-15, D12); **Phase 1c (heartbeat + dashboard giám sát)** xong (2026-12-15, D13). Đang làm: **Phase 1e (access token JWT + refresh token)**, trước Phase 2. VPS đã dựng xong (D01, [vps-setup.md](vps-setup.md)). Đây là **tài liệu gốc** của backend (chép từ `docs/backend/` của repo app `pokepoke` ngày 2026-12-08; từ nay chỉ sửa ở đây). Quyết định trong lúc làm: [decisions.md](decisions.md).
+> Trạng thái: **Phase 1 xong** (2026-12-09); **Phase 1b (push Pokémon ngẫu nhiên)** xong (2026-12-15, D12); **Phase 1c (heartbeat + dashboard giám sát)** xong (2026-12-15, D13). **Phase 1e (access token JWT + refresh token)** xong (2026-12-22, D06). VPS đã dựng xong (D01, [vps-setup.md](vps-setup.md)). Đây là **tài liệu gốc** của backend (chép từ `docs/backend/` của repo app `pokepoke` ngày 2026-12-08; từ nay chỉ sửa ở đây). Quyết định trong lúc làm: [decisions.md](decisions.md).
 
 ## Mục tiêu
 

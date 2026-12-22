@@ -20,7 +20,7 @@
 | 6 | B10 ✅ | Favourite trên server |
 | 7 | D05 ✅ | Backup prod + đã thử restore → **xong Phase 1** (2026-12-09) |
 
-Sau Phase 1 / 1b / 1c / 1d (đã xong): **Phase 1e (B11 → D06) làm trước Phase 2**. Ngày 2026-12-22 các task chưa làm được đánh số lại để task JWT lấy số sớm: Phase 2 cũ B11 / B12 → **B16 / B17**, D06–D10 → **D15–D19**.
+Sau Phase 1 / 1b / 1c / 1d (đã xong): **Phase 1e (B11 → D06) làm trước Phase 2** (xong 2026-12-22). Ngày 2026-12-22 các task chưa làm được đánh số lại để task JWT lấy số sớm: Phase 2 cũ B11 / B12 → **B16 / B17**, D06–D10 → **D15–D19**.
 
 ### Deploy
 
@@ -96,7 +96,7 @@ Một task duy nhất. Mục tiêu: sau D14, user tự làm được 3 việc ch
   Phạm vi: migration `006_session_rotation.sql` (cột `prev_token_hash`, `rotated_at`); query sqlc xoay vòng / tra theo hash cũ / theo id; `internal/auth`: interface `TokenIssuer` (ký / kiểm JWT HS256 qua `Clock`, nhiều khóa theo `kid`, khóa đầu dùng để ký), `NewSession` trả cặp access + refresh, `Refresh` (xoay vòng, cửa sổ 60 s, dùng lại token cũ ngoài cửa sổ → xóa session), `Authenticate` chỉ nhận JWT, không đọc DB; `POST /v1/auth/refresh`, `POST /v1/auth/logout` theo `refreshToken` trong body; `GET` / `DELETE /v1/me/sessions` xác định phiên hiện tại theo claim `sid`; mã lỗi `token_expired`; user đã bị xóa mà access token còn hạn → `401` ở mọi endpoint cần đăng nhập (không `500` vì khóa ngoại); config + validate `JWT_SIGNING_KEYS` (bắt buộc), `ACCESS_TOKEN_TTL` (mặc định 15 phút, 1–60 phút); `.env.example` + `deploy/env/<env>.env.example` thêm biến (dạng comment, không có khóa thật); smoke thêm `POST /v1/auth/refresh` token rác → 401.
   Test: hàng "Token (1e)" ở plan.md §11.
   Xong 2026-12-22: access JWT HS256 (`golang-jwt/jwt/v5` v5.4.0) + refresh token xoay vòng (compare-and-swap trên hash hiện tại), migration 006, `POST /v1/auth/refresh`, logout theo body, `token_expired`, user đã xóa → 401 (heartbeat: không gắn user), `JWT_SIGNING_KEYS` / `ACCESS_TOKEN_TTL`, smoke thêm refresh rác → 401. Deploy cần D06 (khóa trên VPS) trước.
-- [ ] **D06: Khóa ký JWT trên VPS + deploy B11.** deploy.md §6c. Agent viết: hướng dẫn sinh khóa / thêm vào env file (không in nội dung), `bootstrap.sh` kiểm env file có dòng `JWT_SIGNING_KEYS=` (chỉ `grep -q`, không in), `deploy/migrate.md` §0.3 thêm khóa vào danh sách secret, cách xoay khóa. DoD (user): 3 env có khóa riêng; deploy B11 lên **dev** → smoke xanh → app dev (bản đã tích hợp api mới) đăng nhập Google, dùng được favourite, sau 15 phút vẫn dùng tiếp (đã tự refresh), logout xong refresh token cũ → 401; rồi deploy qa → prod, smoke xanh. *(Đã viết script + tài liệu: xem [`deploy/jwt-key.md`](../deploy/jwt-key.md); chờ user xác nhận DoD để tick.)*
+- [x] **D06: Khóa ký JWT trên VPS + deploy B11.** Xong 2026-12-22 (user xác nhận DoD; agent kiểm chỉ-đọc: dev / qa / prod `active` trên bản `9db1c19`, `/health/live` + `/health/ready` 200, `POST /v1/auth/refresh` với token rác → 401 ở cả 3 env). deploy.md §6c. Agent viết: hướng dẫn sinh khóa / thêm vào env file (không in nội dung), `bootstrap.sh` kiểm env file có dòng `JWT_SIGNING_KEYS=` (chỉ `grep -q`, không in), `deploy/migrate.md` §0.3 thêm khóa vào danh sách secret, cách xoay khóa. DoD (user): 3 env có khóa riêng; deploy B11 lên **dev** → smoke xanh → app dev (bản đã tích hợp api mới) đăng nhập Google, dùng được favourite, sau 15 phút vẫn dùng tiếp (đã tự refresh), logout xong refresh token cũ → 401; rồi deploy qa → prod, smoke xanh. Script + tài liệu: [`deploy/jwt-key.md`](../deploy/jwt-key.md).
 
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
 
