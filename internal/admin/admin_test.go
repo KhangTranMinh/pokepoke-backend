@@ -22,6 +22,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/logbuf"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/server"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/traffic"
 )
 
 const (
@@ -49,6 +50,7 @@ type env struct {
 	logs   *logbuf.Buffer
 	jobs   *jobstatus.Registry
 	stdout *bytes.Buffer
+	reqs   *traffic.Recorder
 }
 
 func hashOf(t *testing.T, pass string) string {
@@ -74,11 +76,12 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 	clk := &fakeClock{t: time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)}
 	e := &env{clk: clk, db: d, logs: logbuf.New(logbuf.DefaultCapacity), jobs: jobstatus.New(clk), stdout: &bytes.Buffer{}}
 	logger := slog.New(logbuf.NewHandler(slog.NewJSONHandler(e.stdout, nil), e.logs))
+	e.reqs = traffic.New(clk)
 	cfg := Config{
 		Username: "admin", PasswordHash: hashOf(t, testPass), Env: "dev", Version: "abc1234",
 		BaseURL: baseURL + "/", DBPath: path, StartedAt: clk.Now().Add(-90 * time.Minute),
 		PushTopics: []Topic{{Name: "random-pokemon-dev", Interval: 12 * time.Hour}},
-		Source:     d, Jobs: e.jobs, Logs: e.logs, Clock: clk, Log: logger,
+		Source:     d, Jobs: e.jobs, Logs: e.logs, Traffic: e.reqs, Clock: clk, Log: logger,
 	}
 	for _, m := range mutate {
 		m(&cfg)
@@ -87,7 +90,7 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.h = server.NewHandler(logger, d, e.dash.Register)
+	e.h = server.NewHandlerWith(logger, d, []func(http.Handler) http.Handler{e.reqs.Middleware}, e.dash.Register)
 	return e
 }
 
@@ -197,7 +200,7 @@ func (fakeCatalog) CatalogSynced(context.Context) (bool, error) { return true, n
 
 func TestUnauthenticated_PagesRedirectToLogin(t *testing.T) {
 	e := newEnv(t)
-	for _, p := range []string{"/admin", "/admin/", "/admin/devices", "/admin/push", "/admin/logs", "/admin/logs?id=1"} {
+	for _, p := range []string{"/admin", "/admin/", "/admin/devices", "/admin/push", "/admin/traffic", "/admin/logs", "/admin/logs?id=1"} {
 		rec := e.do(http.MethodGet, p, nil)
 		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/login" {
 			t.Errorf("GET %s = %d -> %q, want 303 -> /admin/login", p, rec.Code, rec.Header().Get("Location"))
@@ -812,4 +815,37 @@ func TestStylesheet_IsCacheableAndLinkedByVersion(t *testing.T) {
 		t.Errorf("login: Cache-Control = %q, want no-store", got)
 	}
 	mustContain(t, login.Body.String(), `/admin/static/style.css?v=`)
+}
+
+func TestTraffic_ShowsRoutesChartAndExcludesTheDashboard(t *testing.T) {
+	e := newEnv(t)
+	c := e.login(t)
+	mustContain(t, e.get(t, c, "/admin/traffic"), "No requests yet.", "counting since")
+
+	e.do(http.MethodGet, "/health/live", nil)
+	e.do(http.MethodGet, "/nope", nil)
+	e.reqs.Record("GET /v1/pokemon", http.StatusInternalServerError, 40*time.Millisecond)
+	body := e.get(t, c, "/admin/traffic")
+	mustContain(t, body, "GET /health/live", "(unmatched)", "GET /v1/pokemon", `class="pill bad">100.0%`, "≤ 50 ms",
+		"Dec 15 10:00–11:00 UTC: 3 requests, 1 4xx, 1 5xx", `class="col-bad"`, "Peak: 3 requests")
+	if strings.Contains(body, "GET /admin") {
+		t.Error("the dashboard's own requests are counted")
+	}
+	e.clk.Advance(25 * time.Hour)
+	c = e.login(t)
+	if strings.Contains(e.get(t, c, "/admin/traffic"), "counting since") {
+		t.Error("partial note after 24 hours")
+	}
+}
+
+func TestRatePct(t *testing.T) {
+	for _, tc := range []struct {
+		n, total int64
+		want     string
+		bad      bool
+	}{{0, 0, "-", false}, {0, 10, "0.0%", false}, {1, 100, "1.0%", false}, {2, 100, "2.0%", true}, {1, 100000, "<0.1%", false}} {
+		if got, bad := ratePct(tc.n, tc.total), badRate(tc.n, tc.total); got != tc.want || bad != tc.bad {
+			t.Errorf("%d/%d = %q %v", tc.n, tc.total, got, bad)
+		}
+	}
 }

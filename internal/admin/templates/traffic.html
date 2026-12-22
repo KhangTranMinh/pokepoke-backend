@@ -1,0 +1,46 @@
+{{define "content"}}
+{{with .Data}}
+<div class="page-head">
+  <h1>Traffic</h1>
+  <p class="subtitle">Requests this server answered in the last 24 hours (the current UTC hour and the 23 before it), health checks included, the dashboard's own left out. Counts are kept in memory and start over after a restart.</p>
+  {{if .Partial}}<p class="note">The server restarted less than 24 hours ago: counting since {{template "when" (when $.Now .Started)}}</p>{{end}}
+</div>
+
+<dl class="kpis">
+  <div class="kpi"><dt>Requests, 24 hours</dt><dd class="value">{{.Total.Count}}</dd><dd class="help">All finished requests in the window.</dd></div>
+  <div class="kpi"><dt>Requests, last 60 minutes</dt><dd class="value">{{.Total.LastHour}}</dd><dd class="help">Current load. Uptime checks alone keep this above 0.</dd></div>
+  <div class="kpi{{if .Bad5xx}} bad{{end}}"><dt>5xx rate, 24 hours</dt><dd class="value">{{.Rate5xx}}</dd><dd class="help">{{.Total.C5xx}} server errors. Above 1% is a problem: search the log for ERROR.</dd></div>
+  <div class="kpi"><dt>4xx rate, 24 hours</dt><dd class="value">{{.Rate4xx}}</dd><dd class="help">{{.Total.C4xx}} refused requests (bad input, expired token, unknown path). A sudden rise can be a broken app version or a scanner.</dd></div>
+  <div class="kpi"><dt>p95 latency, 24 hours</dt><dd class="value">{{.Total.P95}}</dd><dd class="help">95 of 100 requests of all routes were at least this fast, measured inside the server (network time excluded).</dd></div>
+</dl>
+
+<h2>Requests per hour</h2>
+<p class="section-intro">One column per UTC hour, oldest on the left; the last one is still filling. Hover a column for its exact numbers.</p>
+<div class="card chart-card">
+  <div class="chart-head"><span>Peak: {{.Peak}} requests in one hour</span><span class="keys"><span class="key">requests</span><span class="key bad-key">of which 5xx</span></span></div>
+  {{template "chart" .Chart}}
+</div>
+
+<h2>Routes</h2>
+<p class="section-intro">The same window per route, busiest first.</p>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data routes">
+      {{template "thead" (cols "routes")}}
+      <tbody>
+      {{range .Rows}}
+      <tr{{if .Bad}} class="row-bad"{{end}}>
+        <td class="mono nowrap">{{.Name}}</td><td>{{.Count}}</td><td>{{.C4xx}}</td><td>{{.C5xx}}</td>
+        <td>{{if .Bad}}<span class="pill bad">{{.ErrPct}}</span>{{else}}{{.ErrPct}}{{end}}</td>
+        <td class="nowrap">{{.P50}}</td><td class="nowrap">{{.P95}}</td><td>{{.LastHour}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="8" class="empty">No requests yet.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "routes")}}
+</div>
+{{end}}
+{{end}}

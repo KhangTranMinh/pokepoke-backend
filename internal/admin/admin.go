@@ -1,6 +1,7 @@
 // Package admin serves the monitoring dashboard at /admin (docs/plan.md §8b):
 // one account (ADMIN_USERNAME + a bcrypt ADMIN_PASSWORD_HASH), in-memory
-// sessions, and four server-rendered pages (overview, devices, push, log).
+// sessions, and five server-rendered pages (overview, devices, push, traffic,
+// log).
 // Without a password hash the dashboard is off: no /admin route is registered,
 // so every /admin* path answers the router's 404.
 package admin
@@ -27,6 +28,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/httpx"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/logbuf"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/traffic"
 )
 
 const (
@@ -57,6 +59,11 @@ type Source interface {
 	ListPushSends(ctx context.Context, topic, status string, limit, offset int) ([]db.PushSendRow, int64, error)
 }
 
+// Traffic is the request statistics (implemented by *traffic.Recorder).
+type Traffic interface {
+	Snapshot() traffic.Snapshot
+}
+
 // Topic is a configured push topic.
 type Topic struct {
 	Name     string
@@ -77,11 +84,12 @@ type Config struct {
 	PushTopics []Topic
 	TrustProxy bool
 
-	Source Source
-	Jobs   *jobstatus.Registry
-	Logs   *logbuf.Buffer
-	Clock  clock.Clock
-	Log    *slog.Logger
+	Source  Source
+	Traffic Traffic
+	Jobs    *jobstatus.Registry
+	Logs    *logbuf.Buffer
+	Clock   clock.Clock
+	Log     *slog.Logger
 }
 
 // Handler is the dashboard.
@@ -140,6 +148,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/{$}", h.secured(h.authed(h.overview)))
 	mux.HandleFunc("GET /admin/devices", h.secured(h.authed(h.devices)))
 	mux.HandleFunc("GET /admin/push", h.secured(h.authed(h.push)))
+	mux.HandleFunc("GET /admin/traffic", h.secured(h.authed(h.traffic)))
 	mux.HandleFunc("GET /admin/logs", h.secured(h.authed(h.logs)))
 }
 

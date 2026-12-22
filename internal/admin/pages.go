@@ -19,7 +19,7 @@ import (
 
 // ---- templates ----
 
-var pageNames = []string{"login", "overview", "devices", "push", "logs"}
+var pageNames = []string{"login", "overview", "devices", "push", "traffic", "logs"}
 
 var funcs = template.FuncMap{
 	"abs":   absTime,
@@ -48,7 +48,7 @@ var funcs = template.FuncMap{
 }
 
 func parseTemplates() (map[string]*template.Template, error) {
-	base, err := template.New("").Funcs(funcs).ParseFS(assets, "templates/layout.html")
+	base, err := template.New("").Funcs(funcs).ParseFS(assets, "templates/layout.html", "templates/chart.html")
 	if err != nil {
 		return nil, fmt.Errorf("parse admin layout: %w", err)
 	}

@@ -144,3 +144,21 @@ button.ghost, .button.ghost { background:var(--card); border-color:var(--line); 
   .top { position:static; }
   .filters label, .filters label select, .filters label input { width:100%; }
 }
+
+/* column charts (no JavaScript: heights are inline percentages) */
+.note { margin-top:8px; color:var(--muted); }
+.note .abs { display:inline; margin-left:6px; }
+.chart-card { padding:16px; }
+.chart-head { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px 16px; color:var(--muted); font-size:12px; margin-bottom:12px; }
+.keys { display:flex; gap:16px; }
+.key::before { content:""; display:inline-block; width:10px; height:10px; border-radius:2px; background:var(--link); margin-right:6px; }
+.bad-key::before { background:var(--bad); }
+.chart { display:flex; gap:2px; align-items:stretch; }
+.col { flex:1; min-width:0; display:flex; flex-direction:column; }
+.col:hover .plot { background:var(--subtle); }
+.plot { height:160px; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; border-bottom:1px solid var(--line); }
+.col-bar { width:100%; max-width:32px; min-height:2px; display:flex; flex-direction:column; justify-content:flex-start; background:var(--link); border-radius:4px 4px 0 0; overflow:hidden; }
+.col-bad { display:block; flex:none; min-height:6px; background:var(--bad); border-bottom:2px solid var(--card); }
+.col:last-child .col-label { align-self:flex-end; }
+.col-label { height:18px; font-size:11px; color:var(--muted); white-space:nowrap; padding-top:2px; }
+.routes th:nth-child(n+2), .routes td:nth-child(n+2) { text-align:right; }

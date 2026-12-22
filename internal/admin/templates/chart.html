@@ -1,0 +1,1 @@
+{{define "chart"}}<div class="chart">{{range .}}<div class="col" title="{{.Title}}"><div class="plot">{{if .Pct}}<div class="col-bar" style="height:{{.Pct}}%">{{if .BadPct}}<span class="col-bad" style="height:{{.BadPct}}%"></span>{{end}}</div>{{end}}</div><span class="col-label">{{.Label}}</span></div>{{end}}</div>{{end}}
