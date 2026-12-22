@@ -205,6 +205,8 @@ func (h *Handler) style(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	// Pages link the stylesheet with ?v=<build version>, so a deploy changes the URL.
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	_, _ = w.Write(b) // a failed write means the client went away
 }
 

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime/debug"
+	"strings"
 	"time"
 )
 
@@ -68,14 +69,27 @@ func (s *statusRecorder) Write(p []byte) (int, error) {
 // Unwrap lets http.ResponseController reach the underlying writer.
 func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
+// quietPath is the operator dashboard: it refreshes itself, so its successful
+// requests would push real log lines out of the in-memory buffer (plan.md §8b).
+const quietPath = "/admin"
+
+// quietRequest reports whether a finished request is left out of the log.
+func quietRequest(path string, status int) bool {
+	return status < http.StatusBadRequest && (path == quietPath || strings.HasPrefix(path, quietPath+"/"))
+}
+
 // Logging logs one JSON line per request. It deliberately logs only method,
 // path (no query string), status and duration: never headers or bodies.
+// Successful (< 400) requests under /admin are not logged.
 func Logging(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
 			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 			next.ServeHTTP(rec, r)
+			if quietRequest(r.URL.Path, rec.status) {
+				return
+			}
 			logger.LogAttrs(r.Context(), slog.LevelInfo, "request",
 				slog.String("requestId", RequestIDFrom(r.Context())),
 				slog.String("method", r.Method),

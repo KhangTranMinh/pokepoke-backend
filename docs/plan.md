@@ -389,14 +389,14 @@ Mỗi môi trường có dashboard riêng ở `https://pokepoke-<env>.duckdns.or
 
 **Heartbeat backend** (`internal/jobstatus`): mỗi job nền (catalog sync, warmup, image cache, push theo từng topic, dọn dẹp) báo `Start` / `Finish(err)` vào một registry trong RAM; dashboard hiện lần chạy gần nhất, thời lượng, lỗi gần nhất, lần chạy kế (nếu job biết). Không lưu DB (restart thì reset, có ghi thời điểm khởi động).
 
-**Log gần nhất** (`internal/logbuf`): `slog.Handler` bọc handler JSON hiện có, ghi thêm mỗi record vào ring buffer **2.000 dòng** trong RAM (mất khi restart; lịch sử đầy đủ vẫn ở `journalctl`). Lý do không đọc journald: user `pokepoke` không có quyền đọc journal, cấp quyền thì đọc được log của cả máy. Log vốn không chứa secret (§7.7) nên hiển thị được nguyên văn.
+**Log gần nhất** (`internal/logbuf`): `slog.Handler` bọc handler JSON hiện có, ghi thêm mỗi record vào ring buffer **2.000 dòng** trong RAM (mất khi restart; lịch sử đầy đủ vẫn ở `journalctl`). Lý do không đọc journald: user `pokepoke` không có quyền đọc journal, cấp quyền thì đọc được log của cả máy. Log vốn không chứa secret (§7.7) nên hiển thị được nguyên văn. (B19) Request `/admin` và `/admin/*` có status < 400 **không** ghi log `request` (trang Tổng quan tự tải lại 30 s sẽ đẩy log thật khỏi buffer); 4xx / 5xx và log sự kiện của dashboard vẫn ghi, Caddy access log vẫn có mọi request.
 
 **Đăng nhập** (`internal/admin`):
 - Một tài khoản: `ADMIN_USERNAME` (mặc định `admin`) + `ADMIN_PASSWORD_HASH` (bcrypt, tạo bằng `caddy hash-password` có sẵn trên VPS, deploy.md §6b). `ADMIN_PASSWORD_HASH` rỗng → mọi path `/admin*` trả 404 (tắt dashboard). Chưa có phân quyền.
 - `GET /admin/login` (form) · `POST /admin/login` (form `username`, `password`; so sánh bằng `bcrypt.CompareHashAndPassword`, username so sánh hằng thời gian; sai → cùng thông báo cho sai username / mật khẩu) · `POST /admin/logout`.
 - Phiên: token ngẫu nhiên 32 byte trong cookie `pp_admin` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/admin`), lưu **trong RAM** (map token-hash → hạn), hạn 12 giờ tuyệt đối. Restart = đăng xuất hết (chấp nhận được với một admin).
 - Rate limit `POST /admin/login`: 5 / phút / IP (cùng cách lấy IP §7.7) → `429`. Log mỗi lần đăng nhập thành công / thất bại (không log mật khẩu).
-- Mọi trang `/admin*` (trừ login): chưa đăng nhập → 303 về `/admin/login`. Header: `Cache-Control: no-store`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'`, `Referrer-Policy: same-origin`. Form POST chỉ nhận khi `Origin` (nếu có) trùng `PUBLIC_BASE_URL`, hoặc `Origin: null` kèm `Sec-Fetch-Site: same-origin` (chống CSRF thêm cho `SameSite`).
+- Mọi trang `/admin*` (trừ login): chưa đăng nhập → 303 về `/admin/login`. Header: `Cache-Control: no-store` (riêng `/admin/static/*`: `public, max-age=31536000, immutable`, trang liên kết bằng `?v=<version>`), `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'`, `Referrer-Policy: same-origin`. Form POST chỉ nhận khi `Origin` (nếu có) trùng `PUBLIC_BASE_URL`, hoặc `Origin: null` kèm `Sec-Fetch-Site: same-origin` (chống CSRF thêm cho `SameSite`).
 
 **Trang** (HTML render ở server bằng `html/template`, CSS nhúng, không JS framework; bảng có phân trang đơn giản bằng query `?page=`):
 

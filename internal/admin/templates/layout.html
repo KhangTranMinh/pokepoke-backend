@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 {{if .Refresh}}<meta http-equiv="refresh" content="30">{{end}}
 <title>{{if .Title}}{{.Title}} · {{end}}Poke Poke admin ({{.Env}})</title>
-<link rel="stylesheet" href="/admin/static/style.css">
+<link rel="stylesheet" href="/admin/static/style.css?v={{.Version}}">
 </head>
 <body class="env-{{.Env}}">
 <header class="top">

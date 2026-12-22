@@ -73,6 +73,7 @@ Thứ tự: **B14 → B15 → D13**. Đọc plan.md §8b trước. App làm task
   Test: hàng "Dashboard (1c)" ở plan.md §11.
 - [x] **D13: Bật dashboard.** deploy.md §6b. DoD (user): 3 env có `ADMIN_PASSWORD_HASH` riêng; deploy B14 + B15 dev → qa → prod, smoke xanh; đăng nhập `/admin` cả 3 env, thấy Tổng quan / Thiết bị / Push / Log; sai mật khẩu 6 lần liền → 429; app dev (Android hoặc iOS simulator) mở lên → hiện ở trang Thiết bị.
 - [x] **B18: Làm lại giao diện dashboard `/admin` + mô tả cho từng chỉ số.** Xong 2026-12-22: giao diện mới cho đăng nhập và 4 trang (thẻ chỉ số, pill trạng thái, màu theo env, dark mode, dùng được ở 390 px), mỗi chỉ số / cột có mô tả tiếng Anh, thời gian tương đối kèm UTC; không JavaScript, CSP và đăng nhập giữ nguyên; chỉ cần deploy như thường.
+- [x] **B19: Bớt log của `/admin` + cache CSS dashboard.** Xong 2026-12-22: request `/admin`, `/admin/*` có status < 400 không còn ghi log `request` (4xx / 5xx vẫn ghi; Caddy access log giữ đủ), CSS liên kết bằng `?v=<version>` và được cache `immutable`, trang HTML vẫn `no-store`; chỉ cần deploy như thường.
 
 ## Phase 1d: chuyển VPS nhanh + backup tự động
 

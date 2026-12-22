@@ -788,3 +788,28 @@ func TestNewPager(t *testing.T) {
 		})
 	}
 }
+
+func TestStylesheet_IsCacheableAndLinkedByVersion(t *testing.T) {
+	e := newEnv(t, func(c *Config) { c.Version = "abc 1&2" })
+	c := e.login(t)
+
+	css := e.do(http.MethodGet, "/admin/static/style.css?v=abc", nil)
+	if got, want := css.Header().Get("Cache-Control"), "public, max-age=31536000, immutable"; css.Code != http.StatusOK || got != want {
+		t.Fatalf("status %d, Cache-Control = %q, want %q", css.Code, got, want)
+	}
+	if css.Header().Get("X-Content-Type-Options") != "nosniff" || css.Header().Get("Content-Security-Policy") == "" {
+		t.Errorf("security headers missing on the stylesheet: %v", css.Header())
+	}
+	for _, p := range []string{"/admin", "/admin/devices", "/admin/push", "/admin/logs"} {
+		rec := e.do(http.MethodGet, p, nil, cookie(c))
+		if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+			t.Errorf("%s: Cache-Control = %q, want no-store", p, got)
+		}
+		mustContain(t, rec.Body.String(), `href="/admin/static/style.css?v=abc%201%262"`)
+	}
+	login := e.do(http.MethodGet, "/admin/login", nil)
+	if got := login.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("login: Cache-Control = %q, want no-store", got)
+	}
+	mustContain(t, login.Body.String(), `/admin/static/style.css?v=`)
+}
