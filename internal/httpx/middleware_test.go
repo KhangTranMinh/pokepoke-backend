@@ -125,3 +125,36 @@ func TestLogging_RecordsImplicitAndExplicitStatus(t *testing.T) {
 		t.Fatalf("logs = %s", logs.String())
 	}
 }
+
+func TestLogging_QuietsSuccessfulAdminRequestsOnly(t *testing.T) {
+	tests := []struct {
+		name, path string
+		status     int
+		logged     bool
+	}{
+		{"admin root 200 is skipped", "/admin", 200, false},
+		{"admin page 200 is skipped", "/admin/devices", 200, false},
+		{"admin static 200 is skipped", "/admin/static/style.css", 200, false},
+		{"admin redirect is skipped", "/admin", 303, false},
+		{"admin 400 is logged", "/admin/login", 400, true},
+		{"admin 401 is logged", "/admin/login", 401, true},
+		{"admin 404 is logged", "/admin/nope", 404, true},
+		{"admin 500 is logged", "/admin", 500, true},
+		{"adminx is logged", "/adminx", 200, true},
+		{"administrator is logged", "/administrator", 200, true},
+		{"api is logged", "/v1/pokemon", 200, true},
+		{"nested admin is logged", "/v1/admin", 200, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			h := chain(slog.New(slog.NewJSONHandler(&logs, nil)), func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tt.status)
+			})
+			h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, tt.path, nil))
+			if got := strings.Contains(logs.String(), `"msg":"request"`); got != tt.logged {
+				t.Fatalf("logged = %v, want %v: %s", got, tt.logged, logs.String())
+			}
+		})
+	}
+}
