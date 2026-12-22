@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Khóa ký JWT (JWT_SIGNING_KEYS) trong /etc/pokepoke/<env>.env trên VPS. Chạy trên Mac (hướng dẫn: deploy/jwt-key.md).
-#   deploy/jwt-key.sh <host> [dev] [qa] [prod]          thêm khóa cho env CHƯA có (mặc định cả 3); đã có thì giữ nguyên
-#   deploy/jwt-key.sh <host> [env...] --check           chỉ kiểm: đủ khóa, đúng dạng, mỗi env một khóa, file 600
-#   deploy/jwt-key.sh <host> [env...] --rotate          thêm khóa mới LÊN ĐẦU (giữ khóa cũ để kiểm token), restart
-#   deploy/jwt-key.sh <host> [env...] --prune           chỉ giữ khóa đầu tiên (>= 15 phút sau --rotate), restart
-#   deploy/jwt-key.sh <host> [env...] --replace         nghi lộ: bỏ hết khóa cũ, đặt khóa mới, restart
-#   deploy/jwt-key.sh <host> <env> --copy               chép dòng khóa của MỘT env vào clipboard Mac (để lưu password manager)
+# Khóa ký JWT (JWT_SIGNING_KEYS) trong /etc/pokepoke/<env>.env trên VPS. Chạy trên Mac (hướng dẫn: docs/ops/runbook.md §5).
+#   deploy/scripts/jwt-key.sh <host> [dev] [qa] [prod]          thêm khóa cho env CHƯA có (mặc định cả 3); đã có thì giữ nguyên
+#   deploy/scripts/jwt-key.sh <host> [env...] --check           chỉ kiểm: đủ khóa, đúng dạng, mỗi env một khóa, file 600
+#   deploy/scripts/jwt-key.sh <host> [env...] --rotate          thêm khóa mới LÊN ĐẦU (giữ khóa cũ để kiểm token), restart
+#   deploy/scripts/jwt-key.sh <host> [env...] --prune           chỉ giữ khóa đầu tiên (>= 15 phút sau --rotate), restart
+#   deploy/scripts/jwt-key.sh <host> [env...] --replace         nghi lộ: bỏ hết khóa cũ, đặt khóa mới, restart
+#   deploy/scripts/jwt-key.sh <host> <env> --copy               chép dòng khóa của MỘT env vào clipboard Mac (để lưu password manager)
 #   --dry-run  (mọi chế độ) chỉ báo việc sẽ làm, không ghi, không restart
 #
 # Khóa sinh ngay TRÊN VPS (openssl rand) và ghi thẳng vào env file: không in ra màn hình, không đi qua Mac

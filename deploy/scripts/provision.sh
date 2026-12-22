@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Dựng VPS mới đến khi 3 env chạy: chép file -> bootstrap.sh -> deploy dev/qa/prod cùng version -> smoke. Chạy trên Mac.
 #
-#   deploy/provision.sh <deploy-host> [--root-host <host>] [--from <bước>] [--dry-run] [--full-upgrade]
+#   deploy/scripts/provision.sh <deploy-host> [--root-host <host>] [--from <bước>] [--dry-run] [--full-upgrade]
 #
 #   <deploy-host>      alias SSH của user deploy trên VPS (vd. pokepoke); dùng cho mọi bước sau bootstrap
 #   --root-host <h>    VPS TRẮNG mới chỉ vào được bằng root (vd. pokepoke-root): bootstrap chạy bằng root qua host này
@@ -14,7 +14,7 @@
 #   --full-upgrade     truyền cho bootstrap.sh (apt full-upgrade; nên dùng với VPS trắng)
 #
 # Dừng ở lỗi đầu tiên, in lệnh chạy lại từ đúng bước đó. Bootstrap thoát mã 3 = thiếu secret: đưa secret lên
-# (deploy/copy-secrets.sh hoặc từ password manager) rồi chạy lại với --from bootstrap.
+# (deploy/scripts/copy-secrets.sh hoặc từ password manager) rồi chạy lại với --from bootstrap.
 # Biến (chỉ để test): SSH, SCP, DEPLOY_SH, SMOKE_SH.
 set -euo pipefail
 
@@ -56,7 +56,7 @@ case "$TO" in copy | bootstrap | deploy | smoke) ;; *) echo "--to phải là cop
 
 BOOT_HOST=${ROOT_HOST:-$HOST}
 rerun() { # rerun <bước>: in lệnh chạy lại
-  local cmd="deploy/provision.sh $HOST"
+  local cmd="deploy/scripts/provision.sh $HOST"
   [ -z "$ROOT_HOST" ] || cmd="$cmd --root-host $ROOT_HOST"
   [ "$DRY" = 0 ] || cmd="$cmd --dry-run"
   echo "  $cmd --from $1" >&2
@@ -84,7 +84,7 @@ stop_after() { # stop_after <bước>: dừng nếu --to là bước này
   fi
 }
 
-cd "$HERE/.."
+cd "$HERE/../.." # gốc repo: deploy.sh cần git, scp dùng đường dẫn tương đối
 
 # ---- 0. kiểm DNS (chỉ cảnh báo) ----
 if [ "$DNS_CHECK" = 1 ] && command -v dig > /dev/null; then
@@ -104,7 +104,8 @@ if reached copy || [ "$FROM" = bootstrap ]; then
   # shellcheck disable=SC2086
   $SSH "$BOOT_HOST" "rm -rf $REMOTE_DIR && mkdir -m 700 $REMOTE_DIR" || fail copy "không ssh được vào $BOOT_HOST (kiểm ~/.ssh/config, ssh-keygen -R <ip>)"
   # shellcheck disable=SC2086
-  $SCP deploy/bootstrap.sh deploy/Caddyfile deploy/caddy/sites/pokepoke.caddy deploy/pokepoke-backend@.service deploy/backup-prod.sh \
+  $SCP deploy/scripts/bootstrap.sh deploy/config/caddy/Caddyfile deploy/config/caddy/sites/pokepoke.caddy \
+    deploy/config/systemd/pokepoke-backend@.service deploy/scripts/backup-prod.sh \
     "$BOOT_HOST:$REMOTE_DIR/" || fail copy "scp lỗi"
   stop_after copy
 fi
@@ -127,7 +128,7 @@ if reached bootstrap; then
   set -e
   if [ "$rc" = 3 ]; then
     echo >&2
-    echo "Bootstrap xong phần hệ thống nhưng THIẾU secret. Đưa secret lên (deploy/migrate.md), rồi:" >&2
+    echo "Bootstrap xong phần hệ thống nhưng THIẾU secret. Đưa secret lên (docs/ops/runbook.md), rồi:" >&2
     # bootstrap đã khóa đăng nhập root: lần chạy lại phải đi bằng user deploy (bỏ --root-host)
     ROOT_HOST=""
     rerun bootstrap

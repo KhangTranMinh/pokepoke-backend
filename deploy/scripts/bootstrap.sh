@@ -13,8 +13,8 @@
 #
 # Thoát: 0 = xong; 1 = lỗi; 2 = dùng sai; 3 = hệ thống đã đúng nhưng THIẾU file secret (xem hướng dẫn in ra).
 #
-# File nguồn (Caddyfile, pokepoke.caddy, unit, backup-prod.sh) lấy từ cùng thư mục với script này
-# (bố cục repo: deploy/...; hoặc bố cục phẳng khi provision.sh chép lên: các file cạnh nhau).
+# File nguồn (Caddyfile, pokepoke.caddy, unit, backup-prod.sh): bố cục phẳng khi provision.sh chép lên (các file
+# cạnh script), hoặc bố cục repo (script ở deploy/scripts/, config ở deploy/config/).
 #
 # Biến môi trường (CHỈ để thử trên Mac / CI, không dùng trên VPS):
 #   BOOTSTRAP_ROOT  tiền tố cho mọi đường dẫn (vd. thư mục tạm). Chỉ chạy được cùng --dry-run, không cần root,
@@ -93,7 +93,7 @@ meta_ok() {
   fi
 }
 
-# src_file <tên phẳng> <đường dẫn trong repo>: in đường dẫn file nguồn có thật
+# src_file <tên phẳng> <đường dẫn trong repo, tính từ deploy/scripts/>: in đường dẫn file nguồn có thật
 src_file() {
   if [ -f "$SRC/$1" ]; then
     echo "$SRC/$1"
@@ -416,8 +416,8 @@ step_caddy() {
   ensure_dir /etc/caddy/sites 755 root root
 
   local site_src root_src caddy_changed=0
-  site_src=$(src_file pokepoke.caddy caddy/sites/pokepoke.caddy)
-  root_src=$(src_file Caddyfile Caddyfile)
+  site_src=$(src_file pokepoke.caddy ../config/caddy/sites/pokepoke.caddy)
+  root_src=$(src_file Caddyfile ../config/caddy/Caddyfile)
 
   # Sao lưu trước khi đổi, để hoàn nguyên nếu `caddy validate` lỗi
   local site_dest root_dest bak="$SCRATCH/caddy-bak"
@@ -427,7 +427,7 @@ step_caddy() {
   [ -f "$site_dest" ] && cp "$site_dest" "$bak/pokepoke.caddy" || true
   [ -f "$root_dest" ] && cp "$root_dest" "$bak/Caddyfile" || true
 
-  # Thứ tự bắt buộc: file site TRƯỚC, file gốc SAU (install.md D11)
+  # Thứ tự bắt buộc: file site TRƯỚC, file gốc SAU (docs/archive/install.md D11)
   ensure_file "Caddy site pokepoke" "$site_src" /etc/caddy/sites/pokepoke.caddy 644 root root
   [ "$LAST_CHANGED" = 1 ] && caddy_changed=1
 
@@ -477,7 +477,7 @@ step_backend() {
   ensure_dir /var/backups/pokepoke 750 root deploy
 
   local unit
-  unit=$(src_file pokepoke-backend@.service pokepoke-backend@.service)
+  unit=$(src_file pokepoke-backend@.service ../config/systemd/pokepoke-backend@.service)
   ensure_file "unit systemd" "$unit" /etc/systemd/system/pokepoke-backend@.service 644 root root
   if [ "$LAST_CHANGED" = 1 ]; then run systemctl daemon-reload; fi
   for env in $ENVS; do
@@ -562,14 +562,14 @@ fi
 if [ -n "$MISSING_JWT" ]; then
   echo
   echo "THIẾU secret: JWT_SIGNING_KEYS của:$MISSING_JWT (backend không khởi động được nếu thiếu)"
-  echo "Trên Mac chạy: deploy/jwt-key.sh <host>$MISSING_JWT   (deploy/jwt-key.md, docs/deploy.md §6c), rồi chạy lại bootstrap.sh"
+  echo "Trên Mac chạy: deploy/scripts/jwt-key.sh <host>$MISSING_JWT   (docs/ops/runbook.md §5, docs/ops/deploy.md §6c), rồi chạy lại bootstrap.sh"
   [ -n "$MISSING_SECRETS" ] || exit 3
 fi
 if [ -n "$MISSING_SECRETS" ]; then
   echo
   echo "THIẾU secret:$MISSING_SECRETS"
-  echo "Phần hệ thống xong nhưng backend chưa chạy được vì thiếu secret. Đưa secret lên một trong hai cách (deploy/migrate.md):"
-  echo "  - VPS cũ còn sống: trên Mac chạy deploy/copy-secrets.sh <vps-cũ> <vps-mới>"
+  echo "Phần hệ thống xong nhưng backend chưa chạy được vì thiếu secret. Đưa secret lên một trong hai cách (docs/ops/runbook.md):"
+  echo "  - VPS cũ còn sống: trên Mac chạy deploy/scripts/copy-secrets.sh <vps-cũ> <vps-mới>"
   echo "  - VPS cũ đã chết:  lấy từ password manager, đặt vào /etc/pokepoke/ (root:root 600), rồi chạy lại bootstrap.sh"
   exit 3
 fi

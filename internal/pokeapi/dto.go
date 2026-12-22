@@ -1,7 +1,7 @@
 package pokeapi
 
 // DTOs hold only the PokeAPI fields the backend uses; encoding/json ignores
-// the rest. Shapes follow https://pokeapi.co/api/v2/ (samples in testdata/pokeapi).
+// the rest. Shapes follow https://pokeapi.co/api/v2/ (samples in testdata/).
 
 // NamedRef is PokeAPI's {name, url} reference.
 type NamedRef struct {

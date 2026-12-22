@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Kéo backup DB prod từ VPS về Mac (docs/deploy.md §9). Chạy trên Mac: tay, hoặc mỗi ngày bằng launchd (deploy/launchd/).
-#   deploy/pull-backup.sh
+# Kéo backup DB prod từ VPS về Mac (docs/ops/deploy.md §9). Chạy trên Mac: tay, hoặc mỗi ngày bằng launchd (deploy/scripts/launchd-install.sh).
+#   deploy/scripts/pull-backup.sh
 # Biến: SSH_HOST (mặc định pokepoke), LOCAL_DIR (mặc định ~/pokepoke-backups)
 # Không xóa gì ở Mac (không --delete): bản cũ trên VPS bị dọn sau 14 ngày nhưng bản ở Mac được giữ.
 # Cuối script kiểm bản mới nhất: gunzip -t và (nếu có sqlite3) PRAGMA integrity_check.
@@ -56,6 +56,6 @@ latest_day=${name#prod-}
 latest_day=${latest_day%.db.gz}
 if [[ "$latest_day" < "$cutoff" ]]; then
   echo "pull-backup: STALE: bản mới nhất là $latest_day, cũ hơn $STALE_DAYS ngày so với hôm nay ($today)." >&2
-  echo "  Cron backup trên VPS có thể đã hỏng. Kiểm: ssh $HOST 'tail -n 20 /var/log/pokepoke-backup.log; ls -l /var/backups/pokepoke' (deploy/migrate.md, mục sự cố)." >&2
+  echo "  Cron backup trên VPS có thể đã hỏng. Kiểm: ssh $HOST 'tail -n 20 /var/log/pokepoke-backup.log; ls -l /var/backups/pokepoke' (docs/ops/runbook.md, mục Xử lý sự cố)." >&2
   exit 3
 fi

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Restore DB một env từ file backup (tự động hóa deploy/restore.md §1, §2, §4). Chạy trên Mac.
+# Restore DB một env từ file backup (docs/ops/runbook.md §3). Chạy trên Mac.
 #
-#   deploy/restore.sh <ssh-host> <dev|qa|prod> <file.db.gz>   restore file backup vào env
-#   deploy/restore.sh <ssh-host> <dev|qa|prod> --undo         quay về DB trước lần restore (pokepoke.db.before-restore)
+#   deploy/scripts/restore.sh <ssh-host> <dev|qa|prod> <file.db.gz>   restore file backup vào env
+#   deploy/scripts/restore.sh <ssh-host> <dev|qa|prod> --undo         quay về DB trước lần restore (pokepoke.db.before-restore)
 #
 # Trình tự trên VPS (một phiên ssh -t, sudo hỏi mật khẩu một lần):
 #   1. giải nén + PRAGMA integrity_check ra file tạm: KHÔNG ok thì dừng, chưa đụng gì
 #   2. dừng backend của env -> giữ DB hiện tại thành pokepoke.db.before-restore -> xóa -wal / -shm cũ
 #   3. đặt DB mới (owner pokepoke, 600) -> start backend; lỗi sau bước 2 thì tự đặt lại DB cũ
-# Rồi chạy deploy/smoke.sh. `prod` bắt buộc gõ lại tên env để xác nhận.
+# Rồi chạy deploy/scripts/smoke.sh. `prod` bắt buộc gõ lại tên env để xác nhận.
 # Lưu ý: restore lần 2 ghi đè .before-restore của lần 1 (chỉ giữ bản ngay trước lần restore gần nhất).
 #
 # Biến (chỉ để test): SSH, SCP (lệnh thay ssh / scp), SMOKE_SH, RESTORE_DATA_DIR, RESTORE_OWNER, RESTORE_SYSTEMCTL, RESTORE_SLEEP.

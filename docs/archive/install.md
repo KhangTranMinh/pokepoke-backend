@@ -1,6 +1,8 @@
+> **Lưu trữ lịch sử, không còn dùng; xem [docs/ops/runbook.md](../ops/runbook.md).** Đường dẫn file trong nội dung là bố cục cũ.
+
 # Cài đặt trên VPS
 
-> User chạy các lệnh dưới đây trên VPS (`ssh pokepoke`). Agent không đổi gì trên VPS. Mục D03 (systemd, deploy) và D11 (Caddy nhiều app) ở cuối file. Giải thích chi tiết từng lệnh của D01–D02 nằm trong [docs/vps-setup.md](../docs/vps-setup.md); sau khi D03 xong, nhật ký D03 được thêm vào đó.
+> User chạy các lệnh dưới đây trên VPS (`ssh pokepoke`). Agent không đổi gì trên VPS. Mục D03 (systemd, deploy) và D11 (Caddy nhiều app) ở cuối file. Giải thích chi tiết từng lệnh của D01–D02 nằm trong [docs/vps-setup.md](vps-setup.md); sau khi D03 xong, nhật ký D03 được thêm vào đó.
 
 ## D02: Caddy + HTTPS cho 3 tên miền
 
@@ -88,7 +90,7 @@ done
 
 ## D03: systemd + deploy tay
 
-Mục tiêu: backend bản B01 (`/health/live`) chạy cả 3 môi trường dưới systemd, sống sau reboot, deploy / rollback bằng `deploy/deploy.sh`. Thiết kế: [docs/deploy.md](../docs/deploy.md) §5, §8.
+Mục tiêu: backend bản B01 (`/health/live`) chạy cả 3 môi trường dưới systemd, sống sau reboot, deploy / rollback bằng `deploy/deploy.sh`. Thiết kế: [docs/deploy.md](../ops/deploy.md) §5, §8.
 
 Ghi chú:
 - User `deploy` **cần mật khẩu** khi `sudo` (D01; chưa có sudoers không mật khẩu, việc đó là D16). `deploy.sh` gom mọi lệnh sudo vào **một** phiên `ssh -t` nên chỉ nhập mật khẩu **một lần** mỗi lần deploy.
@@ -228,7 +230,7 @@ systemctl status pokepoke-backend@dev --no-pager          # active (running); d�
 
 ## D11: Caddy cho nhiều app
 
-Mục tiêu: `/etc/caddy/Caddyfile` chỉ còn `import sites/*.caddy`; cấu hình pokepoke nằm ở `/etc/caddy/sites/pokepoke.caddy`; log đổi sang `/var/log/caddy/pokepoke-<env>.access.log`. Nhờ vậy app thứ hai (`hanzi-khang.duckdns.org`...) thả thêm file vào `sites/` mà không đè pokepoke. Quy ước: [docs/deploy.md §7.1](../docs/deploy.md#71-quy-ước-nhiều-app-trên-một-vps). Chỉ đổi cấu hình Caddy: backend không bị đụng, site không gián đoạn (`reload`).
+Mục tiêu: `/etc/caddy/Caddyfile` chỉ còn `import sites/*.caddy`; cấu hình pokepoke nằm ở `/etc/caddy/sites/pokepoke.caddy`; log đổi sang `/var/log/caddy/pokepoke-<env>.access.log`. Nhờ vậy app thứ hai (`hanzi-khang.duckdns.org`...) thả thêm file vào `sites/` mà không đè pokepoke. Quy ước: [docs/deploy.md §7.1](../ops/deploy.md#71-quy-ước-nhiều-app-trên-một-vps). Chỉ đổi cấu hình Caddy: backend không bị đụng, site không gián đoạn (`reload`).
 
 Thứ tự bắt buộc: cài `sites/pokepoke.caddy` **trước**, file gốc **sau**. File gốc mới thay hẳn file cũ (file cũ đang chứa 3 site); nếu cài gốc trước khi có `sites/pokepoke.caddy` thì glob rỗng và reload sẽ gỡ cả 3 site.
 

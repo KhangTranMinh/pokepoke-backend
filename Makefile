@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 .PHONY: help run test lint sqlc sqlc-check vuln deploy-check ci build-linux
 
-# Version stamped into the binary (-X main.version), logged at startup. Short git sha, same as deploy/deploy.sh (docs/deploy.md §5).
+# Version stamped into the binary (-X main.version), logged at startup. Short git sha, same as deploy/scripts/deploy.sh (docs/ops/deploy.md §5).
 GOARCH ?= amd64
 VERSION ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
 

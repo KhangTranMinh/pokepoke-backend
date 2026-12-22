@@ -1,6 +1,6 @@
 # Poke Poke Backend — Kế hoạch kỹ thuật
 
-> Trạng thái: **Phase 1 xong** (2026-12-09) (phạm vi phase: [README.md](README.md#phase)). API: [api.md](api.md). Deploy: [deploy.md](deploy.md). Task: [tasks.md](tasks.md). Mục / bảng / cột chỉ dùng ở Phase 2 được đánh dấu **(P2)**.
+> Trạng thái: **Phase 1 xong** (2026-12-09) (phạm vi phase: [README.md](README.md#phase)). API: [api.md](api.md). Deploy: [deploy.md](ops/deploy.md). Task: [tasks.md](tasks.md). Mục / bảng / cột chỉ dùng ở Phase 2 được đánh dấu **(P2)**.
 
 ## 1. Kiến trúc
 
@@ -93,10 +93,11 @@ pokepoke-backend/
     logbuf/                    ← (1c) slog handler giữ N dòng log gần nhất trong RAM
     admin/                     ← (1c) dashboard /admin: đăng nhập, trang HTML (html/template + embed)
     clock/                     ← interface Clock (test được thời gian)
-  testdata/pokeapi/*.json      ← JSON mẫu thật của PokeAPI
-  deploy/                      ← Caddyfile, pokepoke-backend@.service, env/<env>.env.example, deploy.sh, smoke.sh,
-                                 backup-prod.sh, install.md; (P2) litestream.yml
-  docs/                        ← README, plan, api, deploy, vps-setup, tasks, decisions (chép từ docs/backend của repo app)
+  internal/pokeapi/testdata/   ← JSON mẫu thật của PokeAPI
+  deploy/scripts/              ← deploy.sh, smoke.sh, provision.sh, bootstrap.sh, restore.sh, backup-prod.sh, pull-backup.sh...
+  deploy/config/               ← caddy/, systemd/, env/<env>.env.example, launchd/; (P2) litestream.yml
+  deploy/test/run.sh           ← kiểm script (make deploy-check)
+  docs/                        ← README, plan, api, tasks, decisions; ops/ (deploy, runbook); archive/ (lịch sử)
   sqlc.yaml, Makefile, .golangci.yml, .env.example, CLAUDE.md
 ```
 
@@ -442,7 +443,7 @@ Mỗi môi trường một env file (`/etc/pokepoke/<env>.env`, deploy.md §5). 
 | `FCM_CREDENTIALS_FILE` | rỗng = `$CREDENTIALS_DIRECTORY/fcm.json` (systemd `LoadCredential`, deploy.md §6a); local / test: đường dẫn file JSON | (file là bí mật) | 1b |
 | `ADMIN_USERNAME` | `admin` (mặc định khi rỗng) | | 1c |
 | `ADMIN_PASSWORD_HASH` | bcrypt (`$2a$…` / `$2b$…`), **mỗi môi trường một mật khẩu**; đặt trong dấu nháy đơn trong env file (hash có ký tự `$`). Rỗng = tắt dashboard | ✅ | 1c |
-| `BACKUP_STATUS_FILE` | prod: `/var/lib/pokepoke/backup-status.json`; dev, qa: rỗng. File trạng thái do `deploy/backup-prod.sh` ghi, dashboard đọc; rỗng = "not configured" | | 1c |
+| `BACKUP_STATUS_FILE` | prod: `/var/lib/pokepoke/backup-status.json`; dev, qa: rỗng. File trạng thái do `deploy/scripts/backup-prod.sh` ghi, dashboard đọc; rỗng = "not configured" | | 1c |
 | `PUSH_TOPICS` | `topic=interval`, ngăn cách bằng dấu phẩy. dev: `random-pokemon-dev=12h` (thử: `=5m`); qa: `random-pokemon-qa=12h,random-pokemon-stg=12h`; prod: `random-pokemon-prod=12h`. Rỗng = tắt push | | 1b |
 | `DATA_KEY` | 32 byte base64 (mã hóa secret TOTP), **mỗi môi trường một key** | ✅ | 2 |
 | `OTP_KEY` | 32 byte base64 (HMAC OTP), mỗi môi trường một key | ✅ | 2 |
@@ -452,7 +453,7 @@ Mỗi môi trường một env file (`/etc/pokepoke/<env>.env`, deploy.md §5). 
 | `MAIL_FROM` | `PokePoke <your.name@gmail.com>` (phải trùng tài khoản Gmail) | | 2 |
 
 - Biến nào thiếu / sai định dạng → backend thoát ngay lúc khởi động với thông báo rõ (không chạy với cấu hình nửa vời). Biến Phase 2 chỉ bắt buộc khi tính năng Phase 2 được bật.
-- Local: `.env` (gitignore) + `.env.example`. VPS: `/etc/pokepoke/<env>.env` quyền `600`, owner `root` (systemd đọc bằng root trước khi hạ quyền). Mẫu không có bí mật: `deploy/env/<env>.env.example` (commit).
+- Local: `.env` (gitignore) + `.env.example`. VPS: `/etc/pokepoke/<env>.env` quyền `600`, owner `root` (systemd đọc bằng root trước khi hạ quyền). Mẫu không có bí mật: `deploy/config/env/<env>.env.example` (commit).
 - `PUSH_TOPICS`: interval dạng Go duration (`5m`, `6h`), ≥ 1 phút và **chia hết 24 tiếng** (để mốc luôn bắt đầu từ 00:00 UTC mỗi ngày); topic theo luật tên topic của FCM (`[a-zA-Z0-9-_.~%]+`), không trùng nhau. Sai → thoát lúc khởi động.
 - Phase 1e: `JWT_SIGNING_KEYS` là bí mật **trong env file** (lưu thêm một bản trong password manager). Lộ khóa → ai cũng ký được access token: thay khóa mới (bỏ khóa cũ ngay) và restart. Mất khóa → đặt khóa mới: access token đang có chết (client tự refresh), refresh token vẫn dùng được nên không ai bị đăng xuất.
 - Phase 1 **không có biến bí mật nào** (Web client ID không phải bí mật). Phase 1b: key JSON của service account FCM là bí mật, nhưng **không** nằm trong env file (systemd nạp riêng, deploy.md §6a). Phase 2: **mất `DATA_KEY` thì mọi user bật 2FA không đăng nhập được** → backup key riêng, an toàn (password manager), không để chung chỗ với backup DB.
@@ -469,7 +470,7 @@ Mỗi môi trường một env file (`/etc/pokepoke/<env>.env`, deploy.md §5). 
 | Push (1b) | Fake `Sender`, `Clock` giả, SQLite tạm | Tính mốc (12h, 5m, qua nửa đêm UTC); restart trước / sau hạn `min(interval/2, 15m)`; không gửi trùng khi đã có hàng `pending` / `sent`; không lặp 50 Pokémon gần nhất; bỏ item ẩn; catalog rỗng; payload đúng api.md §10.3 (`ttl` = interval); 4xx không retry, 5xx retry; validate `PUSH_TOPICS` |
 | Heartbeat (1c) | `httptest` + SQLite tạm, `Clock` giả | Hợp lệ → 204 + upsert (giữ `first_seen_at`, cập nhật phần còn lại); từng field sai / thiếu / quá dài → 400 `invalid_body` + `fields`; Bearer hợp lệ gắn `user_id`, sai / hết hạn vẫn 204 không gắn; xóa user → `user_id` NULL; dọn > 90 ngày |
 | Dashboard (1c) | `httptest`, `Clock` giả | Hash rỗng → `/admin*` 404; chưa đăng nhập → 303; sai username / mật khẩu → cùng lỗi; đúng → cookie đủ cờ; hết 12 giờ → 303; logout xóa phiên; quá 5 lần / phút → 429; `Origin` lạ → 403; header bảo mật có mặt; mỗi trang render với dữ liệu mẫu; ring buffer giữ đúng N dòng mới nhất + lọc; log không chứa mật khẩu |
-| Smoke | `deploy/smoke.sh <base-url>` chạy **sau mỗi lần deploy** lên VPS | Health, list, detail, search, ảnh, `/v1/me` không token → 401; (1e) `POST /v1/auth/refresh` token rác → 401; (1c) `/admin` → 303 hoặc 404 (không bao giờ 200 khi chưa đăng nhập) |
+| Smoke | `deploy/scripts/smoke.sh <base-url>` chạy **sau mỗi lần deploy** lên VPS | Health, list, detail, search, ảnh, `/v1/me` không token → 401; (1e) `POST /v1/auth/refresh` token rác → 401; (1c) `/admin` → 303 hoặc 404 (không bao giờ 200 khi chưa đăng nhập) |
 
 - Local **chỉ** chạy test (`go test`), không cần mạng / Google / PokeAPI thật. Tích hợp thật (Google, PokeAPI, app Android) kiểm trên môi trường **dev** của VPS.
 

@@ -1,10 +1,10 @@
 # Poke Poke Backend — Deploy lên VPS
 
-> Mục tiêu kép: chạy backend ổn định **và** học deploy. Lộ trình đi từ thủ công tới tự động; mỗi bước là một task `Dxx` ở [tasks.md](tasks.md).
+> Mục tiêu kép: chạy backend ổn định **và** học deploy. Lộ trình đi từ thủ công tới tự động; mỗi bước là một task `Dxx` ở [tasks.md](../tasks.md).
 >
 > Agent chỉ viết script / config / tài liệu trong `deploy/` và chạy thử ở local. **User** là người SSH vào VPS, tạo secret và chạy deploy.
 >
-> Người mới: đọc [vps-setup.md](vps-setup.md) trước. File đó giải thích từng lệnh đã chạy ở D01 (SSH, tường lửa, sudo...), các mục dưới đây dùng lại những khái niệm đó.
+> Người mới: đọc [vps-setup.md](../archive/vps-setup.md) trước. File đó giải thích từng lệnh đã chạy ở D01 (SSH, tường lửa, sudo...), các mục dưới đây dùng lại những khái niệm đó.
 
 ## 1. VPS
 
@@ -15,8 +15,8 @@
 | Nhà cung cấp | VPS Việt Nam, dòng "Cheap", 60.500 đ / tháng (gồm VAT), trả theo tháng |
 | Cấu hình | KVM, 1 vCPU (Xeon Platinum / EPYC), 1 GB RAM, 20 GB SSD, **1 IPv4 riêng** `221.121.0.96` |
 | Hệ điều hành | Ubuntu 24.04 LTS |
-| Không có | Backup, snapshot → bù bằng [vps-setup.md §13](vps-setup.md#13-dựng-lại-từ-đầu-tóm-tắt-lệnh) (dựng lại ~20 phút) + backup DB prod ra ngoài VPS (§9) |
-| Đặc biệt | Nhà cung cấp có **tường lửa mạng** trước VPS: thêm cổng mới phải mở ở **cả** trang quản lý lẫn `ufw` ([vps-setup.md §3](vps-setup.md#3-mở-cổng-80--443-ở-tường-lửa-của-nhà-cung-cấp)) |
+| Không có | Backup, snapshot → bù bằng [vps-setup.md §13](../archive/vps-setup.md#13-dựng-lại-từ-đầu-tóm-tắt-lệnh) (dựng lại ~20 phút) + backup DB prod ra ngoài VPS (§9) |
+| Đặc biệt | Nhà cung cấp có **tường lửa mạng** trước VPS: thêm cổng mới phải mở ở **cả** trang quản lý lẫn `ufw` ([vps-setup.md §3](../archive/vps-setup.md#3-mở-cổng-80--443-ở-tường-lửa-của-nhà-cung-cấp)) |
 
 Ping trong nước thấp. Kết nối quốc tế (PokeAPI, GitHub, Let's Encrypt, Google) đôi khi chậm: chỉ ảnh hưởng lần sync đầu, sau đó server đã cache.
 
@@ -26,11 +26,11 @@ Ping trong nước thấp. Kết nối quốc tế (PokeAPI, GitHub, Let's Encry
 - **KVM** (không LXC / OpenVZ): tường lửa, swap, systemd đầy đủ.
 - Ubuntu 24.04 LTS; có nút cài lại hệ điều hành; có console web (đường vào khi lỡ khóa SSH).
 - ≥ 1 GB RAM (3 môi trường), ≥ 15 GB disk.
-- Kiểm tra sau khi nhận: [vps-setup.md §2](vps-setup.md#2-kiểm-tra-vps-ngay-sau-khi-nhận).
+- Kiểm tra sau khi nhận: [vps-setup.md §2](../archive/vps-setup.md#2-kiểm-tra-vps-ngay-sau-khi-nhận).
 
 ### 1.3. Phương án dự phòng
 
-Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính theo giờ, có snapshot). Đổi nhà cung cấp (D14): làm theo [deploy/migrate.md](../deploy/migrate.md) (kịch bản A khi VPS cũ còn sống, B khi đã chết): `deploy/provision.sh` dựng máy mới bằng `deploy/bootstrap.sh` (thay [vps-setup.md §13](vps-setup.md#13-dựng-lại-từ-đầu-tóm-tắt-lệnh) + D02–D03 làm tay), `deploy/copy-secrets.sh` chuyển secret, sửa IP 3 tên miền trên DuckDNS, `deploy/restore.sh` đưa DB prod lên (§9). **App không phải sửa gì** vì tên miền không đổi.
+Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính theo giờ, có snapshot). Đổi nhà cung cấp (D14): làm theo [runbook.md](runbook.md) (kịch bản A khi VPS cũ còn sống, B khi đã chết): `deploy/scripts/provision.sh` dựng máy mới bằng `deploy/scripts/bootstrap.sh` (thay [vps-setup.md §13](../archive/vps-setup.md#13-dựng-lại-từ-đầu-tóm-tắt-lệnh) + D02–D03 làm tay), `deploy/scripts/copy-secrets.sh` chuyển secret, sửa IP 3 tên miền trên DuckDNS, `deploy/scripts/restore.sh` đưa DB prod lên (§9). **App không phải sửa gì** vì tên miền không đổi.
 
 ## 2. Tên miền (không mua domain)
 
@@ -50,7 +50,7 @@ Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính t
 
 | Phase | Task | Học được | Kết quả |
 |---|---|---|---|
-| 1 | **D01** ✅ | Kiểm tra VPS, SSH key, user thường + sudo, 2 lớp tường lửa, fail2ban, tự vá, swap | VPS an toàn, chỉ mở 22 / 80 / 443 ([vps-setup.md](vps-setup.md)) |
+| 1 | **D01** ✅ | Kiểm tra VPS, SSH key, user thường + sudo, 2 lớp tường lửa, fail2ban, tự vá, swap | VPS an toàn, chỉ mở 22 / 80 / 443 ([vps-setup.md](../archive/vps-setup.md)) |
 | 1 | D02 | Reverse proxy, HTTPS tự động, nhiều tên miền trên một máy | 3 tên miền có cert hợp lệ |
 | 1 | D03 | systemd (unit template), user hệ thống, env file, `journalctl`, deploy bằng `scp` + symlink, rollback | Backend 3 môi trường chạy thật, tự restart, sống sau reboot |
 | 1 | D04 | Google Cloud OAuth (consent screen, client ID) | Đăng nhập Google thật chạy trên dev / qa / prod |
@@ -63,11 +63,11 @@ Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính t
 | 2 | D18 | Gửi email qua SMTP (Gmail App Password) | OTP email tới hộp thư thật |
 | (tùy chọn) | D19 | Docker / Compose | So sánh với cách systemd |
 
-Thứ tự trong Phase 1: B01 → **D02 → D03** (deploy bản chỉ có `/health` lên cả 3 môi trường: học deploy khi code còn đơn giản) → B02 → **D11** (Caddy chia theo app, vì VPS sắp có app thứ hai) → B03–B07 → D04 → B08–B10 → D05. Chi tiết: [tasks.md](tasks.md).
+Thứ tự trong Phase 1: B01 → **D02 → D03** (deploy bản chỉ có `/health` lên cả 3 môi trường: học deploy khi code còn đơn giản) → B02 → **D11** (Caddy chia theo app, vì VPS sắp có app thứ hai) → B03–B07 → D04 → B08–B10 → D05. Chi tiết: [tasks.md](../tasks.md).
 
 ## 4. D01: chuẩn bị VPS ✅
 
-Đã xong ngày 2026-12-08. Toàn bộ lệnh + giải thích: [vps-setup.md](vps-setup.md). Kết quả: đăng nhập `ssh pokepoke` (user `deploy`, chỉ SSH key), root / mật khẩu bị cấm, `ufw` + tường lửa nhà cung cấp chỉ mở 22 / 80 / 443, fail2ban, unattended-upgrades, swap 1 GB, múi giờ UTC.
+Đã xong ngày 2026-12-08. Toàn bộ lệnh + giải thích: [vps-setup.md](../archive/vps-setup.md). Kết quả: đăng nhập `ssh pokepoke` (user `deploy`, chỉ SSH key), root / mật khẩu bị cấm, `ufw` + tường lửa nhà cung cấp chỉ mở 22 / 80 / 443, fail2ban, unattended-upgrades, swap 1 GB, múi giờ UTC.
 
 ## 5. Bố cục trên VPS (3 môi trường)
 
@@ -99,7 +99,7 @@ done
 sudo install -d -m 755 /opt/pokepoke/releases
 sudo install -d -m 700 /etc/pokepoke
 sudo install -d -m 750 -o root -g deploy /var/backups/pokepoke   # deploy đọc được để kéo backup về Mac (§9)
-# env file: chép từ deploy/env/<env>.env.example, sửa giá trị, quyền 600 root:root
+# env file: chép từ deploy/config/env/<env>.env.example, sửa giá trị, quyền 600 root:root
 sudo install -m 600 -o root -g root /tmp/dev.env /etc/pokepoke/dev.env      # tương tự qa, prod
 ```
 
@@ -151,8 +151,8 @@ Không cần tên miền mới: dashboard ở `https://pokepoke-<env>.duckdns.or
 
 Backend ký access token bằng HMAC-SHA256 (plan.md §7.1, §10). Không cần Google Cloud hay tên miền mới; Caddy không đổi.
 
-1. **Mỗi env một khóa** (dev, qa, prod khác nhau, để token của env này không dùng được ở env khác). Khóa sinh **trên VPS** và ghi thẳng vào env file, không hiện ra màn hình, không nằm trong lịch sử shell: `kid` (tên khóa, vd. `k2026a`) + `:` + `openssl rand -base64 32`. Làm bằng `deploy/jwt-key.sh pokepoke` (chạy trên Mac; chỉ thêm cho env chưa có, `--check` kiểm mà không in khóa). Hướng dẫn đầy đủ từng bước + kiểm DoD: [deploy/jwt-key.md](../deploy/jwt-key.md).
-2. Lưu một bản vào password manager (`deploy/jwt-key.sh pokepoke <env> --copy`: vào clipboard, không hiện ra màn hình). Không để chung chỗ backup DB. `copy-secrets.sh` (D14) tự chuyển khóa khi đổi VPS vì nằm trong `/etc/pokepoke/<env>.env`.
+1. **Mỗi env một khóa** (dev, qa, prod khác nhau, để token của env này không dùng được ở env khác). Khóa sinh **trên VPS** và ghi thẳng vào env file, không hiện ra màn hình, không nằm trong lịch sử shell: `kid` (tên khóa, vd. `k2026a`) + `:` + `openssl rand -base64 32`. Làm bằng `deploy/scripts/jwt-key.sh pokepoke` (chạy trên Mac; chỉ thêm cho env chưa có, `--check` kiểm mà không in khóa). Hướng dẫn đầy đủ từng bước + kiểm DoD: [runbook.md §5](runbook.md#5-khóa-ký-jwt-thêm--xoay--bỏ-khóa-cũ).
+2. Lưu một bản vào password manager (`deploy/scripts/jwt-key.sh pokepoke <env> --copy`: vào clipboard, không hiện ra màn hình). Không để chung chỗ backup DB. `copy-secrets.sh` (D14) tự chuyển khóa khi đổi VPS vì nằm trong `/etc/pokepoke/<env>.env`.
 3. Thêm khóa **trước** khi deploy bản có B11 (thiếu `JWT_SIGNING_KEYS` → backend thoát lúc khởi động, smoke đỏ, `deploy.sh` in lệnh rollback).
 4. **Thứ tự deploy** (B11 đổi hợp đồng đăng nhập, app cũ sẽ bị đăng xuất): deploy **dev** → tích hợp app flavor `dev` tới khi chạy được → deploy **qa** (app `qa` / `stg`) → **prod** cùng lúc phát hành app prod mới.
 5. **Xoay khóa** (định kỳ hoặc nghi lộ): thêm khóa mới **lên đầu** danh sách (`JWT_SIGNING_KEYS=kmoi:…,kcu:…`, `jwt-key.sh … --rotate`, tự restart) → token mới ký bằng khóa mới, token cũ vẫn kiểm được; sau ≥ 15 phút bỏ khóa cũ (`--prune`). **Nghi lộ khóa**: thay luôn bằng khóa mới (bỏ khóa cũ ngay, `--replace`): access token cũ chết, client tự refresh, không ai bị đăng xuất.
@@ -161,19 +161,19 @@ Backend ký access token bằng HMAC-SHA256 (plan.md §7.1, §10). Không cần 
 
 Cài Caddy từ kho chính thức (hướng dẫn "Install → Debian, Ubuntu" trên caddyserver.com): Caddy chạy bằng user `caddy`, tự lấy / gia hạn cert, tự chuyển HTTP → HTTPS.
 
-Từ D11, cấu hình Caddy chia hai tầng (để nhiều app dùng chung một Caddy, §7.1). Hướng dẫn từng bước: [deploy/install.md](../deploy/install.md).
+Từ D11, cấu hình Caddy chia hai tầng (để nhiều app dùng chung một Caddy, §7.1). Hướng dẫn từng bước: [install.md](../archive/install.md) (lưu trữ; dựng bằng script: [runbook.md](runbook.md)).
 
-`deploy/Caddyfile` (cài vào `/etc/caddy/Caddyfile`; **repo backend sở hữu file gốc này**):
+`deploy/config/caddy/Caddyfile` (cài vào `/etc/caddy/Caddyfile`; **repo backend sở hữu file gốc này**):
 
 ```caddyfile
-# Caddyfile gốc, cài vào /etc/caddy/Caddyfile (docs/deploy.md §7). Repo backend sở hữu file này.
-# Mỗi app tự giữ một file /etc/caddy/sites/<app>.caddy (pokepoke: deploy/caddy/sites/pokepoke.caddy).
+# Caddyfile gốc, cài vào /etc/caddy/Caddyfile (docs/ops/deploy.md §7). Repo backend sở hữu file này.
+# Mỗi app tự giữ một file /etc/caddy/sites/<app>.caddy (pokepoke: deploy/config/caddy/sites/pokepoke.caddy).
 # Khối global (email ACME...) nếu cần thì thêm Ở ĐÂY trên VPS, không commit email vào repo public.
 
 import sites/*.caddy
 ```
 
-`deploy/caddy/sites/pokepoke.caddy` (cài vào `/etc/caddy/sites/pokepoke.caddy`):
+`deploy/config/caddy/sites/pokepoke.caddy` (cài vào `/etc/caddy/sites/pokepoke.caddy`):
 
 ```caddyfile
 # Poke Poke: Caddy cho 3 môi trường (docs/deploy.md §7).
@@ -230,7 +230,7 @@ pokepoke-prod.duckdns.org {
 
 ### 7.1. Quy ước nhiều app trên một VPS
 
-VPS 1 GB chạy được vài app nhỏ nếu mỗi app tách bạch và có trần RAM. Hiện có hai app: pokepoke và `hanzi` (repo `KhangTranMinh/hanzi-writing-sheet`, `https://hanzi-khang.duckdns.org`, đã chạy từ 2026-12-08: [vps-setup.md §10c](vps-setup.md#10c-ứng-dụng-thứ-hai-trên-cùng-vps-hanzi)). Mỗi app tuân theo:
+VPS 1 GB chạy được vài app nhỏ nếu mỗi app tách bạch và có trần RAM. Hiện có hai app: pokepoke và `hanzi` (repo `KhangTranMinh/hanzi-writing-sheet`, `https://hanzi-khang.duckdns.org`, đã chạy từ 2026-12-08: [vps-setup.md §10c](../archive/vps-setup.md#10c-ứng-dụng-thứ-hai-trên-cùng-vps-hanzi)). Mỗi app tuân theo:
 
 | Mục | Quy ước | pokepoke | hanzi (app thứ hai) |
 |---|---|---|---|
@@ -238,11 +238,11 @@ VPS 1 GB chạy được vài app nhỏ nếu mỗi app tách bạch và có tr�
 | Thư mục | `/opt/<app>`, `/etc/<app>`, `/var/lib/<app>`, `/srv/<app>` | `/opt/pokepoke`... | `/opt/hanzi`... |
 | systemd | unit riêng, có `MemoryMax` | `pokepoke-backend@.service` | `hanzi-api.service` (`MemoryMax=64M`) |
 | Cổng localhost | dải riêng, chỉ `127.0.0.1` | 8081–8089 | 8091–8099 (đang dùng 8091) |
-| Caddy | `/etc/caddy/sites/<app>.caddy`, **do repo của app đó quản lý** | `deploy/caddy/sites/pokepoke.caddy` | `/etc/caddy/sites/hanzi.caddy` (repo hanzi) |
+| Caddy | `/etc/caddy/sites/<app>.caddy`, **do repo của app đó quản lý** | `deploy/config/caddy/sites/pokepoke.caddy` | `/etc/caddy/sites/hanzi.caddy` (repo hanzi) |
 | Log Caddy | `/var/log/caddy/<app>-*.log` | `pokepoke-<env>.access.log` | `hanzi.access.log` |
 | Tên snippet Caddy | có tiền tố app (snippet là toàn cục) | `pokepoke_app` | `hanzi_*` |
 
-- **File gốc `/etc/caddy/Caddyfile` thuộc repo backend** (`deploy/Caddyfile`, chỉ có `import sites/*.caddy`); app khác chỉ thả file vào `/etc/caddy/sites/` rồi `caddy validate` + `reload`, không sửa file gốc. Khối global (email ACME...) nếu cần thì sửa trực tiếp trên VPS.
+- **File gốc `/etc/caddy/Caddyfile` thuộc repo backend** (`deploy/config/caddy/Caddyfile`, chỉ có `import sites/*.caddy`); app khác chỉ thả file vào `/etc/caddy/sites/` rồi `caddy validate` + `reload`, không sửa file gốc. Khối global (email ACME...) nếu cần thì sửa trực tiếp trên VPS.
 - Mỗi lần thêm / sửa file site: `sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` rồi `sudo systemctl reload caddy`. Validate lỗi thì dừng, không reload (một file site hỏng làm cả Caddy từ chối cấu hình mới, các site đang chạy vẫn giữ bản cũ).
 - **Ngân sách RAM (1 GB + swap 1 GB)**: hệ điều hành ~150–280 MB, Caddy ~30 MB, 3 instance pokepoke × 40–60 MB ≈ 150 MB, mỗi app Go nhỏ thêm ~20–50 MB. Đặt `MemoryMax` cho từng service (pokepoke hiện 200 MB mỗi instance; app nhỏ như hanzi nên 64–100 MB) để một app rò rỉ bị systemd chặn thay vì kéo OOM-killer giết app khác. `MemoryMax` là trần, không phải mức dùng thật: 3 × 200 MB + app khác vẫn có thể vượt RAM nếu **cùng** phình, nhưng chỉ khi nhiều app rò cùng lúc; mức dùng thật (RSS) nên giữ ≲ 600 MB. Theo dõi bằng `free -h`, `systemd-cgtop`. Nếu swap bị dùng liên tục thì cân nhắc nâng gói VPS.
 
@@ -250,7 +250,7 @@ VPS 1 GB chạy được vài app nhỏ nếu mỗi app tách bạch và có tr�
 
 ### 8.1. Unit template
 
-`deploy/pokepoke-backend@.service` (chép vào `/etc/systemd/system/`). Ký tự `@` biến file thành **template**: `pokepoke-backend@dev` thay `%i` bằng `dev`, nên một file phục vụ cả 3 môi trường.
+`deploy/config/systemd/pokepoke-backend@.service` (chép vào `/etc/systemd/system/`). Ký tự `@` biến file thành **template**: `pokepoke-backend@dev` thay `%i` bằng `dev`, nên một file phục vụ cả 3 môi trường.
 
 ```ini
 [Unit]
@@ -305,9 +305,9 @@ Lần đầu bật từng env một (sync lần đầu tốn CPU / RAM, plan.md 
 
 ### 8.2. Deploy tay
 
-`deploy/deploy.sh <env> [<version>]` chạy **trên Mac**, làm đúng các bước dưới (agent viết script; user chạy). Không có `<version>` thì build bản mới từ commit hiện tại; có thì dùng lại bản đã có trên VPS (đưa bản đã thử ở dev lên qa / prod).
+`deploy/scripts/deploy.sh <env> [<version>]` chạy **trên Mac**, làm đúng các bước dưới (agent viết script; user chạy). Không có `<version>` thì build bản mới từ commit hiện tại; có thì dùng lại bản đã có trên VPS (đưa bản đã thử ở dev lên qa / prod).
 
-Script thực hiện (bản rút gọn; chi tiết trong `deploy/deploy.sh`):
+Script thực hiện (bản rút gọn; chi tiết trong `deploy/scripts/deploy.sh`):
 
 ```sh
 # 1. Build trên Mac (cross-compile cho Linux x86-64, không cần Go trên VPS)
@@ -318,19 +318,19 @@ scp dist/pokepoke-backend pokepoke:/tmp/pokepoke-backend-$VERSION
 # 3. MỘT phiên ssh -t chạy bằng root (sudo bash -c): install vào releases/$VERSION, đổi previous/current
 #    (chỉ khi current đang trỏ bản khác), restart, dọn release cũ. Nhập mật khẩu sudo một lần.
 # 4. Kiểm tra
-deploy/smoke.sh https://pokepoke-$ENV.duckdns.org
+deploy/scripts/smoke.sh https://pokepoke-$ENV.duckdns.org
 ```
 
 - Chưa commit thì từ chối build (working tree bẩn) trừ khi `ALLOW_DIRTY=1` (version = `<sha>-dirty-<giờ UTC>`). `DRY_RUN=1` chỉ build và in các lệnh `scp` / `ssh`, không đụng VPS. Có `<version>` thì không build, chỉ kiểm bản đó có trên VPS rồi trỏ symlink.
 - Smoke fail: script in sẵn lệnh rollback và thoát mã 1 (tự rollback là D16, Phase 2).
-- **Rollback**: `deploy/deploy.sh <env> --rollback`: một phiên `ssh -t` bằng root **hoán đổi** `current` ↔ `previous`, restart, rồi chạy smoke. Hoán đổi (không chỉ sao chép `previous` sang `current`) để bản vừa rollback từ đó vẫn được symlink giữ, không bị dọn và chạy lại lệnh là tiến lên lại. Từ chối khi chưa có `previous` hoặc `current == previous`.
+- **Rollback**: `deploy/scripts/deploy.sh <env> --rollback`: một phiên `ssh -t` bằng root **hoán đổi** `current` ↔ `previous`, restart, rồi chạy smoke. Hoán đổi (không chỉ sao chép `previous` sang `current`) để bản vừa rollback từ đó vẫn được symlink giữ, không bị dọn và chạy lại lệnh là tiến lên lại. Từ chối khi chưa có `previous` hoặc `current == previous`.
 - Smoke (từ B04) kiểm `/health/live`, `/health/ready` (503 `not_ready` tới khi catalog sync lần đầu xong; smoke chờ tới 2 phút, `SMOKE_SYNC_TRIES`) và `GET /v1/pokemon?limit=1` có item. Kiểm ảnh thêm ở B06.
 - `ln -sfn`: tạo / thay symlink (`-f` ghi đè, `-n` coi symlink cũ là file chứ không đi vào thư mục nó trỏ tới).
 - Dọn bản cũ: giữ 5 thư mục `releases/` gần nhất (script tự xóa phần còn lại, **trừ** bản đang được `current` / `previous` của env nào đó trỏ tới).
 - Migration chạy khi backend khởi động. Chỉ viết migration **tương thích ngược** (thêm cột nullable trước, xóa ở bản sau) để rollback binary không vỡ DB.
 - Backend cần graceful shutdown: bắt `SIGTERM`, ngừng nhận request, chờ request đang chạy (≤ 10 s), dừng job nền, đóng DB. Restart như vậy chỉ gián đoạn ~1 s.
 
-`deploy/smoke.sh <base-url>` (D03 mới có bước đầu, thử lại tối đa ~30 s vì restart mất ~1 s; các task B04+ thêm dần): `GET /health/live` 200; `/health/ready` 200 (cho phép chờ tối đa vài phút sau lần sync đầu); `GET /v1/pokemon?limit=1` có item với `imageUrl` bắt đầu bằng `<base-url>/images/`; `GET` URL ảnh đó 200; `GET /v1/me` không token → 401. Thoát mã ≠ 0 nếu có bước sai.
+`deploy/scripts/smoke.sh <base-url>` (D03 mới có bước đầu, thử lại tối đa ~30 s vì restart mất ~1 s; các task B04+ thêm dần): `GET /health/live` 200; `/health/ready` 200 (cho phép chờ tối đa vài phút sau lần sync đầu); `GET /v1/pokemon?limit=1` có item với `imageUrl` bắt đầu bằng `<base-url>/images/`; `GET` URL ảnh đó 200; `GET /v1/me` không token → 401. Thoát mã ≠ 0 nếu có bước sai.
 
 Lệnh hữu ích: `systemctl status`, `journalctl -u pokepoke-backend@<env> -f`, `ss -tlnp` (backend chỉ nghe `127.0.0.1`), `htop`, `free -h`, `df -h`, `sudo -u pokepoke sqlite3 /var/lib/pokepoke/<env>/pokepoke.db '.tables'`.
 
@@ -338,7 +338,7 @@ Lệnh hữu ích: `systemctl status`, `journalctl -u pokepoke-backend@<env> -f`
 
 Chỉ **prod** có dữ liệu user thật cần giữ; dev / qa mất thì thôi. Dữ liệu Pokémon và ảnh không cần backup (tự sync lại).
 
-1. **Trên VPS, mỗi ngày** (`deploy/backup-prod.sh` → `/usr/local/bin/pokepoke-backup`, cron của root lúc 03:00 UTC):
+1. **Trên VPS, mỗi ngày** (`deploy/scripts/backup-prod.sh` → `/usr/local/bin/pokepoke-backup`, cron của root lúc 03:00 UTC):
    ```sh
    sqlite3 /var/lib/pokepoke/prod/pokepoke.db ".backup '/var/backups/pokepoke/prod-$(date +%F).db'"
    gzip -f /var/backups/pokepoke/prod-$(date +%F).db
@@ -347,15 +347,15 @@ Chỉ **prod** có dữ liệu user thật cần giữ; dev / qa mất thì thô
    ```
    Từ B21, backup xong script ghi thêm `/var/lib/pokepoke/backup-status.json` (`BACKUP_STATUS_FILE`; tên file, kích thước, thời điểm, `integrity: ok`; 0644, ghi tạm rồi `mv`, không có bí mật) để dashboard `/admin` của prod hiện bản backup gần nhất (backend khai cùng đường dẫn trong `prod.env`; user `pokepoke` không đọc được `/var/backups/pokepoke`). Backup lỗi thì file giữ nguyên nên dashboard báo cũ.
    `.backup` của SQLite chép nhất quán **trong khi backend vẫn chạy** (chép file `.db` bằng `cp` lúc đang ghi có thể ra bản hỏng, nhất là với WAL). Giữ 14 ngày.
-2. **Ra ngoài VPS** (VPS không có backup / snapshot, nên bản nằm trên VPS không đủ): `deploy/pull-backup.sh` chạy trên Mac, `rsync` thư mục `/var/backups/pokepoke` về `~/pokepoke-backups/`. **Từ D14 chạy tự động mỗi ngày bằng launchd** (`deploy/launchd/install.sh`; chạy bù khi Mac thức dậy / đăng nhập, báo lỗi bằng thông báo macOS), và script báo lỗi (mã 3) khi bản mới nhất cũ hơn 2 ngày (cron VPS hỏng). Cron + script backup trên VPS do `deploy/bootstrap.sh` cài. Phase 2 thay bằng Litestream → R2 (D15).
-3. **Diễn tập restore** (bắt buộc, ghi vào `deploy/restore.md`; từ D14 có `deploy/restore.sh <host> <env> <file>` tự động hóa, có `--undo`): giải nén một bản → `sqlite3 <file> 'PRAGMA integrity_check; SELECT count(*) FROM users;'` → dừng `pokepoke-backend@prod`, thay file DB (owner `pokepoke`), chạy lại → đăng nhập + xem favourite. Làm thử trên **dev** trước.
+2. **Ra ngoài VPS** (VPS không có backup / snapshot, nên bản nằm trên VPS không đủ): `deploy/scripts/pull-backup.sh` chạy trên Mac, `rsync` thư mục `/var/backups/pokepoke` về `~/pokepoke-backups/`. **Từ D14 chạy tự động mỗi ngày bằng launchd** (`deploy/scripts/launchd-install.sh`; chạy bù khi Mac thức dậy / đăng nhập, báo lỗi bằng thông báo macOS), và script báo lỗi (mã 3) khi bản mới nhất cũ hơn 2 ngày (cron VPS hỏng). Cron + script backup trên VPS do `deploy/scripts/bootstrap.sh` cài. Phase 2 thay bằng Litestream → R2 (D15).
+3. **Diễn tập restore** (bắt buộc, ghi vào [runbook.md §3](runbook.md#3-kịch-bản-c-chỉ-restore-db); từ D14 có `deploy/scripts/restore.sh <host> <env> <file>` tự động hóa, có `--undo`): giải nén một bản → `sqlite3 <file> 'PRAGMA integrity_check; SELECT count(*) FROM users;'` → dừng `pokepoke-backend@prod`, thay file DB (owner `pokepoke`), chạy lại → đăng nhập + xem favourite. Làm thử trên **dev** trước.
 
 ## 10. Phase 2
 
 ### 10.1. D15: Litestream
 
 - Litestream chạy như service riêng, đọc WAL và đẩy liên tục lên Cloudflare R2 (10 GB free) qua API S3. Mất tối đa vài giây dữ liệu nếu VPS chết.
-- `deploy/litestream.yml`: `dbs: - path: /var/lib/pokepoke/prod/pokepoke.db; replicas: - type: s3, bucket, endpoint R2, retention 168h`. Credential R2 trong env file riêng của Litestream (600).
+- `deploy/config/litestream.yml`: `dbs: - path: /var/lib/pokepoke/prod/pokepoke.db; replicas: - type: s3, bucket, endpoint R2, retention 168h`. Credential R2 trong env file riêng của Litestream (600).
 - Diễn tập restore: `litestream restore -o /tmp/restore.db s3://...` → chạy backend trỏ vào file đó → đăng nhập + xem favourite.
 - `DATA_KEY` / `OTP_KEY` lưu riêng trong password manager: mất `DATA_KEY` thì không giải mã được secret 2FA.
 

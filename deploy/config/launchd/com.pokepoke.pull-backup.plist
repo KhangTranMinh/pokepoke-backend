@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Mẫu launchd: chạy deploy/pull-backup.sh mỗi ngày. KHÔNG chép tay: dùng deploy/launchd/install.sh
+<!-- Mẫu launchd: chạy deploy/scripts/pull-backup.sh mỗi ngày. KHÔNG chép tay: dùng deploy/scripts/launchd-install.sh
      (thay __REPO__ = thư mục repo, __HOME__ = $HOME rồi chép vào ~/Library/LaunchAgents). -->
 <plist version="1.0">
 <dict>
@@ -9,7 +9,7 @@
 	<key>ProgramArguments</key>
 	<array>
 		<string>/bin/bash</string>
-		<string>__REPO__/deploy/pull-backup.sh</string>
+		<string>__REPO__/deploy/scripts/pull-backup.sh</string>
 	</array>
 	<!-- Mỗi ngày 12:00 giờ máy (VPS backup lúc 03:00 UTC = 10:00 giờ VN). Mac đang ngủ lúc đó thì
 	     launchd chạy ngay khi máy thức dậy. -->

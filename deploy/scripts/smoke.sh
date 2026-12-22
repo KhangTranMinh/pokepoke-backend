@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test sau deploy (docs/deploy.md §8.2). Dùng: deploy/smoke.sh <base-url>
+# Smoke test sau deploy (docs/ops/deploy.md §8.2). Dùng: deploy/scripts/smoke.sh <base-url>
 # Thoát mã != 0 nếu có bước sai. Task sau thêm bước mới bằng cách gọi thêm
 # `check ...` / hàm riêng ở phần "CHECKS" cuối file.
 set -euo pipefail

@@ -9,6 +9,9 @@ set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 DEPLOY=$(cd "$HERE/.." && pwd)
+REPO=$(cd "$DEPLOY/.." && pwd)
+SCRIPTS="$DEPLOY/scripts"
+CONFIG="$DEPLOY/config"
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 PASS=0
@@ -38,15 +41,31 @@ for f in $scripts; do
 done
 echo "== plist"
 if command -v plutil > /dev/null; then
-  for f in "$DEPLOY"/launchd/*.plist; do
+  for f in "$CONFIG"/launchd/*.plist; do
     if plutil -lint "$f" > /dev/null; then pass "plutil $(basename "$f")"; else fail "plutil $(basename "$f")"; fi
   done
-  "$DEPLOY/launchd/install.sh" --print > "$W/rendered.plist"
+  "$SCRIPTS/launchd-install.sh" --print > "$W/rendered.plist"
   check "plist đã thay đường dẫn, không còn __" lacks "$W/rendered.plist" "__"
   check "plist đã render hợp lệ" plutil -lint "$W/rendered.plist" > /dev/null
 else
   echo "  skip plutil (không có; chỉ macOS)"
 fi
+
+check "plist trỏ tới pull-backup.sh có thật" grep -qF "<string>$SCRIPTS/pull-backup.sh</string>" <("$SCRIPTS/launchd-install.sh" --print)
+
+# ---------------------------------------------------------------- đường dẫn được nhắc tới
+echo "== đường dẫn deploy/... và docs/...md được nhắc trong script / config / Makefile / CI / CLAUDE.md đều tồn tại"
+# 3 file được chép nguyên lên VPS (bootstrap so từng byte) giữ comment cũ, nên bỏ qua.
+# (/home/deploy/... là home của user deploy trên VPS, không phải đường dẫn trong repo)
+refs=$(cd "$REPO" && grep -rh '' \
+  --exclude='pokepoke-backend@.service' --exclude=pokepoke.caddy --exclude=backup-prod.sh \
+  deploy/scripts deploy/config Makefile .github/workflows CLAUDE.md .env.example | sed 's|/home/deploy[^ ]*||g' |
+  grep -oE '(deploy/[A-Za-z0-9_./@-]*|docs/[A-Za-z0-9_./-]*\.md)' | sed 's/[.]*$//' | sort -u)
+missing=""
+for r in $refs; do
+  [ -e "$REPO/$r" ] || missing="$missing $r"
+done
+check "không có đường dẫn hỏng${missing:+:$missing}" test -z "$missing"
 
 # ---------------------------------------------------------------- công cụ giả
 FB="$W/fakebin"
@@ -136,8 +155,8 @@ users() { sqlite3 "$1" 'SELECT count(*) FROM users;'; }
 echo "== bootstrap.sh --dry-run (thư mục tạm)"
 B="$W/boot"
 mkdir -p "$B/src" "$B/root"
-cp "$DEPLOY/bootstrap.sh" "$DEPLOY/Caddyfile" "$DEPLOY/pokepoke-backend@.service" "$DEPLOY/backup-prod.sh" "$B/src/"
-cp "$DEPLOY/caddy/sites/pokepoke.caddy" "$B/src/pokepoke.caddy"
+cp "$SCRIPTS/bootstrap.sh" "$CONFIG/caddy/Caddyfile" "$CONFIG/systemd/pokepoke-backend@.service" "$SCRIPTS/backup-prod.sh" "$B/src/"
+cp "$CONFIG/caddy/sites/pokepoke.caddy" "$B/src/pokepoke.caddy"
 
 BOOTSTRAP_ROOT="$B/root" BOOTSTRAP_SRC="$B/src" bash "$B/src/bootstrap.sh" --dry-run > "$B/out1.txt" 2>&1
 rc=$?
@@ -153,15 +172,20 @@ if [ "$(id -u)" != 0 ]; then
   check "thông báo nhắc sudo" contains "$B/out3.txt" "sudo"
 fi
 
+mkdir -p "$B/root-repo"
+BOOTSTRAP_ROOT="$B/root-repo" bash "$SCRIPTS/bootstrap.sh" --dry-run > "$B/out-repo.txt" 2>&1
+check "bố cục repo (scripts/ + config/): thấy đủ file nguồn, mã 3" test "$?" = 3
+check "bố cục repo: không báo thiếu file nguồn" lacks "$B/out-repo.txt" "không thấy file nguồn"
+
 # dựng "máy đã đúng" cho phần dựa trên file: bootstrap phải nhận ra ok (idempotent)
 R="$B/root"
 mkdir -p "$R/etc/systemd/system" "$R/etc/caddy/sites" "$R/etc/cron.d" "$R/usr/local/bin" "$R/etc/pokepoke" \
   "$R/var/backups/pokepoke" "$R/opt/pokepoke/releases" "$R/var/log/caddy"
-cp "$DEPLOY/pokepoke-backend@.service" "$R/etc/systemd/system/"
-cp "$DEPLOY/caddy/sites/pokepoke.caddy" "$R/etc/caddy/sites/"
+cp "$CONFIG/systemd/pokepoke-backend@.service" "$R/etc/systemd/system/"
+cp "$CONFIG/caddy/sites/pokepoke.caddy" "$R/etc/caddy/sites/"
 echo "# app khác" > "$R/etc/caddy/sites/hanzi.caddy"
-cp "$DEPLOY/Caddyfile" "$R/etc/caddy/Caddyfile"
-cp "$DEPLOY/backup-prod.sh" "$R/usr/local/bin/pokepoke-backup"
+cp "$CONFIG/caddy/Caddyfile" "$R/etc/caddy/Caddyfile"
+cp "$SCRIPTS/backup-prod.sh" "$R/usr/local/bin/pokepoke-backup"
 chmod 755 "$R/usr/local/bin/pokepoke-backup" "$R/etc/caddy/sites" "$R/var/log/caddy" "$R/opt/pokepoke/releases"
 chmod 644 "$R/etc/caddy/Caddyfile" "$R/etc/caddy/sites/pokepoke.caddy" "$R/etc/systemd/system/pokepoke-backend@.service"
 printf '0 3 * * * root /usr/local/bin/pokepoke-backup >> /var/log/pokepoke-backup.log 2>&1\n' > "$R/etc/cron.d/pokepoke-backup"
@@ -211,7 +235,7 @@ for bad in 'ENV=qa' '# JWT_SIGNING_KEYS=<kid>:<base64>' 'JWT_SIGNING_KEYS=' 'JWT
   printf '%s\n' "$bad" > "$R/etc/pokepoke/qa.env"
   BOOTSTRAP_ROOT="$R" BOOTSTRAP_SRC="$B/src" bash "$B/src/bootstrap.sh" --dry-run > "$B/out8.txt" 2>&1
   check "JWT thiếu ($bad): mã 3" test "$?" = 3
-  check "JWT thiếu ($bad): nêu env và cách thêm" contains "$B/out8.txt" "deploy/jwt-key.sh <host> qa "
+  check "JWT thiếu ($bad): nêu env và cách thêm" contains "$B/out8.txt" "deploy/scripts/jwt-key.sh <host> qa "
 done
 printf "JWT_SIGNING_KEYS='k1:TOPSECRET-qa'\n" > "$R/etc/pokepoke/qa.env"
 BOOTSTRAP_ROOT="$R" BOOTSTRAP_SRC="$B/src" bash "$B/src/bootstrap.sh" --dry-run > "$B/out9.txt" 2>&1
@@ -231,7 +255,7 @@ printf 'not a database, just text' | gzip -c > "$RS/bad.db.gz"
 export FAKE_LOG="$RS/log.txt" FAKE_SYSTEMCTL_LOG="$RS/systemctl.txt"
 renv() { # chạy restore.sh với công cụ giả
   PATH="$FB:$PATH" SSH="$FB/ssh" SCP="$FB/scp" SMOKE_SH="$FB/smoke" RESTORE_DATA_DIR="$RS/data" RESTORE_OWNER='' \
-    RESTORE_SYSTEMCTL="$FB/systemctl" RESTORE_SLEEP=0 "$DEPLOY/restore.sh" "$@"
+    RESTORE_SYSTEMCTL="$FB/systemctl" RESTORE_SLEEP=0 "$SCRIPTS/restore.sh" "$@"
 }
 : > "$FAKE_LOG"
 : > "$FAKE_SYSTEMCTL_LOG"
@@ -281,7 +305,7 @@ BK="$W/backup"
 mkdir -p "$BK/db" "$BK/out" "$BK/status"
 sqlite3 "$BK/db/pokepoke.db" "CREATE TABLE t(x); INSERT INTO t VALUES (1);"
 bk() { # bk <file trạng thái>
-  BACKUP_DB="$BK/db/pokepoke.db" BACKUP_DIR="$BK/out" BACKUP_RUN_AS='' BACKUP_GROUP='' BACKUP_STATUS_FILE=$1 bash "$DEPLOY/backup-prod.sh"
+  BACKUP_DB="$BK/db/pokepoke.db" BACKUP_DIR="$BK/out" BACKUP_RUN_AS='' BACKUP_GROUP='' BACKUP_STATUS_FILE=$1 bash "$SCRIPTS/backup-prod.sh"
 }
 st="$BK/status/backup-status.json"
 ( umask 077 && bk "$st" ) > "$BK/o1.txt" 2>&1
@@ -313,7 +337,7 @@ mkdir -p "$PB/remote"
 mkdb "$PB/x.db" 3
 gzip -c "$PB/x.db" > "$PB/remote/prod-2026-12-16.db.gz"
 pull() { # pull <PULL_TODAY>
-  PATH="$FB:$PATH" RSYNC="$FB/rsync" FAKE_REMOTE_DIR="$PB/remote" LOCAL_DIR="$PB/local" PULL_TODAY=$1 "$DEPLOY/pull-backup.sh"
+  PATH="$FB:$PATH" RSYNC="$FB/rsync" FAKE_REMOTE_DIR="$PB/remote" LOCAL_DIR="$PB/local" PULL_TODAY=$1 "$SCRIPTS/pull-backup.sh"
 }
 pull 2026-12-16 > "$PB/o1.txt" 2>&1
 check "bản hôm nay: OK, users: 3" contains "$PB/o1.txt" "OK (integrity_check ok, users: 3)"
@@ -336,11 +360,14 @@ pv() { # pv <log> <args...>
   shift
   : > "$log"
   PATH="$FB:$PATH" SSH="$FB/ssh" SCP="$FB/scp" DEPLOY_SH="$FB/deploy" SMOKE_SH="$FB/smoke" FAKE_LOG="$log" FAKE_SSH_LOG_ONLY=1 \
-    "$DEPLOY/provision.sh" "$@"
+    "$SCRIPTS/provision.sh" "$@"
 }
 pv "$PV/l1" fakehost --skip-dns-check > "$PV/o1.txt" 2>&1
 check "provision: thoát 0" test "$?" = 0
-check "provision: scp bootstrap.sh" contains "$PV/l1" "scp deploy/bootstrap.sh"
+check "provision: scp bootstrap.sh" contains "$PV/l1" "scp deploy/scripts/bootstrap.sh"
+scp_missing=""
+for f in $(grep '^scp ' "$PV/l1" | tr ' ' '\n' | grep '^deploy/'); do [ -f "$REPO/$f" ] || scp_missing="$scp_missing $f"; done
+check "provision: mọi file scp đều có thật${scp_missing:+:$scp_missing}" test -z "$scp_missing" -a "$(grep '^scp ' "$PV/l1" | tr ' ' '\n' | grep -c '^deploy/')" = 5
 check "provision: bootstrap qua sudo" contains "$PV/l1" "sudo bash .pokepoke-bootstrap/bootstrap.sh"
 check "provision: deploy dev rồi qa, prod" test "$(grep -c '^deploy ' "$PV/l1")" = 3
 check "provision: deploy dùng SSH_HOST=fakehost" contains "$PV/l1" "SSH_HOST=fakehost"
@@ -376,7 +403,7 @@ setup_cs() {
     chmod 600 "$CS/old/etc/pokepoke/$e.env" "$CS/old/etc/pokepoke/$e-fcm.json"
   done
 }
-csrun() { PATH="$FB:$PATH" SSH="$FB/ssh" FAKE_ROOT="$CS" COPY_SECRETS_ETC=etc "$DEPLOY/copy-secrets.sh" "$@"; }
+csrun() { PATH="$FB:$PATH" SSH="$FB/ssh" FAKE_ROOT="$CS" COPY_SECRETS_ETC=etc "$SCRIPTS/copy-secrets.sh" "$@"; }
 mode_of() { stat -c %a "$1" 2> /dev/null || stat -f %Lp "$1"; }
 
 setup_cs
@@ -414,7 +441,7 @@ jk_setup() {
   : > "$JK/systemctl.txt"
 }
 jk() { PATH="$FB:$PATH" SSH="$FB/ssh" FAKE_ROOT='' FAKE_LOG='' FAKE_SYSTEMCTL_LOG="$JK/systemctl.txt" \
-  JWT_KEY_DIR="$JD" JWT_SYSTEMCTL="$FB/systemctl" "$DEPLOY/jwt-key.sh" fakehost "$@"; }
+  JWT_KEY_DIR="$JD" JWT_SYSTEMCTL="$FB/systemctl" "$SCRIPTS/jwt-key.sh" fakehost "$@"; }
 keys_of() { grep '^JWT_SIGNING_KEYS=' "$JD/$1.env" | cut -d= -f2-; }
 first_secret() { keys_of "$1" | cut -d, -f1 | cut -d: -f2; }
 no_key_printed() { local e s; for e in dev qa prod; do for s in $(keys_of "$e" | tr ',' '\n' | cut -d: -f2); do lacks "$1" "$s" || return 1; done; done; }

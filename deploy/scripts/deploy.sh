@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Deploy tay lên VPS (docs/deploy.md §8.2). Chạy trên Mac.
+# Deploy tay lên VPS (docs/ops/deploy.md §8.2). Chạy trên Mac.
 #
-#   deploy/deploy.sh <dev|qa|prod>             build từ commit hiện tại rồi deploy
-#   deploy/deploy.sh <dev|qa|prod> <version>   dùng lại bản đã có trên VPS (vd. bản đã thử ở dev)
-#   deploy/deploy.sh <dev|qa|prod> --rollback  hoán đổi current <-> previous, restart, smoke
+#   deploy/scripts/deploy.sh <dev|qa|prod>             build từ commit hiện tại rồi deploy
+#   deploy/scripts/deploy.sh <dev|qa|prod> <version>   dùng lại bản đã có trên VPS (vd. bản đã thử ở dev)
+#   deploy/scripts/deploy.sh <dev|qa|prod> --rollback  hoán đổi current <-> previous, restart, smoke
 #                                              (chạy lại lần nữa = tiến lên bản vừa rollback)
 #
 # Biến môi trường:
@@ -31,7 +31,8 @@ case "$ENV_NAME" in
   *) echo "env must be dev, qa or prod (got '$ENV_NAME')" >&2; usage ;;
 esac
 
-REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+REPO=$(cd "$HERE/../.." && pwd)
 URL="https://pokepoke-$ENV_NAME.duckdns.org"
 DRY=${DRY_RUN:-0}
 
@@ -104,7 +105,7 @@ remote_root() {
   run ssh -t "$HOST" "sudo bash -c $(printf '%q' "$script") _$args"
 }
 
-ROLLBACK_CMD="deploy/deploy.sh $ENV_NAME --rollback"
+ROLLBACK_CMD="deploy/scripts/deploy.sh $ENV_NAME --rollback"
 
 cd "$REPO"
 
@@ -112,10 +113,10 @@ if [ "$ROLLBACK_MODE" = 1 ]; then
   echo "rolling back $ENV_NAME (swap current <-> previous)"
   remote_root "$REMOTE_ROLLBACK" "$ENV_NAME"
   if [ "$DRY" = 1 ]; then
-    echo "[dry-run] would run: deploy/smoke.sh $URL"
+    echo "[dry-run] would run: deploy/scripts/smoke.sh $URL"
     exit 0
   fi
-  if ! deploy/smoke.sh "$URL"; then
+  if ! "$HERE/smoke.sh" "$URL"; then
     echo >&2
     echo "smoke failed for $ENV_NAME after rollback. Logs: ssh $HOST journalctl -u pokepoke-backend@$ENV_NAME -n 50 --no-pager" >&2
     exit 1
@@ -154,12 +155,12 @@ echo "deploying $VERSION to $ENV_NAME"
 remote_root "$REMOTE" "$ENV_NAME" "$VERSION" "$TMP" "$KEEP"
 
 if [ "$DRY" = 1 ]; then
-  echo "[dry-run] would run: deploy/smoke.sh $URL"
+  echo "[dry-run] would run: deploy/scripts/smoke.sh $URL"
   echo "[dry-run] rollback command: $ROLLBACK_CMD"
   exit 0
 fi
 
-if ! deploy/smoke.sh "$URL"; then
+if ! "$HERE/smoke.sh" "$URL"; then
   echo >&2
   echo "smoke failed for $ENV_NAME ($VERSION). Rollback (swap current <-> previous, restart, smoke):" >&2
   echo "  $ROLLBACK_CMD" >&2

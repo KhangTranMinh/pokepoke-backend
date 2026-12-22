@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Chuyển secret VPS cũ -> VPS mới (khi VPS cũ còn sống). Chạy trên Mac:
-#   deploy/copy-secrets.sh <old-host> <new-host> [--force]
+#   deploy/scripts/copy-secrets.sh <old-host> <new-host> [--force]
 #
 # Tương đương: ssh old 'sudo tar -C /etc -cf - pokepoke' | ssh new 'sudo tar -C /etc -xpf -'
 #   - dữ liệu chạy qua pipe trong RAM: KHÔNG ghi ra đĩa Mac, KHÔNG ghi file tạm trên hai VPS, KHÔNG in nội dung
@@ -121,4 +121,4 @@ else
   echo "LỖI: nội dung KHÁC giữa hai VPS" >&2
   exit 1
 fi
-echo "xong. Tiếp: chạy lại deploy/provision.sh <host-mới> --from bootstrap (kiểm đủ secret) rồi --from deploy."
+echo "xong. Tiếp: chạy lại deploy/scripts/provision.sh <host-mới> --from bootstrap (kiểm đủ secret) rồi --from deploy."
