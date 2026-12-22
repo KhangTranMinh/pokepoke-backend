@@ -151,6 +151,8 @@ func TestPages_DescribeEveryColumnAndMetric(t *testing.T) {
 		"/admin/devices": {"breakdown", "installations"},
 		"/admin/push":    {"topics", "sends"},
 		"/admin/logs":    {"logs"},
+		"/admin/users":   {"favourites"},
+		"/admin/traffic": {"routes"},
 	}
 	for path, tables := range pages {
 		body := e.get(t, c, path)

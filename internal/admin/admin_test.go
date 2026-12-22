@@ -20,8 +20,10 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/logbuf"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/machine"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/server"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/traffic"
 )
 
 const (
@@ -49,7 +51,13 @@ type env struct {
 	logs   *logbuf.Buffer
 	jobs   *jobstatus.Registry
 	stdout *bytes.Buffer
+	reqs   *traffic.Recorder
+	host   *fakeMachine
 }
+
+type fakeMachine struct{ info machine.Info }
+
+func (f *fakeMachine) Read() machine.Info { return f.info }
 
 func hashOf(t *testing.T, pass string) string {
 	t.Helper()
@@ -74,11 +82,13 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 	clk := &fakeClock{t: time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)}
 	e := &env{clk: clk, db: d, logs: logbuf.New(logbuf.DefaultCapacity), jobs: jobstatus.New(clk), stdout: &bytes.Buffer{}}
 	logger := slog.New(logbuf.NewHandler(slog.NewJSONHandler(e.stdout, nil), e.logs))
+	e.reqs = traffic.New(clk)
+	e.host = &fakeMachine{}
 	cfg := Config{
 		Username: "admin", PasswordHash: hashOf(t, testPass), Env: "dev", Version: "abc1234",
 		BaseURL: baseURL + "/", DBPath: path, StartedAt: clk.Now().Add(-90 * time.Minute),
 		PushTopics: []Topic{{Name: "random-pokemon-dev", Interval: 12 * time.Hour}},
-		Source:     d, Jobs: e.jobs, Logs: e.logs, Clock: clk, Log: logger,
+		Source:     d, Jobs: e.jobs, Logs: e.logs, Traffic: e.reqs, Machine: e.host, Clock: clk, Log: logger,
 	}
 	for _, m := range mutate {
 		m(&cfg)
@@ -87,7 +97,7 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.h = server.NewHandler(logger, d, e.dash.Register)
+	e.h = server.NewHandlerWith(logger, d, []func(http.Handler) http.Handler{e.reqs.Middleware}, e.dash.Register)
 	return e
 }
 
@@ -197,7 +207,7 @@ func (fakeCatalog) CatalogSynced(context.Context) (bool, error) { return true, n
 
 func TestUnauthenticated_PagesRedirectToLogin(t *testing.T) {
 	e := newEnv(t)
-	for _, p := range []string{"/admin", "/admin/", "/admin/devices", "/admin/push", "/admin/logs", "/admin/logs?id=1"} {
+	for _, p := range []string{"/admin", "/admin/", "/admin/devices", "/admin/users", "/admin/push", "/admin/traffic", "/admin/logs", "/admin/logs?id=1"} {
 		rec := e.do(http.MethodGet, p, nil)
 		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/login" {
 			t.Errorf("GET %s = %d -> %q, want 303 -> /admin/login", p, rec.Code, rec.Header().Get("Location"))
@@ -812,4 +822,115 @@ func TestStylesheet_IsCacheableAndLinkedByVersion(t *testing.T) {
 		t.Errorf("login: Cache-Control = %q, want no-store", got)
 	}
 	mustContain(t, login.Body.String(), `/admin/static/style.css?v=`)
+}
+
+func TestTraffic_ShowsRoutesChartAndExcludesTheDashboard(t *testing.T) {
+	e := newEnv(t)
+	c := e.login(t)
+	mustContain(t, e.get(t, c, "/admin/traffic"), "No requests yet.", "counting since")
+
+	e.do(http.MethodGet, "/health/live", nil)
+	e.do(http.MethodGet, "/nope", nil)
+	e.reqs.Record("GET /v1/pokemon", http.StatusInternalServerError, 40*time.Millisecond)
+	body := e.get(t, c, "/admin/traffic")
+	mustContain(t, body, "GET /health/live", "(unmatched)", "GET /v1/pokemon", `class="pill bad">100.0%`, "≤ 50 ms",
+		"Dec 15 10:00–11:00 UTC: 3 requests, 1 4xx, 1 5xx", `class="col-bad"`, "Peak: 3 requests")
+	if strings.Contains(body, "GET /admin") {
+		t.Error("the dashboard's own requests are counted")
+	}
+	e.clk.Advance(25 * time.Hour)
+	c = e.login(t)
+	if strings.Contains(e.get(t, c, "/admin/traffic"), "counting since") {
+		t.Error("partial note after 24 hours")
+	}
+}
+
+func TestRatePct(t *testing.T) {
+	for _, tc := range []struct {
+		n, total int64
+		want     string
+		bad      bool
+	}{{0, 0, "-", false}, {0, 10, "0.0%", false}, {1, 100, "1.0%", false}, {2, 100, "2.0%", true}, {1, 100000, "<0.1%", false}} {
+		if got, bad := ratePct(tc.n, tc.total), badRate(tc.n, tc.total); got != tc.want || bad != tc.bad {
+			t.Errorf("%d/%d = %q %v", tc.n, tc.total, got, bad)
+		}
+	}
+}
+
+func TestOverview_MachineSection(t *testing.T) {
+	e := newEnv(t)
+	c := e.login(t)
+	mustContain(t, e.get(t, c, "/admin"), "<h2>Machine</h2>", "not configured", "unknown")
+
+	now := e.clk.Now()
+	const mib = 1 << 20
+	e.host.info = machine.Info{
+		HeapInUse: 12 * mib, Sys: 30 * mib, RSS: 45 * mib, Goroutines: 17, NumGC: 4,
+		MemTotal: 1000 * mib, MemAvailable: 100 * mib, DiskTotal: 1000 * mib, DiskFree: 30 * mib,
+		Backup: machine.Backup{Configured: true, File: "prod-2026-12-15.db.gz", SizeBytes: 2 * mib, FinishedAt: now.Add(-30 * time.Hour)},
+	}
+	mustContain(t, e.get(t, c, "/admin"), "12.0 MiB", "45.0 MiB", "10% free of 1000.0 MiB", "low memory", "3% free of",
+		"almost full", "prod-2026-12-15.db.gz", "2.0 MiB", `class="pill warn">late`, "30 h ago")
+
+	e.host.info.Backup = machine.Backup{Configured: true, Error: "No status file yet: run the backup."}
+	mustContain(t, e.get(t, c, "/admin"), "No status file yet", `class="pill bad">unknown`)
+}
+
+func TestNewMeter_Thresholds(t *testing.T) {
+	for _, tc := range []struct {
+		free uint64
+		tone string
+	}{{100, "ok"}, {15, "ok"}, {14, "warn"}, {5, "warn"}, {4, "bad"}, {0, "bad"}} {
+		if m := newMeter(tc.free, 100, lowDiskPct, fullDiskPct); m.Tone != tc.tone || !m.Known {
+			t.Errorf("free %d: %+v", tc.free, m)
+		}
+	}
+	if newMeter(0, 0, 15, 5).Known {
+		t.Error("unknown total is known")
+	}
+}
+
+func TestBackupPill_Thresholds(t *testing.T) {
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		age  time.Duration
+		tone string
+	}{{time.Hour, "ok"}, {26 * time.Hour, "ok"}, {26*time.Hour + 1, "warn"}, {50 * time.Hour, "warn"}, {50*time.Hour + 1, "bad"}} {
+		if p := backupPill(now, machine.Backup{Configured: true, FinishedAt: now.Add(-tc.age)}); p.Tone != tc.tone {
+			t.Errorf("age %s: %+v", tc.age, p)
+		}
+	}
+}
+
+func TestUsers_ShowsCountsChartsAndTopFavourites(t *testing.T) {
+	e := newEnv(t)
+	c := e.login(t)
+	mustContain(t, e.get(t, c, "/admin/users"), "No favourites yet.", "New users per day", "0 in total")
+
+	e.seed(t)
+	now := e.clk.Now().UnixMilli()
+	for _, q := range []string{
+		"INSERT INTO users (id, email, display_name, created_at) VALUES ('u1', 'u1@example.com', 'n', ?1)",
+		"INSERT INTO favourites (user_id, pokemon_id, added_at) VALUES ('u1', 25, ?1)",
+		"INSERT INTO favourites (user_id, pokemon_id, added_at) VALUES ('u1', 1, ?1)",
+		"INSERT INTO sessions (id, user_id, token_hash, created_at, last_used_at, expires_at) VALUES ('s', 'u1', x'01', ?1, ?1, ?1 + 1000)",
+	} {
+		if _, err := e.db.Write.ExecContext(t.Context(), q, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body := e.get(t, c, "/admin/users")
+	mustContain(t, body, "pikachu", "bulbasaur", `<dd class="value">2.0</dd>`, "Tue Dec 15: 1 new users", "Tue Dec 15: 2 new installations", "Sat Dec 5: 1 new installations")
+	if strings.Contains(body, "u1@example.com") {
+		t.Error("the page shows an email")
+	}
+}
+
+func TestNewDailyChart_CoversThirtyUTCDaysEndingToday(t *testing.T) {
+	now := time.Date(2026, 12, 22, 23, 59, 0, 0, time.UTC)
+	today := now.Unix() / 86400
+	c := newDailyChart(now, map[int64]int64{today: 4, today - 29: 2, today - 30: 100}, "things")
+	if len(c.Bars) != 30 || c.Total != 6 || c.Peak != 4 || c.Bars[29].Pct != 100 || c.Bars[0].Pct != 50 || c.Bars[29].Label != "Dec 22" {
+		t.Fatalf("%+v", c)
+	}
 }

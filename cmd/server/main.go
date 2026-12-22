@@ -23,10 +23,12 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/images"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/logbuf"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/machine"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/pokeapi"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/pokemon"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/server"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/traffic"
 )
 
 // version is set at build time: -ldflags "-X main.version=<v>".
@@ -51,6 +53,8 @@ func run() error {
 	slog.SetDefault(logger)
 	startedAt := time.Now()
 	jobs := jobstatus.New(clock.System{})
+	// Request statistics of the last 24 h, shown at /admin/traffic.
+	requests := traffic.New(clock.System{})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
@@ -203,7 +207,8 @@ func run() error {
 			Username: cfg.AdminUsername, PasswordHash: cfg.AdminPasswordHash,
 			Env: cfg.Env, Version: version, BaseURL: cfg.PublicBaseURL, DBPath: cfg.DBPath,
 			StartedAt: startedAt, PushTopics: adminTopics, TrustProxy: cfg.TrustedProxy,
-			Source: database, Jobs: jobs, Logs: logs, Clock: clock.System{}, Log: logger,
+			Source: database, Jobs: jobs, Logs: logs, Traffic: requests,
+			Machine: machine.System{DBPath: cfg.DBPath, BackupStatusFile: cfg.BackupStatusFile}, Clock: clock.System{}, Log: logger,
 		})
 		if err != nil {
 			return fmt.Errorf("admin dashboard: %w", err)
@@ -222,7 +227,7 @@ func run() error {
 	}
 	logger.Info("starting", "version", version, "addr", ln.Addr().String())
 
-	if err := server.Serve(ctx, ln, server.NewHandlerWith(logger, database, []func(http.Handler) http.Handler{limiter.Middleware}, routes...), server.ShutdownTimeout, logger); err != nil {
+	if err := server.Serve(ctx, ln, server.NewHandlerWith(logger, database, []func(http.Handler) http.Handler{requests.Middleware, limiter.Middleware}, routes...), server.ShutdownTimeout, logger); err != nil {
 		return err
 	}
 	logger.Info("stopped")

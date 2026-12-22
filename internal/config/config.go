@@ -77,6 +77,10 @@ type Config struct {
 	// password. Empty disables the /admin dashboard. A secret.
 	AdminPasswordHash string
 
+	// BackupStatusFile is BACKUP_STATUS_FILE (optional): the status file the
+	// backup script writes, shown by /admin. Empty = no backup information.
+	BackupStatusFile string
+
 	// PushTopics is PUSH_TOPICS (`topic=interval,...`). Empty = push disabled.
 	PushTopics []PushTopic
 
@@ -297,6 +301,8 @@ func Load(getenv func(string) string) (Config, error) {
 			fail("SERVE_IMAGES=true requires IMAGE_DIR")
 		}
 	}
+
+	cfg.BackupStatusFile = get("BACKUP_STATUS_FILE")
 
 	topics, err := parsePushTopics(get("PUSH_TOPICS"))
 	if err != nil {

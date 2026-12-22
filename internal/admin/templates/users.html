@@ -1,0 +1,54 @@
+{{define "content"}}
+{{with .Data}}
+<div class="page-head">
+  <h1>Users</h1>
+  <p class="subtitle">Accounts that exist in this environment and what they save. Deleted accounts disappear from every number here. No names or emails are shown.</p>
+</div>
+
+<h2>Accounts</h2>
+<p class="section-intro">People who signed in at least once.</p>
+<dl class="kpis">
+  <div class="kpi"><dt>Users</dt><dd class="value">{{.Users}}</dd><dd class="help">All accounts.</dd></div>
+  <div class="kpi"><dt>New, 24 hours</dt><dd class="value">{{.New1d}}</dd><dd class="help">Accounts created in the last 24 hours.</dd></div>
+  <div class="kpi"><dt>New, 7 days</dt><dd class="value">{{.New7d}}</dd><dd class="help">Accounts created in the last 7 days.</dd></div>
+  <div class="kpi"><dt>New, 30 days</dt><dd class="value">{{.New30d}}</dd><dd class="help">Accounts created in the last 30 days.</dd></div>
+  <div class="kpi"><dt>Active sessions</dt><dd class="value">{{.ActiveSessions}}</dd><dd class="help">Sign-ins that have not expired or been logged out; one per device. A session lasts 60 days after its last use. Users signed in now: {{.SignedInUsers}}.</dd></div>
+</dl>
+
+<h2>Last 30 days</h2>
+<p class="section-intro">One column per UTC day; today is on the right and still filling. There is no history of daily active devices: an installation only keeps the time of its latest heartbeat.</p>
+<div class="charts">
+  <div class="card chart-card">
+    <div class="chart-head"><strong>New users per day</strong><span>{{.NewUsers.Total}} in total, peak {{.NewUsers.Peak}} a day</span></div>
+    {{template "chart" .NewUsers.Bars}}
+  </div>
+  <div class="card chart-card">
+    <div class="chart-head"><strong>New installations per day</strong><span>{{.Installations.Total}} in total, peak {{.Installations.Peak}} a day</span></div>
+    {{template "chart" .Installations.Bars}}
+  </div>
+</div>
+
+<h2>Favourites</h2>
+<p class="section-intro">Pokémon users have saved.</p>
+<dl class="kpis">
+  <div class="kpi"><dt>Favourites</dt><dd class="value">{{.Favourites}}</dd><dd class="help">All saved Pokémon of all users.</dd></div>
+  <div class="kpi"><dt>Users with favourites</dt><dd class="value">{{.UsersWithFavourites}}</dd><dd class="help">Users who saved at least one Pokémon.</dd></div>
+  <div class="kpi"><dt>Average per user</dt><dd class="value">{{.Average}}</dd><dd class="help">Favourites divided by the users who have any.</dd></div>
+</dl>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data favourites">
+      {{template "thead" (cols "favourites")}}
+      <tbody>
+      {{range .Top}}
+      <tr><td>#{{.ID}}</td><td>{{.Name}}</td><td>{{.Count}}</td><td class="bar-cell"><span class="hbar" style="width:{{.Pct}}%"></span></td></tr>
+      {{else}}
+      <tr><td colspan="4" class="empty">No favourites yet.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "favourites")}}
+</div>
+{{end}}
+{{end}}

@@ -33,6 +33,33 @@
   <div class="kpi"><dt>Database size</dt><dd class="value">{{if lt .DBSize 0}}unknown{{else}}{{bytes .DBSize}}{{end}}</dd><dd class="help">SQLite file plus its write-ahead log on the server disk.</dd></div>
 </dl>
 
+<h2>Machine</h2>
+<p class="section-intro">The memory and disk this environment runs on (the small VPS is shared by dev, qa and prod), and the latest database backup.</p>
+{{with .Machine}}
+<dl class="kpis">
+  <div class="kpi{{if eq .Memory.Tone "warn"}} warn{{end}}"><dt>System memory available</dt>
+    <dd class="value">{{if .Memory.Known}}{{ubytes .Memory.Free}}{{else}}unknown{{end}}</dd>
+    {{if .Memory.Known}}<dd class="usage"><span class="meter"><span class="{{.Memory.Tone}}" style="width:{{.Memory.UsedPct}}%"></span></span><span>{{.Memory.FreePct}}% free of {{ubytes .Memory.Total}}</span>{{if ne .Memory.Tone "ok"}}<span class="pill {{.Memory.Tone}}">low memory</span>{{end}}</dd>{{end}}
+    <dd class="help">Memory of the whole machine that programs can still get. Warns below 15%: the kernel may then kill a process.</dd></div>
+  <div class="kpi{{if eq .Disk.Tone "bad"}} bad{{else if eq .Disk.Tone "warn"}} warn{{end}}"><dt>Disk free</dt>
+    <dd class="value">{{if .Disk.Known}}{{ubytes .Disk.Free}}{{else}}unknown{{end}}</dd>
+    {{if .Disk.Known}}<dd class="usage"><span class="meter"><span class="{{.Disk.Tone}}" style="width:{{.Disk.UsedPct}}%"></span></span><span>{{.Disk.FreePct}}% free of {{ubytes .Disk.Total}}</span>{{if ne .Disk.Tone "ok"}}<span class="pill {{.Disk.Tone}}">{{if eq .Disk.Tone "bad"}}almost full{{else}}low space{{end}}</span>{{end}}</dd>{{end}}
+    <dd class="help">Filesystem holding the database. Warns below 15%, critical below 5%: SQLite stops writing when the disk is full.</dd></div>
+  <div class="kpi{{if eq .Status.Tone "bad"}} bad{{else if eq .Status.Tone "warn"}} warn{{end}}"><dt>Latest backup</dt>
+    {{if not .Backup.Configured}}<dd class="value muted">not configured</dd><dd class="help">No backup status for this environment (BACKUP_STATUS_FILE is empty). Only prod is backed up.</dd>
+    {{else}}<dd class="value">{{if .Backup.Error}}unknown{{else}}{{template "when" (when $.Now .Backup.FinishedAt)}}{{end}}</dd>
+    <dd class="usage">{{template "pill" .Status}}{{if .Backup.Error}}<span>{{.Backup.Error}}</span>{{else}}<span class="mono">{{.Backup.File}}</span><span>{{bytes .Backup.SizeBytes}}</span>{{end}}</dd>
+    <dd class="help">Last prod database backup that passed its integrity check (daily at 03:00 UTC). Late after 26 h, stale after 50 h.</dd>{{end}}</div>
+</dl>
+<dl class="kpis follow">
+  <div class="kpi"><dt>Process memory (RSS)</dt><dd class="value">{{if .RSS}}{{ubytes .RSS}}{{else}}unknown{{end}}</dd><dd class="help">Physical memory this backend uses now (Linux only). systemd caps each environment at 200 MiB.</dd></div>
+  <div class="kpi"><dt>Go heap in use</dt><dd class="value">{{ubytes .HeapInUse}}</dd><dd class="help">Memory holding live Go objects, including the in-memory search index and logs.</dd></div>
+  <div class="kpi"><dt>Memory from the OS</dt><dd class="value">{{ubytes .Sys}}</dd><dd class="help">All address space the Go runtime has obtained; not all of it is resident.</dd></div>
+  <div class="kpi"><dt>Goroutines</dt><dd class="value">{{.Goroutines}}</dd><dd class="help">Concurrent tasks inside the server. A number that only ever grows suggests a leak.</dd></div>
+  <div class="kpi"><dt>Garbage collections</dt><dd class="value">{{.NumGC}}</dd><dd class="help">Memory cleanups run by Go since start.</dd></div>
+</dl>
+{{end}}
+
 <h2>Catalog and images</h2>
 <p class="section-intro">The Pokémon copied from PokeAPI and the artwork cached on this server.</p>
 <dl class="kpis">

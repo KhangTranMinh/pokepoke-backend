@@ -19,36 +19,40 @@ import (
 
 // ---- templates ----
 
-var pageNames = []string{"login", "overview", "devices", "push", "logs"}
+var pageNames = []string{"login", "overview", "devices", "users", "push", "traffic", "logs"}
 
 var funcs = template.FuncMap{
-	"abs":   absTime,
-	"when":  newMoment,
-	"next":  nextMoment,
-	"ms":    msTime,
-	"cols":  columns,
-	"job":   jobHelp,
-	"state": jobPill,
-	"push":  pushPill,
-	"level": levelPill,
-	"yesno": yesNoPill,
-	"dur":   humanDuration,
-	"bytes": func(n int64) string {
-		const unit = 1024
-		if n < unit {
-			return fmt.Sprintf("%d B", n)
-		}
-		f, i := float64(n)/unit, 0
-		for f >= unit && i < 3 {
-			f /= unit
-			i++
-		}
-		return fmt.Sprintf("%.1f %ciB", f, "KMGT"[i])
-	},
+	"abs":    absTime,
+	"when":   newMoment,
+	"next":   nextMoment,
+	"ms":     msTime,
+	"cols":   columns,
+	"job":    jobHelp,
+	"state":  jobPill,
+	"push":   pushPill,
+	"level":  levelPill,
+	"yesno":  yesNoPill,
+	"dur":    humanDuration,
+	"bytes":  func(n int64) string { return byteSize(uint64(max(0, n))) },
+	"ubytes": byteSize,
+}
+
+// byteSize formats a size with binary units.
+func byteSize(n uint64) string {
+	const unit = 1024
+	if n < unit {
+		return fmt.Sprintf("%d B", n)
+	}
+	f, i := float64(n)/unit, 0
+	for f >= unit && i < 3 {
+		f /= unit
+		i++
+	}
+	return fmt.Sprintf("%.1f %ciB", f, "KMGT"[i])
 }
 
 func parseTemplates() (map[string]*template.Template, error) {
-	base, err := template.New("").Funcs(funcs).ParseFS(assets, "templates/layout.html")
+	base, err := template.New("").Funcs(funcs).ParseFS(assets, "templates/layout.html", "templates/chart.html")
 	if err != nil {
 		return nil, fmt.Errorf("parse admin layout: %w", err)
 	}
@@ -138,11 +142,13 @@ type overviewData struct {
 	PushSent24h    int64
 	PushFailed24h  int64
 	PushPending24h int64
+	Machine        machineData
 }
 
 func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 	ctx, now := r.Context(), h.cfg.Clock.Now()
-	d := overviewData{Env: h.cfg.Env, Version: h.cfg.Version, StartedAt: h.cfg.StartedAt, Uptime: now.Sub(h.cfg.StartedAt), DBSize: h.dbSize(), Jobs: h.cfg.Jobs.Snapshot()}
+	d := overviewData{Env: h.cfg.Env, Version: h.cfg.Version, StartedAt: h.cfg.StartedAt, Uptime: now.Sub(h.cfg.StartedAt), DBSize: h.dbSize(), Jobs: h.cfg.Jobs.Snapshot(),
+		Machine: newMachineData(now, h.cfg.Machine.Read())}
 	for _, j := range d.Jobs {
 		if j.LastError != "" {
 			d.JobErrors++

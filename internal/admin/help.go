@@ -52,6 +52,22 @@ var tableColumns = map[string][]column{
 		{"Message id", "Identifier FCM returned for an accepted message."},
 		{"Updated", "When this record last changed."},
 	},
+	"routes": {
+		{"Route", "Method and path pattern of the router; {…} stands for any value. “(unmatched)” = unknown paths and requests refused before routing (rate limit)."},
+		{"Requests", "Requests finished in the last 24 hours."},
+		{"4xx", "Answers 400–499: the client sent something wrong or was refused. Some are normal (an expired token, for example)."},
+		{"5xx", "Answers 500 and above: the server failed."},
+		{"Error %", "5xx as a share of the requests; 4xx are not counted. Flagged above 1%."},
+		{"p50", "Half of the requests were at least this fast. Estimated from fixed buckets, so it reads as “at most”."},
+		{"p95", "95 of 100 requests were at least this fast; the slow tail. Same bucket estimate."},
+		{"Last 60 min", "Requests in the last 60 minutes."},
+	},
+	"favourites": {
+		{"Id", "Pokémon number in PokeAPI."},
+		{"Pokémon", "Name of the Pokémon."},
+		{"Users", "How many users have it as a favourite (the top 10, most first)."},
+		{"Share", "Bar relative to the most favourited Pokémon."},
+	},
 	"logs": {
 		{"Time", "When the line was written."},
 		{"Level", "INFO = normal activity; WARN = something unusual that was handled; ERROR = something failed and may need attention."},

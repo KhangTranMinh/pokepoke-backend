@@ -53,3 +53,33 @@ SELECT status, COUNT(*) AS n FROM push_sends WHERE slot_at >= ? GROUP BY status;
 SELECT s.topic, s.slot_at, s.status
 FROM push_sends s
 WHERE s.slot_at = (SELECT MAX(slot_at) FROM push_sends WHERE topic = s.topic);
+
+-- name: AdminUserCounts :one
+-- Accounts that exist now, and how many of them were created in three windows.
+SELECT COUNT(*) AS total,
+  CAST(COALESCE(SUM(CASE WHEN created_at >= sqlc.arg(since_1d) THEN 1 ELSE 0 END), 0) AS INTEGER) AS new_1d,
+  CAST(COALESCE(SUM(CASE WHEN created_at >= sqlc.arg(since_7d) THEN 1 ELSE 0 END), 0) AS INTEGER) AS new_7d,
+  CAST(COALESCE(SUM(CASE WHEN created_at >= sqlc.arg(since_30d) THEN 1 ELSE 0 END), 0) AS INTEGER) AS new_30d
+FROM users;
+
+-- name: AdminFavouriteCounts :one
+SELECT COUNT(*) AS favourites, COUNT(DISTINCT user_id) AS users FROM favourites;
+
+-- name: AdminSessionCounts :one
+SELECT COUNT(*) AS sessions, COUNT(DISTINCT user_id) AS users FROM sessions WHERE expires_at > ?;
+
+-- name: TopFavourites :many
+SELECT p.id, p.name, COUNT(*) AS n
+FROM favourites f JOIN pokemon p ON p.id = f.pokemon_id
+GROUP BY p.id, p.name
+ORDER BY n DESC, p.id
+LIMIT ?;
+
+-- name: UsersCreatedPerDay :many
+-- day = days since 1970-01-01 (UTC).
+SELECT CAST(created_at / 86400000 AS INTEGER) AS day, COUNT(*) AS n
+FROM users WHERE created_at >= ? GROUP BY 1;
+
+-- name: InstallationsFirstSeenPerDay :many
+SELECT CAST(first_seen_at / 86400000 AS INTEGER) AS day, COUNT(*) AS n
+FROM client_installations WHERE first_seen_at >= ? GROUP BY 1;

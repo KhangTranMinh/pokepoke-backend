@@ -9,6 +9,72 @@ import (
 	"context"
 )
 
+const adminFavouriteCounts = `-- name: AdminFavouriteCounts :one
+SELECT COUNT(*) AS favourites, COUNT(DISTINCT user_id) AS users FROM favourites
+`
+
+type AdminFavouriteCountsRow struct {
+	Favourites int64
+	Users      int64
+}
+
+func (q *Queries) AdminFavouriteCounts(ctx context.Context) (AdminFavouriteCountsRow, error) {
+	row := q.db.QueryRowContext(ctx, adminFavouriteCounts)
+	var i AdminFavouriteCountsRow
+	err := row.Scan(&i.Favourites, &i.Users)
+	return i, err
+}
+
+const adminSessionCounts = `-- name: AdminSessionCounts :one
+SELECT COUNT(*) AS sessions, COUNT(DISTINCT user_id) AS users FROM sessions WHERE expires_at > ?
+`
+
+type AdminSessionCountsRow struct {
+	Sessions int64
+	Users    int64
+}
+
+func (q *Queries) AdminSessionCounts(ctx context.Context, expiresAt int64) (AdminSessionCountsRow, error) {
+	row := q.db.QueryRowContext(ctx, adminSessionCounts, expiresAt)
+	var i AdminSessionCountsRow
+	err := row.Scan(&i.Sessions, &i.Users)
+	return i, err
+}
+
+const adminUserCounts = `-- name: AdminUserCounts :one
+SELECT COUNT(*) AS total,
+  CAST(COALESCE(SUM(CASE WHEN created_at >= ?1 THEN 1 ELSE 0 END), 0) AS INTEGER) AS new_1d,
+  CAST(COALESCE(SUM(CASE WHEN created_at >= ?2 THEN 1 ELSE 0 END), 0) AS INTEGER) AS new_7d,
+  CAST(COALESCE(SUM(CASE WHEN created_at >= ?3 THEN 1 ELSE 0 END), 0) AS INTEGER) AS new_30d
+FROM users
+`
+
+type AdminUserCountsParams struct {
+	Since1d  int64
+	Since7d  int64
+	Since30d int64
+}
+
+type AdminUserCountsRow struct {
+	Total  int64
+	New1d  int64
+	New7d  int64
+	New30d int64
+}
+
+// Accounts that exist now, and how many of them were created in three windows.
+func (q *Queries) AdminUserCounts(ctx context.Context, arg AdminUserCountsParams) (AdminUserCountsRow, error) {
+	row := q.db.QueryRowContext(ctx, adminUserCounts, arg.Since1d, arg.Since7d, arg.Since30d)
+	var i AdminUserCountsRow
+	err := row.Scan(
+		&i.Total,
+		&i.New1d,
+		&i.New7d,
+		&i.New30d,
+	)
+	return i, err
+}
+
 const countImagesByStatus = `-- name: CountImagesByStatus :many
 
 SELECT image_status, COUNT(*) AS n FROM pokemon WHERE position >= 0 GROUP BY image_status
@@ -166,6 +232,39 @@ func (q *Queries) InstallationBreakdown(ctx context.Context, arg InstallationBre
 			&i.Active7d,
 			&i.Active30d,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const installationsFirstSeenPerDay = `-- name: InstallationsFirstSeenPerDay :many
+SELECT CAST(first_seen_at / 86400000 AS INTEGER) AS day, COUNT(*) AS n
+FROM client_installations WHERE first_seen_at >= ? GROUP BY 1
+`
+
+type InstallationsFirstSeenPerDayRow struct {
+	Day int64
+	N   int64
+}
+
+func (q *Queries) InstallationsFirstSeenPerDay(ctx context.Context, firstSeenAt int64) ([]InstallationsFirstSeenPerDayRow, error) {
+	rows, err := q.db.QueryContext(ctx, installationsFirstSeenPerDay, firstSeenAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []InstallationsFirstSeenPerDayRow
+	for rows.Next() {
+		var i InstallationsFirstSeenPerDayRow
+		if err := rows.Scan(&i.Day, &i.N); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -338,6 +437,77 @@ func (q *Queries) ListPushSends(ctx context.Context, arg ListPushSendsParams) ([
 			&i.MessageID,
 			&i.UpdatedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const topFavourites = `-- name: TopFavourites :many
+SELECT p.id, p.name, COUNT(*) AS n
+FROM favourites f JOIN pokemon p ON p.id = f.pokemon_id
+GROUP BY p.id, p.name
+ORDER BY n DESC, p.id
+LIMIT ?
+`
+
+type TopFavouritesRow struct {
+	ID   int64
+	Name string
+	N    int64
+}
+
+func (q *Queries) TopFavourites(ctx context.Context, limit int64) ([]TopFavouritesRow, error) {
+	rows, err := q.db.QueryContext(ctx, topFavourites, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TopFavouritesRow
+	for rows.Next() {
+		var i TopFavouritesRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const usersCreatedPerDay = `-- name: UsersCreatedPerDay :many
+SELECT CAST(created_at / 86400000 AS INTEGER) AS day, COUNT(*) AS n
+FROM users WHERE created_at >= ? GROUP BY 1
+`
+
+type UsersCreatedPerDayRow struct {
+	Day int64
+	N   int64
+}
+
+// day = days since 1970-01-01 (UTC).
+func (q *Queries) UsersCreatedPerDay(ctx context.Context, createdAt int64) ([]UsersCreatedPerDayRow, error) {
+	rows, err := q.db.QueryContext(ctx, usersCreatedPerDay, createdAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UsersCreatedPerDayRow
+	for rows.Next() {
+		var i UsersCreatedPerDayRow
+		if err := rows.Scan(&i.Day, &i.N); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
