@@ -74,5 +74,5 @@ Xóa `pokepoke.db.before-restore` khi chắc chắn không cần nữa (nó ch�
 
 ## Lưu ý
 
-- Restore **prod**: chỉ làm khi DB prod hỏng / mất; dừng backend trước (bước 2), nhớ rằng mọi thứ ghi sau thời điểm backup (tối đa 24 h) sẽ mất, và phiên đăng nhập của user quay về trạng thái lúc backup. Litestream (D06, Phase 2) thu hẹp khoảng mất dữ liệu còn vài giây.
+- Restore **prod**: chỉ làm khi DB prod hỏng / mất; dừng backend trước (bước 2), nhớ rằng mọi thứ ghi sau thời điểm backup (tối đa 24 h) sẽ mất, và phiên đăng nhập của user quay về trạng thái lúc backup. Litestream (D15, Phase 2) thu hẹp khoảng mất dữ liệu còn vài giây.
 - Không bao giờ chép file `.db` đang chạy bằng `cp` (có thể hỏng vì WAL); luôn dùng `sqlite3 ... ".backup"` như `deploy/backup-prod.sh`.

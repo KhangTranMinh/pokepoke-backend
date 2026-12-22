@@ -43,6 +43,7 @@ Nguyên tắc:
 | Migration | `goose`, file SQL nhúng bằng `embed`, chạy lúc khởi động | Chỉ tiến, không sửa migration đã merge |
 | HTTP client | `net/http` + timeout + retry tự viết (3 lần, backoff) | Giới hạn song song bằng channel / `semaphore` |
 | Mật khẩu **(P2)** | `golang.org/x/crypto/argon2` (Argon2id, m=19 MiB, t=2, p=1) | Lưu dạng PHC string |
+| Access token **(1e)** | `github.com/golang-jwt/jwt/v5`, HS256 | Kiểm bằng `jwt.WithValidMethods(["HS256"])` (chặn `alg=none` / đổi thuật toán), `WithIssuer`, `WithAudience`, `WithExpirationRequired`, `WithLeeway(30s)`, `WithTimeFunc` lấy từ `Clock`; chọn khóa theo header `kid` |
 | Google login | `google.golang.org/api/idtoken` (`Validate` ID token) | `Validate` chỉ nhận **một** audience, mà `GOOGLE_CLIENT_IDS` có thể nhiều giá trị: gọi với audience rỗng rồi tự kiểm `aud` thuộc danh sách (đọc source của version đã pin để chắc audience rỗng thì bỏ qua kiểm `aud`; nếu không, gọi lần lượt từng client ID) |
 | TOTP **(P2)** | `github.com/pquerna/otp` | RFC 6238, 6 số, 30 s |
 | Mã hóa secret TOTP **(P2)** | AES-256-GCM (`crypto/aes`, `crypto/cipher`) | Key từ env `DATA_KEY` |
@@ -185,7 +186,12 @@ CREATE TABLE client_installations (           -- một hàng = một bản cài 
 );
 CREATE INDEX client_installations_last_seen ON client_installations(last_seen_at);
 
--- 006_email_otp.sql (P2)
+-- 006_session_rotation.sql (Phase 1e): refresh token xoay vòng (§7.1). sessions.token_hash từ nay là hash của refresh token hiện tại
+ALTER TABLE sessions ADD COLUMN prev_token_hash BLOB;    -- hash refresh token ngay trước lần xoay gần nhất
+ALTER TABLE sessions ADD COLUMN rotated_at      INTEGER; -- lúc xoay gần nhất (epoch millis); NULL = chưa xoay
+CREATE INDEX sessions_prev_token ON sessions(prev_token_hash);
+
+-- 007_email_otp.sql (P2)
 CREATE TABLE otp_codes (
   id          TEXT PRIMARY KEY,
   email       TEXT NOT NULL COLLATE NOCASE,
@@ -198,7 +204,7 @@ CREATE TABLE otp_codes (
 );
 CREATE INDEX otp_email_purpose ON otp_codes(email, purpose, created_at);
 
--- 007_mfa.sql (P2)
+-- 008_mfa.sql (P2)
 ALTER TABLE users ADD COLUMN totp_secret_enc BLOB;     -- AES-GCM; có khi đang setup hoặc đã bật
 ALTER TABLE users ADD COLUMN totp_enabled_at INTEGER;  -- NULL = chưa bật 2FA
 ALTER TABLE users ADD COLUMN totp_last_step  INTEGER;  -- chống dùng lại cùng một mã TOTP
@@ -266,7 +272,7 @@ CREATE TABLE recovery_codes (
 | Phase 1 | Phase 2 (P2) |
 |---|---|
 | Đăng nhập Google (§7.3, nhánh 2 · 5 · 6) | Đăng ký / đăng nhập email + mật khẩu (§7.2, §7.3), OTP email (§7.4), quên mật khẩu (§7.5) |
-| Session token, middleware Bearer, logout, `/v1/me`, phiên đăng nhập (§7.1) | Liên kết Google với tài khoản email có sẵn (§7.3 nhánh 3 · 4) |
+| Session, middleware Bearer, logout, `/v1/me`, phiên đăng nhập (§7.1); **(1e)** access token JWT + refresh token xoay vòng | Liên kết Google với tài khoản email có sẵn (§7.3 nhánh 3 · 4) |
 | Xác minh lại bằng Google ID token (§7.6a) | 2FA TOTP (§7.6), `mfa_required` |
 | Rate limit, giới hạn body, không log bí mật, job dọn session (§7.7) | Email thông báo sự kiện bảo mật |
 
@@ -275,7 +281,12 @@ Thiết kế Phase 1 **không chặn** Phase 2: `LoginResult` đã có trường
 ### 7.1. Khái niệm
 
 - **Danh tính = email** (không còn username). Một user có thể có mật khẩu, liên kết Google, hoặc cả hai (Phase 1: chỉ Google).
-- **Session token**: 32 byte ngẫu nhiên (`crypto/rand`), base64url, gửi qua `Authorization: Bearer <token>`. Server lưu SHA-256 của token. Hết hạn sau **60 ngày không dùng** (sliding): mỗi request cập nhật `last_used_at`, ghi tối đa 1 lần / giờ để đỡ ghi DB. Logout / đổi mật khẩu / tắt 2FA thì xóa bản ghi, có hiệu lực ngay. Không dùng JWT nên không cần refresh token.
+- **Token (Phase 1e)**: đăng nhập tạo một **session** (một hàng `sessions`, một thiết bị) và trả một cặp token:
+  - **Access token**: JWT HS256, sống `ACCESS_TOKEN_TTL` (mặc định **15 phút**), gửi qua `Authorization: Bearer <accessToken>`. Header `kid`; claims `iss` = `PUBLIC_BASE_URL`, `aud` = `pokepoke-api`, `sub` = user id, `sid` = session id, `iat`, `exp`. Ký bằng khóa đầu tiên của `JWT_SIGNING_KEYS`, kiểm bằng khóa có `kid` tương ứng (xoay khóa: thêm khóa mới lên đầu, giữ khóa cũ ít nhất `ACCESS_TOKEN_TTL` rồi bỏ). Middleware **chỉ kiểm chữ ký + claims, không đọc DB**; token không phải JWT hợp lệ → `401 unauthorized`, JWT hết hạn → `401 token_expired`.
+  - **Refresh token**: 32 byte ngẫu nhiên (`crypto/rand`), base64url; server chỉ lưu SHA-256 (`sessions.token_hash`). Hết hạn sau **60 ngày không refresh** (sliding: mỗi lần refresh đặt `expires_at` = now + 60 ngày, cập nhật `last_used_at`). Chỉ dùng ở `POST /v1/auth/refresh` và `POST /v1/auth/logout`, không dùng làm Bearer.
+  - **Xoay vòng**: mỗi lần refresh phát refresh token **mới** (`prev_token_hash` := hash cũ, `rotated_at` := now). Refresh token cũ gửi lại trong **60 giây** sau lần xoay (response trước bị mất mạng, client gửi lại) → vẫn hợp lệ, xoay tiếp. Gửi lại **sau 60 giây** → coi như bị lộ: xóa session, `401`. Client phải refresh **một luồng một lúc** (api.md §8).
+  - **Thu hồi**: logout / xóa phiên / xóa tài khoản / (P2) đổi mật khẩu, tắt 2FA xóa hàng `sessions` → refresh token chết ngay; access token đã phát **còn dùng được tối đa `ACCESS_TOKEN_TTL`** (chấp nhận, đổi lấy việc không đọc DB mỗi request). Riêng user đã bị xóa: endpoint cần dữ liệu user trả `401` (không `500`).
+  - `last_used_at` của phiên chỉ cập nhật khi refresh (chính xác đến ~15 phút).
 - **Kết quả đăng nhập** (mọi cách đăng nhập đều trả một trong ba, api.md §4; Phase 1 chỉ có `authenticated` hoặc lỗi):
   - `authenticated` + `session` (token).
   - `mfa_required` + `mfaToken` (sống 5 phút, tối đa 5 lần nhập sai) khi user đã bật 2FA.
@@ -335,9 +346,9 @@ Phase 1 chỉ `DELETE /v1/me` cần `reauth`. Không cần SMTP ở Phase 1 nh�
 ### 7.7. Bảo vệ chung
 
 - (1c) Dashboard `/admin`: đăng nhập riêng, 5 lần / phút / IP (§8b).
-- Rate limit theo IP: IP thật lấy từ `X-Forwarded-For` (Caddy tự thêm) **chỉ khi** kết nối đến từ `127.0.0.1` và `TRUSTED_PROXY=true`; ngược lại dùng địa chỉ kết nối. Không có Cloudflare nên không dùng `CF-Connecting-IP`. Giới hạn: `/v1/auth/*` 10 / phút; còn lại 120 / phút. (P2) Thêm giới hạn theo email ở login (10 lần sai / 15 phút → `429`).
+- Rate limit theo IP: IP thật lấy từ `X-Forwarded-For` (Caddy tự thêm) **chỉ khi** kết nối đến từ `127.0.0.1` và `TRUSTED_PROXY=true`; ngược lại dùng địa chỉ kết nối. Không có Cloudflare nên không dùng `CF-Connecting-IP`. Giới hạn: `/v1/auth/*` (cả `refresh`) 10 / phút; còn lại 120 / phút. (P2) Thêm giới hạn theo email ở login (10 lần sai / 15 phút → `429`).
 - Body tối đa 16 KB.
-- Log **không bao giờ** ghi mật khẩu, OTP, token, secret TOTP, ID token, header `Authorization`.
+- Log **không bao giờ** ghi mật khẩu, OTP, token (access / refresh / session), khóa ký JWT, secret TOTP, ID token, header `Authorization`.
 - Job dọn dẹp hằng ngày: session hết hạn; (P2) OTP / mfa challenge hết hạn.
 - (P2) Email gửi khi có sự kiện bảo mật: bật / tắt 2FA, đổi mật khẩu, liên kết Google.
 
@@ -421,6 +432,8 @@ Mỗi môi trường một env file (`/etc/pokepoke/<env>.env`, deploy.md §5). 
 | `SYNC_ENABLED` / `SERVE_IMAGES` / `TRUSTED_PROXY` | `true` / `false` / `true` | | 1 |
 | `GOOGLE_CLIENT_IDS` | dev, qa: Web client ID của Firebase project `pokepoke2026`; prod: Web client ID của `pokepoke2026-prod` (phân tách bằng dấu phẩy nếu nhiều) | | 1 |
 | `CORS_ALLOWED_ORIGINS` | rỗng | | 1 |
+| `JWT_SIGNING_KEYS` | `kid:base64(32 byte)`, nhiều khóa ngăn cách bằng dấu phẩy, khóa đầu dùng để ký (vd. `k2026a:3q2+7w…=`). **Bắt buộc**, **mỗi môi trường một khóa** (sinh: `openssl rand -base64 32`). Mỗi khóa ≥ 32 byte sau giải mã, `kid` `[A-Za-z0-9_-]{1,32}` không trùng | ✅ | 1e |
+| `ACCESS_TOKEN_TTL` | rỗng = `15m` (Go duration, 1m–60m) | | 1e |
 | `FCM_PROJECT_ID` | dev, qa: `pokepoke2026`; prod: `pokepoke2026-prod` (bắt buộc khi `PUSH_TOPICS` khác rỗng) | | 1b |
 | `FCM_CREDENTIALS_FILE` | rỗng = `$CREDENTIALS_DIRECTORY/fcm.json` (systemd `LoadCredential`, deploy.md §6a); local / test: đường dẫn file JSON | (file là bí mật) | 1b |
 | `ADMIN_USERNAME` | `admin` (mặc định khi rỗng) | | 1c |
@@ -436,20 +449,22 @@ Mỗi môi trường một env file (`/etc/pokepoke/<env>.env`, deploy.md §5). 
 - Biến nào thiếu / sai định dạng → backend thoát ngay lúc khởi động với thông báo rõ (không chạy với cấu hình nửa vời). Biến Phase 2 chỉ bắt buộc khi tính năng Phase 2 được bật.
 - Local: `.env` (gitignore) + `.env.example`. VPS: `/etc/pokepoke/<env>.env` quyền `600`, owner `root` (systemd đọc bằng root trước khi hạ quyền). Mẫu không có bí mật: `deploy/env/<env>.env.example` (commit).
 - `PUSH_TOPICS`: interval dạng Go duration (`5m`, `6h`), ≥ 1 phút và **chia hết 24 tiếng** (để mốc luôn bắt đầu từ 00:00 UTC mỗi ngày); topic theo luật tên topic của FCM (`[a-zA-Z0-9-_.~%]+`), không trùng nhau. Sai → thoát lúc khởi động.
+- Phase 1e: `JWT_SIGNING_KEYS` là bí mật **trong env file** (lưu thêm một bản trong password manager). Lộ khóa → ai cũng ký được access token: thay khóa mới (bỏ khóa cũ ngay) và restart. Mất khóa → đặt khóa mới: access token đang có chết (client tự refresh), refresh token vẫn dùng được nên không ai bị đăng xuất.
 - Phase 1 **không có biến bí mật nào** (Web client ID không phải bí mật). Phase 1b: key JSON của service account FCM là bí mật, nhưng **không** nằm trong env file (systemd nạp riêng, deploy.md §6a). Phase 2: **mất `DATA_KEY` thì mọi user bật 2FA không đăng nhập được** → backup key riêng, an toàn (password manager), không để chung chỗ với backup DB.
 
 ## 11. Testing
 
 | Loại | Cách | Phạm vi |
 |---|---|---|
-| Unit | `testing`, table-driven | Mapper PokeAPI, chuẩn hóa / chấm điểm search, session (hết hạn, sliding), Google login (nhánh §7.3), reauth Google với `Clock` giả; (P2) validate email / mật khẩu, OTP, TOTP, recovery code |
+| Unit | `testing`, table-driven | Mapper PokeAPI, chuẩn hóa / chấm điểm search, token (JWT, refresh, xoay vòng), Google login (nhánh §7.3), reauth Google với `Clock` giả; (P2) validate email / mật khẩu, OTP, TOTP, recovery code |
 | PokeAPI client | `httptest.Server` trả JSON mẫu thật | Retry, timeout, 404 |
 | Store | SQLite file tạm (`t.TempDir()`), chạy migration thật | Mọi query sqlc, cascade |
 | HTTP | `httptest` + server dựng đủ với fake Google verifier (P2: fake mailer) | Mọi endpoint của phase hiện tại trong api.md: thành công, validate, 401 / 403 / 404 / 429 |
+| Token (1e) | `Clock` giả, SQLite tạm, `httptest` | JWT hợp lệ → vào được; hết hạn → `401 token_expired` (lệch ≤ 30 s vẫn nhận); sai chữ ký / `alg=none` / `alg` khác HS256 / sai `iss` / sai `aud` / `kid` lạ / chuỗi không phải JWT / refresh token dùng làm Bearer → `401 unauthorized`; khóa cũ còn trong danh sách vẫn kiểm được, khóa đã bỏ → 401; login trả đủ 4 field; refresh xoay vòng (token mới khác, `expires_at` + 60 ngày, `last_used_at` cập nhật); token cũ trong 60 s → vẫn cấp, ngoài 60 s → 401 + session bị xóa (token mới nhất cũng chết); refresh token hết hạn / sau logout / sau xóa phiên → 401; logout token lạ → 204; `GET /v1/me/sessions` đánh dấu `current` theo `sid`; xóa user → access token còn hạn gọi `/v1/me`, favourite → 401 (không 500); heartbeat với JWT hết hạn vẫn 204 không gắn user; validate `JWT_SIGNING_KEYS` / `ACCESS_TOKEN_TTL` sai → thoát; log không chứa token / khóa |
 | Push (1b) | Fake `Sender`, `Clock` giả, SQLite tạm | Tính mốc (12h, 5m, qua nửa đêm UTC); restart trước / sau hạn `min(interval/2, 15m)`; không gửi trùng khi đã có hàng `pending` / `sent`; không lặp 50 Pokémon gần nhất; bỏ item ẩn; catalog rỗng; payload đúng api.md §10.3 (`ttl` = interval); 4xx không retry, 5xx retry; validate `PUSH_TOPICS` |
 | Heartbeat (1c) | `httptest` + SQLite tạm, `Clock` giả | Hợp lệ → 204 + upsert (giữ `first_seen_at`, cập nhật phần còn lại); từng field sai / thiếu / quá dài → 400 `invalid_body` + `fields`; Bearer hợp lệ gắn `user_id`, sai / hết hạn vẫn 204 không gắn; xóa user → `user_id` NULL; dọn > 90 ngày |
 | Dashboard (1c) | `httptest`, `Clock` giả | Hash rỗng → `/admin*` 404; chưa đăng nhập → 303; sai username / mật khẩu → cùng lỗi; đúng → cookie đủ cờ; hết 12 giờ → 303; logout xóa phiên; quá 5 lần / phút → 429; `Origin` lạ → 403; header bảo mật có mặt; mỗi trang render với dữ liệu mẫu; ring buffer giữ đúng N dòng mới nhất + lọc; log không chứa mật khẩu |
-| Smoke | `deploy/smoke.sh <base-url>` chạy **sau mỗi lần deploy** lên VPS | Health, list, detail, search, ảnh, `/v1/me` không token → 401; (1c) `/admin` → 303 hoặc 404 (không bao giờ 200 khi chưa đăng nhập) |
+| Smoke | `deploy/smoke.sh <base-url>` chạy **sau mỗi lần deploy** lên VPS | Health, list, detail, search, ảnh, `/v1/me` không token → 401; (1e) `POST /v1/auth/refresh` token rác → 401; (1c) `/admin` → 303 hoặc 404 (không bao giờ 200 khi chưa đăng nhập) |
 
 - Local **chỉ** chạy test (`go test`), không cần mạng / Google / PokeAPI thật. Tích hợp thật (Google, PokeAPI, app Android) kiểm trên môi trường **dev** của VPS.
 

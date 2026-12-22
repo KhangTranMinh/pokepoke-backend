@@ -20,6 +20,8 @@
 | 6 | B10 ✅ | Favourite trên server |
 | 7 | D05 ✅ | Backup prod + đã thử restore → **xong Phase 1** (2026-12-09) |
 
+Sau Phase 1 / 1b / 1c / 1d (đã xong): **Phase 1e (B11 → D06) làm trước Phase 2**. Ngày 2026-12-22 các task chưa làm được đánh số lại để task JWT lấy số sớm: Phase 2 cũ B11 / B12 → **B16 / B17**, D06–D10 → **D15–D19**.
+
 ### Deploy
 
 - [x] **D01: Chuẩn bị VPS.** Xong 2026-12-08: [vps-setup.md](vps-setup.md) (từng lệnh + lý do). Kết quả: SSH key vào `deploy`, root / mật khẩu bị từ chối, 22 / 80 / 443 mở ở cả tường lửa nhà cung cấp và `ufw`, fail2ban, unattended-upgrades, swap 1 GB, UTC; DuckDNS `pokepoke-{dev,qa,prod}.duckdns.org` → `221.121.0.96`.
@@ -86,16 +88,25 @@ Một task duy nhất. Mục tiêu: sau D14, user tự làm được 3 việc ch
   Kiểm local (agent): `shellcheck` sạch mọi script; `bash -n`; `bootstrap.sh --dry-run` chạy được trên Mac với biến môi trường trỏ thư mục tạm (không cần root); test `restore.sh` / `pull-backup.sh` với SSH giả (biến `SSH`/`SCP` thay được) và DB SQLite tạm; `plutil -lint` plist.
   DoD (user): (a) `bootstrap.sh --dry-run` trên VPS hiện tại báo "không có gì để đổi"; (b) `restore.sh pokepoke dev <bản prod mới nhất>` → smoke dev xanh, app dev đăng nhập thấy favourite của prod, `--undo` quay lại được; (c) launchd đã cài, sáng hôm sau `~/pokepoke-backups/` có bản mới tự kéo về; (d) (khuyến nghị) diễn tập đủ `migrate.md` trên một VPS tạm tính giờ với một tên miền DuckDNS tạm, xong thì hủy VPS.
 
+## Phase 1e: access token JWT + refresh token
+
+Ưu tiên làm **trước Phase 2** để app (Android / iOS) tích hợp hợp đồng đăng nhập mới sớm. Thứ tự: **B11 → D06**. App chưa có người dùng thật nên **không giữ tương thích** với session token cũ: sau B11, Bearer chỉ nhận JWT; `LoginResult.session` đổi hẳn sang dạng mới (api.md §2). Thiết kế: plan.md §7.1; quyết định: decisions.md (2026-12-22, Phase 1e).
+
+- [ ] **B11: Access token JWT + refresh token.** Đọc plan.md §2 (`golang-jwt/jwt/v5`), §4 (`006_session_rotation.sql`), §7.1, §7.7, §10 (`JWT_SIGNING_KEYS`, `ACCESS_TOKEN_TTL`), §11; api.md §2, §4.6, §4.9, §4.10, §5, §7, §8, §9.
+  Phạm vi: migration `006_session_rotation.sql` (cột `prev_token_hash`, `rotated_at`); query sqlc xoay vòng / tra theo hash cũ / theo id; `internal/auth`: interface `TokenIssuer` (ký / kiểm JWT HS256 qua `Clock`, nhiều khóa theo `kid`, khóa đầu dùng để ký), `NewSession` trả cặp access + refresh, `Refresh` (xoay vòng, cửa sổ 60 s, dùng lại token cũ ngoài cửa sổ → xóa session), `Authenticate` chỉ nhận JWT, không đọc DB; `POST /v1/auth/refresh`, `POST /v1/auth/logout` theo `refreshToken` trong body; `GET` / `DELETE /v1/me/sessions` xác định phiên hiện tại theo claim `sid`; mã lỗi `token_expired`; user đã bị xóa mà access token còn hạn → `401` ở mọi endpoint cần đăng nhập (không `500` vì khóa ngoại); config + validate `JWT_SIGNING_KEYS` (bắt buộc), `ACCESS_TOKEN_TTL` (mặc định 15 phút, 1–60 phút); `.env.example` + `deploy/env/<env>.env.example` thêm biến (dạng comment, không có khóa thật); smoke thêm `POST /v1/auth/refresh` token rác → 401.
+  Test: hàng "Token (1e)" ở plan.md §11.
+- [ ] **D06: Khóa ký JWT trên VPS + deploy B11.** deploy.md §6c. Agent viết: hướng dẫn sinh khóa / thêm vào env file (không in nội dung), `bootstrap.sh` kiểm env file có dòng `JWT_SIGNING_KEYS=` (chỉ `grep -q`, không in), `deploy/migrate.md` §0.3 thêm khóa vào danh sách secret, cách xoay khóa. DoD (user): 3 env có khóa riêng; deploy B11 lên **dev** → smoke xanh → app dev (bản đã tích hợp api mới) đăng nhập Google, dùng được favourite, sau 15 phút vẫn dùng tiếp (đã tự refresh), logout xong refresh token cũ → 401; rồi deploy qa → prod, smoke xanh.
+
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
 
-Thứ tự: D09 → B11 → B12; D06–D08 xen kẽ bất kỳ lúc nào.
+Thứ tự: D18 → B16 → B17; D15–D17 xen kẽ bất kỳ lúc nào.
 
-- [ ] **D06: Litestream → R2** (deploy.md §10.1). DoD: có replica trên R2; restore thử thành công. Thay `pull-backup.sh` làm nguồn backup chính.
-- [ ] **D07: CI/CD deploy** (deploy.md §10.2). DoD: deploy dev / qa / prod bằng Actions thành công (prod cần user duyệt); smoke fail giả lập → tự rollback.
-- [ ] **D08: Giám sát** (deploy.md §10.3). DoD: tắt backend prod → nhận cảnh báo ≤ 10 phút.
-- [ ] **D09: Gmail SMTP** (deploy.md §10.4). DoD: email thử từ VPS tới Gmail / Outlook không vào spam.
-- [ ] **B11: Email + mật khẩu + OTP.** Migration `006_email_otp.sql` (004 push, 005 heartbeat); Argon2id; `Mailer` (`log` + SMTP) với template en / vi; `register`, `email/verify`, `login`, `otp/request`, `otp/verify`, `password/reset`, `PUT /v1/me/password`; `reauth` dạng `password` / `emailOtp`; Google login nhánh 3 / 4 (liên kết với tài khoản email, plan.md §7.3) thay cho `409 account_conflict`; email thông báo sự kiện bảo mật; job dọn OTP.
+- [ ] **D15: Litestream → R2** (deploy.md §10.1). DoD: có replica trên R2; restore thử thành công. Thay `pull-backup.sh` làm nguồn backup chính.
+- [ ] **D16: CI/CD deploy** (deploy.md §10.2). DoD: deploy dev / qa / prod bằng Actions thành công (prod cần user duyệt); smoke fail giả lập → tự rollback.
+- [ ] **D17: Giám sát** (deploy.md §10.3). DoD: tắt backend prod → nhận cảnh báo ≤ 10 phút.
+- [ ] **D18: Gmail SMTP** (deploy.md §10.4). DoD: email thử từ VPS tới Gmail / Outlook không vào spam.
+- [ ] **B16: Email + mật khẩu + OTP.** Migration `007_email_otp.sql` (004 push, 005 heartbeat, 006 session rotation); Argon2id; `Mailer` (`log` + SMTP) với template en / vi; `register`, `email/verify`, `login`, `otp/request`, `otp/verify`, `password/reset`, `PUT /v1/me/password`; `reauth` dạng `password` / `emailOtp`; Google login nhánh 3 / 4 (liên kết với tài khoản email, plan.md §7.3) thay cho `409 account_conflict`; email thông báo sự kiện bảo mật; job dọn OTP.
   Test: validate email / mật khẩu / displayName; email trùng → vẫn 202 + email "đã có tài khoản"; OTP đúng / sai (`attemptsLeft`) / hết hạn / quá 5 lần / mã cũ bị hủy khi có mã mới / cooldown 60 s / giới hạn theo giờ; login sai email và sai mật khẩu trả cùng lỗi; `email_not_verified` tự gửi OTP; reset mật khẩu xóa mọi session; đổi mật khẩu giữ phiên hiện tại; `reauth` đủ dạng; liên kết Google đủ 5 nhánh; log không chứa mật khẩu / OTP.
-- [ ] **B12: 2FA TOTP.** Migration `007_mfa.sql`; mã hóa secret AES-GCM (`DATA_KEY`), `mfa_challenges`, `recovery_codes`, `setup` / `enable` / `DELETE` / `recovery-codes`, `POST /v1/auth/mfa`; mọi luồng đăng nhập (kể cả Google) trả `mfa_required` khi đã bật; `reauth` dạng `totpCode`.
+- [ ] **B17: 2FA TOTP.** Migration `008_mfa.sql`; mã hóa secret AES-GCM (`DATA_KEY`), `mfa_challenges`, `recovery_codes`, `setup` / `enable` / `DELETE` / `recovery-codes`, `POST /v1/auth/mfa`; mọi luồng đăng nhập (kể cả Google) trả `mfa_required` khi đã bật; `reauth` dạng `totpCode`.
   Test (`Clock` giả): mã đúng / lệch ±1 bước / lệch 2 bước bị từ chối / dùng lại cùng mã bị từ chối; `mfaToken` hết hạn / quá 5 lần; mã khôi phục dùng một lần, `recoveryCodesLeft` giảm; bật 2FA xóa session khác; setup lại khi đã bật → 409; secret trong DB không phải plaintext.
-- [ ] **D10 (tùy chọn): Docker** (deploy.md §10.5).
+- [ ] **D19 (tùy chọn): Docker** (deploy.md §10.5).
