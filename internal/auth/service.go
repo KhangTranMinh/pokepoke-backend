@@ -1,14 +1,11 @@
 // Package auth implements sessions and the signed-in user's account
-// (docs/plan.md §7.1): bearer tokens stored as SHA-256, sliding expiry,
-// /v1/me, session management and the expired-session cleanup job. Google
-// login (B09) creates users and sessions through this service.
+// (docs/plan.md §7.1): short-lived JWT access tokens, rotating refresh tokens
+// stored as SHA-256, /v1/me, session management and the expired-session cleanup
+// job. Google login (B09) creates users and sessions through this service.
 package auth
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -16,28 +13,20 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/google/uuid"
-
 	"github.com/KhangTranMinh/pokepoke-backend/internal/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
 )
 
-// Session lifetime (plan.md §7.1).
 const (
-	// SessionTTL is the idle lifetime: every use extends the expiry to now + SessionTTL.
-	SessionTTL = 60 * 24 * time.Hour
-	// TouchInterval caps how often a session row is written (at most once per interval).
-	TouchInterval = time.Hour
-
-	tokenBytes     = 32
-	maxTokenLen    = 128 // anything longer cannot be one of our tokens
 	maxDisplayName = 50
 	timeLayout     = "2006-01-02T15:04:05Z"
 )
 
 // Errors mapped to api.md §7 codes by the handler.
 var (
-	ErrUnauthorized       = errors.New("auth: unauthorized")
+	ErrUnauthorized = errors.New("auth: unauthorized")
+	// ErrTokenExpired is an ErrUnauthorized whose access token can be refreshed.
+	ErrTokenExpired       = fmt.Errorf("%w: access token expired", ErrUnauthorized)
 	ErrInvalidDisplayName = errors.New("auth: invalid display name")
 	ErrNotFound           = errors.New("auth: not found")
 )
@@ -50,8 +39,9 @@ type Store interface {
 	DeleteUser(ctx context.Context, id string) (bool, error)
 	CreateSession(ctx context.Context, s db.NewSession) error
 	SessionByTokenHash(ctx context.Context, hash []byte) (db.SessionRecord, bool, error)
-	TouchSession(ctx context.Context, id string, lastUsed, expires int64) error
-	DeleteSessionByTokenHash(ctx context.Context, hash []byte) error
+	SessionByPrevTokenHash(ctx context.Context, hash []byte) (db.SessionRecord, bool, error)
+	RotateSession(ctx context.Context, r db.Rotation) (bool, error)
+	DeleteSessionByRefreshHash(ctx context.Context, hash []byte) error
 	DeleteUserSession(ctx context.Context, userID, id string) (bool, error)
 	ListSessions(ctx context.Context, userID string) ([]db.SessionInfo, error)
 	DeleteExpiredSessions(ctx context.Context, now int64) (int64, error)
@@ -61,12 +51,6 @@ type Store interface {
 type Principal struct {
 	UserID    string
 	SessionID string
-}
-
-// Session is a freshly created session; Token is shown to the client once.
-type Session struct {
-	Token     string    `json:"token"`
-	ExpiresAt time.Time `json:"-"`
 }
 
 // UserView is the User model of api.md §2.
@@ -92,77 +76,31 @@ type SessionView struct {
 
 // Service implements the session and account use cases.
 type Service struct {
-	store Store
-	clock clock.Clock
-	log   *slog.Logger
+	store  Store
+	tokens TokenIssuer
+	clock  clock.Clock
+	log    *slog.Logger
 
 	google GoogleVerifier // nil: Google sign-in not configured
 	gstore GoogleStore
 }
 
 // NewService builds the service.
-func NewService(store Store, clk clock.Clock, log *slog.Logger) *Service {
-	return &Service{store: store, clock: clk, log: log}
+func NewService(store Store, tokens TokenIssuer, clk clock.Clock, log *slog.Logger) *Service {
+	return &Service{store: store, tokens: tokens, clock: clk, log: log}
 }
 
-// HashToken is the stored form of a session token.
-func HashToken(token string) []byte {
-	h := sha256.Sum256([]byte(token))
-	return h[:]
-}
-
-// NewSession creates a session for userID and returns its token (random 32
-// bytes, base64url). Only the token's SHA-256 is stored.
-func (s *Service) NewSession(ctx context.Context, userID, deviceName string) (Session, error) {
-	raw := make([]byte, tokenBytes)
-	if _, err := rand.Read(raw); err != nil {
-		return Session{}, fmt.Errorf("generate token: %w", err)
-	}
-	token := base64.RawURLEncoding.EncodeToString(raw)
-	id, err := uuid.NewV7()
+// requireUser is ErrUnauthorized if the user of a still-valid access token has
+// been deleted.
+func (s *Service) requireUser(ctx context.Context, userID string) error {
+	_, ok, err := s.store.GetUser(ctx, userID)
 	if err != nil {
-		return Session{}, fmt.Errorf("generate session id: %w", err)
+		return err
 	}
-	now := s.clock.Now()
-	expires := now.Add(SessionTTL)
-	if err := s.store.CreateSession(ctx, db.NewSession{
-		ID: id.String(), UserID: userID, TokenHash: HashToken(token),
-		DeviceName: truncate(strings.TrimSpace(deviceName), 100), Now: now.UnixMilli(), ExpiresAt: expires.UnixMilli(),
-	}); err != nil {
-		return Session{}, err
+	if !ok {
+		return ErrUnauthorized
 	}
-	return Session{Token: token, ExpiresAt: expires}, nil
-}
-
-// Authenticate resolves a bearer token. Unknown or expired -> ErrUnauthorized.
-// A valid use slides the expiry forward, written at most once per TouchInterval.
-func (s *Service) Authenticate(ctx context.Context, token string) (Principal, error) {
-	if token == "" || len(token) > maxTokenLen {
-		return Principal{}, ErrUnauthorized
-	}
-	rec, ok, err := s.store.SessionByTokenHash(ctx, HashToken(token))
-	if err != nil {
-		return Principal{}, err
-	}
-	now := s.clock.Now()
-	if !ok || now.UnixMilli() >= rec.ExpiresAt {
-		return Principal{}, ErrUnauthorized
-	}
-	if now.Sub(time.UnixMilli(rec.LastUsedAt)) >= TouchInterval {
-		if err := s.store.TouchSession(ctx, rec.ID, now.UnixMilli(), now.Add(SessionTTL).UnixMilli()); err != nil {
-			// The session itself is valid; failing to extend it must not log the user out.
-			s.log.WarnContext(ctx, "touch session failed", "error", err)
-		}
-	}
-	return Principal{UserID: rec.UserID, SessionID: rec.ID}, nil
-}
-
-// Logout deletes the session of token. An unknown token is not an error.
-func (s *Service) Logout(ctx context.Context, token string) error {
-	if token == "" || len(token) > maxTokenLen {
-		return nil
-	}
-	return s.store.DeleteSessionByTokenHash(ctx, HashToken(token))
+	return nil
 }
 
 // Me returns the user of the principal.
@@ -199,6 +137,11 @@ func (s *Service) Sessions(ctx context.Context, p Principal) ([]SessionView, err
 	if err != nil {
 		return nil, err
 	}
+	if len(rows) == 0 {
+		if err := s.requireUser(ctx, p.UserID); err != nil {
+			return nil, err
+		}
+	}
 	out := make([]SessionView, len(rows))
 	for i, r := range rows {
 		v := SessionView{ID: r.ID, CreatedAt: formatTime(r.CreatedAt), LastUsedAt: formatTime(r.LastUsedAt), Current: r.ID == p.SessionID}
@@ -219,6 +162,9 @@ func (s *Service) DeleteSession(ctx context.Context, p Principal, id string) err
 		return err
 	}
 	if !ok {
+		if err := s.requireUser(ctx, p.UserID); err != nil {
+			return err
+		}
 		return ErrNotFound
 	}
 	return nil

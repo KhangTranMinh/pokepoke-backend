@@ -46,8 +46,22 @@ func TestAuthStore_UsersSessionsAndCascade(t *testing.T) {
 	if _, ok, _ := d.SessionByTokenHash(ctx, []byte{7}); ok {
 		t.Fatal("unknown hash found")
 	}
-	if err := d.TouchSession(ctx, "a", 150, 999); err != nil {
-		t.Fatal(err)
+	if _, ok, _ := d.SessionByPrevTokenHash(ctx, []byte{1}); ok || rec.RotatedAt != 0 || string(rec.TokenHash) != "\x01" {
+		t.Fatalf("a new session has no previous token: %+v", rec)
+	}
+	rot := Rotation{ID: "a", CurrentHash: []byte{1}, NewHash: []byte{5}, Now: 150, ExpiresAt: 999}
+	if ok, err := d.RotateSession(ctx, rot); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	if ok, err := d.RotateSession(ctx, rot); err != nil || ok {
+		t.Fatal("a stale current hash must not rotate", ok, err)
+	}
+	prev, ok, err := d.SessionByPrevTokenHash(ctx, []byte{1})
+	if err != nil || !ok || prev.ID != "a" || prev.RotatedAt != 150 || prev.LastUsedAt != 150 || prev.ExpiresAt != 999 || string(prev.TokenHash) != "\x05" {
+		t.Fatalf("%+v %v %v", prev, ok, err)
+	}
+	if _, ok, _ := d.SessionByTokenHash(ctx, []byte{1}); ok {
+		t.Fatal("the old hash is still current")
 	}
 	list, err := d.ListSessions(ctx, "u1")
 	if err != nil || len(list) != 2 || list[0].ID != "a" || list[0].ExpiresAt != 999 { // most recently used first
@@ -59,10 +73,13 @@ func TestAuthStore_UsersSessionsAndCascade(t *testing.T) {
 	if ok, _ := d.DeleteUserSession(ctx, "other", "a"); ok {
 		t.Fatal("deleted a session of another user")
 	}
-	if err := d.DeleteSessionByTokenHash(ctx, []byte{1}); err != nil {
+	if err := d.DeleteSessionByRefreshHash(ctx, []byte{1}); err != nil { // by the previous hash
 		t.Fatal(err)
 	}
-	if err := d.DeleteSessionByTokenHash(ctx, []byte{1}); err != nil { // unknown: no error
+	if _, ok, _ := d.SessionByTokenHash(ctx, []byte{5}); ok {
+		t.Fatal("session survived delete by previous hash")
+	}
+	if err := d.DeleteSessionByRefreshHash(ctx, []byte{1}); err != nil { // unknown: no error
 		t.Fatal(err)
 	}
 

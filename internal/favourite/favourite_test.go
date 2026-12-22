@@ -62,7 +62,11 @@ func newEnv(t *testing.T) *env {
 	if _, err := d.Write.Exec(`UPDATE pokemon SET types='["grass","poison"]', image_status='cached' WHERE id=1`); err != nil {
 		t.Fatal(err)
 	}
-	a := auth.NewService(d, clk, quiet)
+	tokens, err := auth.NewJWTIssuer([]auth.SigningKey{{ID: "k1", Secret: []byte("test-signing-key-0123456789abcdef")}}, "https://pokepoke.test", 24*time.Hour, clk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := auth.NewService(d, tokens, clk, quiet)
 	pk := pokemon.NewService(d, nil, clk, imgBase, quiet)
 	t.Cleanup(pk.Close)
 	svc := NewService(d, pk, clk)
@@ -77,9 +81,9 @@ func newEnv(t *testing.T) *env {
 			t.Fatal(err)
 		}
 		if u.id == "ua" {
-			e.tokA = s.Token
+			e.tokA = s.AccessToken
 		} else {
-			e.tokB = s.Token
+			e.tokB = s.AccessToken
 		}
 	}
 	return e
@@ -253,5 +257,12 @@ func TestIsolationBetweenUsersAndCascadeOnUserDelete(t *testing.T) {
 	}
 	if l := e.list(t, e.tokB); len(l.Items) != 1 {
 		t.Fatal("B affected by A's deletion")
+	}
+	// A's access token is still unexpired: 401, never a foreign key 500.
+	for _, c := range []struct{ method, path string }{{"GET", "/v1/me/favourites"}, {"PUT", "/v1/me/favourites/1"}, {"PUT", "/v1/me/favourites/999"}, {"DELETE", "/v1/me/favourites/1"}} {
+		rec := e.do(c.method, c.path, e.tokA)
+		if rec.Code != 401 || rec.Header().Get("WWW-Authenticate") != "Bearer" || !strings.Contains(rec.Body.String(), `"unauthorized"`) {
+			t.Errorf("%s %s: %d %s", c.method, c.path, rec.Code, rec.Body)
+		}
 	}
 }

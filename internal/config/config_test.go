@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/base64"
 	"reflect"
 	"strings"
 	"testing"
@@ -9,8 +10,18 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+// testJWTKeys is a fixed fake signing key (32 bytes).
+var testJWTKeys = "t1:" + base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))
+
+// env is a getenv over m. JWT_SIGNING_KEYS is required, so it defaults to
+// testJWTKeys unless m sets it (even to "").
 func env(m map[string]string) func(string) string {
-	return func(k string) string { return m[k] }
+	return func(k string) string {
+		if v, ok := m[k]; ok || k != "JWT_SIGNING_KEYS" {
+			return v
+		}
+		return testJWTKeys
+	}
 }
 
 func TestLoad_ValidConfig(t *testing.T) {
@@ -261,5 +272,73 @@ func TestLoad_PublicBaseURL(t *testing.T) {
 	m["PUBLIC_BASE_URL"] = "not a url"
 	if _, err := Load(env(m)); err == nil || !strings.Contains(err.Error(), "PUBLIC_BASE_URL") {
 		t.Fatalf("invalid: err = %v", err)
+	}
+}
+
+func TestLoad_JWTSigningKeys(t *testing.T) {
+	long := []byte("0123456789abcdef0123456789abcdef-and-more\xfb\xff")
+	other := []byte("abcdefghijklmnopqrstuvwxyz012345")
+	load := func(v string) (Config, error) {
+		m := adminBase()
+		m["JWT_SIGNING_KEYS"] = v
+		return Load(env(m))
+	}
+
+	t.Run("keys in any base64 alphabet, order kept", func(t *testing.T) {
+		for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
+			cfg, err := load(" new_1:" + enc.EncodeToString(long) + " , old-2:" + enc.EncodeToString(other) + ", ")
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := []JWTKey{{ID: "new_1", Secret: long}, {ID: "old-2", Secret: other}}
+			if !reflect.DeepEqual(cfg.JWTKeys, want) {
+				t.Fatalf("got %d keys", len(cfg.JWTKeys))
+			}
+		}
+	})
+
+	good := base64.StdEncoding.EncodeToString(other)
+	short := base64.StdEncoding.EncodeToString(other[:31])
+	for name, tt := range map[string]struct{ value, want string }{
+		"empty":          {"", "JWT_SIGNING_KEYS is required"},
+		"only commas":    {" , ", "no key listed"},
+		"no kid":         {good, "expected kid:base64"},
+		"empty kid":      {":" + good, "expected kid:base64"},
+		"kid charset":    {"a.b:" + good, "expected kid:base64"},
+		"kid too long":   {strings.Repeat("k", 33) + ":" + good, "expected kid:base64"},
+		"reversed":       {good + ":k1", "expected kid:base64"},
+		"duplicate kid":  {"k1:" + good + ",k1:" + good, "already used"},
+		"not base64":     {"k1:!!!notbase64", "not valid base64"},
+		"short key":      {"k1:" + short, "at least 32"},
+		"second invalid": {"k1:" + good + ",k2:" + short, "entry 2"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := load(tt.value)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("err = %v, want %q", err, tt.want)
+			}
+			for _, secret := range []string{good, short, "notbase64"} {
+				if strings.Contains(err.Error(), secret) {
+					t.Fatalf("error echoes key material: %v", err)
+				}
+			}
+		})
+	}
+}
+
+func TestLoad_AccessTokenTTL(t *testing.T) {
+	for v, want := range map[string]time.Duration{"": 15 * time.Minute, "1m": time.Minute, "30m": 30 * time.Minute, "1h": time.Hour} {
+		m := adminBase()
+		m["ACCESS_TOKEN_TTL"] = v
+		if cfg, err := Load(env(m)); err != nil || cfg.AccessTokenTTL != want {
+			t.Errorf("%q: %v %v", v, cfg.AccessTokenTTL, err)
+		}
+	}
+	for _, bad := range []string{"15", "soon", "59s", "61m", "0", "-5m"} {
+		m := adminBase()
+		m["ACCESS_TOKEN_TTL"] = bad
+		if _, err := Load(env(m)); err == nil || !strings.Contains(err.Error(), "ACCESS_TOKEN_TTL") {
+			t.Errorf("%q: err = %v", bad, err)
+		}
 	}
 }

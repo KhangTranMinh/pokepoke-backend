@@ -55,7 +55,7 @@ func newEnv(t *testing.T) *env {
 	buf := &bytes.Buffer{}
 	logger := slog.New(slog.NewJSONHandler(&syncWriter{w: buf}, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	clk := &fakeClock{t: time.UnixMilli(1_700_000_000_000)}
-	svc := NewService(d, clk, logger)
+	svc := NewService(d, testIssuer(t, clk), clk, logger)
 	return &env{db: d, clk: clk, svc: svc, log: buf, h: server.NewHandler(logger, d, NewHandler(svc, logger).Register)}
 }
 
@@ -77,13 +77,40 @@ func (e *env) user(t *testing.T, id, email, name string) {
 	}
 }
 
-func (e *env) session(t *testing.T, userID, device string) string {
+const testIss = "https://pokepoke.test"
+
+// testSecret is a fixed fake signing key.
+var testSecret = []byte("test-signing-key-0123456789abcdef")
+
+func testIssuer(t *testing.T, clk *fakeClock) *JWTIssuer {
+	t.Helper()
+	i, err := NewJWTIssuer([]SigningKey{{ID: "k1", Secret: testSecret}}, testIss, DefaultAccessTokenTTL, clk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return i
+}
+
+func (e *env) login(t *testing.T, userID, device string) Session {
 	t.Helper()
 	s, err := e.svc.NewSession(t.Context(), userID, device)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s.Token
+	return s
+}
+
+// session logs in and returns the access token.
+func (e *env) session(t *testing.T, userID, device string) string {
+	t.Helper()
+	return e.login(t, userID, device).AccessToken
+}
+
+func refreshJSON(token string) string { return `{"refreshToken":"` + token + `"}` }
+
+// refresh calls POST /v1/auth/refresh.
+func (e *env) refresh(token string) *httpRecorder {
+	return e.do("POST", "/v1/auth/refresh", "", refreshJSON(token))
 }
 
 func (e *env) do(method, path, token, body string) *httptest.ResponseRecorder {
@@ -147,77 +174,46 @@ func TestMe_ValidWrongExpiredAndLoggedOutTokens(t *testing.T) {
 		t.Errorf("basic: %d", rec.Code)
 	}
 
-	e.clk.Advance(SessionTTL + time.Second)
-	if rec := e.do("GET", "/v1/me", tok, ""); rec.Code != 401 {
-		t.Fatalf("expired: %d", rec.Code)
+	e.clk.Advance(DefaultAccessTokenTTL + tokenLeeway + time.Second)
+	rec = e.do("GET", "/v1/me", tok, "")
+	if rec.Code != 401 || rec.Header().Get("WWW-Authenticate") != "Bearer" || !strings.Contains(rec.Body.String(), `"token_expired"`) {
+		t.Fatalf("expired: %d %s", rec.Code, rec.Body)
 	}
+}
 
-	tok2 := e.session(t, "u1", "")
-	if rec := e.do("POST", "/v1/auth/logout", tok2, ""); rec.Code != 204 {
+func TestLogout_DeletesSessionByRefreshTokenWithoutBearer(t *testing.T) {
+	e := newEnv(t)
+	e.user(t, "u1", "a@x.io", "A")
+	s := e.login(t, "u1", "")
+	e.clk.Advance(time.Hour) // the access token is long expired
+	if rec := e.do("POST", "/v1/auth/logout", "", refreshJSON(s.RefreshToken)); rec.Code != 204 || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("logout: %d", rec.Code)
 	}
-	if rec := e.do("GET", "/v1/me", tok2, ""); rec.Code != 401 {
-		t.Fatalf("after logout: %d", rec.Code)
+	if rec := e.refresh(s.RefreshToken); rec.Code != 401 {
+		t.Fatalf("after logout: %d %s", rec.Code, rec.Body)
+	}
+	// The previous refresh token (lost response) logs the session out too.
+	s = e.login(t, "u1", "")
+	next := decodeRefresh(t, e.refresh(s.RefreshToken))
+	e.do("POST", "/v1/auth/logout", "", refreshJSON(s.RefreshToken))
+	if rec := e.refresh(next.RefreshToken); rec.Code != 401 {
+		t.Fatalf("after logout with the previous token: %d", rec.Code)
 	}
 }
 
 func TestLogout_UnknownOrMissingTokenStill204(t *testing.T) {
 	e := newEnv(t)
-	for _, tok := range []string{"", "garbage", strings.Repeat("z", 300)} {
-		if rec := e.do("POST", "/v1/auth/logout", tok, ""); rec.Code != 204 || rec.Header().Get("Cache-Control") != "no-store" {
-			t.Errorf("%q: %d", tok, rec.Code)
-		}
-	}
-}
-
-func sessionRow(t *testing.T, e *env, id string) db.SessionInfo {
-	t.Helper()
-	rows, err := e.db.ListSessions(t.Context(), "u1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, r := range rows {
-		if r.ID == id {
-			return r
-		}
-	}
-	t.Fatal("session not found")
-	return db.SessionInfo{}
-}
-
-func TestSliding_ExtendsExpiryButWritesAtMostOncePerHour(t *testing.T) {
-	e := newEnv(t)
 	e.user(t, "u1", "a@x.io", "A")
-	tok := e.session(t, "u1", "")
-	p, err := e.svc.Authenticate(t.Context(), tok)
-	if err != nil {
-		t.Fatal(err)
-	}
-	start := sessionRow(t, e, p.SessionID)
-
-	e.clk.Advance(30 * time.Minute)
-	if _, err := e.svc.Authenticate(t.Context(), tok); err != nil {
-		t.Fatal(err)
-	}
-	if r := sessionRow(t, e, p.SessionID); r.LastUsedAt != start.LastUsedAt || r.ExpiresAt != start.ExpiresAt {
-		t.Fatal("must not write within an hour")
-	}
-
-	e.clk.Advance(31 * time.Minute) // 61 minutes after creation
-	if _, err := e.svc.Authenticate(t.Context(), tok); err != nil {
-		t.Fatal(err)
-	}
-	r := sessionRow(t, e, p.SessionID)
-	if r.LastUsedAt != e.clk.Now().UnixMilli() || r.ExpiresAt != e.clk.Now().Add(SessionTTL).UnixMilli() {
-		t.Fatalf("not slid: %+v", r)
-	}
-
-	// Used regularly it never expires: 50 days later, then 50 more (> 60 from creation).
-	for range 2 {
-		e.clk.Advance(50 * 24 * time.Hour)
-		if _, err := e.svc.Authenticate(t.Context(), tok); err != nil {
-			t.Fatalf("sliding session expired: %v", err)
+	s := e.login(t, "u1", "")
+	for _, body := range []string{"", "{}", "not json", refreshJSON("garbage"), refreshJSON(strings.Repeat("z", 300)), refreshJSON(s.AccessToken)} {
+		if rec := e.do("POST", "/v1/auth/logout", "", body); rec.Code != 204 {
+			t.Errorf("%.40q: %d", body, rec.Code)
 		}
+	}
+	// A Bearer header alone no longer logs out.
+	e.do("POST", "/v1/auth/logout", s.RefreshToken, "")
+	if rec := e.refresh(s.RefreshToken); rec.Code != 200 {
+		t.Fatalf("session must survive: %d", rec.Code)
 	}
 }
 
@@ -227,7 +223,8 @@ func TestSessions_ListMarksCurrentAndDeleteRules(t *testing.T) {
 	e.user(t, "u2", "b@x.io", "B")
 	cur := e.session(t, "u1", "Pixel 8")
 	e.clk.Advance(time.Minute)
-	other := e.session(t, "u1", "")
+	otherPair := e.login(t, "u1", "")
+	other := otherPair.AccessToken
 	foreign := e.session(t, "u2", "iPad")
 
 	rec := e.do("GET", "/v1/me/sessions", cur, "")
@@ -264,16 +261,20 @@ func TestSessions_ListMarksCurrentAndDeleteRules(t *testing.T) {
 	if rec := e.do("DELETE", "/v1/me/sessions/"+op.SessionID, cur, ""); rec.Code != 204 {
 		t.Fatalf("%d", rec.Code)
 	}
-	if rec := e.do("GET", "/v1/me", other, ""); rec.Code != 401 {
-		t.Fatal("deleted session still valid")
+	// Its refresh token is dead; the access token lives until it expires.
+	if rec := e.refresh(otherPair.RefreshToken); rec.Code != 401 {
+		t.Fatal("deleted session can still refresh")
+	}
+	if rec := e.do("GET", "/v1/me", other, ""); rec.Code != 200 {
+		t.Fatalf("access token must stay valid until exp: %d", rec.Code)
 	}
 	// Deleting the current session = logout.
 	cp, _ := e.svc.Authenticate(t.Context(), cur)
 	if rec := e.do("DELETE", "/v1/me/sessions/"+cp.SessionID, cur, ""); rec.Code != 204 {
 		t.Fatalf("%d", rec.Code)
 	}
-	if rec := e.do("GET", "/v1/me", cur, ""); rec.Code != 401 {
-		t.Fatal("current session still valid")
+	if rec := e.do("GET", "/v1/me/sessions", cur, ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"items":[]`) {
+		t.Fatalf("no sessions left: %d %s", rec.Code, rec.Body)
 	}
 }
 
@@ -305,38 +306,55 @@ func TestPatchMe_DisplayNameValidation(t *testing.T) {
 }
 
 func TestDeletedUserWithLiveTokenIs401(t *testing.T) {
-	e := newEnv(t)
+	e := googleEnv(t, map[string]GoogleClaims{"fresh": claims("s", "a@x.io", "A", e0())})
 	e.user(t, "u1", "a@x.io", "A")
-	tok := e.session(t, "u1", "")
-	if _, err := e.db.Write.Exec(`PRAGMA foreign_keys=OFF`); err != nil {
-		t.Fatal(err)
-	}
+	pair := e.login(t, "u1", "")
+	tok := pair.AccessToken
 	if ok, err := e.db.DeleteUser(t.Context(), "u1"); err != nil || !ok {
 		t.Fatal(err)
 	}
-	// Cascade removed the session too.
-	if rec := e.do("GET", "/v1/me", tok, ""); rec.Code != 401 {
-		t.Fatalf("%d", rec.Code)
+	for _, c := range []struct{ method, path, body string }{
+		{"GET", "/v1/me", ""},
+		{"PATCH", "/v1/me", `{"displayName":"x"}`},
+		{"DELETE", "/v1/me", `{"reauth":{"googleIdToken":"fresh"}}`},
+		{"DELETE", "/v1/me", `{"reauth":{"googleIdToken":""}}`},
+		{"GET", "/v1/me/sessions", ""},
+		{"DELETE", "/v1/me/sessions/nope", ""},
+	} {
+		rec := e.do(c.method, c.path, tok, c.body)
+		if rec.Code != 401 || rec.Header().Get("WWW-Authenticate") != "Bearer" || !strings.Contains(rec.Body.String(), `"unauthorized"`) {
+			t.Errorf("%s %s: %d %s", c.method, c.path, rec.Code, rec.Body)
+		}
 	}
-	if _, err := e.svc.Me(t.Context(), "ghost"); err == nil {
-		t.Fatal("unknown user must fail")
-	}
-	if _, err := e.svc.UpdateDisplayName(t.Context(), "ghost", "x"); err == nil {
-		t.Fatal("unknown user must fail")
+	if rec := e.refresh(pair.RefreshToken); rec.Code != 401 {
+		t.Errorf("refresh: %d", rec.Code)
 	}
 }
 
-func TestLogsNeverContainTokens(t *testing.T) {
+func TestLogsNeverContainTokensOrKeys(t *testing.T) {
 	e := newEnv(t)
 	e.user(t, "u1", "a@x.io", "A")
-	tok := e.session(t, "u1", "")
-	e.do("GET", "/v1/me", tok, "")
+	s := e.login(t, "u1", "")
+	e.do("GET", "/v1/me", s.AccessToken, "")
 	e.do("GET", "/v1/me", "bad-token-value", "")
-	e.do("POST", "/v1/auth/logout", tok, "")
-	e.do("PATCH", "/v1/me", tok, `{"displayName":"x"}`)
+	next := decodeRefresh(t, e.refresh(s.RefreshToken))
+	e.clk.Advance(2 * RefreshReuseWindow)
+	e.refresh(s.RefreshToken) // reuse: logged, without the token
+	e.refresh("bad-refresh-value")
+	e.do("POST", "/v1/auth/logout", "", refreshJSON(next.RefreshToken))
+	e.clk.Advance(time.Hour)
+	e.do("GET", "/v1/me", next.AccessToken, "")
 	logs := e.log.String()
-	if logs == "" || strings.Contains(logs, tok) || strings.Contains(logs, "bad-token-value") || strings.Contains(strings.ToLower(logs), "authorization") {
-		t.Fatalf("logs leak a token or header:\n%s", logs)
+	if !strings.Contains(logs, "refresh token reused") {
+		t.Fatalf("reuse must be logged:\n%s", logs)
+	}
+	for _, secret := range []string{s.AccessToken, s.RefreshToken, next.AccessToken, next.RefreshToken, "bad-token-value", "bad-refresh-value", string(testSecret)} {
+		if strings.Contains(logs, secret) {
+			t.Fatalf("logs leak a secret:\n%s", logs)
+		}
+	}
+	if strings.Contains(strings.ToLower(logs), "authorization") {
+		t.Fatalf("logs name the header:\n%s", logs)
 	}
 }
 
@@ -346,7 +364,7 @@ func TestRateLimitIntegration_AuthRoutesGet429(t *testing.T) {
 	h := server.NewHandlerWith(quiet, e.db, []func(http.Handler) http.Handler{limiter.Middleware}, NewHandler(e.svc, quiet).Register)
 	var last *httptest.ResponseRecorder
 	for range httpx.AuthPerMinute + 1 {
-		req := httptest.NewRequest(http.MethodPost, "/v1/auth/logout", nil)
+		req := httptest.NewRequest(http.MethodPost, "/v1/auth/refresh", nil)
 		req.RemoteAddr = "5.5.5.5:1"
 		last = httptest.NewRecorder()
 		h.ServeHTTP(last, req)
@@ -369,9 +387,9 @@ func TestSessionDeviceNameIsTrimmedAndTruncated(t *testing.T) {
 func TestCleanupJob_DeletesExpiredSessionsAndStops(t *testing.T) {
 	e := newEnv(t)
 	e.user(t, "u1", "a@x.io", "A")
-	old := e.session(t, "u1", "")
+	e.login(t, "u1", "")
 	e.clk.Advance(SessionTTL + time.Hour)
-	fresh := e.session(t, "u1", "")
+	fresh := e.login(t, "u1", "")
 
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
@@ -390,10 +408,9 @@ func TestCleanupJob_DeletesExpiredSessionsAndStops(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if _, err := e.svc.Authenticate(t.Context(), fresh); err != nil {
+	if _, err := e.svc.Refresh(t.Context(), fresh.RefreshToken); err != nil {
 		t.Fatalf("fresh session was deleted: %v", err)
 	}
-	_ = old
 	cancel()
 	select {
 	case <-done:

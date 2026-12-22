@@ -3,6 +3,7 @@
 package config
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net"
@@ -78,6 +79,81 @@ type Config struct {
 
 	// PushTopics is PUSH_TOPICS (`topic=interval,...`). Empty = push disabled.
 	PushTopics []PushTopic
+
+	// JWTKeys is JWT_SIGNING_KEYS (required, `kid:base64,...`): the HMAC keys of
+	// access tokens, the first one signs. Secrets.
+	JWTKeys []JWTKey
+
+	// AccessTokenTTL is ACCESS_TOKEN_TTL (optional, default 15m, 1m..60m).
+	AccessTokenTTL time.Duration
+}
+
+// JWTKey is one signing key of JWT_SIGNING_KEYS.
+type JWTKey struct {
+	ID     string
+	Secret []byte
+}
+
+// Limits of the access token settings (docs/plan.md §10).
+const (
+	minJWTKeyBytes    = 32
+	defaultAccessTTL  = 15 * time.Minute
+	minAccessTokenTTL = time.Minute
+	maxAccessTokenTTL = time.Hour
+)
+
+var jwtKeyID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
+
+// parseJWTKeys parses `kid:base64,...`. Errors name an entry only by its
+// position: whatever is in it may be key material.
+func parseJWTKeys(raw string) ([]JWTKey, error) {
+	var (
+		out  []JWTKey
+		errs []error
+		seen = map[string]bool{}
+		n    int
+	)
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		n++
+		kid, enc, ok := strings.Cut(part, ":")
+		kid = strings.TrimSpace(kid)
+		if !ok || !jwtKeyID.MatchString(kid) {
+			errs = append(errs, fmt.Errorf("entry %d: expected kid:base64 with a kid of 1-32 characters [A-Za-z0-9_-]", n))
+			continue
+		}
+		if seen[kid] {
+			errs = append(errs, fmt.Errorf("entry %d: its kid is already used by an earlier entry", n))
+			continue
+		}
+		seen[kid] = true
+		secret, ok := decodeBase64(strings.TrimSpace(enc))
+		switch {
+		case !ok:
+			errs = append(errs, fmt.Errorf("entry %d: the key is not valid base64", n))
+		case len(secret) < minJWTKeyBytes:
+			errs = append(errs, fmt.Errorf("entry %d: the key has %d bytes, at least %d are required", n, len(secret), minJWTKeyBytes))
+		default:
+			out = append(out, JWTKey{ID: kid, Secret: secret})
+		}
+	}
+	if n == 0 {
+		errs = append(errs, errors.New("no key listed"))
+	}
+	return out, errors.Join(errs...)
+}
+
+// decodeBase64 accepts the standard and URL alphabets, padded or not.
+func decodeBase64(s string) ([]byte, bool) {
+	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
+		if b, err := enc.DecodeString(s); err == nil {
+			return b, true
+		}
+	}
+	return nil, false
 }
 
 // PushTopic is one FCM topic with its send interval.
@@ -254,6 +330,24 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	} else if u, err := url.Parse(cfg.PublicImageBaseURL); err == nil && u.Host != "" {
 		cfg.PublicBaseURL = u.Scheme + "://" + u.Host
+	}
+
+	// Like the password hash, the keys are never echoed in an error.
+	if v := get("JWT_SIGNING_KEYS"); v == "" {
+		fail("JWT_SIGNING_KEYS is required (kid:base64 of at least 32 random bytes, e.g. from `openssl rand -base64 32`)")
+	} else if keys, err := parseJWTKeys(v); err != nil {
+		fail("JWT_SIGNING_KEYS is invalid: %v", err)
+	} else {
+		cfg.JWTKeys = keys
+	}
+
+	cfg.AccessTokenTTL = defaultAccessTTL
+	if v := get("ACCESS_TOKEN_TTL"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d < minAccessTokenTTL || d > maxAccessTokenTTL {
+			fail("ACCESS_TOKEN_TTL=%q is invalid, expected a duration from 1m to 60m (e.g. 15m)", v)
+		}
+		cfg.AccessTokenTTL = d
 	}
 
 	if len(errs) > 0 {

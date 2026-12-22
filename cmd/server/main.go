@@ -106,7 +106,15 @@ func run() error {
 	// Image cache: placeholder at startup, then the download job (stopped and
 	// awaited before the database closes, like the sync job).
 	var routes []server.Route
-	authSvc := auth.NewService(database, clock.System{}, logger)
+	keys := make([]auth.SigningKey, len(cfg.JWTKeys))
+	for i, k := range cfg.JWTKeys {
+		keys[i] = auth.SigningKey{ID: k.ID, Secret: k.Secret}
+	}
+	tokens, err := auth.NewJWTIssuer(keys, cfg.PublicBaseURL, cfg.AccessTokenTTL, clock.System{})
+	if err != nil {
+		return err
+	}
+	authSvc := auth.NewService(database, tokens, clock.System{}, logger)
 	if len(cfg.GoogleClientIDs) > 0 {
 		authSvc.EnableGoogle(&auth.IDTokenVerifier{ClientIDs: cfg.GoogleClientIDs}, database)
 	} else {

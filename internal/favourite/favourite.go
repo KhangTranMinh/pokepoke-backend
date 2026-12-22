@@ -29,6 +29,7 @@ var (
 
 // Store is the persistence the service needs (implemented by *db.DB).
 type Store interface {
+	GetUser(ctx context.Context, id string) (db.User, bool, error)
 	FindPokemon(ctx context.Context, id int64) (db.PokemonRecord, bool, error)
 	AddFavourite(ctx context.Context, userID string, pokemonID, nowMillis int64, limit int) error
 	RemoveFavourite(ctx context.Context, userID string, pokemonID int64) error
@@ -59,9 +60,25 @@ func NewService(store Store, items ItemBuilder, clk clock.Clock) *Service {
 	return &Service{store: store, items: items, clock: clk, limit: MaxFavourites}
 }
 
+// requireUser is auth.ErrUnauthorized if the user of a still-valid access token
+// has been deleted (access tokens are not checked against the database).
+func (s *Service) requireUser(ctx context.Context, userID string) error {
+	_, ok, err := s.store.GetUser(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return auth.ErrUnauthorized
+	}
+	return nil
+}
+
 // Add makes pokemonID a favourite (no-op if it already is; added_at is kept).
 // Unknown or hidden ids are ErrPokemonNotFound, the 2,001st is ErrLimitReached.
 func (s *Service) Add(ctx context.Context, userID string, pokemonID int64) error {
+	if err := s.requireUser(ctx, userID); err != nil {
+		return err
+	}
 	rec, ok, err := s.store.FindPokemon(ctx, pokemonID)
 	if err != nil {
 		return err
@@ -73,6 +90,10 @@ func (s *Service) Add(ctx context.Context, userID string, pokemonID int64) error
 		if errors.Is(err, db.ErrFavouriteLimit) {
 			return ErrLimitReached
 		}
+		// The user may have been deleted since the check above (foreign key).
+		if uerr := s.requireUser(ctx, userID); errors.Is(uerr, auth.ErrUnauthorized) {
+			return uerr
+		}
 		return err
 	}
 	return nil
@@ -80,12 +101,18 @@ func (s *Service) Add(ctx context.Context, userID string, pokemonID int64) error
 
 // Remove deletes a favourite; removing one that is not there succeeds.
 func (s *Service) Remove(ctx context.Context, userID string, pokemonID int64) error {
+	if err := s.requireUser(ctx, userID); err != nil {
+		return err
+	}
 	return s.store.RemoveFavourite(ctx, userID, pokemonID)
 }
 
 // List returns the user's favourites, newest first. Pokémon that later left
 // the catalog are still listed (their rows are kept).
 func (s *Service) List(ctx context.Context, userID string) ([]Entry, error) {
+	if err := s.requireUser(ctx, userID); err != nil {
+		return nil, err
+	}
 	rows, err := s.store.ListFavourites(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -118,6 +145,10 @@ func (h *Handler) Register(mux *http.ServeMux) {
 }
 
 func (h *Handler) fail(w http.ResponseWriter, r *http.Request, what string, err error) {
+	if errors.Is(err, auth.ErrUnauthorized) {
+		auth.Unauthorized(w, r)
+		return
+	}
 	h.log.ErrorContext(r.Context(), what+" failed", "requestId", httpx.RequestIDFrom(r.Context()), "error", err)
 	httpx.WriteError(w, r, http.StatusInternalServerError, httpx.CodeInternalError, "Internal server error")
 }

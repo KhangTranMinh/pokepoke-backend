@@ -26,13 +26,24 @@ SELECT provider FROM user_identities WHERE user_id = ? ORDER BY provider;
 INSERT INTO sessions (id, user_id, token_hash, device_name, created_at, last_used_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?);
 
 -- name: GetSessionByHash :one
-SELECT id, user_id, device_name, created_at, last_used_at, expires_at FROM sessions WHERE token_hash = ?;
+SELECT id, user_id, token_hash, device_name, created_at, last_used_at, expires_at, rotated_at FROM sessions WHERE token_hash = ?;
 
--- name: TouchSession :exec
-UPDATE sessions SET last_used_at = ?, expires_at = ? WHERE id = ?;
+-- name: GetSessionByPrevHash :one
+SELECT id, user_id, token_hash, device_name, created_at, last_used_at, expires_at, rotated_at FROM sessions WHERE prev_token_hash = ?;
 
--- name: DeleteSessionByHash :exec
-DELETE FROM sessions WHERE token_hash = ?;
+-- name: RotateSession :execrows
+-- Compare-and-swap on the current hash, so two concurrent refreshes cannot both
+-- rotate from the same state. SET expressions see the row as it was before.
+UPDATE sessions
+SET prev_token_hash = token_hash,
+    token_hash      = sqlc.arg(new_hash),
+    rotated_at      = sqlc.arg(rotated_at),
+    last_used_at    = sqlc.arg(last_used_at),
+    expires_at      = sqlc.arg(expires_at)
+WHERE id = sqlc.arg(id) AND token_hash = sqlc.arg(current_hash);
+
+-- name: DeleteSessionByRefreshHash :exec
+DELETE FROM sessions WHERE token_hash = sqlc.arg(hash) OR prev_token_hash = sqlc.arg(hash);
 
 -- name: DeleteUserSession :execrows
 DELETE FROM sessions WHERE id = ? AND user_id = ?;
