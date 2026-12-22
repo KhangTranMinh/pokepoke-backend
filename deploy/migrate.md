@@ -46,6 +46,7 @@ Secret **không** nằm trong repo (repo public). VPS cũ chết thì chỉ còn
 | Mục | Nằm ở đâu trên VPS | Ghi chú |
 |---|---|---|
 | Env file 3 môi trường | `/etc/pokepoke/dev.env`, `qa.env`, `prod.env` | **toàn bộ nội dung**: `GOOGLE_CLIENT_IDS`, `ADMIN_PASSWORD_HASH`, `PUSH_TOPICS`, `FCM_PROJECT_ID`... và (Phase 2) `DATA_KEY`, `OTP_KEY`. **Không sinh khóa mới**: mất khóa cũ thì không giải mã được dữ liệu cũ |
+| Khóa ký JWT | dòng `JWT_SIGNING_KEYS` trong `/etc/pokepoke/<env>.env` | **mỗi env một khóa**; lưu bằng `deploy/jwt-key.sh pokepoke <env> --copy` ([jwt-key.md](jwt-key.md)). `copy-secrets.sh` chuyển theo env file |
 | Key FCM service account | `/etc/pokepoke/dev-fcm.json`, `qa-fcm.json`, `prod-fcm.json` | file JSON tải từ Firebase (có thể tải lại, nhưng tốt nhất giữ) |
 | Mật khẩu `/admin` từng env | (chỉ dạng hash trong env file) | mật khẩu gõ vào trình duyệt, lưu để khỏi quên |
 | Khóa SSH riêng | `~/.ssh/pokepoke_vps` trên Mac | |
@@ -244,6 +245,8 @@ cd -
 ```
 
 Mong đợi: danh sách 6 file `-rw------- 1 root root`. Nếu env file là bản cũ thiếu biến mới, backend sẽ báo `invalid configuration: ...` lúc deploy (thêm biến theo [deploy.md §6 / §6a / §6b](../docs/deploy.md)).
+
+**Mất khóa JWT** (env file lưu trong password manager chưa có `JWT_SIGNING_KEYS`): không nghiêm trọng, đặt khóa mới bằng `deploy/jwt-key.sh pokepoke-new` (chỉ thêm cho env chưa có). Access token đang có chết ngay (app tự refresh), refresh token vẫn dùng được nên không ai bị đăng xuất.
 
 ### B.6. [MAC] Kiểm máy, deploy, restore
 

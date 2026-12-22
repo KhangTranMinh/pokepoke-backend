@@ -11,7 +11,7 @@
 > deploy/provision.sh pokepoke --dry-run
 > ```
 >
-> `deploy/bootstrap.sh` (chạy trên VPS bằng `sudo`, idempotent, có `--dry-run`) làm mọi việc ở các mục 1–3 dưới đây và **không** sinh / đọc secret: thiếu `/etc/pokepoke/<env>.env` hoặc `<env>-fcm.json` thì nó dừng với mã 3 và chỉ cách đưa lên.
+> `deploy/bootstrap.sh` (chạy trên VPS bằng `sudo`, idempotent, có `--dry-run`) làm mọi việc ở các mục 1–3 dưới đây và **không** sinh / đọc secret: thiếu `/etc/pokepoke/<env>.env`, `<env>-fcm.json` hoặc dòng `JWT_SIGNING_KEYS` trong env file ([jwt-key.md](jwt-key.md)) thì nó dừng với mã 3 và chỉ cách đưa lên.
 >
 > **Phần còn lại của file này là phụ lục**: bản lệnh tay tương đương, để hiểu từng bước hoặc làm tay khi script không dùng được. Giải thích từng lệnh: [docs/vps-setup.md](../docs/vps-setup.md). Thời gian bằng tay ~30 phút.
 >

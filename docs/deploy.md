@@ -151,11 +151,11 @@ Không cần tên miền mới: dashboard ở `https://pokepoke-<env>.duckdns.or
 
 Backend ký access token bằng HMAC-SHA256 (plan.md §7.1, §10). Không cần Google Cloud hay tên miền mới; Caddy không đổi.
 
-1. **Mỗi env một khóa** (dev, qa, prod khác nhau, để token của env này không dùng được ở env khác). Khóa sinh **trên VPS** và ghi thẳng vào env file, không hiện ra màn hình, không nằm trong lịch sử shell: `kid` (tên khóa, vd. `k2026a`) + `:` + `openssl rand -base64 32`. Câu lệnh cụ thể (dạng `sudo grep -q '^JWT_SIGNING_KEYS=' … || … | sudo tee -a … >/dev/null`) do D06 viết trong hướng dẫn.
-2. Lưu một bản vào password manager (đọc bằng `sudo grep` **chỉ khi** chép sang password manager, rồi xóa màn hình). Không để chung chỗ backup DB. `copy-secrets.sh` (D14) tự chuyển khóa khi đổi VPS vì nằm trong `/etc/pokepoke/<env>.env`.
+1. **Mỗi env một khóa** (dev, qa, prod khác nhau, để token của env này không dùng được ở env khác). Khóa sinh **trên VPS** và ghi thẳng vào env file, không hiện ra màn hình, không nằm trong lịch sử shell: `kid` (tên khóa, vd. `k2026a`) + `:` + `openssl rand -base64 32`. Làm bằng `deploy/jwt-key.sh pokepoke` (chạy trên Mac; chỉ thêm cho env chưa có, `--check` kiểm mà không in khóa). Hướng dẫn đầy đủ từng bước + kiểm DoD: [deploy/jwt-key.md](../deploy/jwt-key.md).
+2. Lưu một bản vào password manager (`deploy/jwt-key.sh pokepoke <env> --copy`: vào clipboard, không hiện ra màn hình). Không để chung chỗ backup DB. `copy-secrets.sh` (D14) tự chuyển khóa khi đổi VPS vì nằm trong `/etc/pokepoke/<env>.env`.
 3. Thêm khóa **trước** khi deploy bản có B11 (thiếu `JWT_SIGNING_KEYS` → backend thoát lúc khởi động, smoke đỏ, `deploy.sh` in lệnh rollback).
 4. **Thứ tự deploy** (B11 đổi hợp đồng đăng nhập, app cũ sẽ bị đăng xuất): deploy **dev** → tích hợp app flavor `dev` tới khi chạy được → deploy **qa** (app `qa` / `stg`) → **prod** cùng lúc phát hành app prod mới.
-5. **Xoay khóa** (định kỳ hoặc nghi lộ): thêm khóa mới **lên đầu** danh sách (`JWT_SIGNING_KEYS=kmoi:…,kcu:…`), restart → token mới ký bằng khóa mới, token cũ vẫn kiểm được; sau ≥ 15 phút bỏ khóa cũ, restart. **Nghi lộ khóa**: thay luôn bằng khóa mới (bỏ khóa cũ ngay), restart: access token cũ chết, client tự refresh, không ai bị đăng xuất.
+5. **Xoay khóa** (định kỳ hoặc nghi lộ): thêm khóa mới **lên đầu** danh sách (`JWT_SIGNING_KEYS=kmoi:…,kcu:…`, `jwt-key.sh … --rotate`, tự restart) → token mới ký bằng khóa mới, token cũ vẫn kiểm được; sau ≥ 15 phút bỏ khóa cũ (`--prune`). **Nghi lộ khóa**: thay luôn bằng khóa mới (bỏ khóa cũ ngay, `--replace`): access token cũ chết, client tự refresh, không ai bị đăng xuất.
 
 ## 7. D02: Caddy + HTTPS cho 3 tên miền
 

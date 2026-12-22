@@ -3,8 +3,8 @@
 #   - shellcheck + bash -n cho mọi *.sh
 #   - plutil -lint cho plist launchd (bỏ qua nếu không có plutil, vd. Linux)
 #   - bootstrap.sh --dry-run trên thư mục tạm (BOOTSTRAP_ROOT): không ghi gì, nhận ra file đã đúng
-#   - restore.sh, pull-backup.sh, provision.sh, copy-secrets.sh với ssh / scp / sudo / systemctl GIẢ và SQLite tạm
-# Cần: bash, shellcheck, sqlite3, gzip, tar.
+#   - restore.sh, pull-backup.sh, provision.sh, copy-secrets.sh, jwt-key.sh với ssh / scp / sudo / systemctl GIẢ và SQLite tạm
+# Cần: bash, shellcheck, sqlite3, gzip, tar, openssl.
 set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -24,7 +24,7 @@ check() { # check <tên> <lệnh test...>
 contains() { grep -qF -- "$2" "$1"; }
 lacks() { ! grep -qF -- "$2" "$1"; }
 
-for tool in shellcheck sqlite3 gzip tar; do
+for tool in shellcheck sqlite3 gzip tar openssl; do
   command -v "$tool" > /dev/null || { echo "thiếu công cụ: $tool" >&2; exit 2; }
 done
 
@@ -172,7 +172,7 @@ for e in dev qa prod; do
   mkdir -p "$R/opt/pokepoke/$e" "$R/var/lib/pokepoke/$e" "$R/srv/pokepoke/$e/images"
   chmod 755 "$R/opt/pokepoke/$e" "$R/srv/pokepoke/$e/images"
   chmod 700 "$R/var/lib/pokepoke/$e"
-  : > "$R/etc/pokepoke/$e.env"
+  printf 'ENV=%s\nJWT_SIGNING_KEYS=k1:TOPSECRET-%s\n' "$e" "$e" > "$R/etc/pokepoke/$e.env"
   : > "$R/etc/pokepoke/$e-fcm.json"
   chmod 600 "$R/etc/pokepoke/$e.env" "$R/etc/pokepoke/$e-fcm.json"
 done
@@ -181,7 +181,7 @@ BOOTSTRAP_ROOT="$R" BOOTSTRAP_SRC="$B/src" bash "$B/src/bootstrap.sh" --dry-run 
 check "máy đã đúng: thoát 0 (đủ secret)" test "$?" = 0
 for item in "unit systemd" "Caddy site pokepoke" "Caddyfile gốc đã import" "script backup prod" "cron backup 03:00 UTC" \
   "secret /etc/pokepoke/prod.env (root:root 600)" "secret /etc/pokepoke/dev-fcm.json" "/var/backups/pokepoke (750 root:deploy)" \
-  "/etc/pokepoke (700 root:root)" "/var/lib/pokepoke/qa (700"; do
+  "/etc/pokepoke (700 root:root)" "/var/lib/pokepoke/qa (700" "dev.env có JWT_SIGNING_KEYS" "prod.env có JWT_SIGNING_KEYS"; do
   check "máy đã đúng: ok $item" contains "$B/out4.txt" "ok: $item"
 done
 check "đếm file site app khác (hanzi)" contains "$B/out4.txt" "có 1 file site của app khác"
@@ -203,6 +203,20 @@ BOOTSTRAP_ROOT="$R" BOOTSTRAP_SRC="$B/src" bash "$B/src/bootstrap.sh" --dry-run 
 check "thiếu secret -> mã 3" test "$?" = 3
 check "secret sai quyền -> change" contains "$B/out7.txt" "change: quyền /etc/pokepoke/qa.env"
 check "không in nội dung secret" lacks "$B/out7.txt" "email me@example.com"
+check "không in khóa JWT" lacks "$B/out7.txt" "TOPSECRET"
+# JWT_SIGNING_KEYS: thiếu dòng / chỉ có comment / rỗng / nháy rỗng -> mã 3 + chỉ cách thêm
+: > "$R/etc/pokepoke/prod-fcm.json"
+chmod 600 "$R/etc/pokepoke/prod-fcm.json" "$R/etc/pokepoke/qa.env"
+for bad in 'ENV=qa' '# JWT_SIGNING_KEYS=<kid>:<base64>' 'JWT_SIGNING_KEYS=' 'JWT_SIGNING_KEYS=""' "JWT_SIGNING_KEYS=''" 'JWT_SIGNING_KEYS=   '; do
+  printf '%s\n' "$bad" > "$R/etc/pokepoke/qa.env"
+  BOOTSTRAP_ROOT="$R" BOOTSTRAP_SRC="$B/src" bash "$B/src/bootstrap.sh" --dry-run > "$B/out8.txt" 2>&1
+  check "JWT thiếu ($bad): mã 3" test "$?" = 3
+  check "JWT thiếu ($bad): nêu env và cách thêm" contains "$B/out8.txt" "deploy/jwt-key.sh <host> qa "
+done
+printf "JWT_SIGNING_KEYS='k1:TOPSECRET-qa'\n" > "$R/etc/pokepoke/qa.env"
+BOOTSTRAP_ROOT="$R" BOOTSTRAP_SRC="$B/src" bash "$B/src/bootstrap.sh" --dry-run > "$B/out9.txt" 2>&1
+check "JWT có (trong nháy đơn): mã 0" test "$?" = 0
+check "JWT có: không in khóa" lacks "$B/out9.txt" "TOPSECRET"
 
 # ---------------------------------------------------------------- 3. restore.sh
 echo "== restore.sh (ssh giả + SQLite tạm)"
@@ -356,6 +370,94 @@ printf 'pw\npw\n' | FAKE_SUDO_PW=pw csrun old new > "$CS/o4.txt" 2>&1
 check "copy-secrets (sudo cần mật khẩu qua stdin): thành công" test "$?" = 0
 check "copy-secrets (mật khẩu): không lẫn mật khẩu vào dữ liệu" cmp -s "$CS/old/etc/pokepoke/qa.env" "$CS/new/etc/pokepoke/qa.env"
 check "copy-secrets (mật khẩu): không in mật khẩu" lacks "$CS/o4.txt" "pw"
+
+# ---------------------------------------------------------------- 7. jwt-key.sh
+echo "== jwt-key.sh (ssh + sudo + systemctl giả)"
+JK="$W/jwt"
+JD="$JK/etc"
+jk_setup() {
+  rm -rf "$JK"
+  mkdir -p "$JD"
+  # không có newline cuối file: dòng khóa vẫn phải nằm riêng một dòng
+  for e in dev qa prod; do printf 'ENV=%s\nDB_PATH=/x' "$e" > "$JD/$e.env"; chmod 600 "$JD/$e.env"; done
+  : > "$JK/systemctl.txt"
+}
+jk() { PATH="$FB:$PATH" SSH="$FB/ssh" FAKE_ROOT='' FAKE_LOG='' FAKE_SYSTEMCTL_LOG="$JK/systemctl.txt" \
+  JWT_KEY_DIR="$JD" JWT_SYSTEMCTL="$FB/systemctl" "$DEPLOY/jwt-key.sh" fakehost "$@"; }
+keys_of() { grep '^JWT_SIGNING_KEYS=' "$JD/$1.env" | cut -d= -f2-; }
+first_secret() { keys_of "$1" | cut -d, -f1 | cut -d: -f2; }
+no_key_printed() { local e s; for e in dev qa prod; do for s in $(keys_of "$e" | tr ',' '\n' | cut -d: -f2); do lacks "$1" "$s" || return 1; done; done; }
+sum_all() { cat "$JD"/*.env | cksum; }
+
+jk_setup
+before=$(sum_all)
+jk --dry-run > "$JK/o0.txt" 2>&1
+check "jwt --dry-run: thoát 0, báo change" test "$?" = 0 -a -n "$(grep 'change: prod' "$JK/o0.txt")"
+check "jwt --dry-run: không ghi" test "$before" = "$(sum_all)"
+jk --check > "$JK/o1.txt" 2>&1
+check "jwt --check khi chưa có khóa: lỗi" test "$?" != 0
+jk > "$JK/o2.txt" 2>&1
+check "jwt thêm khóa: thoát 0" test "$?" = 0
+for e in dev qa prod; do
+  check "jwt $e: đúng một dòng khóa đúng dạng" test "$(grep -cE '^JWT_SIGNING_KEYS=k[0-9]{14}:[A-Za-z0-9+/]{43}=$' "$JD/$e.env")" = 1
+  check "jwt $e: dòng cũ còn nguyên" test "$(grep -c '^DB_PATH=/x$' "$JD/$e.env")" = 1
+  check "jwt $e: quyền 600" test "$(mode_of "$JD/$e.env")" = 600
+done
+check "jwt: 3 env 3 khóa khác nhau" test "$(for e in dev qa prod; do first_secret $e; done | sort -u | wc -l | tr -d ' ')" = 3
+check "jwt thêm khóa: không in khóa" no_key_printed "$JK/o2.txt"
+check "jwt thêm khóa: không restart" lacks "$JK/systemctl.txt" "restart"
+check "jwt: không để lại file tạm" test "$(find "$JD" -type f | wc -l | tr -d ' ')" = 3
+before=$(sum_all)
+jk > "$JK/o3.txt" 2>&1
+check "jwt chạy lại: idempotent" test "$?" = 0 -a "$before" = "$(sum_all)"
+jk --check > "$JK/o4.txt" 2>&1
+check "jwt --check: OK" test "$?" = 0 -a -n "$(grep 'kiểm khóa JWT: OK' "$JK/o4.txt")"
+check "jwt --check: không in khóa" no_key_printed "$JK/o4.txt"
+
+old_dev=$(keys_of dev)
+jk dev --rotate > "$JK/o5.txt" 2>&1
+check "jwt --rotate: khóa mới đứng đầu, khóa cũ giữ sau" test "$?" = 0 -a "${old_dev}" = "$(keys_of dev | cut -d, -f2)"
+check "jwt --rotate: kid khác nhau" test "$(keys_of dev | tr ',' '\n' | cut -d: -f1 | sort -u | wc -l | tr -d ' ')" = 2
+check "jwt --rotate: restart đúng env" test "$(grep '^restart' "$JK/systemctl.txt")" = "restart pokepoke-backend@dev"
+check "jwt --rotate: không in khóa" no_key_printed "$JK/o5.txt"
+new_secret=$(first_secret dev)
+jk dev --prune > "$JK/o6.txt" 2>&1
+check "jwt --prune: chỉ còn khóa mới" test "$?" = 0 -a "$(keys_of dev | cut -d: -f2)" = "$new_secret"
+jk dev --replace > "$JK/o7.txt" 2>&1
+check "jwt --replace: một khóa mới khác" test "$?" = 0 -a "$(first_secret dev)" != "$new_secret" -a "$(keys_of dev | grep -c ,)" = 0
+check "jwt --replace: không in khóa" no_key_printed "$JK/o7.txt"
+FAKE_START_FAIL=1 jk dev --replace > "$JK/o8.txt" 2>&1
+check "jwt: restart không lên -> lỗi" test "$?" != 0
+
+grep '^JWT_SIGNING_KEYS=' "$JD/dev.env" >> "$JD/qa.env"
+jk --check > "$JK/o9.txt" 2>&1
+check "jwt --check: hai env trùng khóa -> lỗi" test "$?" != 0 -a -n "$(grep 'trùng' "$JK/o9.txt")"
+jk_setup
+printf '\nJWT_SIGNING_KEYS=broken-SECRETVALUE\n' >> "$JD/qa.env"
+before=$(sum_all)
+jk > "$JK/o10.txt" 2>&1
+check "jwt: giá trị sai dạng -> lỗi, không đổi env nào" test "$?" != 0 -a "$before" = "$(sum_all)"
+check "jwt: không in giá trị sai" lacks "$JK/o10.txt" "SECRETVALUE"
+jk dev --rotate > "$JK/o11.txt" 2>&1
+check "jwt --rotate khi chưa có khóa -> lỗi" test "$?" != 0
+jk --rotate --prune > /dev/null 2>&1
+check "jwt: hai chế độ cùng lúc bị từ chối" test "$?" = 2
+jk --copy > /dev/null 2>&1
+check "jwt --copy không nêu env bị từ chối" test "$?" = 2
+
+jk_setup
+jk > /dev/null 2>&1
+cat > "$JK/pbcopy" <<'FAKE'
+#!/usr/bin/env bash
+cat >> "$CLIP_LOG"
+echo "|" >> "$CLIP_LOG"
+FAKE
+chmod +x "$JK/pbcopy"
+printf 'pw\n\n' | FAKE_SUDO_PW=pw CLIP_LOG="$JK/clip.txt" PBCOPY="$JK/pbcopy" jk prod --copy > "$JK/o12.txt" 2>&1
+check "jwt --copy: thành công" test "$?" = 0
+check "jwt --copy: clipboard nhận dòng khóa rồi bị xóa" test "$(cat "$JK/clip.txt")" = "$(grep '^JWT_SIGNING_KEYS=' "$JD/prod.env")|
+|"
+check "jwt --copy: không in khóa" no_key_printed "$JK/o12.txt"
 
 echo
 echo "kết quả: $PASS ok, $FAIL lỗi"
