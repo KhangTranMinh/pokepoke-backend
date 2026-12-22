@@ -7,7 +7,8 @@
 #   --dry-run       chỉ kiểm + in "change: ..." cho việc SẼ làm, không ghi gì lên hệ thống
 #   --full-upgrade  chạy thêm `apt full-upgrade` (không kiểm được trạng thái nên mặc định không chạy; VPS mới nên chạy)
 #
-# Script KHÔNG tạo / sinh / in secret: chỉ kiểm /etc/pokepoke/<env>.env và <env>-fcm.json tồn tại, root:root 600.
+# Script KHÔNG tạo / sinh / in secret: chỉ kiểm /etc/pokepoke/<env>.env và <env>-fcm.json tồn tại, root:root 600,
+# và <env>.env có dòng JWT_SIGNING_KEYS= với giá trị khác rỗng (grep -q, không in nội dung).
 # KHÔNG đụng file Caddy của app khác (/etc/caddy/sites/*.caddy khác pokepoke.caddy), KHÔNG xóa rule ufw nào.
 #
 # Thoát: 0 = xong; 1 = lỗi; 2 = dùng sai; 3 = hệ thống đã đúng nhưng THIẾU file secret (xem hướng dẫn in ra).
@@ -28,6 +29,7 @@ FULL_UPGRADE=0
 ENVS="dev qa prod"
 CHANGES=0
 MISSING_SECRETS=""
+MISSING_JWT=""
 
 usage() {
   echo "usage: sudo bash $0 [--dry-run] [--full-upgrade]" >&2
@@ -513,7 +515,21 @@ step_secrets() {
         if [ "$DRY" != 1 ]; then chmod 600 "$path"; chown root:root "$path"; fi
       fi
     done
+    step_jwt_key "$env"
   done
+}
+
+# step_jwt_key <env>: env file phải có JWT_SIGNING_KEYS khác rỗng ('' / "" cũng là rỗng). Chỉ grep -q.
+step_jwt_key() {
+  local path
+  path=$(p "/etc/pokepoke/$1.env")
+  [ -f "$path" ] || return 0 # đã báo THIẾU file ở trên
+  if grep -qE "^JWT_SIGNING_KEYS=[\"']?[^[:space:]\"']" "$path"; then
+    ok "$1.env có JWT_SIGNING_KEYS"
+  else
+    warn "THIẾU JWT_SIGNING_KEYS trong /etc/pokepoke/$1.env"
+    MISSING_JWT="$MISSING_JWT $1"
+  fi
 }
 
 # ---------- chạy ----------
@@ -543,6 +559,12 @@ else
   echo "$CHANGES thay đổi đã làm"
 fi
 
+if [ -n "$MISSING_JWT" ]; then
+  echo
+  echo "THIẾU secret: JWT_SIGNING_KEYS của:$MISSING_JWT (backend không khởi động được nếu thiếu)"
+  echo "Trên Mac chạy: deploy/jwt-key.sh <host>$MISSING_JWT   (deploy/jwt-key.md, docs/deploy.md §6c), rồi chạy lại bootstrap.sh"
+  [ -n "$MISSING_SECRETS" ] || exit 3
+fi
 if [ -n "$MISSING_SECRETS" ]; then
   echo
   echo "THIẾU secret:$MISSING_SECRETS"

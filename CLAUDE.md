@@ -76,6 +76,7 @@ Có từ B01 (`Makefile`); cập nhật bảng này khi thêm lệnh.
 | Deploy (user) | `deploy/deploy.sh <dev\|qa\|prod> [<version>]` (từ D03); rollback: `deploy/deploy.sh <env> --rollback` |
 | Kiểm script `deploy/` (D14; cần `shellcheck`, `sqlite3`) | `make deploy-check` (= `deploy/test/run.sh`; nằm trong `make ci`) |
 | Dựng VPS mới / kiểm VPS (user, D14) | `deploy/provision.sh <host> [--root-host H] [--dry-run] [--from <bước>]`; trên VPS `sudo bash bootstrap.sh [--dry-run]`; trang chính: `deploy/migrate.md` |
+| Khóa ký JWT trên VPS (user, D06) | `deploy/jwt-key.sh <host> [env...] [--check\|--rotate\|--prune\|--replace\|--copy] [--dry-run]`; hướng dẫn: `deploy/jwt-key.md` |
 | Chuyển secret VPS cũ → mới (user, D14) | `deploy/copy-secrets.sh <old-host> <new-host>` |
 | Restore DB (user, D14) | `deploy/restore.sh <host> <env> <file.db.gz>`; quay lại: `deploy/restore.sh <host> <env> --undo` |
 | Backup prod tự động ra Mac (user, D14) | `deploy/launchd/install.sh [--status\|--uninstall]` (chạy `deploy/pull-backup.sh` mỗi ngày) |
