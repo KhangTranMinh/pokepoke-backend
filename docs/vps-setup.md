@@ -875,6 +875,8 @@ Chi tiết bên trong hanzi nằm ở repo của nó, không ghi ở đây. Vớ
 
 ## 13. Dựng lại từ đầu (tóm tắt lệnh)
 
+> **Từ D14 không phải dán các lệnh dưới đây nữa**: `deploy/bootstrap.sh` (idempotent, có `--dry-run`) làm trọn D01–D03 + D05 + D11, `deploy/provision.sh` chạy nó từ Mac rồi deploy 3 env; trình tự đầy đủ (VPS cũ còn sống / đã chết / chỉ restore) ở [deploy/migrate.md](../deploy/migrate.md). Mục này giữ lại làm **bản lệnh tay** để hiểu từng bước hoặc khi script không dùng được.
+
 Dùng khi cài lại hệ điều hành hoặc chuyển nhà cung cấp (VPS mới: cập nhật IP ở DuckDNS + `~/.ssh/config`, mở 80 / 443 ở tường lửa nhà cung cấp).
 
 ```sh
