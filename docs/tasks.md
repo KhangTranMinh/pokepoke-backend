@@ -72,6 +72,7 @@ Thứ tự: **B14 → B15 → D13**. Đọc plan.md §8b trước. App làm task
 - [x] **B15: Dashboard `/admin`.** `internal/jobstatus` (nối vào mọi job nền hiện có), `internal/logbuf` (bọc slog handler, 2.000 dòng), `internal/admin` (đăng nhập + 4 trang theo plan.md §8b, template + CSS `embed`); config `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` (validate là bcrypt hợp lệ, sai → thoát lúc khởi động); `golang.org/x/crypto/bcrypt` (module đã có gián tiếp, chuyển thành trực tiếp); `deploy/env/<env>.env.example` + `.env.example` thêm biến (dạng comment); smoke thêm kiểm `/admin` không trả 200 khi chưa đăng nhập.
   Test: hàng "Dashboard (1c)" ở plan.md §11.
 - [x] **D13: Bật dashboard.** deploy.md §6b. DoD (user): 3 env có `ADMIN_PASSWORD_HASH` riêng; deploy B14 + B15 dev → qa → prod, smoke xanh; đăng nhập `/admin` cả 3 env, thấy Tổng quan / Thiết bị / Push / Log; sai mật khẩu 6 lần liền → 429; app dev (Android hoặc iOS simulator) mở lên → hiện ở trang Thiết bị.
+- [x] **B18: Làm lại giao diện dashboard `/admin` + mô tả cho từng chỉ số.** Xong 2026-12-22: giao diện mới cho đăng nhập và 4 trang (thẻ chỉ số, pill trạng thái, màu theo env, dark mode, dùng được ở 390 px), mỗi chỉ số / cột có mô tả tiếng Anh, thời gian tương đối kèm UTC; không JavaScript, CSP và đăng nhập giữ nguyên; chỉ cần deploy như thường.
 
 ## Phase 1d: chuyển VPS nhanh + backup tự động
 

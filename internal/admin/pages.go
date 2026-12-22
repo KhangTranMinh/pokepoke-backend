@@ -22,33 +22,17 @@ import (
 var pageNames = []string{"login", "overview", "devices", "push", "logs"}
 
 var funcs = template.FuncMap{
-	"ts": func(t time.Time) string {
-		if t.IsZero() {
-			return "-"
-		}
-		return t.UTC().Format("2006-01-02 15:04:05") + " UTC"
-	},
-	"tsMs": func(ms int64) string {
-		if ms <= 0 {
-			return "-"
-		}
-		return time.UnixMilli(ms).UTC().Format("2006-01-02 15:04:05") + " UTC"
-	},
-	"dur": func(d time.Duration) string {
-		switch {
-		case d < time.Second:
-			return d.Round(time.Millisecond).String()
-		case d < time.Minute:
-			return d.Round(100 * time.Millisecond).String()
-		}
-		return d.Round(time.Second).String()
-	},
-	"yesno": func(b bool) string {
-		if b {
-			return "yes"
-		}
-		return "no"
-	},
+	"abs":   absTime,
+	"when":  newMoment,
+	"next":  nextMoment,
+	"ms":    msTime,
+	"cols":  columns,
+	"job":   jobHelp,
+	"state": jobPill,
+	"push":  pushPill,
+	"level": levelPill,
+	"yesno": yesNoPill,
+	"dur":   humanDuration,
 	"bytes": func(n int64) string {
 		const unit = 1024
 		if n < unit {
@@ -148,6 +132,7 @@ type overviewData struct {
 	Catalog        db.CatalogStats
 	CatalogSynced  string
 	Jobs           []jobstatus.Job
+	JobErrors      int // jobs whose last finished run failed
 	Active24h      int64
 	Active7d       int64
 	PushSent24h    int64
@@ -158,6 +143,11 @@ type overviewData struct {
 func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 	ctx, now := r.Context(), h.cfg.Clock.Now()
 	d := overviewData{Env: h.cfg.Env, Version: h.cfg.Version, StartedAt: h.cfg.StartedAt, Uptime: now.Sub(h.cfg.StartedAt), DBSize: h.dbSize(), Jobs: h.cfg.Jobs.Snapshot()}
+	for _, j := range d.Jobs {
+		if j.LastError != "" {
+			d.JobErrors++
+		}
+	}
 	var errs []string
 	src := h.cfg.Source
 	if ok, err := src.CatalogSynced(ctx); err != nil {
@@ -207,6 +197,8 @@ func (h *Handler) dbSize() int64 {
 
 type devicesData struct {
 	Breakdown        []db.BreakdownRow
+	Totals           activeTotals
+	Shares           []share
 	Rows             []db.InstallationRow
 	Platform, Flavor string
 	Platforms        []string
@@ -228,6 +220,7 @@ func (h *Handler) devices(w http.ResponseWriter, r *http.Request) {
 	if d.Breakdown, err = h.cfg.Source.InstallationBreakdown(ctx, h.cfg.Clock.Now()); err != nil {
 		h.loadErr(r, "device counts", err, &errs)
 	}
+	d.Totals, d.Shares = summarise(d.Breakdown)
 	pg := pageParam(r)
 	rows, total, err := h.cfg.Source.ListInstallations(ctx, d.Platform, d.Flavor, PageSize, (pg-1)*PageSize)
 	if err != nil {
@@ -261,6 +254,7 @@ type pushData struct {
 	Sent7d         int64
 	Failed7d       int64
 	Pending7d      int64
+	SuccessRate    string // of the finished sends of the last 7 days
 	Rows           []db.PushSendRow
 	Topic, Status  string
 	TopicOptions   []string
@@ -303,6 +297,7 @@ func (h *Handler) push(w http.ResponseWriter, r *http.Request) {
 	} else {
 		d.Sent7d, d.Failed7d, d.Pending7d = pc.Sent, pc.Failed, pc.Pending
 	}
+	d.SuccessRate = successRate(d.Sent7d, d.Failed7d)
 	pg := pageParam(r)
 	rows, total, err := h.cfg.Source.ListPushSends(ctx, d.Topic, d.Status, PageSize, (pg-1)*PageSize)
 	if err != nil {
@@ -338,12 +333,15 @@ type logsData struct {
 // logRow is a table row: the entry and the link that opens its JSON.
 type logRow struct {
 	logbuf.Entry
-	URL string
+	URL        string
+	RequestURL string // all lines of the same request ("" = no request id)
+	Selected   bool   // its JSON is open
 }
 
 type logDetail struct {
-	ID     uint64
-	Pretty string
+	ID       uint64
+	Pretty   string
+	CloseURL string // the same list without the detail
 }
 
 func (h *Handler) logs(w http.ResponseWriter, r *http.Request) {
@@ -376,6 +374,19 @@ func (h *Handler) logs(w http.ResponseWriter, r *http.Request) {
 		fq.Set("q", d.Query)
 	}
 	d.Pager = newPager("/admin/logs", fq, pg, int64(len(all)))
+	if d.Detail != nil {
+		d.Detail.CloseURL = "/admin/logs"
+		v := url.Values{}
+		for k, vals := range fq {
+			v[k] = vals
+		}
+		if pg > 1 {
+			v.Set("page", strconv.Itoa(pg))
+		}
+		if len(v) > 0 {
+			d.Detail.CloseURL += "?" + v.Encode()
+		}
+	}
 	for _, e := range all[lo:min(lo+PageSize, len(all))] {
 		v := url.Values{}
 		for k, vals := range fq {
@@ -385,7 +396,11 @@ func (h *Handler) logs(w http.ResponseWriter, r *http.Request) {
 			v.Set("page", strconv.Itoa(pg))
 		}
 		v.Set("id", strconv.FormatUint(e.ID, 10))
-		d.Entries = append(d.Entries, logRow{Entry: e, URL: "/admin/logs?" + v.Encode()})
+		row := logRow{Entry: e, URL: "/admin/logs?" + v.Encode(), Selected: d.Detail != nil && d.Detail.ID == e.ID}
+		if e.RequestID != "" {
+			row.RequestURL = "/admin/logs?" + url.Values{"requestId": {e.RequestID}}.Encode()
+		}
+		d.Entries = append(d.Entries, row)
 	}
 	h.render(w, r, http.StatusOK, "logs", h.page(r, "logs", d))
 }

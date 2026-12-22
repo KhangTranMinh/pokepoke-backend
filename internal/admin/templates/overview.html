@@ -1,58 +1,82 @@
 {{define "content"}}
 {{with .Data}}
-<h1>Overview</h1>
-<p class="muted">Refreshes every 30 s.</p>
-<div class="grid">
-  <section>
-    <h2>Server</h2>
-    <table>
-      <tr><th>Environment</th><td>{{.Env}}</td></tr>
-      <tr><th>Version</th><td>{{.Version}}</td></tr>
-      <tr><th>Started</th><td>{{ts .StartedAt}}</td></tr>
-      <tr><th>Uptime</th><td>{{dur .Uptime}}</td></tr>
-      <tr><th>Database</th><td>{{if lt .DBSize 0}}unknown{{else}}{{bytes .DBSize}}{{end}}</td></tr>
-      <tr><th>Ready (/health/ready)</th><td class="{{if .Ready}}ok{{else}}bad{{end}}">{{if .Ready}}ready{{else}}not ready{{end}}</td></tr>
-    </table>
-  </section>
-  <section>
-    <h2>Catalog and images</h2>
-    <table>
-      <tr><th>Pokémon</th><td>{{.Catalog.Pokemon}}</td></tr>
-      <tr><th>Last sync</th><td>{{tsMs .Catalog.SyncedAtMillis}}</td></tr>
-      <tr><th>Images cached</th><td>{{.Catalog.ImagesCached}}</td></tr>
-      <tr><th>Images pending</th><td>{{.Catalog.ImagesPending}}</td></tr>
-      <tr><th>Images missing</th><td>{{.Catalog.ImagesMissing}}</td></tr>
-    </table>
-  </section>
-  <section>
-    <h2>Devices and push</h2>
-    <table>
-      <tr><th>Active devices, 24 hours</th><td>{{.Active24h}}</td></tr>
-      <tr><th>Active devices, 7 days</th><td>{{.Active7d}}</td></tr>
-      <tr><th>Push sent, 24 hours</th><td>{{.PushSent24h}}</td></tr>
-      <tr><th>Push failed, 24 hours</th><td class="{{if .PushFailed24h}}bad{{end}}">{{.PushFailed24h}}</td></tr>
-      <tr><th>Push pending, 24 hours</th><td>{{.PushPending24h}}</td></tr>
-    </table>
-  </section>
+<div class="page-head">
+  <h1>Overview</h1>
+  <p class="subtitle">Health of this environment at a glance. The page refreshes every 30 seconds.</p>
 </div>
+
+<div class="health">
+  <div class="health-item {{if .Ready}}ok{{else}}bad{{end}}">
+    <span class="health-label">Readiness</span>
+    <span class="pill {{if .Ready}}ok{{else}}bad{{end}}">{{if .Ready}}ready{{else}}not ready{{end}}</span>
+    <p>Same check as /health/ready: the catalog has been synced at least once, so the app can list Pokémon.</p>
+  </div>
+  <div class="health-item {{if .JobErrors}}bad{{else}}ok{{end}}">
+    <span class="health-label">Jobs with errors</span>
+    <span class="pill {{if .JobErrors}}bad{{else}}ok{{end}}">{{.JobErrors}}</span>
+    <p>Background jobs whose last finished run failed. Details are in the table below.</p>
+  </div>
+  <div class="health-item {{if .PushFailed24h}}bad{{else}}ok{{end}}">
+    <span class="health-label">Push failures, 24 hours</span>
+    <span class="pill {{if .PushFailed24h}}bad{{else}}ok{{end}}">{{.PushFailed24h}}</span>
+    <p>Notification slots of the last 24 hours that could not be sent. Any number above 0 is worth a look at the log.</p>
+  </div>
+</div>
+
+<h2>Server</h2>
+<p class="section-intro">The running backend process and its database.</p>
+<dl class="kpis">
+  <div class="kpi"><dt>Environment</dt><dd class="value">{{.Env}}</dd><dd class="help">Which deployment you are looking at; each one has its own database and dashboard.</dd></div>
+  <div class="kpi"><dt>Version</dt><dd class="value mono">{{.Version}}</dd><dd class="help">Git commit of the running binary, set when it was built.</dd></div>
+  <div class="kpi"><dt>Started</dt><dd class="value">{{template "when" (when $.Now .StartedAt)}}</dd><dd class="help">When this process started. A recent time you did not expect means it restarted.</dd></div>
+  <div class="kpi"><dt>Uptime</dt><dd class="value">{{dur .Uptime}}</dd><dd class="help">Time since start. Job history, logs and sign-ins are kept in memory for this long only.</dd></div>
+  <div class="kpi"><dt>Database size</dt><dd class="value">{{if lt .DBSize 0}}unknown{{else}}{{bytes .DBSize}}{{end}}</dd><dd class="help">SQLite file plus its write-ahead log on the server disk.</dd></div>
+</dl>
+
+<h2>Catalog and images</h2>
+<p class="section-intro">The Pokémon copied from PokeAPI and the artwork cached on this server.</p>
+<dl class="kpis">
+  <div class="kpi"><dt>Pokémon</dt><dd class="value">{{.Catalog.Pokemon}}</dd><dd class="help">Entries currently visible to the app; ones removed by PokeAPI are hidden and not counted.</dd></div>
+  <div class="kpi"><dt>Last sync</dt><dd class="value">{{template "when" (when $.Now (ms .Catalog.SyncedAtMillis))}}</dd><dd class="help">Last successful catalog sync. It runs daily, so more than about a day old is a problem.</dd></div>
+  <div class="kpi"><dt>Images cached</dt><dd class="value">{{.Catalog.ImagesCached}}</dd><dd class="help">Visible Pokémon whose artwork and thumbnail are stored on this server.</dd></div>
+  <div class="kpi"><dt>Images pending</dt><dd class="value">{{.Catalog.ImagesPending}}</dd><dd class="help">Not downloaded yet, including failed attempts that will be retried. Should fall to 0; the app shows a placeholder meanwhile.</dd></div>
+  <div class="kpi"><dt>Images missing</dt><dd class="value">{{.Catalog.ImagesMissing}}</dd><dd class="help">The image source has no artwork (404). They are not retried and keep the placeholder.</dd></div>
+</dl>
+
+<h2>Devices and push</h2>
+<p class="section-intro">App activity from heartbeats and the outcome of scheduled notifications.</p>
+<dl class="kpis">
+  <div class="kpi"><dt>Active devices, 24 hours</dt><dd class="value">{{.Active24h}}</dd><dd class="help">App installations that sent a heartbeat (on coming to the foreground) in the last 24 hours.</dd></div>
+  <div class="kpi"><dt>Active devices, 7 days</dt><dd class="value">{{.Active7d}}</dd><dd class="help">Same, over the last 7 days. Each installation counts once.</dd></div>
+  <div class="kpi"><dt>Push sent, 24 hours</dt><dd class="value">{{.PushSent24h}}</dd><dd class="help">Slots in the last 24 hours that FCM accepted. One slot is one message to one topic.</dd></div>
+  <div class="kpi{{if .PushFailed24h}} bad{{end}}"><dt>Push failed, 24 hours</dt><dd class="value">{{.PushFailed24h}}</dd><dd class="help">Slots FCM rejected or that ran out of retries. They are not resent.</dd></div>
+  <div class="kpi{{if .PushPending24h}} warn{{end}}"><dt>Push pending, 24 hours</dt><dd class="value">{{.PushPending24h}}</dd><dd class="help">Slots recorded without a result: being sent now, or interrupted by a restart.</dd></div>
+</dl>
+
 <h2>Background jobs</h2>
-<table class="wide">
-  <thead><tr><th>Job</th><th>State</th><th>Last started</th><th>Duration</th><th>Runs</th><th>Next run</th><th>Last error</th></tr></thead>
-  <tbody>
-  {{range .Jobs}}
-  <tr>
-    <td>{{.Name}}</td>
-    <td>{{if .Running}}running{{else if .Runs}}idle{{else}}not run yet{{end}}</td>
-    <td>{{ts .StartedAt}}</td>
-    <td>{{if .FinishedAt.IsZero}}-{{else}}{{dur .Duration}}{{end}}</td>
-    <td>{{.Runs}}</td>
-    <td>{{ts .NextRun}}</td>
-    <td>{{if .LastError}}<span class="bad">{{.LastError}}</span> <span class="muted">({{ts .LastErrorAt}})</span>{{else}}-{{end}}</td>
-  </tr>
-  {{else}}
-  <tr><td colspan="7" class="muted">No jobs registered.</td></tr>
-  {{end}}
-  </tbody>
-</table>
+<p class="section-intro">Tasks running inside the server. This history lives in memory and starts over after a restart.</p>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data jobs">
+      {{template "thead" (cols "jobs")}}
+      <tbody>
+      {{range .Jobs}}
+      <tr{{if .LastError}} class="row-bad"{{end}}>
+        <td class="job"><strong>{{.Name}}</strong><small>{{job .Name}}</small></td>
+        <td>{{template "pill" (state .)}}</td>
+        <td class="nowrap">{{template "when" (when $.Now .StartedAt)}}</td>
+        <td class="nowrap">{{if .FinishedAt.IsZero}}<span class="muted">-</span>{{else}}{{dur .Duration}}{{end}}</td>
+        <td>{{.Runs}}</td>
+        <td class="nowrap">{{template "when" (next $.Now .NextRun)}}</td>
+        <td class="err">{{if .LastError}}<span class="bad">{{.LastError}}</span> <div>{{template "when" (when $.Now .LastErrorAt)}}</div>{{else}}<span class="muted">-</span>{{end}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="7" class="empty">No jobs registered.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "jobs")}}
+</div>
 {{end}}
 {{end}}

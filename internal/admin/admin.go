@@ -274,13 +274,14 @@ type page struct {
 	Env      string
 	Version  string
 	LoggedIn bool
-	Refresh  bool   // auto-refresh every 30 s
-	Error    string // banner
+	Refresh  bool      // auto-refresh every 30 s
+	Error    string    // banner
+	Now      time.Time // from the injected Clock; base of relative times
 	Data     any
 }
 
 func (h *Handler) page(r *http.Request, active string, data any) page {
-	return page{Active: active, Env: h.cfg.Env, Version: h.cfg.Version, LoggedIn: h.loggedIn(r), Data: data}
+	return page{Active: active, Env: h.cfg.Env, Version: h.cfg.Version, LoggedIn: h.loggedIn(r), Now: h.cfg.Clock.Now(), Data: data}
 }
 
 func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, name string, p page) {

@@ -1,24 +1,43 @@
 {{define "content"}}
 {{with .Data}}
-<h1>Push</h1>
-{{if not .PushConfigured}}<p class="muted">Push is disabled (PUSH_TOPICS is empty).</p>{{end}}
+<div class="page-head">
+  <h1>Push</h1>
+  <p class="subtitle">The “random Pokémon” notifications. Each topic has fixed send times (slots) counted from 00:00 UTC, and each slot is sent at most once.</p>
+</div>
+{{if not .PushConfigured}}<p class="banner">Push is disabled (PUSH_TOPICS is empty).</p>{{end}}
+
+<h2>Last 7 days</h2>
+<p class="section-intro">Outcome of the slots scheduled in the last 7 days, all topics together.</p>
+<dl class="kpis">
+  <div class="kpi ok"><dt>Sent</dt><dd class="value">{{.Sent7d}}</dd><dd class="help">Messages FCM accepted. This does not confirm that devices showed them.</dd></div>
+  <div class="kpi{{if .Failed7d}} bad{{end}}"><dt>Failed</dt><dd class="value">{{.Failed7d}}</dd><dd class="help">Rejected by FCM or out of retries; never resent. Above 0: search the log for “push failed”.</dd></div>
+  <div class="kpi{{if .Pending7d}} warn{{end}}"><dt>Pending</dt><dd class="value">{{.Pending7d}}</dd><dd class="help">No result recorded: in flight now, or interrupted by a restart.</dd></div>
+  <div class="kpi"><dt>Success rate</dt><dd class="value">{{.SuccessRate}}</dd><dd class="help">Sent divided by sent plus failed, rounded down. Pending slots are left out.</dd></div>
+</dl>
+
 <h2>Topics</h2>
-<table class="wide">
-  <thead><tr><th>Topic</th><th>Interval</th><th>Next slot</th><th>Newest slot</th><th>Result</th></tr></thead>
-  <tbody>
-  {{range .Topics}}
-  <tr>
-    <td>{{.Name}}</td><td>{{dur .Interval}}</td><td>{{ts .Next}}</td><td>{{tsMs .LastSlot}}</td>
-    <td class="{{if eq .LastOK "failed"}}bad{{end}}">{{if .LastOK}}{{.LastOK}}{{else}}-{{end}}</td>
-  </tr>
-  {{else}}
-  <tr><td colspan="5" class="muted">No topics.</td></tr>
-  {{end}}
-  </tbody>
-</table>
-<p>Last 7 days: <strong>{{.Sent7d}}</strong> sent, <strong class="{{if .Failed7d}}bad{{end}}">{{.Failed7d}}</strong> failed, {{.Pending7d}} pending.</p>
+<p class="section-intro">The schedule of every configured topic and how its latest slot went.</p>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "topics")}}
+      <tbody>
+      {{range .Topics}}
+      <tr>
+        <td><strong>{{.Name}}</strong></td><td>{{dur .Interval}}</td><td class="nowrap">{{template "when" (next $.Now .Next)}}</td><td class="nowrap">{{template "when" (when $.Now (ms .LastSlot))}}</td>
+        <td>{{if .LastOK}}{{template "pill" (push .LastOK)}}{{else}}<span class="muted">-</span>{{end}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="5" class="empty">No topics.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "topics")}}
+</div>
 
 <h2>Sends</h2>
+<p class="section-intro">History of handled slots, newest first. Records older than 30 days are deleted.</p>
 <form method="get" action="/admin/push" class="filters">
   <label>Topic
     <select name="topic"><option value="">any</option>{{$t := .Topic}}{{range .TopicOptions}}<option{{if eq . $t}} selected{{end}}>{{.}}</option>{{end}}</select>
@@ -27,20 +46,26 @@
     <select name="status"><option value="">any</option>{{$s := .Status}}{{range .StatusOptions}}<option{{if eq . $s}} selected{{end}}>{{.}}</option>{{end}}</select>
   </label>
   <button type="submit">Filter</button>
+  {{if or .Topic .Status}}<a class="button ghost" href="/admin/push">Clear</a>{{end}}
 </form>
-<table class="wide">
-  <thead><tr><th>Topic</th><th>Slot</th><th>Pokémon</th><th>Status</th><th>Message id</th><th>Updated</th></tr></thead>
-  <tbody>
-  {{range .Rows}}
-  <tr>
-    <td>{{.Topic}}</td><td>{{tsMs .SlotAt}}</td><td>#{{.PokemonID}} {{.PokemonName}}</td>
-    <td class="{{if eq .Status "failed"}}bad{{end}}">{{.Status}}</td><td class="mono">{{.MessageID}}</td><td>{{tsMs .UpdatedAt}}</td>
-  </tr>
-  {{else}}
-  <tr><td colspan="6" class="muted">No sends.</td></tr>
-  {{end}}
-  </tbody>
-</table>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "sends")}}
+      <tbody>
+      {{range .Rows}}
+      <tr{{if eq .Status "failed"}} class="row-bad"{{end}}>
+        <td>{{.Topic}}</td><td class="nowrap">{{template "when" (when $.Now (ms .SlotAt))}}</td><td class="nowrap">#{{.PokemonID}} {{.PokemonName}}</td>
+        <td>{{template "pill" (push .Status)}}</td><td class="mono msgid">{{.MessageID}}</td><td class="nowrap">{{template "when" (when $.Now (ms .UpdatedAt))}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="6" class="empty">No sends.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "sends")}}
+</div>
 {{template "pager" .Pager}}
 {{end}}
 {{end}}
