@@ -275,6 +275,37 @@ check "prod: smoke URL prod" contains "$FAKE_LOG" "smoke https://pokepoke-prod.d
 renv fakehost staging "$RS/prod-2026-12-18.db.gz" > /dev/null 2>&1
 check "env sai bị từ chối" test "$?" = 2
 
+# ---------------------------------------------------------------- backup-prod.sh
+echo "== backup-prod.sh (SQLite tạm)"
+BK="$W/backup"
+mkdir -p "$BK/db" "$BK/out" "$BK/status"
+sqlite3 "$BK/db/pokepoke.db" "CREATE TABLE t(x); INSERT INTO t VALUES (1);"
+bk() { # bk <file trạng thái>
+  BACKUP_DB="$BK/db/pokepoke.db" BACKUP_DIR="$BK/out" BACKUP_RUN_AS='' BACKUP_GROUP='' BACKUP_STATUS_FILE=$1 bash "$DEPLOY/backup-prod.sh"
+}
+st="$BK/status/backup-status.json"
+( umask 077 && bk "$st" ) > "$BK/o1.txt" 2>&1
+check "backup: thành công" test "$?" = 0
+made=$(find "$BK/out" -name 'prod-*.db.gz')
+check "backup: có đúng một file .db.gz" test -f "$made"
+check "status: tên file" contains "$st" "\"file\":\"$(basename "$made")\""
+check "status: kích thước" contains "$st" "\"sizeBytes\":$(wc -c < "$made" | tr -d ' '),"
+check "status: integrity ok" contains "$st" '"integrity":"ok"'
+check "status: thời điểm epoch" grep -qE '"finishedAt":"[0-9T:-]+Z","finishedAtEpoch":[0-9]+,' "$st"
+check "status: quyền 644 dù umask chặt" test "$(stat -c %a "$st" 2> /dev/null || stat -f %Lp "$st")" = 644
+check "status: không còn file tạm" test "$(find "$BK/status" -type f | wc -l | tr -d ' ')" = 1
+bk "$BK/none/status.json" > "$BK/o2.txt" 2>&1
+check "status không ghi được: backup vẫn thành công" test "$?" = 0
+check "status không ghi được: có cảnh báo" contains "$BK/o2.txt" "WARNING could not write status file"
+rm -f "$st"
+bk "" > "$BK/o3.txt" 2>&1
+check "BACKUP_STATUS_FILE rỗng: không ghi trạng thái" test "$?" = 0 -a ! -e "$st"
+rm -f "$st"
+printf 'not a database' > "$BK/db/pokepoke.db"
+bk "$st" > "$BK/o4.txt" 2>&1
+check "backup lỗi: thất bại" test "$?" != 0
+check "backup lỗi: không ghi trạng thái" test ! -e "$st"
+
 # ---------------------------------------------------------------- 4. pull-backup.sh
 echo "== pull-backup.sh (rsync giả)"
 PB="$W/pull"

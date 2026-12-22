@@ -23,6 +23,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/images"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/logbuf"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/machine"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/pokeapi"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/pokemon"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/push"
@@ -206,7 +207,8 @@ func run() error {
 			Username: cfg.AdminUsername, PasswordHash: cfg.AdminPasswordHash,
 			Env: cfg.Env, Version: version, BaseURL: cfg.PublicBaseURL, DBPath: cfg.DBPath,
 			StartedAt: startedAt, PushTopics: adminTopics, TrustProxy: cfg.TrustedProxy,
-			Source: database, Jobs: jobs, Logs: logs, Traffic: requests, Clock: clock.System{}, Log: logger,
+			Source: database, Jobs: jobs, Logs: logs, Traffic: requests,
+			Machine: machine.System{DBPath: cfg.DBPath, BackupStatusFile: cfg.BackupStatusFile}, Clock: clock.System{}, Log: logger,
 		})
 		if err != nil {
 			return fmt.Errorf("admin dashboard: %w", err)

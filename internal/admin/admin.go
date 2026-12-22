@@ -28,6 +28,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/httpx"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/logbuf"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/machine"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/traffic"
 )
 
@@ -64,6 +65,11 @@ type Traffic interface {
 	Snapshot() traffic.Snapshot
 }
 
+// Machine reads the host (implemented by machine.System).
+type Machine interface {
+	Read() machine.Info
+}
+
 // Topic is a configured push topic.
 type Topic struct {
 	Name     string
@@ -86,6 +92,7 @@ type Config struct {
 
 	Source  Source
 	Traffic Traffic
+	Machine Machine
 	Jobs    *jobstatus.Registry
 	Logs    *logbuf.Buffer
 	Clock   clock.Clock

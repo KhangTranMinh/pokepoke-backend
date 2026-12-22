@@ -275,6 +275,18 @@ func TestLoad_PublicBaseURL(t *testing.T) {
 	}
 }
 
+func TestLoad_BackupStatusFileIsOptional(t *testing.T) {
+	cfg, err := Load(env(adminBase()))
+	if err != nil || cfg.BackupStatusFile != "" {
+		t.Fatalf("default: %q, %v", cfg.BackupStatusFile, err)
+	}
+	m := adminBase()
+	m["BACKUP_STATUS_FILE"] = " /var/lib/pokepoke/backup-status.json "
+	if cfg, err = Load(env(m)); err != nil || cfg.BackupStatusFile != "/var/lib/pokepoke/backup-status.json" {
+		t.Fatalf("set: %q, %v", cfg.BackupStatusFile, err)
+	}
+}
+
 func TestLoad_JWTSigningKeys(t *testing.T) {
 	long := []byte("0123456789abcdef0123456789abcdef-and-more\xfb\xff")
 	other := []byte("abcdefghijklmnopqrstuvwxyz012345")

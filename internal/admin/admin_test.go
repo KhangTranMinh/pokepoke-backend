@@ -20,6 +20,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/logbuf"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/machine"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/server"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/traffic"
@@ -51,7 +52,12 @@ type env struct {
 	jobs   *jobstatus.Registry
 	stdout *bytes.Buffer
 	reqs   *traffic.Recorder
+	host   *fakeMachine
 }
+
+type fakeMachine struct{ info machine.Info }
+
+func (f *fakeMachine) Read() machine.Info { return f.info }
 
 func hashOf(t *testing.T, pass string) string {
 	t.Helper()
@@ -77,11 +83,12 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 	e := &env{clk: clk, db: d, logs: logbuf.New(logbuf.DefaultCapacity), jobs: jobstatus.New(clk), stdout: &bytes.Buffer{}}
 	logger := slog.New(logbuf.NewHandler(slog.NewJSONHandler(e.stdout, nil), e.logs))
 	e.reqs = traffic.New(clk)
+	e.host = &fakeMachine{}
 	cfg := Config{
 		Username: "admin", PasswordHash: hashOf(t, testPass), Env: "dev", Version: "abc1234",
 		BaseURL: baseURL + "/", DBPath: path, StartedAt: clk.Now().Add(-90 * time.Minute),
 		PushTopics: []Topic{{Name: "random-pokemon-dev", Interval: 12 * time.Hour}},
-		Source:     d, Jobs: e.jobs, Logs: e.logs, Traffic: e.reqs, Clock: clk, Log: logger,
+		Source:     d, Jobs: e.jobs, Logs: e.logs, Traffic: e.reqs, Machine: e.host, Clock: clk, Log: logger,
 	}
 	for _, m := range mutate {
 		m(&cfg)
@@ -846,6 +853,51 @@ func TestRatePct(t *testing.T) {
 	}{{0, 0, "-", false}, {0, 10, "0.0%", false}, {1, 100, "1.0%", false}, {2, 100, "2.0%", true}, {1, 100000, "<0.1%", false}} {
 		if got, bad := ratePct(tc.n, tc.total), badRate(tc.n, tc.total); got != tc.want || bad != tc.bad {
 			t.Errorf("%d/%d = %q %v", tc.n, tc.total, got, bad)
+		}
+	}
+}
+
+func TestOverview_MachineSection(t *testing.T) {
+	e := newEnv(t)
+	c := e.login(t)
+	mustContain(t, e.get(t, c, "/admin"), "<h2>Machine</h2>", "not configured", "unknown")
+
+	now := e.clk.Now()
+	const mib = 1 << 20
+	e.host.info = machine.Info{
+		HeapInUse: 12 * mib, Sys: 30 * mib, RSS: 45 * mib, Goroutines: 17, NumGC: 4,
+		MemTotal: 1000 * mib, MemAvailable: 100 * mib, DiskTotal: 1000 * mib, DiskFree: 30 * mib,
+		Backup: machine.Backup{Configured: true, File: "prod-2026-12-15.db.gz", SizeBytes: 2 * mib, FinishedAt: now.Add(-30 * time.Hour)},
+	}
+	mustContain(t, e.get(t, c, "/admin"), "12.0 MiB", "45.0 MiB", "10% free of 1000.0 MiB", "low memory", "3% free of",
+		"almost full", "prod-2026-12-15.db.gz", "2.0 MiB", `class="pill warn">late`, "30 h ago")
+
+	e.host.info.Backup = machine.Backup{Configured: true, Error: "No status file yet: run the backup."}
+	mustContain(t, e.get(t, c, "/admin"), "No status file yet", `class="pill bad">unknown`)
+}
+
+func TestNewMeter_Thresholds(t *testing.T) {
+	for _, tc := range []struct {
+		free uint64
+		tone string
+	}{{100, "ok"}, {15, "ok"}, {14, "warn"}, {5, "warn"}, {4, "bad"}, {0, "bad"}} {
+		if m := newMeter(tc.free, 100, lowDiskPct, fullDiskPct); m.Tone != tc.tone || !m.Known {
+			t.Errorf("free %d: %+v", tc.free, m)
+		}
+	}
+	if newMeter(0, 0, 15, 5).Known {
+		t.Error("unknown total is known")
+	}
+}
+
+func TestBackupPill_Thresholds(t *testing.T) {
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		age  time.Duration
+		tone string
+	}{{time.Hour, "ok"}, {26 * time.Hour, "ok"}, {26*time.Hour + 1, "warn"}, {50 * time.Hour, "warn"}, {50*time.Hour + 1, "bad"}} {
+		if p := backupPill(now, machine.Backup{Configured: true, FinishedAt: now.Add(-tc.age)}); p.Tone != tc.tone {
+			t.Errorf("age %s: %+v", tc.age, p)
 		}
 	}
 }

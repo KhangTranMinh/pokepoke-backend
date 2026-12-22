@@ -75,6 +75,7 @@ Thứ tự: **B14 → B15 → D13**. Đọc plan.md §8b trước. App làm task
 - [x] **B18: Làm lại giao diện dashboard `/admin` + mô tả cho từng chỉ số.** Xong 2026-12-22: giao diện mới cho đăng nhập và 4 trang (thẻ chỉ số, pill trạng thái, màu theo env, dark mode, dùng được ở 390 px), mỗi chỉ số / cột có mô tả tiếng Anh, thời gian tương đối kèm UTC; không JavaScript, CSP và đăng nhập giữ nguyên; chỉ cần deploy như thường.
 - [x] **B19: Bớt log của `/admin` + cache CSS dashboard.** Xong 2026-12-22: request `/admin`, `/admin/*` có status < 400 không còn ghi log `request` (4xx / 5xx vẫn ghi; Caddy access log giữ đủ), CSS liên kết bằng `?v=<version>` và được cache `immutable`, trang HTML vẫn `no-store`; chỉ cần deploy như thường.
 - [x] **B20: Tab Traffic của dashboard.** Xong 2026-12-22: `internal/traffic` đếm request 24 giờ theo route (mẫu của `ServeMux`, không theo path thô), latency p50 / p95 từ histogram, trang `/admin/traffic` (thẻ chỉ số, biểu đồ cột theo giờ bằng CSS, bảng theo route); không tính request `/admin*`; số liệu trong RAM, mất khi restart. Chỉ cần deploy như thường.
+- [x] **B21: Mục Machine trên trang Tổng quan + trạng thái backup.** Xong 2026-12-22: bộ nhớ process / máy, đĩa chứa DB, bản backup prod gần nhất (`internal/machine`); `deploy/backup-prod.sh` ghi file trạng thái, biến mới `BACKUP_STATUS_FILE` (chỉ prod). Trên VPS (user): cài lại script, thêm biến vào `prod.env`, chạy backup một lần, deploy (lệnh trong PR).
 
 ## Phase 1d: chuyển VPS nhanh + backup tự động
 
