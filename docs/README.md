@@ -1,6 +1,6 @@
 # Poke Poke Backend — Tổng quan
 
-> Trạng thái: **Phase 1 xong** (2026-12-09); **Phase 1b (push Pokémon ngẫu nhiên)** xong (2026-12-15, D12); **Phase 1c (heartbeat + dashboard giám sát)** xong (2026-12-15, D13). **Phase 1e (access token JWT + refresh token)** xong (2026-12-22, D06). VPS đã dựng xong (D01, [vps-setup.md](archive/vps-setup.md)). Đây là **tài liệu gốc** của backend (chép từ `docs/backend/` của repo app `pokepoke` ngày 2026-12-08; từ nay chỉ sửa ở đây). Quyết định trong lúc làm: [decisions.md](decisions.md).
+> Trạng thái: **Phase 1 xong** (2026-12-09); **Phase 1b (push Pokémon ngẫu nhiên)** xong (2026-12-15, D12); **Phase 1c (heartbeat + dashboard giám sát)** xong (2026-12-15, D13). **Phase 1e (access token JWT + refresh token)** xong (2026-12-22, D06). Đang làm: **Phase 1f (deploy tự động + dựng VPS một lệnh)**, trước Phase 2. VPS đã dựng xong (D01, [vps-setup.md](archive/vps-setup.md)). Đây là **tài liệu gốc** của backend (chép từ `docs/backend/` của repo app `pokepoke` ngày 2026-12-08; từ nay chỉ sửa ở đây). Quyết định trong lúc làm: [decisions.md](decisions.md).
 
 ## Mục tiêu
 
@@ -21,7 +21,8 @@
 | **1b** | **Push notification**: cứ mỗi khoảng thời gian cấu hình theo môi trường (mặc định 12 tiếng, mốc tính từ 00:00 UTC), gửi một Pokémon ngẫu nhiên tới topic FCM của từng flavor app | App nhận push, bấm vào mở Details của Pokémon đó (chưa đăng nhập thì đăng nhập trước) |
 | **1c** | **Giám sát**: client (Android, iOS) gửi heartbeat; **dashboard web** `/admin` của từng môi trường (đăng nhập một tài khoản admin, mật khẩu trong env file): sức khỏe backend + job nền, thiết bị đang hoạt động, lịch sử push, log gần nhất | Mở `https://pokepoke-<env>.duckdns.org/admin`, đăng nhập, thấy đủ 4 phần |
 | **1e** | **Access token JWT + refresh token**: Bearer là JWT sống 15 phút, `POST /v1/auth/refresh` đổi refresh token (xoay vòng, sliding 60 ngày) lấy cặp mới; không giữ tương thích session token cũ (app chưa có người dùng) | App (Android / iOS) tích hợp luồng refresh; đăng nhập dùng tiếp được sau 15 phút mà không phải đăng nhập lại |
-| **2** | Email + mật khẩu, OTP email (SMTP), quên mật khẩu, liên kết Google với tài khoản email · **2FA TOTP** + mã khôi phục · Litestream · CI/CD deploy · giám sát | Đủ tính năng tài khoản theo thiết kế; vận hành tự động |
+| **1f** | **Vận hành tự động**: merge `main` → dev tự deploy; bump `VERSION` trên nhánh `release` → qa → user duyệt → prod (GitHub Actions, tự rollback); secret điền sẵn trong file trên Mac, dựng VPS mới từ Ubuntu sạch bằng một lệnh | Deploy không gõ lệnh / mật khẩu; chuyển VPS khoảng 30 phút |
+| **2** | Email + mật khẩu, OTP email (SMTP), quên mật khẩu, liên kết Google với tài khoản email · **2FA TOTP** + mã khôi phục · Litestream · giám sát | Đủ tính năng tài khoản theo thiết kế; vận hành tự động |
 
 Ngoài phạm vi: Apple / Facebook login, OTP qua SMS, passkey, push notification theo từng user (Phase 1b chỉ gửi theo topic), push trên iOS (cần tài khoản Apple Developer trả phí), phân quyền / nhiều tài khoản admin (Phase 1c chỉ một tài khoản).
 

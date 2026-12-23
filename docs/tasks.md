@@ -20,7 +20,7 @@
 | 6 | B10 ✅ | Favourite trên server |
 | 7 | D05 ✅ | Backup prod + đã thử restore → **xong Phase 1** (2026-12-09) |
 
-Sau Phase 1 / 1b / 1c / 1d (đã xong): **Phase 1e (B11 → D06) làm trước Phase 2** (xong 2026-12-22). Ngày 2026-12-22 các task chưa làm được đánh số lại để task JWT lấy số sớm: Phase 2 cũ B11 / B12 → **B16 / B17**, D06–D10 → **D15–D19**.
+Sau Phase 1 / 1b / 1c / 1d (đã xong): **Phase 1e (B11 → D06) làm trước Phase 2** (xong 2026-12-22). Tiếp theo: **Phase 1f (D16 → D21) làm trước Phase 2** (user ưu tiên 2026-12-23). Ngày 2026-12-22 các task chưa làm được đánh số lại để task JWT lấy số sớm: Phase 2 cũ B11 / B12 → **B16 / B17**, D06–D10 → **D15–D19**.
 
 ### Deploy
 
@@ -107,12 +107,19 @@ Một task duy nhất. Mục tiêu: sau D14, user tự làm được 3 việc ch
 
 - [x] **D20: Sắp xếp lại `deploy/` và `docs/`.** Xong 2026-12-23 (user xác nhận DoD; agent kiểm: launchd `com.pokepoke.pull-backup` đã nạp, trỏ `deploy/scripts/pull-backup.sh`, `last exit code = 0`, kéo về `prod-2026-12-23.db.gz` `integrity_check ok`; dev `active` trên `9be7f47`, `/health/live` 200). `deploy/` chia `scripts/`, `config/`, `test/`; `docs/` chia `ops/` (deploy, runbook gộp migrate + restore + jwt-key) và `archive/`; fixture PokeAPI sang `internal/pokeapi/testdata/`. Không đổi hành vi trên VPS. DoD (user): cài lại launchd (`deploy/scripts/launchd-install.sh`), sau một lần chạy `--status` báo `last exit code = 0`; `deploy/scripts/deploy.sh dev` chạy được, smoke xanh.
 
+## Phase 1f: deploy tự động + dựng VPS một lệnh
+
+Thứ tự: **D16 → D21**. Thiết kế: [deploy.md §9a](ops/deploy.md#9a-phase-1f-deploy-tự-động-d16--dựng-vps-một-lệnh-d21); quyết định: decisions.md (2026-12-23, Phase 1f).
+
+- [ ] **D16: CI/CD theo nhánh `main` / `release` + `VERSION`.** deploy.md §9a.1–9a.2. Agent viết: file `VERSION` (`1.0.0`); `Makefile` / `deploy.sh` đọc version (build `main` = `<sha>`, release = `vX.Y.Z`); `deploy/scripts/pokepoke-release` (phần chạy trên VPS của `deploy.sh`, `deploy.sh` chuyển sang gọi nó) và `deploy/scripts/pokepoke-ci-gate`; `deploy/config/ci/authorized_keys` (3 khóa công khai, mỗi khóa gắn một env, `restrict`), `deploy/config/ci/sudoers` (chỉ `pokepoke-release`); `bootstrap.sh` cài user `ci-deploy` + các file trên (`visudo -c`); workflow: `deploy-dev.yml` (push `main`: kiểm tra như `ci.yml` → build → upload + activate dev → smoke → lỗi thì rollback), `release.yml` (push `release`: commit merge chỉ đổi `VERSION` và `VERSION` > tag `v*` mới nhất → release; ngược lại → dừng xanh, không deploy; release: kiểm tra → build → tag + GitHub Release → qa → smoke → job prod `environment: prod` dùng lại artifact → smoke; lỗi → rollback env đó), `release-plan` (PR vào `release`: báo trước PR bump / PR code, đỏ khi trộn `VERSION` với file khác, `VERSION` sai định dạng / không tăng), check trên PR vào `main` đỏ khi sửa `VERSION`, `redeploy.yml` (`workflow_dispatch`: env + version đã có trên VPS, hoặc rollback); test gate (lệnh lạ, version lạ, env cố định theo khóa) trong `deploy/test/run.sh`; hướng dẫn user: tạo 3 khóa, Environment `dev` / `qa` / `prod` + secret, nhánh `release` + bảo vệ nhánh, chạy `bootstrap.sh` cập nhật VPS. Cập nhật runbook, CLAUDE.md (bảng lệnh). DoD (user): merge một PR vào `main` → dev tự deploy, dashboard hiện `<sha>` mới; merge PR code vào `release` → không deploy; PR trộn `VERSION` + code → check đỏ; merge PR bump `1.0.0` → tag `v1.0.0`, qa deploy, Approve → prod deploy, dashboard hiện `v1.0.0`; smoke lỗi giả lập ở dev → tự rollback về bản trước; `ssh` bằng khóa CI dev xin lệnh khác / env prod → bị từ chối.
+- [ ] **D21: Secret từ file trên Mac + DuckDNS + provision một lệnh.** deploy.md §9a.3–9a.4. Agent viết: `deploy/scripts/secrets.sh` (`init`, `gen-jwt [--rotate]`, `gen-admin`, `check`, `install [--restart]`, `pull`), `deploy/config/env/duckdns.env.example`, `deploy/scripts/duckdns.sh`, `provision.sh <ip> [--restore <file>] [--from <bước>]` chạy liền bootstrap → secret → DuckDNS → chờ chứng chỉ → deploy 3 env → restore → cập nhật `SSH_KNOWN_HOSTS` / `SSH_HOST` trên GitHub; bỏ `jwt-key.sh`, `copy-secrets.sh`; runbook viết lại kịch bản dựng VPS / xoay khóa theo cách mới; test (`check` bắt thiếu biến / giá trị mẫu / sai định dạng, `install` không in nội dung, `duckdns.sh` không lộ token) trong `deploy/test/run.sh`. DoD (user): `secrets.sh pull pokepoke` rồi `check` xanh; `install pokepoke` báo mọi file "không đổi"; diễn tập trên một VPS mới (tạo tạm theo giờ, xong thì xóa): `provision.sh <ip>` từ Ubuntu sạch → 3 env smoke xanh mà không thao tác tay ngoài đặt mật khẩu `deploy` (sau diễn tập trỏ DuckDNS về VPS cũ: `duckdns.sh <ip-cũ>`).
+
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
 
-Thứ tự: D18 → B16 → B17; D15–D17 xen kẽ bất kỳ lúc nào.
+Thứ tự: D18 → B16 → B17; D15, D17 xen kẽ bất kỳ lúc nào.
 
 - [ ] **D15: Litestream → R2** (deploy.md §10.1). DoD: có replica trên R2; restore thử thành công. Thay `pull-backup.sh` làm nguồn backup chính.
-- [ ] **D16: CI/CD deploy** (deploy.md §10.2). DoD: deploy dev / qa / prod bằng Actions thành công (prod cần user duyệt); smoke fail giả lập → tự rollback.
+- D16: chuyển lên Phase 1f.
 - [ ] **D17: Giám sát** (deploy.md §10.3). DoD: tắt backend prod → nhận cảnh báo ≤ 10 phút.
 - [ ] **D18: Gmail SMTP** (deploy.md §10.4). DoD: email thử từ VPS tới Gmail / Outlook không vào spam.
 - [ ] **B16: Email + mật khẩu + OTP.** Migration `007_email_otp.sql` (004 push, 005 heartbeat, 006 session rotation); Argon2id; `Mailer` (`log` + SMTP) với template en / vi; `register`, `email/verify`, `login`, `otp/request`, `otp/verify`, `password/reset`, `PUT /v1/me/password`; `reauth` dạng `password` / `emailOtp`; Google login nhánh 3 / 4 (liên kết với tài khoản email, plan.md §7.3) thay cho `409 account_conflict`; email thông báo sự kiện bảo mật; job dọn OTP.
