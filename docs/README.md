@@ -75,3 +75,4 @@ Script và cấu hình nằm ở `deploy/`: `scripts/` (chạy trên Mac / VPS),
 
 API dùng chung cho mọi client (Android hiện tại, sau này iOS / web). Tài liệu backend **không** chứa task của client: mỗi client đọc [api.md](api.md) (đặc biệt §8 "Ghi chú cho client") rồi tự lập task tích hợp trong repo của mình. Gợi ý cho Android ở [api.md §9](api.md#9-gợi-ý-tích-hợp-android-phase-1).
 
+
