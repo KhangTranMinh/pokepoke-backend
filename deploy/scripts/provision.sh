@@ -353,7 +353,8 @@ if wants certs; then
   for ((i = 1; i <= CERT_TRIES; i++)); do
     missing=""
     for e in dev qa prod; do
-      cert_ok "pokepoke-$e.duckdns.org" || missing="$missing pokepoke-$e"
+      name=$("$HERE/env-url.sh" "$e" --host)
+      cert_ok "$name" || missing="$missing $name"
     done
     [ -n "$missing" ] || break
     [ "$i" != "$CERT_TRIES" ] || fail "chưa có chứng chỉ cho:$missing. Kiểm tường lửa nhà cung cấp (80, 443); log: ssh $HOST 'sudo journalctl -u caddy -n 50'"

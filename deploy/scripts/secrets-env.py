@@ -5,6 +5,7 @@ KHÔNG BAO GIỜ in giá trị: thông báo chỉ có tên file, tên biến, s�
 
   secrets-env.py check <thư mục secret> <thư mục file mẫu> <env|duckdns>...
   secrets-env.py gen-jwt <file.env> new|rotate|prune <dry: 0|1>
+  secrets-env.py set-urls <file.env> <env> <dry: 0|1>
   secrets-env.py set <file.env> <TÊN BIẾN>        giá trị đọc từ stdin (một dòng)
 """
 
@@ -16,6 +17,7 @@ import os
 import re
 import secrets
 import stat
+import subprocess
 import sys
 import tempfile
 
@@ -25,7 +27,7 @@ ENVS = ("dev", "qa", "prod")
 # cộng GOOGLE_CLIENT_IDS vì smoke.sh đỏ khi thiếu (đăng nhập Google trả 503).
 REQUIRED = ("ENV", "ADDR", "DB_PATH", "PUBLIC_IMAGE_BASE_URL", "JWT_SIGNING_KEYS", "GOOGLE_CLIENT_IDS")
 # Phải giống file mẫu (Caddy, unit systemd dựa vào): bắt buộc / chỉ khi có.
-SAME_AS_EXAMPLE = ("ADDR", "DB_PATH", "PUBLIC_IMAGE_BASE_URL")
+SAME_AS_EXAMPLE = ("ADDR", "DB_PATH")
 SAME_IF_SET = ("IMAGE_DIR", "BACKUP_STATUS_FILE")
 KEY_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 BCRYPT = re.compile(r"^\$2[aby]\$(0[4-9]|[12][0-9]|3[01])\$[./A-Za-z0-9]{53}$")
@@ -90,6 +92,40 @@ def mode_error(path):
     return None
 
 
+def env_url(env, *args):
+    """Tên miền / URL của env: hỏi env-url.sh (nơi duy nhất khai báo)."""
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "env-url.sh")
+    return subprocess.run([script, env, *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def url_vars(env):
+    """Các biến chứa tên miền -> giá trị đúng cho env."""
+    url = env_url(env)
+    return {"PUBLIC_IMAGE_BASE_URL": url + "/images", "PUBLIC_BASE_URL": url}
+
+
+def set_urls(path, env, dry):
+    name = os.path.basename(path)
+    values, _ = parse_env(path)
+    changed = []
+    for key, want in url_vars(env).items():
+        # PUBLIC_BASE_URL là tùy chọn: chỉ sửa khi đang có
+        if key == "PUBLIC_BASE_URL" and key not in values:
+            continue
+        if values.get(key) == want:
+            continue
+        if not dry:
+            set_var(path, key, want)
+        changed.append("%s=%s" % (key, want))
+    if not dry:
+        os.chmod(path, 0o600)
+    if not changed:
+        print("%s: URL đã đúng, không đổi" % name)
+    else:
+        print("%s%s: %s %s" % ("(dry-run) " if dry else "", name, "sẽ đặt" if dry else "đã đặt", ", ".join(changed)))
+    return 0
+
+
 def check_env(secret_dir, example_dir, env, errors):
     name = env + ".env"
     path = os.path.join(secret_dir, name)
@@ -122,6 +158,9 @@ def check_env(secret_dir, example_dir, env, errors):
         for key in SAME_AS_EXAMPLE + SAME_IF_SET:
             if v.get(key) and key in example and v[key] != example[key]:
                 err("%s: khác file mẫu deploy/config/env/%s.example" % (key, name))
+        for key, want in url_vars(env).items():
+            if v.get(key) and v[key].rstrip("/") != want:
+                err("%s: không đúng tên miền của %s (cần %s): chạy deploy/scripts/secrets.sh set-urls %s" % (key, env, want, env))
         if v.get("ADMIN_PASSWORD_HASH") and not BCRYPT.match(v["ADMIN_PASSWORD_HASH"]):
             err("ADMIN_PASSWORD_HASH: không phải bcrypt ($2a$ / $2b$ / $2y$, 60 ký tự; dùng gen-admin)")
         if v.get("JWT_SIGNING_KEYS"):
@@ -210,9 +249,14 @@ def check_duckdns(secret_dir, errors):
     domains = [d.strip() for d in v.get("DUCKDNS_DOMAINS", "").split(",") if d.strip()]
     if not domains or any(not re.match(r"^[a-z0-9-]+$", d) for d in domains):
         errors.append("%s: DUCKDNS_DOMAINS: cần tên con cách nhau bằng dấu phẩy, không có .duckdns.org" % name)
-    missing = [d for d in ("pokepoke-" + e for e in ENVS) if d not in domains]
-    if missing:
-        errors.append("%s: DUCKDNS_DOMAINS: thiếu %s" % (name, ", ".join(missing)))
+    # dev. / qa. là tên con của prod: chỉ cần tên cha
+    parent = env_url("prod", "--host").removesuffix(".duckdns.org")
+    if parent not in domains:
+        errors.append("%s: DUCKDNS_DOMAINS: thiếu %s" % (name, parent))
+    legacy = [d for d in ("pokepoke-" + e for e in ENVS) if d in domains]
+    if legacy:
+        print("CẢNH BÁO %s: DUCKDNS_DOMAINS: còn tên cũ %s (tên đã xóa trên DuckDNS thì duckdns.sh sẽ nhận KO): bỏ đi"
+              % (name, ", ".join(legacy)), file=sys.stderr)
 
 
 def check(secret_dir, example_dir, items):
@@ -296,6 +340,8 @@ def main(argv):
         return check(argv[1], argv[2], argv[3:])
     if len(argv) == 4 and argv[0] == "gen-jwt" and argv[2] in ("new", "rotate", "prune"):
         return gen_jwt(argv[1], argv[2], argv[3] == "1")
+    if len(argv) == 4 and argv[0] == "set-urls" and argv[2] in ENVS:
+        return set_urls(argv[1], argv[2], argv[3] == "1")
     if len(argv) == 3 and argv[0] == "set":
         set_var(argv[1], argv[2], sys.stdin.readline().rstrip("\n"))
         return 0

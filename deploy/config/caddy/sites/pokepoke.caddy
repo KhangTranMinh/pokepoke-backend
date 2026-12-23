@@ -8,7 +8,7 @@
 	encode zstd gzip
 
 	# HSTS: browsers use only HTTPS for this host for 1 year. No includeSubDomains / preload:
-	# the parent domain belongs to DuckDNS. Removing this later does not undo it in browsers.
+	# duckdns.org is not ours, and dev. / qa. set their own header. Removing this later does not undo it in browsers.
 	header Strict-Transport-Security "max-age=31536000"
 
 	handle_path /images/* {
@@ -30,14 +30,14 @@
 	}
 }
 
-pokepoke-dev.duckdns.org {
+dev.pokepoke-khang.duckdns.org {
 	import pokepoke_app dev 8081
 }
 
-pokepoke-qa.duckdns.org {
+qa.pokepoke-khang.duckdns.org {
 	import pokepoke_app qa 8082
 }
 
-pokepoke-prod.duckdns.org {
+pokepoke-khang.duckdns.org {
 	import pokepoke_app prod 8083
 }

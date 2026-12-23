@@ -33,7 +33,7 @@ case "$ENV_NAME" in
   dev | qa | prod) ;;
   *) echo "env phải là dev, qa hoặc prod (nhận '$ENV_NAME')" >&2; usage ;;
 esac
-URL="https://pokepoke-$ENV_NAME.duckdns.org"
+URL=$("$HERE/env-url.sh" "$ENV_NAME")
 
 # Script chạy trên VPS bằng root. Tham số: $1=env $2=chế độ (restore|undo) $3=file .db.gz tạm (restore)
 read -r -d '' REMOTE <<'REMOTE_EOF' || true
