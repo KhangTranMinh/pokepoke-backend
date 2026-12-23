@@ -62,7 +62,7 @@ Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính t
 | 2 | D15 | Litestream → Cloudflare R2 | Backup liên tục (mất tối đa vài giây dữ liệu) |
 | 1f | D16 | GitHub Actions, nhánh release + semver, SSH forced command, sudoers tối thiểu | Merge `main` → dev tự deploy; bump `VERSION` trên `release` → qa → duyệt → prod; tự rollback khi smoke fail |
 | 1f | D21 | Secret quản lý từ file trên Mac, API DuckDNS, provision idempotent | Ubuntu sạch → 3 env chạy bằng một lệnh |
-| 2 | D17 | Uptime monitor, giới hạn log, cảnh báo | Biết khi nào server chết và vì sao |
+| 1f | D17 | Uptime monitor, dead-man switch, giới hạn log | Biết khi nào server chết và vì sao |
 | 2 | D18 | Gửi email qua SMTP (Gmail App Password) | OTP email tới hộp thư thật |
 | (tùy chọn) | D19 | Docker / Compose | So sánh với cách systemd |
 
@@ -406,7 +406,7 @@ CI không gõ được mật khẩu sudo, nhưng không cấp sudo rộng. Thi�
 
 ### 9a.3. Secret từ file trên Mac (D21)
 
-- **Nguồn gốc của secret là thư mục trên Mac** `configs/credentials/pokepoke/` (đã gitignore, quyền 700 / file 600): `dev.env`, `qa.env`, `prod.env`, `dev-fcm.json`, `qa-fcm.json`, `prod-fcm.json`, `duckdns.env`. Repo chỉ có mẫu: `deploy/config/env/<env>.env.example` (đã có) và `deploy/config/env/duckdns.env.example`. Một bản thư mục cất trong password manager; Mac nên bật FileVault.
+- **Nguồn gốc của secret là thư mục trên Mac** `configs/credentials/pokepoke/` (đã gitignore, quyền 700 / file 600): `dev.env`, `qa.env`, `prod.env`, `dev-fcm.json`, `qa-fcm.json`, `prod-fcm.json`, `duckdns.env`, `monitoring.env` (tùy chọn, D17, §9a.5). Repo chỉ có mẫu: `deploy/config/env/<env>.env.example` (đã có) và `deploy/config/env/duckdns.env.example`. Một bản thư mục cất trong password manager; Mac nên bật FileVault.
 - `deploy/scripts/secrets.sh` (logic đọc / kiểm / sửa file ở `secrets-env.py`, gọi `python3 -I`):
   - `init`: chép mẫu sang thư mục trên (không ghi đè file đã có). Mẫu env đánh dấu chỗ phải điền bằng `CHANGE_ME`; comment luôn ở dòng riêng (systemd tính cả comment cuối dòng vào giá trị).
   - `gen-jwt <env>`: sinh khóa (`kid` theo giờ UTC, 32 byte) vào `JWT_SIGNING_KEYS`, từ chối nếu đã có; `--rotate` thêm khóa mới lên đầu; `--prune` chỉ giữ khóa đầu. `gen-admin <env>`: hỏi mật khẩu 2 lần (≥ 8 ký tự), bcrypt cost 12 bằng `htpasswd -niBC 12` (mật khẩu qua stdin), ghi trong nháy đơn.
@@ -433,6 +433,23 @@ CI không gõ được mật khẩu sudo, nhưng không cấp sudo rộng. Thi�
 - Mật khẩu sudo hỏi **một lần** (máy trắng: đặt mới, gõ 2 lần), chuyển cho script con qua file descriptor (`POKEPOKE_SUDO_PW_FD`, `lib-sudo.sh`).
 - Chạy lại an toàn; lỗi ở bước nào thì sửa rồi chạy lại (`--from <bước>`).
 
+### 9a.5. D17: giám sát
+
+Không tự viết bot: hai dịch vụ ngoài (free) gửi cảnh báo bằng tích hợp email / Telegram sẵn có của họ. Cài đặt từng bước, ý nghĩa từng cảnh báo: [runbook.md §8](runbook.md#8-giám-sát).
+
+| Ai canh | Canh gì | Cách |
+|---|---|---|
+| **UptimeRobot** (ngoài VPS) | prod còn trả lời từ Internet | monitor keyword `https://pokepoke-khang.duckdns.org/health/ready`, 5 phút / lần (cấu hình trên web, không có code) |
+| healthchecks.io `backup` | backup DB prod mỗi ngày | `backup-prod.sh` ping `/start`, success, `/fail` (kèm tên bước lỗi). Period 1 ngày, grace 2 giờ |
+| healthchecks.io `vps-health` | đĩa `/` > 80%, swap > 50%, cert TLS còn < 14 ngày (3 tên miền), `/var/run/reboot-required`, `pokepoke-backend@{dev,qa,prod}` không active, `/health/ready` từng env | `deploy/scripts/vps-health.sh` (cài thành `/usr/local/bin/pokepoke-vps-health`), systemd timer 15 phút, `DynamicUser` (không root). Period 15 phút, grace 30 phút |
+| healthchecks.io `mac-backup` | Mac còn kéo được backup về | `pull-backup.sh` (launchd) ping success / `/fail`. Period 1 ngày, grace 1 ngày |
+
+healthchecks.io là **dead-man switch**: báo khi nhận `/fail`, và cả khi **không** nhận ping đúng hạn (VPS chết, cron ngừng, Mac tắt lâu).
+
+- **URL ping là bí mật**: trên Mac ở `configs/credentials/pokepoke/monitoring.env` (`HC_BACKUP_URL`, `HC_VPS_HEALTH_URL`, `HC_MAC_BACKUP_URL`; mẫu `deploy/config/env/monitoring.env.example`); `secrets.sh install` cài hai URL đầu lên `/etc/pokepoke/monitoring.env` (root 600). File / biến không có thì job vẫn chạy, chỉ không ping.
+- Ping bằng `curl -fsS -m 10 --retry 3`, URL đưa qua stdin (`-K -`) nên không lên danh sách tiến trình; ping lỗi không làm job chính lỗi (`deploy/scripts/lib-ping.sh`).
+- **journald**: `bootstrap.sh` đặt `/etc/systemd/journald.conf.d/pokepoke.conf` (`SystemMaxUse=200M`). Log backend có `requestId` để tra lỗi khi client báo.
+
 ## 10. Phase 2
 
 ### 10.1. D15: Litestream
@@ -448,9 +465,7 @@ Chuyển lên Phase 1f: xem [§9a](#9a-phase-1f-deploy-tự-động-d16--dựng-
 
 ### 10.3. D17: giám sát
 
-- Uptime: UptimeRobot / Better Stack (free) ping `/health/ready` của prod 5 phút / lần, báo qua email / Telegram.
-- journald `SystemMaxUse=200M`. Log có `requestId` để tra lỗi khi client báo.
-- Script cron: disk > 80%, swap dùng > 50%, cert sắp hết hạn, `System restart required` → gửi Telegram bot.
+Chuyển lên Phase 1f: xem [§9a.5](#9a5-d17-giám-sát).
 
 ### 10.4. D18: email (SMTP)
 

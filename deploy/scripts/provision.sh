@@ -264,6 +264,8 @@ if wants bootstrap; then
   $SCP deploy/scripts/bootstrap.sh deploy/config/caddy/Caddyfile deploy/config/caddy/sites/pokepoke.caddy \
     deploy/config/systemd/pokepoke-backend@.service deploy/scripts/backup-prod.sh \
     deploy/scripts/pokepoke-release deploy/scripts/pokepoke-ci-gate deploy/config/ci/sudoers \
+    deploy/scripts/lib-ping.sh deploy/scripts/env-url.sh deploy/scripts/vps-health.sh \
+    deploy/config/systemd/pokepoke-vps-health.service deploy/config/systemd/pokepoke-vps-health.timer \
     "$BOOT_HOST:$REMOTE_DIR/" || fail "scp lỗi"
   flags=""
   [ "$DRY" = 0 ] || flags="--dry-run"

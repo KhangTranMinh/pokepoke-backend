@@ -1,6 +1,6 @@
 # Runbook vận hành: dựng / chuyển VPS, restore, backup, secret, release
 
-> Mỗi thao tác một mục, đọc từ đầu đến cuối mục là làm được: **(A) chuyển sang VPS mới khi VPS cũ còn sống**, **(B) dựng lại khi VPS cũ đã chết**, **(C) restore DB** (vào dev / qa / prod), **(D) backup prod tự kéo về Mac mỗi ngày** bằng launchd, **(E) secret trên Mac** (chuyển lần đầu, khóa JWT, mật khẩu `/admin`), **(F) CI/CD và release**, **(G) DuckDNS**. Cuối trang: giải thích cách hoạt động, bảng sự cố. Bố cục VPS và thiết kế: [deploy.md](deploy.md).
+> Mỗi thao tác một mục, đọc từ đầu đến cuối mục là làm được: **(A) chuyển sang VPS mới khi VPS cũ còn sống**, **(B) dựng lại khi VPS cũ đã chết**, **(C) restore DB** (vào dev / qa / prod), **(D) backup prod tự kéo về Mac mỗi ngày** bằng launchd, **(E) secret trên Mac** (chuyển lần đầu, khóa JWT, mật khẩu `/admin`), **(F) CI/CD và release**, **(G) DuckDNS**, **(H) giám sát**. Cuối trang: giải thích cách hoạt động, bảng sự cố. Bố cục VPS và thiết kế: [deploy.md](deploy.md).
 >
 > Mọi bước gắn nhãn **[MAC]** (gõ trong Terminal trên Mac, ở thư mục repo `pokepoke-backend`), **[VPS]** (gõ trên VPS qua `ssh`), **[TRÌNH DUYỆT]** (làm trên web). Dòng bắt đầu bằng `#` là chú thích: nó nói lệnh bên dưới làm gì và vì sao. **Agent không chạy gì trên VPS**: toàn bộ do bạn chạy. Không có bước nào bắt bạn copy output từ terminal: lệnh nào cần kiểm thì ghi sẵn "mong đợi".
 
@@ -14,8 +14,9 @@
 5. [Secret trên Mac](#5-secret-trên-mac) (chuyển lần đầu, khóa JWT, mật khẩu `/admin`)
 6. [CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI](#6-cicd-cài-lần-đầu-release-deploy-lại--rollback-xoay-khóa-ci)
 7. [DuckDNS](#7-duckdns)
-8. [Giải thích cách hoạt động](#giải-thích-cách-hoạt-động)
-9. [Xử lý sự cố](#xử-lý-sự-cố)
+8. [Giám sát](#8-giám-sát)
+9. [Giải thích cách hoạt động](#giải-thích-cách-hoạt-động)
+10. [Xử lý sự cố](#xử-lý-sự-cố)
 
 ---
 
@@ -49,6 +50,7 @@
 | `dev.env`, `qa.env`, `prod.env` | cấu hình + secret từng env (`JWT_SIGNING_KEYS`, `ADMIN_PASSWORD_HASH`, `GOOGLE_CLIENT_IDS`...) |
 | `dev-fcm.json`, `qa-fcm.json`, `prod-fcm.json` | key FCM service account |
 | `duckdns.env` | token DuckDNS + danh sách tên miền |
+| `monitoring.env` | URL ping healthchecks.io (tùy chọn, mục 8) |
 | `ci/` | khóa SSH của CI (mục 6) |
 
 **Cất một bản cả thư mục vào password manager** (đính kèm file), cập nhật mỗi lần đổi secret; Mac nên bật FileVault. Ngoài ra cần lưu: mật khẩu sudo của `deploy`, mật khẩu `/admin`, khóa SSH `~/.ssh/pokepoke_vps`, tài khoản DuckDNS / GitHub / Google Cloud / Firebase. Sau này (Phase 2) `DATA_KEY`, `OTP_KEY` cũng ở env file: **không sinh khóa mới** nếu còn dữ liệu cũ.
@@ -425,6 +427,66 @@ Token đi vào `curl` qua stdin, không lên dòng lệnh / log.
 
 ---
 
+## 8. Giám sát
+
+Hai dịch vụ free, cảnh báo gửi từ phía họ (thiết kế: [deploy.md §9a.5](deploy.md#9a5-d17-giám-sát)).
+
+### 8.1. [TRÌNH DUYỆT] healthchecks.io (làm một lần)
+
+1. https://healthchecks.io → **Sign Up** bằng email (nhận link đăng nhập trong hộp thư). Gói Hobbyist miễn phí.
+2. Trong project, **Add Check** ba lần, đặt tên và lịch (**Schedule** dạng Simple):
+
+   | Tên | Period | Grace |
+   |---|---|---|
+   | `backup` | 1 day | 2 hours |
+   | `vps-health` | 15 minutes | 30 minutes |
+   | `mac-backup` | 1 day | 1 day |
+
+3. **Integrations**: email đăng ký đã có sẵn. Muốn Telegram: **Integrations → Add Integration → Telegram**, làm theo hướng dẫn (mở bot của Healthchecks, gửi `/start`, bấm link bot trả về, chọn project). Kiểm mỗi check đã bật tích hợp đó.
+4. Mỗi check có một **ping URL**. URL là bí mật: chỉ dán vào file ở 8.2.
+
+### 8.2. [MAC] Đưa URL lên VPS
+
+```sh
+# tạo configs/credentials/pokepoke/monitoring.env (file đã có thì giữ nguyên)
+deploy/scripts/secrets.sh init
+# dán 3 URL vào 3 dòng HC_..., lưu lại
+open -e configs/credentials/pokepoke/monitoring.env
+# mong đợi "check OK: ..."
+deploy/scripts/secrets.sh check
+# cài vps-health + timer + giới hạn journald + monitoring.env (xem trước bằng --dry-run)
+deploy/scripts/provision.sh pokepoke --from bootstrap --to secrets
+```
+
+`mac-backup` không cần cài: job launchd có sẵn đọc thẳng file trên Mac. Chạy ngay: `launchctl kickstart -k gui/$(id -u)/com.pokepoke.pull-backup`.
+
+### 8.3. [TRÌNH DUYỆT] UptimeRobot (làm một lần)
+
+1. https://uptimerobot.com → đăng ký gói Free.
+2. **Add New Monitor**: type **Keyword**, URL `https://pokepoke-khang.duckdns.org/health/ready`, keyword `"status":"ok"` (kể cả dấu nháy kép), báo down khi keyword **không** có (Keyword not exists), interval **5 minutes**, alert contact = email của bạn. Tùy chọn thêm `qa.` / `dev.`.
+3. Cảnh báo hết hạn chứng chỉ: bật nếu gói của bạn cho phép (có thể chỉ có ở gói trả phí). Không có cũng được: `vps-health` đã báo khi còn dưới 14 ngày.
+4. Telegram (tùy chọn): mục **Integrations**, nếu gói cho phép.
+5. Thử cảnh báo: thêm một monitor tạm cùng URL với keyword `khong-co-that` → phải nhận email "Down" → xóa monitor tạm.
+
+### 8.4. Cảnh báo nghĩa là gì, làm gì
+
+| Cảnh báo | Nghĩa | Làm gì |
+|---|---|---|
+| UptimeRobot prod **Down** | Internet không gọi được prod | `deploy/scripts/smoke.sh https://pokepoke-khang.duckdns.org`; `ssh pokepoke 'systemctl is-active pokepoke-backend@prod caddy'`; `ssh pokepoke` không vào được → console nhà cung cấp |
+| `backup` **fail** | script backup lỗi ở bước ghi trong nội dung ping | `ssh pokepoke 'tail -n 20 /var/log/pokepoke-backup.log'`; chạy lại `ssh -t pokepoke 'sudo /usr/local/bin/pokepoke-backup'` |
+| `backup` **down** (không ping) | cron không chạy / VPS tắt | `ssh pokepoke 'systemctl is-active cron; cat /etc/cron.d/pokepoke-backup'` |
+| `vps-health`: `đĩa / đã dùng` | đĩa > 80% | `ssh pokepoke 'df -h /; du -sh /var/backups/pokepoke /opt/pokepoke/releases /srv/pokepoke'` |
+| `vps-health`: `swap đang dùng` | thiếu RAM | `ssh pokepoke 'free -h; ps aux --sort=-rss \| head'` |
+| `vps-health`: `chứng chỉ TLS` | Caddy không gia hạn được | `ssh -t pokepoke 'sudo journalctl -u caddy -n 50'`; DNS và cổng 80 |
+| `vps-health`: `cần reboot` | có kernel / thư viện mới | chọn lúc vắng: `ssh -t pokepoke 'sudo reboot'` (ngưng khoảng 1 phút, service tự lên) |
+| `vps-health`: `không active` / `/health/ready` | backend một env chết | `ssh -t pokepoke 'sudo journalctl -u pokepoke-backend@<env> -n 50'` |
+| `vps-health` **down** (không ping) | VPS chết hoặc timer ngừng | `ssh pokepoke 'systemctl list-timers pokepoke-vps-health.timer'` |
+| `mac-backup` **fail** / **down** | Mac không kéo được backup, hoặc Mac tắt lâu | `deploy/scripts/launchd-install.sh --status` |
+
+Kiểm tay / diễn tập: `ssh -t pokepoke 'sudo pokepoke-vps-health'` (in kết quả và ping); thêm `--simulate-fail` để nhận cảnh báo thử, chạy lại không có cờ để check xanh lại. Timer chạy 15 phút một lần nên lỗi giả cũng tự hết ở lần sau. Log: `journalctl -u pokepoke-vps-health`.
+
+---
+
 ## Giải thích cách hoạt động
 
 Phần này dành cho người không làm vận hành: mỗi script làm gì, vì sao làm như vậy.
@@ -508,12 +570,13 @@ Backend ghi liên tục vào DB (chế độ WAL: một phần dữ liệu nằm
 | Script | Chạy ở | Cách dùng | Ghi chú |
 |---|---|---|---|
 | `deploy/scripts/provision.sh` | Mac | `provision.sh <ip\|alias> [--root-host H] [--restore F] [--from B] [--to B] [--dry-run] [--full-upgrade] [--identity K]` | bước: `preflight bootstrap secrets ci-keys dns certs deploy restore github` |
-| `deploy/scripts/secrets.sh` | Mac | `init` \| `gen-jwt <env> [--rotate\|--prune]` \| `gen-admin <env>` \| `check [env...] [duckdns]` \| `set-urls [env...]` \| `install <host> [env...] [--restart]` \| `pull <host> [--force]` | `--dry-run` cho `init`, `gen-jwt`, `install`, `pull` |
+| `deploy/scripts/secrets.sh` | Mac | `init` \| `gen-jwt <env> [--rotate\|--prune]` \| `gen-admin <env>` \| `check [env...] [duckdns] [monitoring]` \| `set-urls [env...]` \| `install <host> [env...] [--restart]` \| `pull <host> [--force]` | `--dry-run` cho `init`, `gen-jwt`, `install`, `pull` |
 | `deploy/scripts/duckdns.sh` | Mac | `duckdns.sh <ip> [--no-wait] [--dry-run]` | |
 | `deploy/scripts/bootstrap.sh` | VPS (root) | `sudo bash bootstrap.sh [--dry-run] [--full-upgrade] [--password-stdin]` | thường chạy qua `provision.sh`; mã thoát 0 / 1 lỗi / 2 dùng sai / 3 thiếu secret |
 | `deploy/scripts/restore.sh` | Mac | `restore.sh <host> <env> <file.db.gz>` hoặc `restore.sh <host> <env> --undo` | `prod` hỏi xác nhận |
 | `deploy/scripts/pull-backup.sh` | Mac | `pull-backup.sh` (biến `SSH_HOST`, `LOCAL_DIR`, `STALE_DAYS`) | mã 3 = bản mới nhất quá cũ |
 | `deploy/scripts/launchd-install.sh` | Mac | `launchd-install.sh [--status \| --uninstall \| --print]` | |
+| `deploy/scripts/vps-health.sh` | VPS | `sudo pokepoke-vps-health [--simulate-fail]` | timer 15 phút; thoát 0 ổn / 1 có lỗi |
 | `deploy/test/run.sh` | Mac / CI | `make deploy-check` | kiểm local mọi script ở trên (ssh giả, SQLite tạm) |
 
 Phần bootstrap bằng tay (nếu cần hiểu từng lệnh): [bootstrap.md](../archive/bootstrap.md) và [vps-setup.md](../archive/vps-setup.md) (lưu trữ lịch sử).

@@ -3,7 +3,7 @@
 
 KHÔNG BAO GIỜ in giá trị: thông báo chỉ có tên file, tên biến, số dòng và lý do.
 
-  secrets-env.py check <thư mục secret> <thư mục file mẫu> <env|duckdns>...
+  secrets-env.py check <thư mục secret> <thư mục file mẫu> <env|duckdns|monitoring>...
   secrets-env.py gen-jwt <file.env> new|rotate|prune <dry: 0|1>
   secrets-env.py set-urls <file.env> <env> <dry: 0|1>
   secrets-env.py set <file.env> <TÊN BIẾN>        giá trị đọc từ stdin (một dòng)
@@ -32,6 +32,10 @@ SAME_IF_SET = ("IMAGE_DIR", "BACKUP_STATUS_FILE")
 KEY_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 BCRYPT = re.compile(r"^\$2[aby]\$(0[4-9]|[12][0-9]|3[01])\$[./A-Za-z0-9]{53}$")
 KID = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+HC_KEYS = ("HC_BACKUP_URL", "HC_VPS_HEALTH_URL", "HC_MAC_BACKUP_URL")
+HC_URL = re.compile(
+    r"^https://hc-ping\.com/([0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}|[A-Za-z0-9_-]{10,}/[A-Za-z0-9_-]+)$"
+)
 TOPIC = re.compile(r"^[a-zA-Z0-9\-_.~%]+=([0-9]+(h|m|s))+$")
 
 
@@ -259,11 +263,42 @@ def check_duckdns(secret_dir, errors):
               % (name, ", ".join(legacy)), file=sys.stderr)
 
 
+def check_monitoring(secret_dir, errors):
+    """Tùy chọn: không có file / biến rỗng chỉ cảnh báo (không ping), đã ghi thì phải đúng dạng."""
+    name = "monitoring.env"
+    path = os.path.join(secret_dir, name)
+
+    def warn(msg):
+        print("CẢNH BÁO %s: %s" % (name, msg), file=sys.stderr)
+
+    if not os.path.isfile(path):
+        warn("không có file: sẽ không ping healthchecks.io (secrets.sh init)")
+        return
+    bad = mode_error(path)
+    if bad:
+        errors.append("%s: %s" % (name, bad))
+    v, problems = parse_env(path)
+    errors.extend("%s: %s" % (name, p) for p in problems)
+    seen = {}
+    for key in HC_KEYS:
+        value = v.get(key, "")
+        if not value:
+            warn("%s trống: không ping check này" % key)
+        elif PLACEHOLDER in value:
+            errors.append("%s: %s: còn giá trị mẫu %s" % (name, key, PLACEHOLDER))
+        elif not HC_URL.match(value):
+            errors.append("%s: %s: phải dạng https://hc-ping.com/<uuid> hoặc https://hc-ping.com/<key>/<slug>" % (name, key))
+        elif seen.setdefault(value, key) != key:
+            errors.append("%s: %s: trùng URL với %s (mỗi check một URL)" % (name, key, seen[value]))
+
+
 def check(secret_dir, example_dir, items):
     errors = []
     for item in items:
         if item == "duckdns":
             check_duckdns(secret_dir, errors)
+        elif item == "monitoring":
+            check_monitoring(secret_dir, errors)
         else:
             check_env(secret_dir, example_dir, item, errors)
     if any(i in ENVS for i in items):

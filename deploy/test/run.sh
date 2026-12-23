@@ -5,6 +5,7 @@
 #   - bootstrap.sh --dry-run trên thư mục tạm (BOOTSTRAP_ROOT): không ghi gì, nhận ra file đã đúng
 #   - restore.sh, pull-backup.sh với ssh / scp / sudo / systemctl GIẢ và SQLite tạm
 #   - D21: secrets.sh (check / gen-jwt / gen-admin / install / pull), duckdns.sh, provision.sh, deploy.sh --ref
+#   - D17: vps-health (df / free / openssl / systemctl / curl giả), ping healthchecks.io (URL không lên argv)
 #   - D16: pokepoke-ci-gate, pokepoke-release (root tạm), ci-deploy.sh đầu-cuối, release-plan.sh (git tạm),
 #     ci-keys.sh, github-setup.sh (gh / ssh giả)
 # Cần: bash, shellcheck, sqlite3, gzip, tar, openssl, git, ssh-keygen, python3, make.
@@ -19,6 +20,8 @@ W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 PASS=0
 FAIL=0
+# không bao giờ đọc monitoring.env thật (và ping thật) khi chạy test trên Mac
+export MONITORING_ENV="$W/no-monitoring.env"
 
 pass() { PASS=$((PASS + 1)); echo "  ok   $1"; }
 fail() { FAIL=$((FAIL + 1)); echo "  FAIL $1"; }
@@ -160,7 +163,8 @@ echo "== bootstrap.sh --dry-run (thư mục tạm)"
 B="$W/boot"
 mkdir -p "$B/src" "$B/root"
 cp "$SCRIPTS/bootstrap.sh" "$CONFIG/caddy/Caddyfile" "$CONFIG/systemd/pokepoke-backend@.service" "$SCRIPTS/backup-prod.sh" \
-  "$SCRIPTS/pokepoke-release" "$SCRIPTS/pokepoke-ci-gate" "$CONFIG/ci/sudoers" "$B/src/"
+  "$SCRIPTS/pokepoke-release" "$SCRIPTS/pokepoke-ci-gate" "$CONFIG/ci/sudoers" \
+  "$SCRIPTS/lib-ping.sh" "$SCRIPTS/env-url.sh" "$SCRIPTS/vps-health.sh" "$CONFIG"/systemd/pokepoke-vps-health.{service,timer} "$B/src/"
 cp "$CONFIG/caddy/sites/pokepoke.caddy" "$B/src/pokepoke.caddy"
 
 BOOTSTRAP_ROOT="$B/root" BOOTSTRAP_SRC="$B/src" bash "$B/src/bootstrap.sh" --dry-run > "$B/out1.txt" 2>&1
@@ -212,16 +216,31 @@ for e in dev qa prod; do
   : > "$R/etc/pokepoke/$e-fcm.json"
   chmod 600 "$R/etc/pokepoke/$e.env" "$R/etc/pokepoke/$e-fcm.json"
 done
+mkdir -p "$R/usr/local/lib/pokepoke" "$R/etc/systemd/journald.conf.d"
+cp "$SCRIPTS/lib-ping.sh" "$SCRIPTS/env-url.sh" "$R/usr/local/lib/pokepoke/"
+cp "$SCRIPTS/vps-health.sh" "$R/usr/local/bin/pokepoke-vps-health"
+cp "$CONFIG"/systemd/pokepoke-vps-health.{service,timer} "$R/etc/systemd/system/"
+printf '[Journal]\nSystemMaxUse=200M\n' > "$R/etc/systemd/journald.conf.d/pokepoke.conf"
+chmod 755 "$R/usr/local/lib/pokepoke" "$R/usr/local/lib/pokepoke/env-url.sh" "$R/usr/local/bin/pokepoke-vps-health"
+chmod 644 "$R/usr/local/lib/pokepoke/lib-ping.sh" "$R"/etc/systemd/system/pokepoke-vps-health.* "$R/etc/systemd/journald.conf.d/pokepoke.conf"
 before=$(find "$R" | sort | xargs ls -ld 2> /dev/null | awk '{print $1, $NF}' | md5 2> /dev/null || find "$R" | sort | md5sum)
 BOOTSTRAP_ROOT="$R" BOOTSTRAP_SRC="$B/src" bash "$B/src/bootstrap.sh" --dry-run > "$B/out4.txt" 2>&1
 check "máy đã đúng: thoát 0 (đủ secret)" test "$?" = 0
 for item in "unit systemd" "Caddy site pokepoke" "Caddyfile gốc đã import" "script backup prod" "cron backup 03:00 UTC" \
   "secret /etc/pokepoke/prod.env (root:root 600)" "secret /etc/pokepoke/dev-fcm.json" "/var/backups/pokepoke (750 root:deploy)" \
   "/etc/pokepoke (700 root:root)" "/var/lib/pokepoke/qa (700" "dev.env có JWT_SIGNING_KEYS" "prod.env có JWT_SIGNING_KEYS" \
+  "journald SystemMaxUse=200M" "thư viện ping" "env-url.sh cho vps-health" "script vps-health" "unit vps-health" "timer vps-health" \
   "script pokepoke-release" "script pokepoke-ci-gate" "sudoers của ci-deploy" "/home/ci-deploy/incoming (700" "/home/ci-deploy/.ssh (755"; do
   check "máy đã đúng: ok $item" contains "$B/out4.txt" "ok: $item"
 done
 check "bootstrap: tạo user ci-deploy" contains "$B/out1.txt" "change: tạo user hệ thống ci-deploy"
+check "máy trống: cài timer vps-health" contains "$B/out1.txt" "change: dịch vụ pokepoke-vps-health.timer"
+check "monitoring.env thiếu: chỉ cảnh báo (vẫn thoát 0)" contains "$B/out4.txt" "chưa có /etc/pokepoke/monitoring.env (tùy chọn)"
+: > "$R/etc/pokepoke/monitoring.env"
+chmod 644 "$R/etc/pokepoke/monitoring.env"
+BOOTSTRAP_ROOT="$R" BOOTSTRAP_SRC="$B/src" bash "$B/src/bootstrap.sh" --dry-run > "$B/out-mon.txt" 2>&1
+check "monitoring.env sai quyền -> change" test "$?" = 0 -a -n "$(grep 'change: quyền /etc/pokepoke/monitoring.env' "$B/out-mon.txt")"
+rm "$R/etc/pokepoke/monitoring.env"
 check "đếm file site app khác (hanzi)" contains "$B/out4.txt" "có 1 file site của app khác"
 after=$(find "$R" | sort | xargs ls -ld 2> /dev/null | awk '{print $1, $NF}' | md5 2> /dev/null || find "$R" | sort | md5sum)
 check "dry-run lần 2 không đổi gì trong thư mục" test "$before" = "$after"
@@ -344,6 +363,116 @@ bk "$st" > "$BK/o4.txt" 2>&1
 check "backup lỗi: thất bại" test "$?" != 0
 check "backup lỗi: không ghi trạng thái" test ! -e "$st"
 
+# ---------------------------------------------------------------- D17: ping + vps-health
+echo "== D17: ping healthchecks.io (curl giả), backup-prod.sh, vps-health.sh"
+HM="$W/mon"
+mkdir -p "$HM/bin"
+printf 'HC_BACKUP_URL=https://hc-ping.com/PLANTEDkey0000/backup\nHC_VPS_HEALTH_URL="https://hc-ping.com/PLANTEDkey0000/vps"\nHC_MAC_BACKUP_URL=https://hc-ping.com/PLANTEDkey0000/mac\n' > "$HM/monitoring.env"
+# curl giả: ghi argv và stdin riêng; lời gọi /health/ready (không có -K) trả lỗi theo FAKE_DOWN
+cat > "$HM/bin/curl" <<'FAKE'
+#!/usr/bin/env bash
+echo "$*" >> "$HM/argv"
+case " $* " in
+  *" -K - "*)
+    url=$(sed -n 's/^url = "\(.*\)"$/\1/p')
+    body=""
+    while [ $# -gt 0 ]; do [ "$1" != --data-raw ] || body=$2; shift; done
+    printf '%s|%s\n' "$url" "$(printf '%s' "$body" | tr '\n' ' ')" >> "$HM/pings"
+    exit "${FAKE_PING_RC:-0}"
+    ;;
+  *:${FAKE_DOWN_PORT:-none}/health/ready*) exit 22 ;;
+esac
+FAKE
+cat > "$HM/bin/df" <<'FAKE'
+#!/usr/bin/env bash
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sda2 100 1 1 %s%% /\n' "${FAKE_DISK:-29}"
+FAKE
+cat > "$HM/bin/free" <<'FAKE'
+#!/usr/bin/env bash
+printf '       total used free\nMem: 100 50 50\nSwap: 1000 %s 0\n' "${FAKE_SWAP_USED:-20}"
+FAKE
+cat > "$HM/bin/openssl" <<'FAKE'
+#!/usr/bin/env bash
+if [ "$1" = s_client ]; then
+  case " $* " in
+    *" ${FAKE_NOCERT:-none}:443 "*) exit 1 ;;
+    *" ${FAKE_OLDCERT:-none}:443 "*) printf -- '-----BEGIN CERTIFICATE-----\nOLD\n' ;;
+    *) printf -- '-----BEGIN CERTIFICATE-----\nOK\n' ;;
+  esac
+else
+  echo "$*" >> "$HM/x509"
+  ! grep -q OLD
+fi
+FAKE
+cat > "$HM/bin/systemctl" <<'FAKE'
+#!/usr/bin/env bash
+if [ "$2" = "pokepoke-backend@${FAKE_INACTIVE:-none}" ]; then echo failed; exit 3; fi
+echo active
+FAKE
+chmod +x "$HM/bin"/*
+# shellcheck disable=SC2097,SC2098 # biến cùng tên được truyền lại cho script giả
+health() { # health [tham số]; biến FAKE_* đặt trước lời gọi
+  : > "$HM/argv"
+  : > "$HM/pings"
+  : > "$HM/x509"
+  HM="$HM" PATH="$HM/bin:$PATH" MONITORING_ENV="${HM_ENV:-$HM/monitoring.env}" REBOOT_FLAG="${FAKE_REBOOT:-$HM/no-reboot}" \
+    HC_VPS_HEALTH_URL="${HM_URL:-}" bash "$SCRIPTS/vps-health.sh" "$@" > "$HM/out.txt" 2>&1
+}
+health
+check "vps-health ổn: thoát 0, một ping success kèm tóm tắt" test "$?" = 0 -a "$(wc -l < "$HM/pings" | tr -d ' ')" = 1 -a -n "$(grep '^https://hc-ping.com/PLANTEDkey0000/vps|OK: disk 29%, swap 2%' "$HM/pings")"
+check "vps-health: URL không lên argv / output" test -z "$(grep PLANTED "$HM/argv" "$HM/out.txt")"
+check "vps-health: curl ping dùng -m 10 --retry 3 -K -" grep -q -- '-m 10 --retry 3 .*-K -' "$HM/argv"
+check "vps-health: kiểm cert 14 ngày cho 3 tên miền" test "$(grep -c -- '-checkend 1209600' "$HM/x509")" = 3
+check "vps-health: hỏi /health/ready cả 3 cổng" test "$(grep -c -E '127.0.0.1:808[123]/health/ready' "$HM/argv")" = 3
+HM_URL=https://hc-ping.com/fromsystemd00/vps health
+check "vps-health: ưu tiên biến systemd nạp" grep -q '^https://hc-ping.com/fromsystemd00/vps|' "$HM/pings"
+# hfail <tên> <chuỗi trong nội dung /fail>: gọi sau một lần health có lỗi
+hfail() {
+  check "vps-health $1: thoát 1, ping /fail có lý do" test "$HRC" = 1 -a -n "$(grep '/vps/fail|' "$HM/pings" | grep -F -- "$2")" -a "$(wc -l < "$HM/pings" | tr -d ' ')" = 1
+}
+FAKE_DISK=81 health; HRC=$?; hfail "đĩa đầy" "đĩa / đã dùng 81%"
+FAKE_DISK=80 health; check "vps-health đĩa 80%: còn ổn" test "$?" = 0
+FAKE_SWAP_USED=600 health; HRC=$?; hfail "swap" "swap đang dùng 60%"
+FAKE_OLDCERT=qa.pokepoke-khang.duckdns.org health; HRC=$?; hfail "cert sắp hết hạn" "qa.pokepoke-khang.duckdns.org: chứng chỉ TLS còn dưới 14 ngày"
+FAKE_NOCERT=pokepoke-khang.duckdns.org health; HRC=$?; hfail "không lấy được cert" "pokepoke-khang.duckdns.org: không lấy được chứng chỉ TLS"
+: > "$HM/reboot"
+FAKE_REBOOT="$HM/reboot" health; HRC=$?; hfail "cần reboot" "cần reboot"
+FAKE_INACTIVE=qa health; HRC=$?; hfail "dịch vụ chết" "pokepoke-backend@qa không active (failed)"
+FAKE_DOWN_PORT=8083 health; HRC=$?; hfail "health/ready lỗi" "prod: /health/ready không trả 200"
+health --simulate-fail; HRC=$?; hfail "--simulate-fail" "lỗi GIẢ"
+health --bogus
+check "vps-health: tham số lạ -> mã 2, không ping" test "$?" = 2 -a ! -s "$HM/pings"
+HM_ENV="$HM/absent.env" health
+check "vps-health không có monitoring.env: không ping, vẫn thoát 0, ghi chú" test "$?" = 0 -a ! -s "$HM/pings" -a -n "$(grep 'không có HC_VPS_HEALTH_URL' "$HM/out.txt")"
+FAKE_PING_RC=28 health
+check "vps-health: ping lỗi không làm job lỗi" test "$?" = 0 -a -n "$(grep 'ping: WARNING' "$HM/out.txt")" -a -z "$(grep PLANTED "$HM/out.txt")"
+for pair in dev:8081 qa:8082 prod:8083; do
+  check "vps-health: cổng $pair khớp file env mẫu" grep -qxF "ADDR=127.0.0.1:${pair#*:}" "$CONFIG/env/${pair%:*}.env.example"
+  check "vps-health: có $pair trong ENV_PORTS" grep -q "^ENV_PORTS=.*$pair" "$SCRIPTS/vps-health.sh"
+done
+
+mkdir -p "$HM/db" "$HM/out"
+sqlite3 "$HM/db/pokepoke.db" "CREATE TABLE t(x);"
+# shellcheck disable=SC2097,SC2098 # biến cùng tên được truyền lại cho script giả
+bkm() { # bkm: backup-prod.sh với curl giả
+  : > "$HM/argv"
+  : > "$HM/pings"
+  HM="$HM" PING_CURL="$HM/bin/curl" MONITORING_ENV="$HM/monitoring.env" BACKUP_DB="$HM/db/pokepoke.db" BACKUP_DIR="$HM/out" \
+    BACKUP_RUN_AS='' BACKUP_GROUP='' BACKUP_STATUS_FILE='' bash "$SCRIPTS/backup-prod.sh" > "$HM/bk.txt" 2>&1
+}
+pinged() { cut -d'|' -f1 "$HM/pings" | sed 's|https://hc-ping.com/PLANTEDkey0000/||' | tr '\n' ' '; }
+bkm
+check "backup ping: start rồi success" test "$?" = 0 -a "$(pinged)" = "backup/start backup "
+check "backup ping: URL không lên argv / log" test -z "$(grep PLANTED "$HM/argv" "$HM/bk.txt")"
+FAKE_PING_RC=28 bkm
+check "backup: ping lỗi không làm backup lỗi" test "$?" = 0 -a -n "$(grep 'backup: wrote' "$HM/bk.txt")"
+printf 'not a database' > "$HM/db/pokepoke.db"
+bkm
+check "backup lỗi: thất bại, ping start rồi fail kèm bước" test "$?" != 0 -a "$(pinged)" = "backup/start backup/fail " -a -n "$(grep 'bước: sqlite .backup' "$HM/pings")"
+rm "$HM/db/pokepoke.db"
+bkm
+check "backup thiếu DB: fail nêu bước" test "$?" != 0 -a -n "$(grep '/backup/fail|.*kiểm file DB' "$HM/pings")"
+
 # ---------------------------------------------------------------- 4. pull-backup.sh
 echo "== pull-backup.sh (rsync giả)"
 PB="$W/pull"
@@ -353,6 +482,17 @@ gzip -c "$PB/x.db" > "$PB/remote/prod-2026-12-16.db.gz"
 pull() { # pull <PULL_TODAY>
   PATH="$FB:$PATH" RSYNC="$FB/rsync" FAKE_REMOTE_DIR="$PB/remote" LOCAL_DIR="$PB/local" PULL_TODAY=$1 "$SCRIPTS/pull-backup.sh"
 }
+pull 2026-12-16 > "$PB/o0.txt" 2>&1
+check "pull-backup không có monitoring.env: ghi chú, vẫn chạy" test "$?" = 0 -a -n "$(grep 'không có HC_MAC_BACKUP_URL' "$PB/o0.txt")"
+# shellcheck disable=SC2097,SC2098 # biến cùng tên được truyền lại cho script giả
+pullm() { : > "$HM/pings"; : > "$HM/argv"; HM="$HM" PING_CURL="$HM/bin/curl" MONITORING_ENV="$HM/monitoring.env" pull "$1" > "$PB/m.txt" 2>&1; }
+pullm 2026-12-16
+check "pull-backup ping success" test "$?" = 0 -a "$(pinged)" = "mac "
+pullm 2026-12-19
+check "pull-backup STALE: mã 3 + ping fail" test "$?" = 3 -a "$(pinged)" = "mac/fail " -a -n "$(grep 'quá cũ' "$HM/pings")"
+check "pull-backup: URL không lên argv / output" test -z "$(grep PLANTED "$HM/argv" "$PB/m.txt")"
+FAKE_PING_RC=28 pullm 2026-12-16
+check "pull-backup: ping lỗi không làm job lỗi" test "$?" = 0
 pull 2026-12-16 > "$PB/o1.txt" 2>&1
 check "bản hôm nay: OK, users: 3" contains "$PB/o1.txt" "OK (integrity_check ok, users: 3)"
 pull 2026-12-18 > "$PB/o2.txt" 2>&1
@@ -404,7 +544,13 @@ fill_secrets() { # dựng thư mục secret hợp lệ, có giá trị "cài c�
     chmod 600 "$SD/$e-fcm.json"
   done
   env_set duckdns.env DUCKDNS_TOKEN "PLANTEDTOKEN-0000-1111-2222"
+  env_set monitoring.env HC_BACKUP_URL "$HC_B"
+  env_set monitoring.env HC_VPS_HEALTH_URL "$HC_V"
+  env_set monitoring.env HC_MAC_BACKUP_URL "$HC_M"
 }
+HC_B=https://hc-ping.com/PLANTEDpingkey000000/backup
+HC_V=https://hc-ping.com/PLANTEDpingkey000000/vps-health
+HC_M=https://hc-ping.com/1a2b3c4d-0000-1111-2222-0123456789ab
 no_secrets() { # no_secrets <file output...>: không lộ giá trị đã cài cắm hay khóa đã sinh
   local f k
   for f in "$@"; do
@@ -474,6 +620,8 @@ bad() {
 }
 mkdir -p "$SC/good"
 cp "$SD"/*.env "$SD"/*.json "$SC/good/"
+sec check monitoring > "$SC/mon0.txt" 2>&1
+check "check monitoring hợp lệ (key/slug + uuid): xanh, không in URL" test "$?" = 0 -a -z "$(grep hc-ping.com/ "$SC/mon0.txt" | grep PLANTED)"
 grep -v '^DB_PATH=' "$SC/good/dev.env" > "$SD/dev.env"
 bad "thiếu biến" "dev.env: DB_PATH: thiếu"
 env_set qa.env PUSH_TOPICS 'CHANGE_ME'
@@ -513,6 +661,25 @@ sec check duckdns > "$SC/legacy.txt" 2>&1
 check "check: tên cũ chỉ cảnh báo" test "$?" = 0 -a -n "$(grep 'CẢNH BÁO.*tên cũ pokepoke-dev' "$SC/legacy.txt")"
 cp "$SC/good/duckdns.env" "$SD/duckdns.env"
 chmod 600 "$SD/duckdns.env"
+
+env_set monitoring.env HC_BACKUP_URL https://example.com/PLANTEDurl
+bad "URL ping sai máy chủ" "monitoring.env: HC_BACKUP_URL: phải dạng"
+env_set monitoring.env HC_VPS_HEALTH_URL https://hc-ping.com/PLANTEDshort
+bad "URL ping thiếu slug" "monitoring.env: HC_VPS_HEALTH_URL: phải dạng"
+env_set monitoring.env HC_MAC_BACKUP_URL CHANGE_ME
+bad "URL ping còn giá trị mẫu" "monitoring.env: HC_MAC_BACKUP_URL: còn giá trị mẫu"
+env_set monitoring.env HC_VPS_HEALTH_URL "$HC_B"
+bad "hai check chung URL" "trùng URL với HC_BACKUP_URL"
+chmod 644 "$SD/monitoring.env"
+bad "quyền rộng (monitoring)" "monitoring.env: quyền 644 quá rộng"
+env_set monitoring.env HC_MAC_BACKUP_URL ''
+sec check monitoring > "$SC/mon.txt" 2>&1
+check "check monitoring: URL trống chỉ cảnh báo" test "$?" = 0 -a -n "$(grep 'HC_MAC_BACKUP_URL trống' "$SC/mon.txt")"
+rm "$SD/monitoring.env"
+sec check > "$SC/mon2.txt" 2>&1
+check "check: không có monitoring.env vẫn xanh + cảnh báo" test "$?" = 0 -a -n "$(grep 'CẢNH BÁO monitoring.env: không có file' "$SC/mon2.txt")"
+cp "$SC/good/monitoring.env" "$SD/"
+chmod 600 "$SD/monitoring.env"
 
 # set-urls: chỉ đổi 2 biến URL, giữ mọi thứ khác
 env_set dev.env PUBLIC_IMAGE_BASE_URL https://pokepoke-dev.duckdns.org/images
@@ -558,21 +725,22 @@ inst() { # inst <mật khẩu sudo gõ vào> <args...>
 }
 vps_reset
 FAKE_SUDO_PW=PLANTEDSUDO inst PLANTEDSUDO install h --dry-run > "$SC/i0.txt" 2>&1
-check "install --dry-run: thoát 0, 6 file 'sẽ đổi', không ghi" test "$?" = 0 -a "$(grep -c 'sẽ đổi' "$SC/i0.txt")" = 6 -a ! -e "$SV/h/etc/pokepoke"
+check "install --dry-run: thoát 0, 7 file 'sẽ đổi', không ghi" test "$?" = 0 -a "$(grep -c 'sẽ đổi' "$SC/i0.txt")" = 7 -a ! -e "$SV/h/etc/pokepoke"
 : > "$SC/ssh.log"
 FAKE_SUDO_PW=PLANTEDSUDO inst PLANTEDSUDO install h > "$SC/i1.txt" 2>&1
 check "install (sudo cần mật khẩu): thành công" test "$?" = 0
-check "install: 6 file 'đổi'" test "$(grep -c ': đổi$' "$SC/i1.txt")" = 6
+check "install: 7 file 'đổi'" test "$(grep -c ': đổi$' "$SC/i1.txt")" = 7
 for f in dev.env qa.env prod.env dev-fcm.json qa-fcm.json prod-fcm.json; do
   check "install: $f đúng nội dung, 600" test -z "$(cmp "$SD/$f" "$SV/h/etc/pokepoke/$f" 2>&1)" -a "$(mode_of "$SV/h/etc/pokepoke/$f")" = 600
 done
+check "install: monitoring.env chỉ có 2 URL của VPS, 600" test "$(cat "$SV/h/etc/pokepoke/monitoring.env")" = "$(printf 'HC_BACKUP_URL=%s\nHC_VPS_HEALTH_URL=%s' "$HC_B" "$HC_V")" -a "$(mode_of "$SV/h/etc/pokepoke/monitoring.env")" = 600
 check "install: thư mục 700" test "$(mode_of "$SV/h/etc/pokepoke")" = 700
 check "install: một phiên ssh duy nhất" test "$(grep -c '^ssh h ' "$SC/ssh.log")" = 1
 check "install: không restart khi không --restart" lacks "$SC/sys.log" "restart"
 check "install: không in secret / mật khẩu sudo" no_secrets "$SC/i1.txt" "$SC/i0.txt"
 check "install: secret không lên dòng lệnh ssh" no_secrets "$SC/ssh.log"
 FAKE_SUDO_PW=PLANTEDSUDO inst PLANTEDSUDO install h --restart > "$SC/i2.txt" 2>&1
-check "install lần 2: 6 file 'không đổi', không restart" test "$?" = 0 -a "$(grep -c 'không đổi' "$SC/i2.txt")" = 6 -a -z "$(grep restart "$SC/sys.log")"
+check "install lần 2: 7 file 'không đổi', không restart" test "$?" = 0 -a "$(grep -c 'không đổi' "$SC/i2.txt")" = 7 -a -z "$(grep restart "$SC/sys.log")"
 sec gen-jwt qa --rotate > /dev/null 2>&1
 FAKE_SUDO_PW=PLANTEDSUDO inst PLANTEDSUDO install h --restart > "$SC/i3.txt" 2>&1
 check "install --restart: chỉ restart env có file đổi" test "$?" = 0 -a "$(grep '^restart' "$SC/sys.log")" = "restart pokepoke-backend@qa"
@@ -595,12 +763,13 @@ chmod 600 "$SD/qa.env"
 
 FAKE_SUDO_PW=pw inst pw install h > /dev/null 2>&1
 cp -R "$SD" "$SC/mac.orig"
-rm "$SD"/dev.env "$SD"/qa.env "$SD"/prod.env "$SD"/*-fcm.json
+rm "$SD"/dev.env "$SD"/qa.env "$SD"/prod.env "$SD"/monitoring.env "$SD"/*-fcm.json
 FAKE_SUDO_PW=PLANTEDSUDO inst PLANTEDSUDO pull h > "$SC/p1.txt" 2>&1
 check "pull: thành công, check xanh" test "$?" = 0 -a -n "$(grep 'check OK' "$SC/p1.txt")"
 for f in dev.env prod.env qa-fcm.json; do
   check "pull: $f giống VPS, 600" test -z "$(cmp "$SC/mac.orig/$f" "$SD/$f" 2>&1)" -a "$(mode_of "$SD/$f")" = 600
 done
+check "pull: monitoring.env có 2 URL từ VPS" test "$(grep -c '^HC_' "$SD/monitoring.env")" = 2
 check "pull: không in secret" no_secrets "$SC/p1.txt"
 check "pull: không còn file tạm" test -z "$(find "$SD" -name '.pull-*' -o -name '.tmp-*')"
 echo "# bản sửa trên Mac" >> "$SD/dev.env"
@@ -608,6 +777,8 @@ FAKE_SUDO_PW=pw inst pw pull h > "$SC/p2.txt" 2>&1
 check "pull: file đã có -> từ chối, giữ nguyên" test "$?" != 0 -a -n "$(grep -- '--force' "$SC/p2.txt")" -a -n "$(grep 'bản sửa trên Mac' "$SD/dev.env")"
 FAKE_SUDO_PW=pw inst pw pull h --force > "$SC/p3.txt" 2>&1
 check "pull --force: ghi đè" test "$?" = 0 -a -z "$(grep 'bản sửa trên Mac' "$SD/dev.env")"
+
+check "pull --force: giữ HC_MAC_BACKUP_URL đang có" test -z "$(env_set monitoring.env HC_MAC_BACKUP_URL "$HC_M"; FAKE_SUDO_PW=pw inst pw pull h --force > "$SC/p4.txt" 2>&1; grep -qxF "HC_MAC_BACKUP_URL=$HC_M" "$SD/monitoring.env" || echo mất)"
 
 # ---------------------------------------------------------------- 6. duckdns.sh
 echo "== duckdns.sh (curl + dig giả)"

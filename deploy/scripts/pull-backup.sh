@@ -7,6 +7,8 @@
 #
 # Kiểm "cũ": nếu bản mới nhất (theo ngày trong tên file, UTC) cũ hơn STALE_DAYS ngày (mặc định 2) thì cron trên VPS
 # nhiều khả năng đã hỏng: in thông báo rõ và thoát mã 3 (khác 1 = lỗi kéo / hỏng file).
+# (D17) Ping healthchecks.io khi xong / khi lỗi nếu có HC_MAC_BACKUP_URL trong configs/credentials/pokepoke/monitoring.env
+# (MONITORING_ENV); không có thì bỏ qua và ghi một dòng vào log.
 # Biến khác: POKEPOKE_NOTIFY=1 (launchd đặt) thì khi lỗi hiện thông báo macOS; RSYNC (mặc định rsync) và
 # PULL_TODAY (YYYY-MM-DD) chỉ để test.
 set -euo pipefail
@@ -15,9 +17,22 @@ HOST=${SSH_HOST:-pokepoke}
 LOCAL=${LOCAL_DIR:-$HOME/pokepoke-backups}
 RSYNC=${RSYNC:-rsync}
 STALE_DAYS=${STALE_DAYS:-2}
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+MONITORING_ENV=${MONITORING_ENV:-$HERE/../../configs/credentials/pokepoke/monitoring.env}
+# shellcheck source=/dev/null
+. "$HERE/lib-ping.sh"
+HC=$(hc_url "$MONITORING_ENV" HC_MAC_BACKUP_URL) || HC=""
+[ -n "$HC" ] || echo "pull-backup: không có HC_MAC_BACKUP_URL, không ping healthchecks.io"
 
 notify_on_exit() {
   local rc=$?
+  if [ "$rc" -eq 0 ]; then
+    hc_ping "$HC" "" "pull-backup OK"
+  elif [ "$rc" -eq 3 ]; then
+    hc_ping "$HC" /fail "pull-backup: bản mới nhất quá cũ (mã 3): cron backup trên VPS?"
+  else
+    hc_ping "$HC" /fail "pull-backup lỗi (mã $rc), xem log trên Mac"
+  fi
   if [ "$rc" -ne 0 ] && [ "${POKEPOKE_NOTIFY:-0}" = 1 ] && command -v osascript > /dev/null; then
     osascript -e "display notification \"pull-backup lỗi (mã $rc), xem ~/Library/Logs/pokepoke-pull-backup.log\" with title \"Poke Poke backup\"" > /dev/null 2>&1 || true
   fi

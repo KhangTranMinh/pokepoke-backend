@@ -1,0 +1,16 @@
+# Poke Poke: kiểm sức khỏe VPS và ping healthchecks.io (D17, docs/ops/deploy.md §9b). Timer cùng tên gọi 15 phút một lần.
+[Unit]
+Description=Poke Poke VPS health check
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# user tạm, không đặc quyền: mọi thứ cần kiểm đều đọc được không cần root
+DynamicUser=yes
+# systemd (root) đọc file 600 rồi đưa biến cho script; "-" = chưa có file thì vẫn chạy (chỉ kiểm, không ping)
+EnvironmentFile=-/etc/pokepoke/monitoring.env
+ExecStart=/usr/local/bin/pokepoke-vps-health
+TimeoutStartSec=5min
+NoNewPrivileges=true
+ProtectHome=true
