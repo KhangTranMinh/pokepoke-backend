@@ -1,3 +1,5 @@
+> **Lưu trữ lịch sử, không còn dùng; xem [docs/ops/runbook.md](../ops/runbook.md).** Đường dẫn file trong nội dung là bố cục cũ.
+
 # Phase 1 — việc user chạy tay (B05 → D05)
 
 > Tạo trong chế độ batch (CLAUDE.md). Mỗi task thêm bước của mình **vào cuối** file này, theo đúng thứ tự cần chạy.

@@ -16,18 +16,11 @@ Backend của app Poke Poke (Go + SQLite, chạy trên VPS). Tài liệu: [`docs
 
 ## VPS (BẮT BUỘC)
 
-- VPS `221.121.0.96`, SSH alias `pokepoke` (user `deploy`) trên máy user. Bố cục, môi trường: `docs/deploy.md`; lịch sử dựng: `docs/vps-setup.md`.
+- VPS `221.121.0.96`, SSH alias `pokepoke` (user `deploy`) trên máy user. Bố cục, môi trường: `docs/ops/deploy.md`; thao tác từng bước: `docs/ops/runbook.md`; lịch sử dựng: `docs/archive/vps-setup.md`.
 - **Agent không thay đổi gì trên VPS.** Chỉ được kiểm tra chỉ-đọc, không cần sudo, ví dụ `ssh -o BatchMode=yes pokepoke 'systemctl is-active pokepoke-backend@dev'`, `curl https://pokepoke-dev.duckdns.org/health/live`. Cài đặt, sửa cấu hình, tạo secret, deploy: **user** chạy (agent viết script / hướng dẫn trong `deploy/`).
 - Không bao giờ đọc / in nội dung `/etc/pokepoke/*.env` hay bất kỳ secret nào trên VPS.
 
 ## Implement project (dành cho agent)
-
-> **Chế độ batch (user yêu cầu 2026-12-08, áp dụng cho phần còn lại của Phase 1: B05 → B06 → B07 → D04 → B08 → B09 → B10 → D05)** — thay cho bước 1, 3, 5 bên dưới; các quy tắc khác giữ nguyên:
-> - Mọi task làm **nối tiếp trên một branch `phase1/remaining`**, mỗi task **đúng 1 commit** `Bxx: …` / `Dxx: …` (vẫn theo mọi quy tắc commit bên dưới). Không tạo branch / PR riêng cho từng task.
-> - **Một PR duy nhất** vào `main` (mở dạng draft từ đầu để CI chạy; chuyển ready khi xong hết). Không dừng chờ user merge giữa các task. User merge bằng merge commit / rebase (**không squash**) để giữ mỗi task một commit.
-> - Sửa commit của task trước trong branch: `git commit --fixup=<commit đó>` → `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash main` → `git push --force-with-lease`.
-> - **Không có gì chạy trên VPS / Google Cloud trong lúc làm.** Mọi việc user phải làm tay (biến env, Google Cloud console, deploy, cron, kiểm DoD) ghi **nối tiếp theo thứ tự** vào `deploy/phase1-user-steps.md`: mỗi bước gắn nhãn **[MAC]** / **[VPS]** / **[TRÌNH DUYỆT]**, mỗi lệnh một dòng chú thích (làm gì, vì sao), không bắt user copy output (user không copy được từ terminal), ghi rõ chỗ dừng khi lỗi và kết quả mong đợi. Biến env mới phải thêm **trước** lần deploy cần nó (`sudo grep -q … || … | sudo tee -a`, không in nội dung env file).
-> - Dxx trong batch: agent viết file + hướng dẫn, kiểm local được phần nào thì kiểm; Dxx được tick khi user xác nhận DoD (sau khi chạy `phase1-user-steps.md`).
 
 - **Bắt đầu từ [`docs/tasks.md`](docs/tasks.md)**: làm task chưa tick **theo thứ tự ở bảng đầu file** (không theo số task), đủ DoD rồi mới sang task sau.
 - **Mỗi lần chỉ làm 1 task** (bắt buộc), mỗi task một branch + một PR:
@@ -43,7 +36,7 @@ Backend của app Poke Poke (Go + SQLite, chạy trên VPS). Tài liệu: [`docs
   - Message: dòng đầu `Bxx: <tóm tắt>` / `Dxx: <tóm tắt>` (2 chữ số); body liệt kê ý chính và các quyết định đã ghi vào `decisions.md`; cuối message có dòng `Co-Authored-By` theo quy định của harness.
   - Phát hiện lỗi của task trước khi đang làm task sau: sửa luôn trong commit của task hiện tại, ghi `Fix Byy: <mô tả>` trong body.
   - **Không bao giờ** amend / rebase / force push commit đã nằm trên `main`. Riêng branch task **chưa merge**: sửa sau review / CI đỏ bằng `git commit --fixup=<commit task>` → `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash main` → `git push --force-with-lease`, để PR vẫn đúng 1 commit. `main` đổi trong lúc chờ → `git rebase main` rồi `--force-with-lease`.
-- Tài liệu (thứ tự ưu tiên khi mâu thuẫn): `docs/api.md` > `docs/plan.md` > `docs/deploy.md` > `docs/tasks.md` > `docs/README.md`. Chỉ làm phạm vi **phase hiện tại**; mục đánh dấu **(P2)** để sau.
+- Tài liệu (thứ tự ưu tiên khi mâu thuẫn): `docs/api.md` > `docs/plan.md` > `docs/ops/deploy.md` > `docs/tasks.md` > `docs/README.md`. Chỉ làm phạm vi **phase hiện tại**; mục đánh dấu **(P2)** để sau.
 - **Không dừng lại để hỏi.** Chỗ tài liệu chưa nói rõ: chọn phương án đơn giản nhất, nhất quán với tài liệu, rồi ghi vào `docs/decisions.md`. Lệch khỏi tài liệu (version, API thư viện khác thực tế) cũng phải ghi.
 - Thư viện: chỉ dùng thư viện đã nêu trong `docs/plan.md` §2; cần thêm thư viện khác thì ghi lý do vào `decisions.md`. Pin version trong `go.mod`; công cụ (`sqlc`, `goose`, `golangci-lint`) pin version trong `Makefile` / `go.mod` (`tool` directive), không phụ thuộc bản cài global.
 - API thư viện không chắc (vd. `idtoken.Validate`, `goose` nhúng, `sqlc` config): đọc source / doc của version đã pin trong module cache (`go env GOMODCACHE`), không đoán.
@@ -73,10 +66,10 @@ Có từ B01 (`Makefile`); cập nhật bảng này khi thêm lệnh.
 | **Giống CI** (bắt buộc trước khi push) | `make ci` (= `lint` + `sqlc-check` + `test` + `vuln` + `deploy-check`) |
 | Build binary Linux cho VPS | `make build-linux` (→ `dist/pokepoke-backend`, `linux/amd64`) |
 | Sinh code SQL | `make sqlc` (từ B02); `make sqlc-check` (= `sqlc diff`) kiểm code sinh ra còn khớp |
-| Deploy (user) | `deploy/deploy.sh <dev\|qa\|prod> [<version>]` (từ D03); rollback: `deploy/deploy.sh <env> --rollback` |
+| Deploy (user) | `deploy/scripts/deploy.sh <dev\|qa\|prod> [<version>]` (từ D03); rollback: `deploy/scripts/deploy.sh <env> --rollback` |
 | Kiểm script `deploy/` (D14; cần `shellcheck`, `sqlite3`) | `make deploy-check` (= `deploy/test/run.sh`; nằm trong `make ci`) |
-| Dựng VPS mới / kiểm VPS (user, D14) | `deploy/provision.sh <host> [--root-host H] [--dry-run] [--from <bước>]`; trên VPS `sudo bash bootstrap.sh [--dry-run]`; trang chính: `deploy/migrate.md` |
-| Khóa ký JWT trên VPS (user, D06) | `deploy/jwt-key.sh <host> [env...] [--check\|--rotate\|--prune\|--replace\|--copy] [--dry-run]`; hướng dẫn: `deploy/jwt-key.md` |
-| Chuyển secret VPS cũ → mới (user, D14) | `deploy/copy-secrets.sh <old-host> <new-host>` |
-| Restore DB (user, D14) | `deploy/restore.sh <host> <env> <file.db.gz>`; quay lại: `deploy/restore.sh <host> <env> --undo` |
-| Backup prod tự động ra Mac (user, D14) | `deploy/launchd/install.sh [--status\|--uninstall]` (chạy `deploy/pull-backup.sh` mỗi ngày) |
+| Dựng VPS mới / kiểm VPS (user, D14) | `deploy/scripts/provision.sh <host> [--root-host H] [--dry-run] [--from <bước>]`; trên VPS `sudo bash bootstrap.sh [--dry-run]`; trang chính: `docs/ops/runbook.md` |
+| Khóa ký JWT trên VPS (user, D06) | `deploy/scripts/jwt-key.sh <host> [env...] [--check\|--rotate\|--prune\|--replace\|--copy] [--dry-run]`; hướng dẫn: `docs/ops/runbook.md` §5 |
+| Chuyển secret VPS cũ → mới (user, D14) | `deploy/scripts/copy-secrets.sh <old-host> <new-host>` |
+| Restore DB (user, D14) | `deploy/scripts/restore.sh <host> <env> <file.db.gz>`; quay lại: `deploy/scripts/restore.sh <host> <env> --undo` |
+| Backup prod tự động ra Mac (user, D14) | `deploy/scripts/launchd-install.sh [--status\|--uninstall]` (chạy `deploy/scripts/pull-backup.sh` mỗi ngày) |

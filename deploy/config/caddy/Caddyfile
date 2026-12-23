@@ -1,0 +1,5 @@
+# Caddyfile gốc, cài vào /etc/caddy/Caddyfile (docs/ops/deploy.md §7). Repo backend sở hữu file này.
+# Mỗi app tự giữ một file /etc/caddy/sites/<app>.caddy (pokepoke: deploy/config/caddy/sites/pokepoke.caddy).
+# Khối global (email ACME...) nếu cần thì thêm Ở ĐÂY trên VPS, không commit email vào repo public.
+
+import sites/*.caddy

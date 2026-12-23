@@ -10,7 +10,7 @@ import (
 
 func loadFixture[T any](t *testing.T, name string) T {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "pokeapi", name))
+	raw, err := os.ReadFile(filepath.Join("testdata", name))
 	if err != nil {
 		t.Fatal(err)
 	}

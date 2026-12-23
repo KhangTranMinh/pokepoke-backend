@@ -1,6 +1,6 @@
 # Poke Poke Backend — Tổng quan
 
-> Trạng thái: **Phase 1 xong** (2026-12-09); **Phase 1b (push Pokémon ngẫu nhiên)** xong (2026-12-15, D12); **Phase 1c (heartbeat + dashboard giám sát)** xong (2026-12-15, D13). **Phase 1e (access token JWT + refresh token)** xong (2026-12-22, D06). VPS đã dựng xong (D01, [vps-setup.md](vps-setup.md)). Đây là **tài liệu gốc** của backend (chép từ `docs/backend/` của repo app `pokepoke` ngày 2026-12-08; từ nay chỉ sửa ở đây). Quyết định trong lúc làm: [decisions.md](decisions.md).
+> Trạng thái: **Phase 1 xong** (2026-12-09); **Phase 1b (push Pokémon ngẫu nhiên)** xong (2026-12-15, D12); **Phase 1c (heartbeat + dashboard giám sát)** xong (2026-12-15, D13). **Phase 1e (access token JWT + refresh token)** xong (2026-12-22, D06). VPS đã dựng xong (D01, [vps-setup.md](archive/vps-setup.md)). Đây là **tài liệu gốc** của backend (chép từ `docs/backend/` của repo app `pokepoke` ngày 2026-12-08; từ nay chỉ sửa ở đây). Quyết định trong lúc làm: [decisions.md](decisions.md).
 
 ## Mục tiêu
 
@@ -46,9 +46,13 @@ Một VPS, **mỗi môi trường một instance backend riêng** (DB, ảnh, c�
 |---|---|
 | [plan.md](plan.md) | Kiến trúc, tech stack, storage (SQLite), cache / sync PokeAPI, auth, cấu hình, quy ước |
 | [api.md](api.md) | Hợp đồng REST API (endpoint, JSON, mã lỗi) + ghi chú cho client |
-| [deploy.md](deploy.md) | VPS, bố cục 3 môi trường, Caddy, systemd, deploy, backup |
-| [vps-setup.md](vps-setup.md) | Nhật ký D01: từng lệnh đã chạy trên VPS và lý do |
+| [ops/deploy.md](ops/deploy.md) | Tài liệu vận hành chính: VPS, bố cục 3 môi trường, Caddy, systemd, deploy, backup |
+| [ops/runbook.md](ops/runbook.md) | Thao tác từng bước: dựng / chuyển VPS, restore, backup tự động ra Mac, khóa JWT |
 | [tasks.md](tasks.md) | Task `Bxx` (backend), `Dxx` (deploy) theo phase |
+| [decisions.md](decisions.md) | Quyết định trong lúc làm |
+| [archive/](archive/) | Lưu trữ lịch sử, không còn dùng: [vps-setup.md](archive/vps-setup.md) (nhật ký D01–D11), [install.md](archive/install.md), [bootstrap.md](archive/bootstrap.md), [phase1-user-steps.md](archive/phase1-user-steps.md) |
+
+Script và cấu hình nằm ở `deploy/`: `scripts/` (chạy trên Mac / VPS), `config/` (systemd, Caddy, env mẫu, launchd), `test/run.sh` (`make deploy-check`).
 
 ## Tóm tắt lựa chọn
 
@@ -61,10 +65,10 @@ Một VPS, **mỗi môi trường một instance backend riêng** (DB, ảnh, c�
 | Ảnh | File trên disk, Caddy phục vụ tĩnh, header cache dài | Không đi qua process Go |
 | Auth | Google ID token → access token **JWT** HS256 (15 phút, không đọc DB mỗi request) + refresh token ngẫu nhiên (lưu hash, xoay vòng, sliding 60 ngày) (Phase 1e); Phase 2: Argon2id, OTP email, TOTP | Hạn token rõ ràng cho client, ít đọc DB; đổi lại thu hồi access token trễ tối đa 15 phút. Phase 1 dùng session token mờ, đổi sang JWT ở Phase 1e (decisions.md) |
 | Reverse proxy | **Caddy** | HTTPS tự động (Let's Encrypt) cho cả 3 tên miền |
-| Tên miền | **Không mua**: DuckDNS (`pokepoke-{dev,qa,prod}.duckdns.org`) | [deploy.md §2](deploy.md#2-tên-miền-không-mua-domain) |
+| Tên miền | **Không mua**: DuckDNS (`pokepoke-{dev,qa,prod}.duckdns.org`) | [deploy.md §2](ops/deploy.md#2-tên-miền-không-mua-domain) |
 | Chạy service | systemd, **một unit template** `pokepoke-backend@<env>` | 3 môi trường cùng một file unit |
 | Backup | Phase 1: cron `sqlite3 .backup` DB prod ra ngoài VPS; Phase 2: Litestream → Cloudflare R2 | VPS không có backup / snapshot |
-| VPS | VPS Việt Nam, KVM, 1 vCPU / 1 GB / 20 GB, IPv4 riêng, Ubuntu 24.04 | [deploy.md §1](deploy.md#1-vps) |
+| VPS | VPS Việt Nam, KVM, 1 vCPU / 1 GB / 20 GB, IPv4 riêng, Ubuntu 24.04 | [deploy.md §1](ops/deploy.md#1-vps) |
 
 ## Client
 

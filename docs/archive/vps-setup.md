@@ -1,3 +1,5 @@
+> **Lưu trữ lịch sử, không còn dùng; xem [docs/ops/runbook.md](../ops/runbook.md).** Đường dẫn file trong nội dung là bố cục cũ.
+
 # Nhật ký dựng VPS (D01–D03, deploy B02, D11) — giải thích từng lệnh
 
 > Ghi lại **chính xác** những gì đã làm ngày 2026-12-08 để có VPS an toàn, sẵn sàng chạy backend; mỗi lệnh có giải thích **nó làm gì** và **vì sao cần**. Dùng file này để: hiểu lại sau này, dựng lại khi VPS hỏng / đổi nhà cung cấp (VPS không có backup / snapshot), và làm mẫu cho môi trường khác.
@@ -471,7 +473,7 @@ for p in 80 443 8080 3306; do curl -s -o /dev/null -m 5 http://221.121.0.96:$p/;
 
 ## 9. Phần 4 — D02: Caddy + HTTPS cho 3 tên miền
 
-Làm ngày 2026-12-08, sau D01. Mục tiêu: `https://pokepoke-{dev,qa,prod}.duckdns.org` có cert Let's Encrypt hợp lệ, `http://` tự chuyển sang `https://`. Backend chưa chạy (D03) nên mọi đường dẫn qua proxy trả **502**: đó là kết quả đúng ở bước này. Bản "chạy từ đầu" ngắn gọn: [deploy/install.md](../deploy/install.md).
+Làm ngày 2026-12-08, sau D01. Mục tiêu: `https://pokepoke-{dev,qa,prod}.duckdns.org` có cert Let's Encrypt hợp lệ, `http://` tự chuyển sang `https://`. Backend chưa chạy (D03) nên mọi đường dẫn qua proxy trả **502**: đó là kết quả đúng ở bước này. Bản "chạy từ đầu" ngắn gọn: [deploy/install.md](install.md).
 
 **Caddy là gì và vì sao chọn:** *reverse proxy*: đứng ở cổng 80 / 443, nhận request từ Internet, chuyển vào backend đang nghe ở `127.0.0.1:808x`. Caddy **tự xin và gia hạn** cert Let's Encrypt cho từng tên miền, nên không phải tự chạy `certbot`. Backend không bao giờ lộ ra Internet trực tiếp.
 
@@ -528,7 +530,7 @@ done
 
 ### 9.4. Đưa Caddyfile lên, kiểm tra, nạp
 
-> **Cập nhật D11:** `deploy/Caddyfile` nay chỉ là file gốc (`import sites/*.caddy`) và cấu hình pokepoke nằm ở `deploy/caddy/sites/pokepoke.caddy`; log đổi thành `pokepoke-<env>.access.log`. Các lệnh dưới là bản D02 gốc (nhật ký lịch sử); cách làm hiện tại ở [deploy/install.md mục D11](../deploy/install.md#d11-caddy-cho-nhiều-app).
+> **Cập nhật D11:** `deploy/Caddyfile` nay chỉ là file gốc (`import sites/*.caddy`) và cấu hình pokepoke nằm ở `deploy/caddy/sites/pokepoke.caddy`; log đổi thành `pokepoke-<env>.access.log`. Các lệnh dưới là bản D02 gốc (nhật ký lịch sử); cách làm hiện tại ở [deploy/install.md mục D11](install.md#d11-caddy-cho-nhiều-app).
 
 ```sh
 # Mac (thư mục repo)
@@ -592,7 +594,7 @@ done
 
 ## 10. Phần 5 — D03: systemd + deploy tay
 
-Làm ngày 2026-12-08, sau D02. Mục tiêu: backend bản B01 (release `46da2ff`, chỉ có `/health/live`) chạy ở cả 3 môi trường dưới **systemd** (tự chạy lại khi lỗi hoặc khi máy khởi động lại), chỉ nghe ở `127.0.0.1`, deploy bằng `deploy/deploy.sh`. Bản "chạy từ đầu" ngắn gọn: [deploy/install.md](../deploy/install.md) mục D03.
+Làm ngày 2026-12-08, sau D02. Mục tiêu: backend bản B01 (release `46da2ff`, chỉ có `/health/live`) chạy ở cả 3 môi trường dưới **systemd** (tự chạy lại khi lỗi hoặc khi máy khởi động lại), chỉ nghe ở `127.0.0.1`, deploy bằng `deploy/deploy.sh`. Bản "chạy từ đầu" ngắn gọn: [deploy/install.md](install.md) mục D03.
 
 **systemd là gì và vì sao dùng:** trình quản lý dịch vụ của Ubuntu. Ta viết một **unit template** `pokepoke-backend@.service`; `@dev`, `@qa`, `@prod` là ba *instance* của cùng template (`%i` trong file = tên instance), nên 3 môi trường dùng chung một file cấu hình. systemd lo: chạy bằng user riêng, đọc env file, restart khi lỗi, bật khi boot, gom log vào `journalctl`, và sandbox (hạn chế quyền của process).
 
@@ -776,7 +778,7 @@ Kết quả thực tế: cả dev / qa / prod chạy release `6e53153` (`current
 
 ## 10b. D11: Caddy chia file theo app
 
-Làm ngày 2026-12-08, sau B02. Mục tiêu: `/etc/caddy/Caddyfile` chỉ còn `import sites/*.caddy`; cấu hình pokepoke ở `/etc/caddy/sites/pokepoke.caddy`; log đổi thành `/var/log/caddy/pokepoke-<env>.access.log`. Lý do: VPS sắp có app thứ hai (mục 10c) và mỗi app một file `sites/<app>.caddy` thì không đè nhau. Bản "chạy từ đầu": [deploy/install.md](../deploy/install.md) mục D11; quy ước: [deploy.md §7.1](deploy.md#71-quy-ước-nhiều-app-trên-một-vps).
+Làm ngày 2026-12-08, sau B02. Mục tiêu: `/etc/caddy/Caddyfile` chỉ còn `import sites/*.caddy`; cấu hình pokepoke ở `/etc/caddy/sites/pokepoke.caddy`; log đổi thành `/var/log/caddy/pokepoke-<env>.access.log`. Lý do: VPS sắp có app thứ hai (mục 10c) và mỗi app một file `sites/<app>.caddy` thì không đè nhau. Bản "chạy từ đầu": [deploy/install.md](install.md) mục D11; quy ước: [deploy.md §7.1](../ops/deploy.md#71-quy-ước-nhiều-app-trên-một-vps).
 
 **Thứ tự quan trọng:** cài `sites/pokepoke.caddy` **trước**, file gốc **sau**. File gốc mới thay hẳn file cũ (đang chứa 3 site); cài gốc khi chưa có file site thì glob rỗng và `reload` gỡ cả 3 site.
 
@@ -823,7 +825,7 @@ Kết quả thực tế (user xác nhận, reviewer kiểm chỉ-đọc):
 
 ## 10c. Ứng dụng thứ hai trên cùng VPS: `hanzi`
 
-Từ 2026-12-08, VPS không còn chỉ chạy pokepoke. App `hanzi` (repo `KhangTranMinh/hanzi-writing-sheet`, có `deploy/install.md` riêng, do repo đó quản lý) cùng dùng Caddy theo quy ước [deploy.md §7.1](deploy.md#71-quy-ước-nhiều-app-trên-một-vps):
+Từ 2026-12-08, VPS không còn chỉ chạy pokepoke. App `hanzi` (repo `KhangTranMinh/hanzi-writing-sheet`, có `deploy/install.md` riêng, do repo đó quản lý) cùng dùng Caddy theo quy ước [deploy.md §7.1](../ops/deploy.md#71-quy-ước-nhiều-app-trên-một-vps):
 
 | Mục | Giá trị |
 |---|---|
@@ -875,7 +877,7 @@ Chi tiết bên trong hanzi nằm ở repo của nó, không ghi ở đây. Vớ
 
 ## 13. Dựng lại từ đầu (tóm tắt lệnh)
 
-> **Từ D14 không phải dán các lệnh dưới đây nữa**: `deploy/bootstrap.sh` (idempotent, có `--dry-run`) làm trọn D01–D03 + D05 + D11, `deploy/provision.sh` chạy nó từ Mac rồi deploy 3 env; trình tự đầy đủ (VPS cũ còn sống / đã chết / chỉ restore) ở [deploy/migrate.md](../deploy/migrate.md). Mục này giữ lại làm **bản lệnh tay** để hiểu từng bước hoặc khi script không dùng được.
+> **Từ D14 không phải dán các lệnh dưới đây nữa**: `deploy/bootstrap.sh` (idempotent, có `--dry-run`) làm trọn D01–D03 + D05 + D11, `deploy/provision.sh` chạy nó từ Mac rồi deploy 3 env; trình tự đầy đủ (VPS cũ còn sống / đã chết / chỉ restore) ở [deploy/migrate.md](../ops/runbook.md). Mục này giữ lại làm **bản lệnh tay** để hiểu từng bước hoặc khi script không dùng được.
 
 Dùng khi cài lại hệ điều hành hoặc chuyển nhà cung cấp (VPS mới: cập nhật IP ở DuckDNS + `~/.ssh/config`, mở 80 / 443 ở tường lửa nhà cung cấp).
 
@@ -912,7 +914,7 @@ sudo systemctl enable --now unattended-upgrades
 
 Sau đó kiểm tra theo mục 8.
 
-**D02 (Caddy + HTTPS)**, giải thích từng lệnh ở mục 9; bản đầy đủ có kiểm tra: [deploy/install.md](../deploy/install.md):
+**D02 (Caddy + HTTPS)**, giải thích từng lệnh ở mục 9; bản đầy đủ có kiểm tra: [deploy/install.md](install.md):
 
 ```sh
 # VPS, bằng deploy: cài Caddy từ kho chính thức (lệnh apt / gpg ở mục 9.2), rồi
@@ -925,7 +927,7 @@ sudo install -m 644 -o root -g root /tmp/Caddyfile.new /etc/caddy/Caddyfile     
 sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy
 ```
 
-**D03 (backend)**, giải thích từng lệnh ở mục 10; [deploy/bootstrap.md](../deploy/bootstrap.md) gom toàn bộ từ VPS trắng đến 3 môi trường chạy:
+**D03 (backend)**, giải thích từng lệnh ở mục 10; [deploy/bootstrap.md](bootstrap.md) gom toàn bộ từ VPS trắng đến 3 môi trường chạy:
 
 ```sh
 # VPS, bằng deploy

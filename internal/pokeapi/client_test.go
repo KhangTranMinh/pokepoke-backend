@@ -17,7 +17,7 @@ import (
 
 func fast(int) time.Duration { return time.Millisecond }
 
-// fixtureServer serves testdata/pokeapi at the PokeAPI paths and records hits.
+// fixtureServer serves testdata at the PokeAPI paths and records hits.
 func fixtureServer(t *testing.T, wrap func(http.Handler) http.Handler) *httptest.Server {
 	t.Helper()
 	files := map[string]string{
@@ -36,7 +36,7 @@ func fixtureServer(t *testing.T, wrap func(http.Handler) http.Handler) *httptest
 			http.NotFound(w, r)
 			return
 		}
-		raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "pokeapi", f))
+		raw, err := os.ReadFile(filepath.Join("testdata", f))
 		if err != nil {
 			t.Error(err)
 			http.Error(w, "fixture", http.StatusInternalServerError)
