@@ -105,7 +105,7 @@ Một task duy nhất. Mục tiêu: sau D14, user tự làm được 3 việc ch
 
 ## Dọn dẹp
 
-- [ ] **D20: Sắp xếp lại `deploy/` và `docs/`.** *(chờ user xác nhận DoD)* `deploy/` chia `scripts/`, `config/`, `test/`; `docs/` chia `ops/` (deploy, runbook gộp migrate + restore + jwt-key) và `archive/`; fixture PokeAPI sang `internal/pokeapi/testdata/`. Không đổi hành vi trên VPS. DoD (user): cài lại launchd (`deploy/scripts/launchd-install.sh`), sau một lần chạy `--status` báo `last exit code = 0`; `deploy/scripts/deploy.sh dev` chạy được, smoke xanh.
+- [x] **D20: Sắp xếp lại `deploy/` và `docs/`.** Xong 2026-12-23 (user xác nhận DoD; agent kiểm: launchd `com.pokepoke.pull-backup` đã nạp, trỏ `deploy/scripts/pull-backup.sh`, `last exit code = 0`, kéo về `prod-2026-12-23.db.gz` `integrity_check ok`; dev `active` trên `9be7f47`, `/health/live` 200). `deploy/` chia `scripts/`, `config/`, `test/`; `docs/` chia `ops/` (deploy, runbook gộp migrate + restore + jwt-key) và `archive/`; fixture PokeAPI sang `internal/pokeapi/testdata/`. Không đổi hành vi trên VPS. DoD (user): cài lại launchd (`deploy/scripts/launchd-install.sh`), sau một lần chạy `--status` báo `last exit code = 0`; `deploy/scripts/deploy.sh dev` chạy được, smoke xanh.
 
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
 
