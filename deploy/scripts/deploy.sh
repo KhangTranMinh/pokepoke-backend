@@ -3,6 +3,8 @@
 #
 #   deploy/scripts/deploy.sh <dev|qa|prod>             build từ commit hiện tại rồi deploy
 #   deploy/scripts/deploy.sh <dev|qa|prod> <version>   dùng lại bản đã có trên VPS (vd. bản đã thử ở dev)
+#   deploy/scripts/deploy.sh <dev|qa|prod> --ref vX.Y.Z   build từ tag đó (trong git worktree tạm), tên bản = tag;
+#                                              VPS đã có bản này thì dùng lại, không build đè
 #   deploy/scripts/deploy.sh <dev|qa|prod> --rollback  hoán đổi current <-> previous, restart, smoke
 #                                              (chạy lại lần nữa = tiến lên bản vừa rollback)
 #
@@ -13,16 +15,23 @@
 #   ALLOW_DIRTY=1  cho phép build khi working tree có thay đổi (version = <sha>-dirty-<giờ>)
 #   DRY_RUN=1      chỉ build + in các lệnh ssh/scp/smoke, không đụng VPS
 #   SSH_HOST       alias SSH (mặc định: pokepoke)
+#   POKEPOKE_SUDO_PW_FD  provision.sh đưa mật khẩu sudo qua file descriptor này (lib-sudo.sh); không có = sudo tự hỏi
 set -euo pipefail
 
 HOST=${SSH_HOST:-pokepoke}
 
 usage() {
-  echo "usage: $0 <dev|qa|prod> [<version> | --rollback]" >&2
+  echo "usage: $0 <dev|qa|prod> [<version> | --rollback | --ref vX.Y.Z]" >&2
   exit 2
 }
 
-[ $# -ge 1 ] && [ $# -le 2 ] || usage
+REF=""
+if [ $# -eq 3 ] && [ "$2" = --ref ]; then
+  REF=$3
+  [[ "$REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "--ref cần tag dạng vX.Y.Z (nhận '$REF')" >&2; exit 2; }
+  set -- "$1"
+fi
+[ $# -ge 1 ] && [ $# -le 2 ] && [ "${2:-}" != --ref ] || usage
 ENV_NAME=$1
 ROLLBACK_MODE=0
 if [ "${2:-}" = "--rollback" ]; then
@@ -36,6 +45,8 @@ esac
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
 URL="https://pokepoke-$ENV_NAME.duckdns.org"
+# shellcheck source=/dev/null
+. "$HERE/lib-sudo.sh"
 DRY=${DRY_RUN:-0}
 
 # run <cmd...>: chạy thật, hoặc chỉ in khi DRY_RUN=1.
@@ -62,7 +73,11 @@ require_release_bin() {
 remote_release() {
   local cmd="" c
   for c in "$@"; do cmd+="${cmd:+ && }sudo $RELEASE_BIN $c"; done
-  run ssh -t "$HOST" "$cmd"
+  if [ "$SUDO_PW_GIVEN" = 1 ] && [ "$DRY" != 1 ]; then
+    sudo_ssh "$HOST" "sh -c $(printf '%q' "${cmd//sudo /}")" < /dev/null
+  else
+    run ssh -t "$HOST" "$cmd"
+  fi
 }
 
 ROLLBACK_CMD="deploy/scripts/deploy.sh $ENV_NAME --rollback"
@@ -96,6 +111,22 @@ if [ $# -eq 2 ]; then
   fi
   TMP=""
   require_release_bin
+elif [ -n "$REF" ]; then
+  git rev-parse -q --verify "refs/tags/$REF" > /dev/null || { echo "không có tag $REF (git fetch --tags)" >&2; exit 1; }
+  VERSION=$REF
+  require_release_bin
+  if [ "$DRY" != 1 ] && ssh -o BatchMode=yes "$HOST" "test -x /opt/pokepoke/releases/$VERSION/pokepoke-backend"; then
+    echo "release $VERSION đã có trên VPS, dùng lại (không build đè)"
+    TMP=""
+  else
+    WT=$(mktemp -d)
+    trap 'git -C "$REPO" worktree remove --force "$WT/src" > /dev/null 2>&1 || true; rm -rf "$WT"' EXIT
+    echo "building $VERSION (git worktree tạm)"
+    git worktree add -q --detach "$WT/src" "refs/tags/$REF"
+    make -C "$WT/src" build-linux VERSION="$VERSION"
+    TMP="/tmp/pokepoke-backend-$VERSION"
+    run scp "$WT/src/dist/pokepoke-backend" "$HOST:$TMP"
+  fi
 else
   VERSION=$(git rev-parse --short HEAD)
   if [ -n "$(git status --porcelain)" ]; then

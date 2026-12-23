@@ -48,7 +48,7 @@ Một VPS, **mỗi môi trường một instance backend riêng** (DB, ảnh, c�
 | [plan.md](plan.md) | Kiến trúc, tech stack, storage (SQLite), cache / sync PokeAPI, auth, cấu hình, quy ước |
 | [api.md](api.md) | Hợp đồng REST API (endpoint, JSON, mã lỗi) + ghi chú cho client |
 | [ops/deploy.md](ops/deploy.md) | Tài liệu vận hành chính: VPS, bố cục 3 môi trường, Caddy, systemd, deploy, backup |
-| [ops/runbook.md](ops/runbook.md) | Thao tác từng bước: dựng / chuyển VPS, restore, backup tự động ra Mac, khóa JWT |
+| [ops/runbook.md](ops/runbook.md) | Thao tác từng bước: dựng / chuyển VPS, restore, backup tự động ra Mac, secret (khóa JWT, mật khẩu admin), DuckDNS |
 | [tasks.md](tasks.md) | Task `Bxx` (backend), `Dxx` (deploy) theo phase |
 | [decisions.md](decisions.md) | Quyết định trong lúc làm |
 | [archive/](archive/) | Lưu trữ lịch sử, không còn dùng: [vps-setup.md](archive/vps-setup.md) (nhật ký D01–D11), [install.md](archive/install.md), [bootstrap.md](archive/bootstrap.md), [phase1-user-steps.md](archive/phase1-user-steps.md) |

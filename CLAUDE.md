@@ -72,8 +72,8 @@ Có từ B01 (`Makefile`); cập nhật bảng này khi thêm lệnh.
 | Khóa SSH của CI (user, D16) | `deploy/scripts/ci-keys.sh <host> [--github] [--rotate] [--dry-run]` |
 | Nhánh `release`, Environment, ruleset (user, một lần, D16) | `deploy/scripts/github-setup.sh [--dry-run]` |
 | Kiểm script `deploy/` (D14; cần `shellcheck`, `sqlite3`) | `make deploy-check` (= `deploy/test/run.sh`; nằm trong `make ci`) |
-| Dựng VPS mới / kiểm VPS (user, D14) | `deploy/scripts/provision.sh <host> [--root-host H] [--dry-run] [--from <bước>]`; trên VPS `sudo bash bootstrap.sh [--dry-run]`; trang chính: `docs/ops/runbook.md` |
-| Khóa ký JWT trên VPS (user, D06) | `deploy/scripts/jwt-key.sh <host> [env...] [--check\|--rotate\|--prune\|--replace\|--copy] [--dry-run]`; hướng dẫn: `docs/ops/runbook.md` §5 |
-| Chuyển secret VPS cũ → mới (user, D14) | `deploy/scripts/copy-secrets.sh <old-host> <new-host>` |
+| Dựng / đồng bộ VPS một lệnh (user, D21) | `deploy/scripts/provision.sh <ip\|alias> [--restore <file>] [--from <bước>] [--to <bước>] [--dry-run]`; trang chính: `docs/ops/runbook.md` |
+| Secret: file trên Mac → VPS (user, D21) | `deploy/scripts/secrets.sh <init\|gen-jwt\|gen-admin\|check\|install\|pull> ...`; nguồn gốc `configs/credentials/pokepoke/`; hướng dẫn: `docs/ops/runbook.md` §5 |
+| Trỏ DuckDNS (user, D21) | `deploy/scripts/duckdns.sh <ip> [--no-wait] [--dry-run]` |
 | Restore DB (user, D14) | `deploy/scripts/restore.sh <host> <env> <file.db.gz>`; quay lại: `deploy/scripts/restore.sh <host> <env> --undo` |
 | Backup prod tự động ra Mac (user, D14) | `deploy/scripts/launchd-install.sh [--status\|--uninstall]` (chạy `deploy/scripts/pull-backup.sh` mỗi ngày) |

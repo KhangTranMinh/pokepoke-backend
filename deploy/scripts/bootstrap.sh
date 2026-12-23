@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Dựng VPS Ubuntu 22.04 / 24.04 cho Poke Poke (D01 + D02 + D03 + D05 + D11 + D16 gộp lại). Chạy trên VPS bằng root:
-#   sudo bash bootstrap.sh [--dry-run] [--full-upgrade]
+#   sudo bash bootstrap.sh [--dry-run] [--full-upgrade] [--password-stdin]
 #
 # IDEMPOTENT: mỗi bước = kiểm trạng thái hiện tại -> đúng rồi thì in "ok: ...", chưa đúng thì in "change: ..."
 # và (trừ --dry-run) làm cho đúng. Chạy lại bao nhiêu lần cũng không hỏng, không đổi gì nếu mọi thứ đã đúng.
 #   --dry-run       chỉ kiểm + in "change: ..." cho việc SẼ làm, không ghi gì lên hệ thống
 #   --full-upgrade  chạy thêm `apt full-upgrade` (không kiểm được trạng thái nên mặc định không chạy; VPS mới nên chạy)
+#   --password-stdin  deploy chưa có mật khẩu thì đặt bằng dòng đầu của stdin (provision.sh), không hỏi `passwd`
 #
 # Script KHÔNG tạo / sinh / in secret: chỉ kiểm /etc/pokepoke/<env>.env và <env>-fcm.json tồn tại, root:root 600,
 # và <env>.env có dòng JWT_SIGNING_KEYS= với giá trị khác rỗng (grep -q, không in nội dung).
@@ -26,13 +27,15 @@ ROOT=${BOOTSTRAP_ROOT:-}
 SRC=${BOOTSTRAP_SRC:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 DRY=0
 FULL_UPGRADE=0
+PASSWORD_STDIN=0
+NEW_PASSWORD=""
 ENVS="dev qa prod"
 CHANGES=0
 MISSING_SECRETS=""
 MISSING_JWT=""
 
 usage() {
-  echo "usage: sudo bash $0 [--dry-run] [--full-upgrade]" >&2
+  echo "usage: sudo bash $0 [--dry-run] [--full-upgrade] [--password-stdin]" >&2
   exit 2
 }
 
@@ -40,6 +43,7 @@ for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY=1 ;;
     --full-upgrade) FULL_UPGRADE=1 ;;
+    --password-stdin) PASSWORD_STDIN=1 ;;
     -h | --help) usage ;;
     *) usage ;;
   esac
@@ -50,6 +54,12 @@ if [ -n "$ROOT" ]; then
 elif [ "$(id -u)" -ne 0 ]; then
   echo "bootstrap.sh cần quyền root (kể cả --dry-run, vì /etc/pokepoke chỉ root đọc được). Chạy: sudo bash $0 $*" >&2
   exit 2
+fi
+
+# đọc mật khẩu TRƯỚC mọi lệnh khác (apt... có thể đọc stdin), rồi đóng stdin
+if [ "$PASSWORD_STDIN" = 1 ]; then
+  IFS= read -r NEW_PASSWORD || true
+  exec < /dev/null
 fi
 
 SCRATCH=$(mktemp -d)
@@ -188,17 +198,17 @@ step_packages() {
     change "cài gói:$missing"
     if [ "$DRY" != 1 ]; then
       export DEBIAN_FRONTEND=noninteractive
-      apt-get update
+      apt-get -o DPkg::Lock::Timeout=600 update
       # shellcheck disable=SC2086
-      apt-get install -y $missing
+      apt-get -o DPkg::Lock::Timeout=600 install -y $missing
     fi
   fi
   if [ "$FULL_UPGRADE" = 1 ]; then
     change "apt full-upgrade (theo --full-upgrade)"
     if [ "$DRY" != 1 ]; then
       export DEBIAN_FRONTEND=noninteractive
-      apt-get update
-      apt-get full-upgrade -y
+      apt-get -o DPkg::Lock::Timeout=600 update
+      apt-get -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confold full-upgrade -y
     fi
   fi
 }
@@ -232,7 +242,9 @@ step_deploy_user() {
   else
     change "đặt mật khẩu cho deploy (passwd deploy; cần terminal tương tác)"
     if [ "$DRY" != 1 ]; then
-      if [ -t 0 ] && [ -t 1 ]; then
+      if [ -n "$NEW_PASSWORD" ]; then
+        printf 'deploy:%s\n' "$NEW_PASSWORD" | chpasswd # printf là lệnh sẵn của bash: không lên danh sách tiến trình
+      elif [ -t 0 ] && [ -t 1 ]; then
         passwd deploy
       else
         warn "không có terminal tương tác (chạy qua ssh -t để được hỏi). Tự đặt: sudo passwd deploy, rồi chạy lại bootstrap.sh"
@@ -407,8 +419,8 @@ step_caddy() {
       curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor --yes -o "$kr"
       curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > "$list"
       chmod o+r "$kr" "$list"
-      apt-get update
-      apt-get install -y caddy
+      apt-get -o DPkg::Lock::Timeout=600 update
+      apt-get -o DPkg::Lock::Timeout=600 install -y caddy
     fi
   fi
 
@@ -603,18 +615,11 @@ else
   echo "$CHANGES thay đổi đã làm"
 fi
 
-if [ -n "$MISSING_JWT" ]; then
+if [ -n "$MISSING_JWT" ] || [ -n "$MISSING_SECRETS" ]; then
   echo
-  echo "THIẾU secret: JWT_SIGNING_KEYS của:$MISSING_JWT (backend không khởi động được nếu thiếu)"
-  echo "Trên Mac chạy: deploy/scripts/jwt-key.sh <host>$MISSING_JWT   (docs/ops/runbook.md §5, docs/ops/deploy.md §6c), rồi chạy lại bootstrap.sh"
-  [ -n "$MISSING_SECRETS" ] || exit 3
-fi
-if [ -n "$MISSING_SECRETS" ]; then
-  echo
-  echo "THIẾU secret:$MISSING_SECRETS"
-  echo "Phần hệ thống xong nhưng backend chưa chạy được vì thiếu secret. Đưa secret lên một trong hai cách (docs/ops/runbook.md):"
-  echo "  - VPS cũ còn sống: trên Mac chạy deploy/scripts/copy-secrets.sh <vps-cũ> <vps-mới>"
-  echo "  - VPS cũ đã chết:  lấy từ password manager, đặt vào /etc/pokepoke/ (root:root 600), rồi chạy lại bootstrap.sh"
+  [ -z "$MISSING_JWT" ] || echo "THIẾU secret: JWT_SIGNING_KEYS của:$MISSING_JWT (backend không khởi động được nếu thiếu)"
+  [ -z "$MISSING_SECRETS" ] || echo "THIẾU secret:$MISSING_SECRETS"
+  echo "Phần hệ thống xong nhưng backend chưa chạy được. Trên Mac chạy: deploy/scripts/secrets.sh install <host>   (docs/ops/runbook.md §5)"
   exit 3
 fi
 exit 0
