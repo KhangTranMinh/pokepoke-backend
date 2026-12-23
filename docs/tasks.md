@@ -116,14 +116,15 @@ Thứ tự: **D16 → D21**. Thiết kế: [deploy.md §9a](ops/deploy.md#9a-pha
 
 - [x] **D22: Một tên miền DuckDNS cho pokepoke.** deploy.md §2. Xong 2026-12-23 (user xác nhận DoD; agent kiểm chỉ-đọc: `dev.` / `qa.` / `pokepoke-khang.duckdns.org` có cert Let's Encrypt riêng (đến 2027-03-23), `/health/ready` 200, `/admin` 303, refresh rác 401, `imageUrl` dùng tên mới; `deploy-dev` PR #45 xanh; `main` đã gộp vào `release` (PR #46, không deploy); `hanzi-khang` vẫn 200). prod = `pokepoke-khang.duckdns.org`, qa = `qa.` + prod, dev = `dev.` + prod (ba tên cũ `pokepoke-<env>.duckdns.org` đã xóa). Agent viết: `deploy/scripts/env-url.sh` (nơi duy nhất khai tên miền cho script / workflow), khối Caddy + file env mẫu mới, `secrets.sh set-urls` + `check` kiểm URL, test, tài liệu. DoD (user): 3 env trả lời trên tên mới với chứng chỉ hợp lệ; smoke xanh; CI `deploy-dev` xanh với URL mới; `/admin` đăng nhập được ở cả 3.
   - Lưu ý: repo Android / iOS phải đổi base URL (task riêng ở các repo đó, không thuộc D22); app bản cũ không gọi được backend.
+- [ ] **D17: Giám sát.** *(Đã viết; chờ user xác nhận DoD để tick.)* deploy.md §9a.5, runbook §8. Agent viết: `deploy/scripts/vps-health.sh` + systemd service / timer, `deploy/scripts/lib-ping.sh`, ping trong `backup-prod.sh` / `pull-backup.sh`, `monitoring.env` trong `secrets.sh`, journald 200M + cài đặt trong `bootstrap.sh`, test, tài liệu. DoD (user): monitor UptimeRobot xanh và đã nhận một cảnh báo thử (monitor tạm với keyword sai); 3 check healthchecks.io xanh sau lần chạy đầu; `sudo pokepoke-vps-health --simulate-fail` làm tới cảnh báo email / Telegram; sau lần backup 03:00 UTC, check `backup` nhận ping.
 
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
 
-Thứ tự: D18 → B16 → B17; D15, D17 xen kẽ bất kỳ lúc nào.
+Thứ tự: D18 → B16 → B17; D15 xen kẽ bất kỳ lúc nào.
 
 - [ ] **D15: Litestream → R2** (deploy.md §10.1). DoD: có replica trên R2; restore thử thành công. Thay `pull-backup.sh` làm nguồn backup chính.
 - D16: chuyển lên Phase 1f.
-- [ ] **D17: Giám sát** (deploy.md §10.3). DoD: tắt backend prod → nhận cảnh báo ≤ 10 phút.
+- D17: chuyển lên Phase 1f.
 - [ ] **D18: Gmail SMTP** (deploy.md §10.4). DoD: email thử từ VPS tới Gmail / Outlook không vào spam.
 - [ ] **B16: Email + mật khẩu + OTP.** Migration `007_email_otp.sql` (004 push, 005 heartbeat, 006 session rotation); Argon2id; `Mailer` (`log` + SMTP) với template en / vi; `register`, `email/verify`, `login`, `otp/request`, `otp/verify`, `password/reset`, `PUT /v1/me/password`; `reauth` dạng `password` / `emailOtp`; Google login nhánh 3 / 4 (liên kết với tài khoản email, plan.md §7.3) thay cho `409 account_conflict`; email thông báo sự kiện bảo mật; job dọn OTP.
   Test: validate email / mật khẩu / displayName; email trùng → vẫn 202 + email "đã có tài khoản"; OTP đúng / sai (`attemptsLeft`) / hết hạn / quá 5 lần / mã cũ bị hủy khi có mã mới / cooldown 60 s / giới hạn theo giờ; login sai email và sai mật khẩu trả cùng lỗi; `email_not_verified` tự gửi OTP; reset mật khẩu xóa mọi session; đổi mật khẩu giữ phiên hiện tại; `reauth` đủ dạng; liên kết Google đủ 5 nhánh; log không chứa mật khẩu / OTP.

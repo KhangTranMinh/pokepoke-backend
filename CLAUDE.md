@@ -74,6 +74,7 @@ Có từ B01 (`Makefile`); cập nhật bảng này khi thêm lệnh.
 | Kiểm script `deploy/` (D14; cần `shellcheck`, `sqlite3`) | `make deploy-check` (= `deploy/test/run.sh`; nằm trong `make ci`) |
 | Dựng / đồng bộ VPS một lệnh (user, D21) | `deploy/scripts/provision.sh <ip\|alias> [--restore <file>] [--from <bước>] [--to <bước>] [--dry-run]`; trang chính: `docs/ops/runbook.md` |
 | Secret: file trên Mac → VPS (user, D21) | `deploy/scripts/secrets.sh <init\|gen-jwt\|gen-admin\|check\|install\|pull> ...`; nguồn gốc `configs/credentials/pokepoke/`; hướng dẫn: `docs/ops/runbook.md` §5 |
+| Kiểm sức khỏe VPS + ping healthchecks.io (user, D17) | trên VPS `sudo pokepoke-vps-health [--simulate-fail]` (`deploy/scripts/vps-health.sh`, timer 15 phút); hướng dẫn: `docs/ops/runbook.md` §8 |
 | URL của từng env (D22; nơi duy nhất khai tên miền) | `deploy/scripts/env-url.sh <dev\|qa\|prod> [--host]`; sửa URL trong secret trên Mac: `deploy/scripts/secrets.sh set-urls [env...]` |
 | Trỏ DuckDNS (user, D21) | `deploy/scripts/duckdns.sh <ip> [--no-wait] [--dry-run]` |
 | Restore DB (user, D14) | `deploy/scripts/restore.sh <host> <env> <file.db.gz>`; quay lại: `deploy/scripts/restore.sh <host> <env> --undo` |

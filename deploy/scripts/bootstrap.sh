@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dựng VPS Ubuntu 22.04 / 24.04 cho Poke Poke (D01 + D02 + D03 + D05 + D11 + D16 gộp lại). Chạy trên VPS bằng root:
+# Dựng VPS Ubuntu 22.04 / 24.04 cho Poke Poke (D01 + D02 + D03 + D05 + D11 + D16 + D17 gộp lại). Chạy trên VPS bằng root:
 #   sudo bash bootstrap.sh [--dry-run] [--full-upgrade] [--password-stdin]
 #
 # IDEMPOTENT: mỗi bước = kiểm trạng thái hiện tại -> đúng rồi thì in "ok: ...", chưa đúng thì in "change: ..."
@@ -10,11 +10,12 @@
 #
 # Script KHÔNG tạo / sinh / in secret: chỉ kiểm /etc/pokepoke/<env>.env và <env>-fcm.json tồn tại, root:root 600,
 # và <env>.env có dòng JWT_SIGNING_KEYS= với giá trị khác rỗng (grep -q, không in nội dung).
+# /etc/pokepoke/monitoring.env (URL ping healthchecks.io) là TÙY CHỌN: thiếu chỉ cảnh báo.
 # KHÔNG đụng file Caddy của app khác (/etc/caddy/sites/*.caddy khác pokepoke.caddy), KHÔNG xóa rule ufw nào.
 #
 # Thoát: 0 = xong; 1 = lỗi; 2 = dùng sai; 3 = hệ thống đã đúng nhưng THIẾU file secret (xem hướng dẫn in ra).
 #
-# File nguồn (Caddyfile, pokepoke.caddy, unit, backup-prod.sh, pokepoke-release, pokepoke-ci-gate, sudoers): bố cục phẳng khi provision.sh chép lên (các file
+# File nguồn (Caddyfile, pokepoke.caddy, unit, backup-prod.sh, pokepoke-release, pokepoke-ci-gate, sudoers, lib-ping.sh, env-url.sh, vps-health.sh + unit / timer): bố cục phẳng khi provision.sh chép lên (các file
 # cạnh script), hoặc bố cục repo (script ở deploy/scripts/, config ở deploy/config/).
 #
 # Biến môi trường (CHỈ để thử trên Mac / CI, không dùng trên VPS):
@@ -188,7 +189,7 @@ step_os() {
 
 # ---------- 1. gói ----------
 step_packages() {
-  local want="ufw fail2ban unattended-upgrades sqlite3 curl cron rsync gnupg debian-keyring debian-archive-keyring apt-transport-https" missing="" pkg
+  local want="ufw fail2ban unattended-upgrades sqlite3 curl cron rsync gnupg debian-keyring debian-archive-keyring apt-transport-https openssl" missing="" pkg
   for pkg in $want; do
     pkg_installed "$pkg" || missing="$missing $pkg"
   done
@@ -511,6 +512,32 @@ step_backup() {
     '0 3 * * * root /usr/local/bin/pokepoke-backup >> /var/log/pokepoke-backup.log 2>&1\n'
 }
 
+# ---------- 9b. giám sát (D17): journald có trần, vps-health + timer ----------
+step_monitoring() {
+  ensure_text "journald SystemMaxUse=200M" /etc/systemd/journald.conf.d/pokepoke.conf 644 '[Journal]\nSystemMaxUse=200M\n'
+  if [ "$LAST_CHANGED" = 1 ]; then run systemctl restart systemd-journald; fi
+
+  local lib urls health svc timer
+  lib=$(src_file lib-ping.sh lib-ping.sh)
+  urls=$(src_file env-url.sh env-url.sh)
+  health=$(src_file vps-health.sh vps-health.sh)
+  svc=$(src_file pokepoke-vps-health.service ../config/systemd/pokepoke-vps-health.service)
+  timer=$(src_file pokepoke-vps-health.timer ../config/systemd/pokepoke-vps-health.timer)
+
+  ensure_dir /usr/local/lib/pokepoke 755 root root
+  ensure_file "thư viện ping" "$lib" /usr/local/lib/pokepoke/lib-ping.sh 644 root root
+  ensure_file "env-url.sh cho vps-health" "$urls" /usr/local/lib/pokepoke/env-url.sh 755 root root
+  ensure_file "script vps-health" "$health" /usr/local/bin/pokepoke-vps-health 755 root root
+  local reload=0 timer_changed=0
+  ensure_file "unit vps-health" "$svc" /etc/systemd/system/pokepoke-vps-health.service 644 root root
+  [ "$LAST_CHANGED" = 0 ] || reload=1
+  ensure_file "timer vps-health" "$timer" /etc/systemd/system/pokepoke-vps-health.timer 644 root root
+  [ "$LAST_CHANGED" = 0 ] || { reload=1; timer_changed=1; }
+  if [ "$reload" = 1 ]; then run systemctl daemon-reload; fi
+  ensure_service pokepoke-vps-health.timer
+  if [ "$timer_changed" = 1 ]; then run systemctl restart pokepoke-vps-health.timer; fi
+}
+
 # ---------- 9a. CI/CD (D16): user ci-deploy + gate + sudo cho đúng một script ----------
 # authorized_keys của ci-deploy KHÔNG đặt ở đây (khóa không nằm trong repo): deploy/scripts/ci-keys.sh.
 step_ci() {
@@ -572,6 +599,15 @@ step_secrets() {
     done
     step_jwt_key "$env"
   done
+  path=$(p /etc/pokepoke/monitoring.env)
+  if [ ! -f "$path" ]; then
+    warn "chưa có /etc/pokepoke/monitoring.env (tùy chọn): backup / vps-health chạy nhưng không ping healthchecks.io"
+  elif meta_ok "$path" 600 root:root; then
+    ok "secret /etc/pokepoke/monitoring.env (root:root 600)"
+  else
+    change "quyền /etc/pokepoke/monitoring.env -> root:root 600"
+    if [ "$DRY" != 1 ]; then chmod 600 "$path"; chown root:root "$path"; fi
+  fi
 }
 
 # step_jwt_key <env>: env file phải có JWT_SIGNING_KEYS khác rỗng ('' / "" cũng là rỗng). Chỉ grep -q.
@@ -599,6 +635,7 @@ step_services_basic
 step_caddy
 step_backend
 step_backup
+step_monitoring
 step_ci
 step_secrets
 
