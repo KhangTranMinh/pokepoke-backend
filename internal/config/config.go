@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"github.com/KhangTranMinh/pokepoke-backend/internal/appconfig"
 )
 
 // Environment names accepted by ENV.
@@ -90,6 +92,10 @@ type Config struct {
 
 	// AccessTokenTTL is ACCESS_TOKEN_TTL (optional, default 15m, 1m..60m).
 	AccessTokenTTL time.Duration
+
+	// Apps is the app version gate: APP_MIN_VERSION_*, APP_LATEST_VERSION_*
+	// and APP_UPDATE_URL_* of ANDROID and IOS (all optional).
+	Apps appconfig.Policy
 }
 
 // JWTKey is one signing key of JWT_SIGNING_KEYS.
@@ -356,8 +362,45 @@ func Load(getenv func(string) string) (Config, error) {
 		cfg.AccessTokenTTL = d
 	}
 
+	cfg.Apps.Android = appSettings("ANDROID", get, fail)
+	cfg.Apps.IOS = appSettings("IOS", get, fail)
+
 	if len(errs) > 0 {
 		return Config{}, fmt.Errorf("invalid configuration: %w", errors.Join(errs...))
 	}
 	return cfg, nil
+}
+
+// appSettings reads the version gate variables of one platform (suffix ANDROID
+// or IOS) and reports every problem through fail.
+func appSettings(suffix string, get func(string) string, fail func(string, ...any)) appconfig.Settings {
+	version := func(key string) (string, appconfig.Version) {
+		raw := get(key)
+		if raw == "" {
+			return "", appconfig.Version{}
+		}
+		// Only the plain triple: a suffix would be ignored when comparing.
+		v, ok := appconfig.ParseVersion(raw)
+		if !ok || v.String() != raw {
+			fail("%s=%q is invalid, expected MAJOR.MINOR.PATCH (e.g. 1.6.0)", key, raw)
+			return "", appconfig.Version{}
+		}
+		return raw, v
+	}
+	var s appconfig.Settings
+	minRaw, floor := version("APP_MIN_VERSION_" + suffix)
+	latestRaw, latest := version("APP_LATEST_VERSION_" + suffix)
+	s.MinVersion, s.LatestVersion = minRaw, latestRaw
+	if minRaw != "" && latestRaw != "" && floor.Compare(latest) > 0 {
+		fail("APP_MIN_VERSION_%s=%s is above APP_LATEST_VERSION_%s=%s: no released app could satisfy it", suffix, minRaw, suffix, latestRaw)
+	}
+	key := "APP_UPDATE_URL_" + suffix
+	if raw := get(key); raw != "" {
+		if u, err := url.Parse(raw); err != nil || u.Scheme != "https" || u.Host == "" {
+			fail("%s=%q is invalid, expected an https:// URL (the store page of the app)", key, raw)
+		} else {
+			s.UpdateURL = raw
+		}
+	}
+	return s
 }

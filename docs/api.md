@@ -2,13 +2,14 @@
 
 > Hợp đồng giữa backend và mọi client (Android: repo `pokepoke-android`; iOS: repo `pokepoke-ios`, chỉ chạy simulator; web). Quy ước chung: [plan.md §9](plan.md#9-quy-ước-api-chung). Base URL: dev `https://dev.pokepoke-khang.duckdns.org/`, qa `https://qa.pokepoke-khang.duckdns.org/`, prod `https://pokepoke-khang.duckdns.org/` (README.md §Môi trường); test local: `httptest`. Cột **Phase** cho biết endpoint có từ phase nào; client Phase 1 chỉ dùng endpoint Phase 1.
 >
-> Header client gửi kèm mọi request: `Accept-Language: en|vi` (ngôn ngữ email OTP), `X-Device-Name: Pixel 9` (hiển thị ở danh sách phiên), `Authorization: Bearer <accessToken>` (khi đã đăng nhập).
+> Header client gửi kèm mọi request: `Accept-Language: en|vi` (ngôn ngữ email OTP), `X-Device-Name: Pixel 9` (hiển thị ở danh sách phiên), `Authorization: Bearer <accessToken>` (khi đã đăng nhập), `X-App-Platform: android|ios` và `X-App-Version: 1.6.0` (§12: server từ chối bản quá cũ bằng `426 update_required`).
 
 ## 1. Tổng hợp endpoint
 
 | Method | Path | Auth | Phase | Mô tả |
 |---|---|---|---|---|
 | GET | `/health/live` · `/health/ready` | – | 1 | Sống · sẵn sàng (DB OK + catalog đã sync) |
+| GET | `/v1/app-config?platform` | – | 1 | Phiên bản app tối thiểu / mới nhất (§12) |
 | GET | `/v1/pokemon?offset&limit` | – | 1 | Danh sách có ảnh |
 | POST | `/v1/heartbeat` | – (Bearer nếu có) | 1c | Client báo đang hoạt động (§11) |
 | GET | `/v1/pokemon/{id}` | – | 1 | Detail gộp |
@@ -215,12 +216,13 @@ Dạng `emailOtp` dành cho user không có mật khẩu: client gọi `otp/requ
 | 404 | `pokemon_not_found`, `not_found` |
 | 409 | `favourite_limit_reached`, `account_conflict`; (P2) `two_factor_already_enabled`, `two_factor_not_set_up` |
 | 413 | `payload_too_large` |
+| 426 | `update_required` (mọi endpoint trừ ngoại lệ ở §12.2; kèm `minVersion`, `updateUrl`) |
 | 429 | `rate_limited` (kèm `Retry-After`); (P2) `otp_cooldown` |
 | 500 | `internal_error` (không lộ chi tiết) |
 | 502 | `upstream_unavailable` |
 | 503 | `not_ready` |
 
-Field phụ tùy lỗi: `attemptsLeft` (`invalid_otp`, `invalid_mfa_code`), `fields` (`invalid_body`: danh sách field sai).
+Field phụ tùy lỗi: `attemptsLeft` (`invalid_otp`, `invalid_mfa_code`), `fields` (`invalid_body`: danh sách field sai), `minVersion` + `updateUrl` (`update_required`).
 
 ## 8. Ghi chú cho client
 
@@ -234,6 +236,7 @@ Field phụ tùy lỗi: `attemptsLeft` (`invalid_otp`, `invalid_mfa_code`), `fie
 - **Google**: lấy ID token bằng SDK của nền tảng (Android: Credential Manager + Sign in with Google, dùng **Web client ID**; iOS: Google Sign-In SDK với iOS client ID; web: Google Identity Services với Web client ID). Client ID nào dùng thì phải có trong `GOOGLE_CLIENT_IDS` của server. Android còn phải đăng ký Android client ID (package + SHA-1) cho mỗi package name / keystore.
 - **2FA setup**: hiển thị QR từ `otpauthUri`, nút mở app authenticator (mở thẳng URI `otpauth://`), cho copy `secret`. Mã khôi phục chỉ trả một lần, nên bắt người dùng xác nhận đã lưu.
 - **Lỗi**: hiển thị theo `error.code` (bảng §7) bằng text đã dịch của client; không hiển thị `error.message`. `attemptsLeft` dùng để báo số lần còn lại.
+- **Phiên bản app (§12)**: gắn `X-App-Platform` và `X-App-Version` vào **mọi** request ở một chỗ (Android: interceptor của OkHttp; iOS: `httpAdditionalHeaders` của `URLSessionConfiguration`), kể cả refresh và heartbeat (heartbeat không bao giờ nhận `426`). Lúc khởi động gọi `GET /v1/app-config` (không chặn UI; lỗi thì bỏ qua). Phiên bản đang chạy < `minVersion`, hoặc bất kỳ request nào trả `426 update_required` → màn "Vui lòng cập nhật" chặn toàn app, nút mở `updateUrl` (không có URL thì chỉ hiện thông báo). Không xóa session, không retry. Phiên bản đang chạy < `latestVersion` → banner "Có bản mới", bỏ qua được.
 - **Ảnh**: URL tuyệt đối, luôn thuộc server này, có thể cache lâu (nội dung ở một URL không bao giờ đổi). Dùng `thumbnailUrl` cho list, `imageUrl` cho detail. Ảnh chưa sẵn sàng thì URL là `/images/placeholder.png`; khi có ảnh thật, URL đổi theo, nên client không cần xử lý gì thêm.
 - **Favourite**: PUT / DELETE idempotent, nên có thể cập nhật UI lạc quan rồi gọi API; lỗi thì hoàn tác.
 
@@ -251,6 +254,7 @@ Không phải task của backend; repo app tự lập task (Txx) từ danh sách
 7. **Lỗi**: map `error.code` (§7) sang string trong `:ui:translation` (en + vi).
 8. **Push (Phase 1b)**: xem §10 (đăng ký topic theo flavor, dựng notification từ `data`, bấm mở deeplink `pokemon/{id}`).
 9. **Heartbeat (Phase 1c)**: xem §11.
+10. **Kiểm phiên bản app**: interceptor OkHttp thêm `X-App-Platform: android` + `X-App-Version` (= `versionName`, hậu tố như `-dev` được phép); gọi `GET /v1/app-config?platform=android` lúc khởi động; xử lý `426` theo §8 và §12.
 
 ## 10. Push notification: Pokémon ngẫu nhiên (Phase 1b)
 
@@ -332,3 +336,40 @@ Client báo "đang hoạt động" để dashboard (plan.md §8b) đếm thiết
 - Ngay sau đăng nhập / đăng xuất / đổi ngôn ngữ / đổi quyền notification: gửi luôn (bỏ qua 15 phút) để dashboard cập nhật.
 - Lỗi mạng / 5xx: bỏ qua, lần foreground sau thử lại; không retry dồn dập, không chặn UI.
 
+## 12. Phiên bản app tối thiểu
+
+Khi API đổi không tương thích, server đặt phiên bản tối thiểu để bản app cũ báo người dùng cập nhật thay vì hỏng âm thầm. Cấu hình theo môi trường và nền tảng (plan.md §10).
+
+### 12.1. `GET /v1/app-config?platform=android|ios`
+
+Không cần đăng nhập; rate limit mặc định (120 / phút / IP); `Cache-Control: public, max-age=300`.
+
+```json
+{ "platform": "android", "minVersion": "1.6.0", "latestVersion": "1.7.0",
+  "updateUrl": "https://play.google.com/store/apps/details?id=com.khangtm.pokepoke" }
+```
+
+- `minVersion`: bản thấp hơn bị từ chối; `"0.0.0"` khi chưa cấu hình (không bản nào bị từ chối).
+- `latestVersion`, `updateUrl`: `null` khi chưa cấu hình. `updateUrl` luôn là `https://`.
+- Thiếu / sai `platform` → `400 invalid_parameter`.
+
+### 12.2. Header và `426 Upgrade Required`
+
+App gửi kèm **mọi** request:
+
+| Header | Giá trị |
+|---|---|
+| `X-App-Platform` | `android` \| `ios` (chữ thường) |
+| `X-App-Version` | `MAJOR.MINOR.PATCH`, được thêm `-hậu_tố` hoặc `+build` (vd. `1.6.0-dev`); tối đa 64 ký tự. Chỉ so ba số: `1.6.0-beta` bằng `1.6.0` |
+
+Cả hai header hợp lệ **và** phiên bản < `minVersion` của nền tảng đó → mọi endpoint (kể cả refresh, logout, path không tồn tại; trừ ngoại lệ bên dưới) trả:
+
+```json
+{ "error": { "code": "update_required", "message": "This app version is no longer supported", "requestId": "7f3a...",
+             "minVersion": "1.6.0", "updateUrl": "https://play.google.com/store/apps/details?id=com.khangtm.pokepoke" } }
+```
+
+- `updateUrl` không có trong body khi chưa cấu hình. Response có `Cache-Control: no-store`.
+- Được kiểm **trước** xác thực: access token hết hạn trên bản cũ vẫn nhận `426`, không phải `401`.
+- Thiếu hoặc sai định dạng header → đi tiếp như bình thường (bản app phát hành trước khi có header không bị ảnh hưởng; muốn chặn được thì bản phát hành phải gửi header ngay từ bây giờ).
+- Không bao giờ chặn: `/health/*`, `/admin*`, `/v1/app-config`, `/v1/heartbeat`, `/images/*`. **Heartbeat không bao giờ nhận `426`** (dashboard vẫn đếm được bản cũ sau khi nâng mức tối thiểu); app biết phải cập nhật qua các request khác và `/v1/app-config`.

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/KhangTranMinh/pokepoke-backend/internal/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/logbuf"
@@ -143,12 +144,17 @@ type overviewData struct {
 	PushFailed24h  int64
 	PushPending24h int64
 	Machine        machineData
+	Apps           []appconfig.Info // android, ios
 }
 
 func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 	ctx, now := r.Context(), h.cfg.Clock.Now()
 	d := overviewData{Env: h.cfg.Env, Version: h.cfg.Version, StartedAt: h.cfg.StartedAt, Uptime: now.Sub(h.cfg.StartedAt), DBSize: h.dbSize(), Jobs: h.cfg.Jobs.Snapshot(),
 		Machine: newMachineData(now, h.cfg.Machine.Read())}
+	for _, platform := range []string{appconfig.Android, appconfig.IOS} {
+		info, _ := h.cfg.Apps.Info(platform) // both platforms are known
+		d.Apps = append(d.Apps, info)
+	}
 	for _, j := range d.Jobs {
 		if j.LastError != "" {
 			d.JobErrors++
@@ -201,11 +207,17 @@ func (h *Handler) dbSize() int64 {
 
 // ---- devices ----
 
+// installationRow is a row of the installations table.
+type installationRow struct {
+	db.InstallationRow
+	BelowMin bool // the app version is below the configured minimum
+}
+
 type devicesData struct {
 	Breakdown        []db.BreakdownRow
 	Totals           activeTotals
 	Shares           []share
-	Rows             []db.InstallationRow
+	Rows             []installationRow
 	Platform, Flavor string
 	Platforms        []string
 	Flavors          []string
@@ -232,7 +244,9 @@ func (h *Handler) devices(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.loadErr(r, "devices", err, &errs)
 	}
-	d.Rows = rows
+	for _, row := range rows {
+		d.Rows = append(d.Rows, installationRow{InstallationRow: row, BelowMin: h.cfg.Apps.Outdated(row.Platform, row.AppVersion)})
+	}
 	fq := url.Values{}
 	if d.Platform != "" {
 		fq.Set("platform", d.Platform)

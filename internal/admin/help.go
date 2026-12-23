@@ -30,7 +30,7 @@ var tableColumns = map[string][]column{
 		{"Flavor", "App build variant: dev, qa, stg or prod."},
 		{"Device", "Device model reported by the app. “smoke” is the fake device sent by the deploy smoke test."},
 		{"OS", "Operating system version."},
-		{"App", "App version name, with the build number in brackets."},
+		{"App", "App version name, with the build number in brackets. “below min” = older than the minimum version of its platform, so the app is told to update."},
 		{"Locale", "Language the app is showing."},
 		{"Push on", "Whether the device allows the app to show notifications."},
 		{"Signed in", "Whether the latest heartbeat carried a valid sign-in. An expired access token shows as no until the app refreshes it. Names and emails are never shown."},
@@ -53,7 +53,7 @@ var tableColumns = map[string][]column{
 		{"Updated", "When this record last changed."},
 	},
 	"routes": {
-		{"Route", "Method and path pattern of the router; {…} stands for any value. “(unmatched)” = unknown paths and requests refused before routing (rate limit)."},
+		{"Route", "Method and path pattern of the router; {…} stands for any value. “(unmatched)” = unknown paths and requests refused before routing (rate limit, app version too old)."},
 		{"Requests", "Requests finished in the last 24 hours."},
 		{"4xx", "Answers 400–499: the client sent something wrong or was refused. Some are normal (an expired token, for example)."},
 		{"5xx", "Answers 500 and above: the server failed."},
