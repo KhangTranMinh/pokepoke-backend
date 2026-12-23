@@ -10,6 +10,13 @@ if [ $# -ne 1 ]; then
 fi
 BASE=${1%/}
 
+# SMOKE_RESOLVE_IP (provision.sh): gọi thẳng VPS đó, không theo cache DNS của Mac (lúc vừa đổi VPS có thể còn IP cũ).
+if [ -n "${SMOKE_RESOLVE_IP:-}" ]; then
+  smoke_host=${BASE#*://}
+  smoke_host=${smoke_host%%[/:]*}
+  curl() { command curl --resolve "$smoke_host:443:$SMOKE_RESOLVE_IP" "$@"; }
+fi
+
 # Restart mất ~1 s nên thử lại vài lần: SMOKE_TRIES lần, cách nhau SMOKE_SLEEP giây.
 TRIES=${SMOKE_TRIES:-15}
 SLEEP=${SMOKE_SLEEP:-2}

@@ -32,7 +32,7 @@ sqlc-check: ## Fail if the generated code is out of date (also checks queries co
 vuln:
 	go tool govulncheck ./...
 
-# Script deploy/ (shellcheck, bash -n, plutil, bootstrap --dry-run, restore / pull-backup / provision / copy-secrets với ssh giả). Cần shellcheck + sqlite3.
+# Script deploy/ (shellcheck, bash -n, plutil, bootstrap --dry-run, restore / pull-backup / provision / secrets / duckdns với ssh giả). Cần shellcheck + sqlite3.
 deploy-check:
 	deploy/test/run.sh
 
