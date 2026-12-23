@@ -44,7 +44,7 @@ fi
 : "${SSH_HOST:?thiếu SSH_HOST (biến repo)}"
 : "${SSH_KEY_FILE:?thiếu SSH_KEY_FILE}"
 : "${SSH_KNOWN_HOSTS_FILE:?thiếu SSH_KNOWN_HOSTS_FILE}"
-URL="https://pokepoke-$ENV_NAME.duckdns.org"
+URL=$("$HERE/env-url.sh" "$ENV_NAME")
 
 gate() {
   "$SSH" -i "$SSH_KEY_FILE" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \

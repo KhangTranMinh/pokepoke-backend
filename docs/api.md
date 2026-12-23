@@ -1,6 +1,6 @@
 # Poke Poke Backend — REST API v1
 
-> Hợp đồng giữa backend và mọi client (Android: repo `pokepoke-android`; iOS: repo `pokepoke-ios`, chỉ chạy simulator; web). Quy ước chung: [plan.md §9](plan.md#9-quy-ước-api-chung). Base URL: dev `https://pokepoke-dev.duckdns.org/`, qa `https://pokepoke-qa.duckdns.org/`, prod `https://pokepoke-prod.duckdns.org/` (README.md §Môi trường); test local: `httptest`. Cột **Phase** cho biết endpoint có từ phase nào; client Phase 1 chỉ dùng endpoint Phase 1.
+> Hợp đồng giữa backend và mọi client (Android: repo `pokepoke-android`; iOS: repo `pokepoke-ios`, chỉ chạy simulator; web). Quy ước chung: [plan.md §9](plan.md#9-quy-ước-api-chung). Base URL: dev `https://dev.pokepoke-khang.duckdns.org/`, qa `https://qa.pokepoke-khang.duckdns.org/`, prod `https://pokepoke-khang.duckdns.org/` (README.md §Môi trường); test local: `httptest`. Cột **Phase** cho biết endpoint có từ phase nào; client Phase 1 chỉ dùng endpoint Phase 1.
 >
 > Header client gửi kèm mọi request: `Accept-Language: en|vi` (ngôn ngữ email OTP), `X-Device-Name: Pixel 9` (hiển thị ở danh sách phiên), `Authorization: Bearer <accessToken>` (khi đã đăng nhập).
 
@@ -43,8 +43,8 @@ Push notification (Phase 1b) không phải endpoint: server gửi qua FCM tới 
 
 ```jsonc
 // PokemonItem: list, search, favourite, cây tiến hóa
-{ "id": 25, "name": "pikachu", "imageUrl": "https://pokepoke-prod.duckdns.org/images/artwork/25.png",
-  "thumbnailUrl": "https://pokepoke-prod.duckdns.org/images/thumb/25.png", "types": ["electric"] }   // types [] nếu chưa warmup
+{ "id": 25, "name": "pikachu", "imageUrl": "https://pokepoke-khang.duckdns.org/images/artwork/25.png",
+  "thumbnailUrl": "https://pokepoke-khang.duckdns.org/images/thumb/25.png", "types": ["electric"] }   // types [] nếu chưa warmup
 
 // User
 { "id": "0190d0f2-...", "email": "ash@example.com", "emailVerified": true, "displayName": "Ash",
@@ -241,7 +241,7 @@ Field phụ tùy lỗi: `attemptsLeft` (`invalid_otp`, `invalid_mfa_code`), `fie
 
 Không phải task của backend; repo app tự lập task (Txx) từ danh sách này.
 
-1. **Base URL theo flavor** (`configs/env/config.toml`): `dev` → `https://pokepoke-dev.duckdns.org/`, `qa` và `stg` → `https://pokepoke-qa.duckdns.org/`, `prod` → `https://pokepoke-prod.duckdns.org/`. Mọi môi trường đều HTTPS nên không cần cho phép cleartext.
+1. **Base URL theo flavor** (`configs/env/config.toml`): `dev` → `https://dev.pokepoke-khang.duckdns.org/`, `qa` và `stg` → `https://qa.pokepoke-khang.duckdns.org/`, `prod` → `https://pokepoke-khang.duckdns.org/`. Mọi môi trường đều HTTPS nên không cần cho phép cleartext.
 2. **Dữ liệu Pokémon** (`:business:data`): đổi DTO / API sang §3 (list có sẵn ảnh + types, detail gộp 1 request, search). Bỏ phần tự dựng URL ảnh và 3 request detail. Không còn gọi PokeAPI.
 3. **Đăng nhập Google**: Credential Manager + Sign in with Google, `serverClientId` = **Web client ID** của Firebase project tương ứng (dev / qa / stg: `pokepoke2026`; prod: `pokepoke2026-prod`) → `POST /v1/auth/google` → lưu `session.accessToken` + `session.refreshToken` vào secure storage (Phase 1e, §2). Thay login username / password giả hiện tại.
    - Android OAuth client (package + SHA-1) phải được khai báo cho **từng** package: `com.khangtm.pokepoke.dev` (khóa debug, chưa có trong Firebase → tạo Android OAuth client trong project `pokepoke2026`), `.qa`, `.stg` (khóa debug), `com.khangtm.pokepoke` (khóa release + khóa debug cho `prodDebug`; nếu lên Play thì thêm SHA-1 của khóa ký của Google Play).
@@ -289,7 +289,7 @@ Tin **chỉ có `data`** (không có khối `notification`): client tự dựng 
       "type": "random_pokemon",
       "pokemonId": "25",
       "pokemonName": "pikachu",                                              // như `name` của PokemonItem (§2): client tự định dạng tên hiển thị
-      "imageUrl": "https://pokepoke-prod.duckdns.org/images/thumb/25.png",   // thumbnailUrl của PokemonItem; có thể là placeholder
+      "imageUrl": "https://pokepoke-khang.duckdns.org/images/thumb/25.png",   // thumbnailUrl của PokemonItem; có thể là placeholder
       "slotAt": "2026-12-10T06:00:00Z"                                       // mốc gửi (để debug / chống trùng ở client nếu cần)
     },
     "android": { "priority": "HIGH", "ttl": "21600s", "collapse_key": "random_pokemon" }   // ttl = interval của topic

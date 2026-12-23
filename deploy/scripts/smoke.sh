@@ -5,10 +5,17 @@
 set -euo pipefail
 
 if [ $# -ne 1 ]; then
-  echo "usage: $0 <base-url>   (vd. https://pokepoke-dev.duckdns.org)" >&2
+  echo "usage: $0 <base-url>   (vd. https://dev.pokepoke-khang.duckdns.org)" >&2
   exit 2
 fi
 BASE=${1%/}
+
+# SMOKE_RESOLVE_IP (provision.sh): gọi thẳng VPS đó, không theo cache DNS của Mac (lúc vừa đổi VPS có thể còn IP cũ).
+if [ -n "${SMOKE_RESOLVE_IP:-}" ]; then
+  smoke_host=${BASE#*://}
+  smoke_host=${smoke_host%%[/:]*}
+  curl() { command curl --resolve "$smoke_host:443:$SMOKE_RESOLVE_IP" "$@"; }
+fi
 
 # Restart mất ~1 s nên thử lại vài lần: SMOKE_TRIES lần, cách nhau SMOKE_SLEEP giây.
 TRIES=${SMOKE_TRIES:-15}
@@ -105,13 +112,12 @@ else
 fi
 
 # Heartbeat (1c): một heartbeat mẫu (không token) -> 204; thiếu field -> 400. flavor = env
-# suy từ tên miền (pokepoke-<env>.duckdns.org, env = dev|qa|prod), mặc định dev. installationId cố định nên
+# suy từ tên miền (env-url.sh), URL khác (local...) thì dev. installationId cố định nên
 # lặp lại smoke chỉ ghi đè một hàng.
 hb_flavor=dev
-case "$BASE" in
-  *pokepoke-qa.*) hb_flavor=qa ;;
-  *pokepoke-prod.*) hb_flavor=prod ;;
-esac
+for e in qa prod; do
+  if [ "$BASE" = "$("$(dirname "${BASH_SOURCE[0]}")/env-url.sh" "$e")" ]; then hb_flavor=$e; fi
+done
 hb_body=$(printf '{"installationId":"00000000-0000-4000-8000-000000000001","platform":"android","flavor":"%s","appVersion":"0.0.0","buildNumber":0,"osVersion":"smoke","deviceModel":"smoke","locale":"en","pushEnabled":false}' "$hb_flavor")
 got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
   -d "$hb_body" "$BASE/v1/heartbeat" 2>/dev/null || true)

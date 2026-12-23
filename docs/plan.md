@@ -7,9 +7,9 @@
 ```
                                     VPS 221.121.0.96 (Ubuntu 24.04, 1 GB)
                                     ┌──────────────────────────────────────────────────────────────────┐
-pokepoke-dev.duckdns.org  ─┐        │ Caddy :443 (3 cert Let's Encrypt)                                │
-pokepoke-qa.duckdns.org   ─┼─HTTPS─►│   <host>/images/* → file tĩnh /srv/pokepoke/<env>/images          │
-pokepoke-prod.duckdns.org ─┘        │   <host>/*        → 127.0.0.1:<port của env>                      │
+dev.pokepoke-khang.duckdns.org ─┐   │ Caddy :443 (3 cert Let's Encrypt)                                │
+qa.pokepoke-khang.duckdns.org  ─┼──►│   <host>/images/* → file tĩnh /srv/pokepoke/<env>/images          │
+pokepoke-khang.duckdns.org     ─┘   │   <host>/*        → 127.0.0.1:<port của env>                      │
                                     │                                                                  │
                                     │ pokepoke-backend@dev  :8081 ─ /var/lib/pokepoke/dev/pokepoke.db   │
                                     │ pokepoke-backend@qa   :8082 ─ /var/lib/pokepoke/qa/pokepoke.db    │
@@ -384,7 +384,7 @@ Hợp đồng tin (topic, lịch, payload): [api.md §10](api.md#10-push-notific
 
 ## 8b. Giám sát: heartbeat + dashboard (Phase 1c)
 
-Mỗi môi trường có dashboard riêng ở `https://pokepoke-<env>.duckdns.org/admin`, chạy **trong cùng binary** (không thêm service, không thêm tên miền DuckDNS, Caddy không đổi vì mọi path đã proxy về backend). Mỗi dashboard chỉ thấy dữ liệu của môi trường đó.
+Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/admin` ([deploy.md §2](ops/deploy.md#2-tên-miền-không-mua-domain)), chạy **trong cùng binary** (không thêm service, không thêm tên miền DuckDNS, Caddy không đổi vì mọi path đã proxy về backend). Mỗi dashboard chỉ thấy dữ liệu của môi trường đó.
 
 **Heartbeat client** (`internal/heartbeat`, hợp đồng api.md §11): validate → upsert `client_installations` theo `installation_id` (giữ `first_seen_at`); Bearer hợp lệ → gắn `user_id`, sai → bỏ qua (không 401). Job dọn hằng ngày xóa hàng có `last_seen_at` cũ hơn 90 ngày.
 
@@ -393,7 +393,7 @@ Mỗi môi trường có dashboard riêng ở `https://pokepoke-<env>.duckdns.or
 **Log gần nhất** (`internal/logbuf`): `slog.Handler` bọc handler JSON hiện có, ghi thêm mỗi record vào ring buffer **2.000 dòng** trong RAM (mất khi restart; lịch sử đầy đủ vẫn ở `journalctl`). Lý do không đọc journald: user `pokepoke` không có quyền đọc journal, cấp quyền thì đọc được log của cả máy. Log vốn không chứa secret (§7.7) nên hiển thị được nguyên văn. (B19) Request `/admin` và `/admin/*` có status < 400 **không** ghi log `request` (trang Tổng quan tự tải lại 30 s sẽ đẩy log thật khỏi buffer); 4xx / 5xx và log sự kiện của dashboard vẫn ghi, Caddy access log vẫn có mọi request.
 
 **Đăng nhập** (`internal/admin`):
-- Một tài khoản: `ADMIN_USERNAME` (mặc định `admin`) + `ADMIN_PASSWORD_HASH` (bcrypt, tạo bằng `caddy hash-password` có sẵn trên VPS, deploy.md §6b). `ADMIN_PASSWORD_HASH` rỗng → mọi path `/admin*` trả 404 (tắt dashboard). Chưa có phân quyền.
+- Một tài khoản: `ADMIN_USERNAME` (mặc định `admin`) + `ADMIN_PASSWORD_HASH` (bcrypt, tạo bằng `deploy/scripts/secrets.sh gen-admin <env>` trên Mac, deploy.md §6b). `ADMIN_PASSWORD_HASH` rỗng → mọi path `/admin*` trả 404 (tắt dashboard). Chưa có phân quyền.
 - `GET /admin/login` (form) · `POST /admin/login` (form `username`, `password`; so sánh bằng `bcrypt.CompareHashAndPassword`, username so sánh hằng thời gian; sai → cùng thông báo cho sai username / mật khẩu) · `POST /admin/logout`.
 - Phiên: token ngẫu nhiên 32 byte trong cookie `pp_admin` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/admin`), lưu **trong RAM** (map token-hash → hạn), hạn 12 giờ tuyệt đối. Restart = đăng xuất hết (chấp nhận được với một admin).
 - Rate limit `POST /admin/login`: 5 / phút / IP (cùng cách lấy IP §7.7) → `429`. Log mỗi lần đăng nhập thành công / thất bại (không log mật khẩu).
@@ -431,8 +431,8 @@ Mỗi môi trường một env file (`/etc/pokepoke/<env>.env`, deploy.md §5). 
 | `ADDR` | `127.0.0.1:8081` / `:8082` / `:8083` | | 1 |
 | `DB_PATH` | `/var/lib/pokepoke/<env>/pokepoke.db` | | 1 |
 | `IMAGE_DIR` | `/srv/pokepoke/<env>/images` | | 1 |
-| `PUBLIC_BASE_URL` | `https://pokepoke-<env>.duckdns.org` | | 1 |
-| `PUBLIC_IMAGE_BASE_URL` | `https://pokepoke-<env>.duckdns.org/images` | | 1 |
+| `PUBLIC_BASE_URL` | `https://<tên miền của env>` (deploy.md §2) | | 1 |
+| `PUBLIC_IMAGE_BASE_URL` | `https://<tên miền của env>/images` | | 1 |
 | `POKEAPI_BASE_URL` | `https://pokeapi.co/api/v2/` | | 1 |
 | `SYNC_ENABLED` / `SERVE_IMAGES` / `TRUSTED_PROXY` | `true` / `false` / `true` | | 1 |
 | `GOOGLE_CLIENT_IDS` | dev, qa: Web client ID của Firebase project `pokepoke2026`; prod: Web client ID của `pokepoke2026-prod` (phân tách bằng dấu phẩy nếu nhiều) | | 1 |

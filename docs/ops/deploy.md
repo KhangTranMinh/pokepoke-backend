@@ -30,21 +30,23 @@ Ping trong nước thấp. Kết nối quốc tế (PokeAPI, GitHub, Let's Encry
 
 ### 1.3. Phương án dự phòng
 
-Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính theo giờ, có snapshot). Đổi nhà cung cấp (D14): làm theo [runbook.md](runbook.md) (kịch bản A khi VPS cũ còn sống, B khi đã chết): `deploy/scripts/provision.sh` dựng máy mới bằng `deploy/scripts/bootstrap.sh` (thay [vps-setup.md §13](../archive/vps-setup.md#13-dựng-lại-từ-đầu-tóm-tắt-lệnh) + D02–D03 làm tay), `deploy/scripts/copy-secrets.sh` chuyển secret, sửa IP 3 tên miền trên DuckDNS, `deploy/scripts/restore.sh` đưa DB prod lên (§9). **App không phải sửa gì** vì tên miền không đổi.
+Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính theo giờ, có snapshot). Đổi nhà cung cấp (D14): làm theo [runbook.md](runbook.md) (kịch bản A khi VPS cũ còn sống, B khi đã chết): một lệnh `deploy/scripts/provision.sh` dựng máy (`bootstrap.sh`), cài secret từ file trên Mac (`secrets.sh`), trỏ DuckDNS (`duckdns.sh`), deploy và restore DB prod (§9, §9a.3–9a.4). **App không phải sửa gì** vì tên miền không đổi.
 
 ## 2. Tên miền (không mua domain)
 
 | Môi trường | Tên miền | Port backend |
 |---|---|---|
-| dev | `pokepoke-dev.duckdns.org` | 8081 |
-| qa | `pokepoke-qa.duckdns.org` | 8082 |
-| prod | `pokepoke-prod.duckdns.org` | 8083 |
+| dev | `dev.pokepoke-khang.duckdns.org` | 8081 |
+| qa | `qa.pokepoke-khang.duckdns.org` | 8082 |
+| prod | `pokepoke-khang.duckdns.org` | 8083 |
 
-- DuckDNS: subdomain miễn phí (tối đa 5 / tài khoản), đặt IP một lần (IP VPS tĩnh). Token DuckDNS là bí mật, Phase 1 không dùng.
-- **Staging tạm bỏ**: app flavor `stg` gọi backend qa. Thêm sau: subdomain `pokepoke-stg` + env file + khối Caddy + port 8084.
+- DuckDNS: subdomain miễn phí (tối đa 5 / tài khoản), đặt IP một lần (IP VPS tĩnh). Token DuckDNS là bí mật (`duckdns.env`, §9a.4).
+- **Chỉ đăng ký một tên `pokepoke-khang`** (D22): DuckDNS trả IP của tên cha cho mọi tên con bên dưới (`dev.pokepoke-khang.duckdns.org` → cùng IP), nên `dev.` / `qa.` không cần đăng ký hay khai trong `DUCKDNS_DOMAINS`; gốc là prod. Caddy lấy chứng chỉ riêng cho từng tên. Mọi script / workflow lấy tên miền từ `deploy/scripts/env-url.sh`; khối Caddy và file env mẫu phải khớp nó (test trong `make deploy-check`).
+- Đổi tên miền làm `PUBLIC_BASE_URL` (= claim `iss` của JWT) đổi: token đã cấp hết hiệu lực, user đăng nhập lại.
+- **Staging tạm bỏ**: app flavor `stg` gọi backend qa. Thêm sau: tên con `stg.pokepoke-khang` + `env-url.sh` + env file + khối Caddy + port 8084.
 - **Vì sao cần HTTPS**: Android chặn HTTP cleartext mặc định (iOS: ATS); web cần HTTPS cho Google Sign-In. Caddy tự lấy cert Let's Encrypt cho từng tên miền qua cổng 80 (HTTP-01).
 - **Mất gì so với domain riêng + Cloudflare**: không có CDN cache ảnh ở edge (ảnh đi thẳng từ VPS; client vẫn cache nhờ header `immutable`); IP VPS lộ ra (không có proxy chống DDoS; chấp nhận được với project học); không học phần DNS cho email (SPF / DKIM / DMARC). Mua domain sau này chỉ phải đổi `PUBLIC_BASE_URL`, Caddyfile, base URL của app; không đổi code.
-- Dự phòng nếu DuckDNS gián đoạn lâu: `sslip.io` (`pokepoke-dev.221-121-0-96.sslip.io` tự trỏ về IP, không cần tài khoản; nhược điểm: IP nằm trong tên, rủi ro hạn mức Let's Encrypt dùng chung), hoặc mua domain rẻ.
+- Dự phòng nếu DuckDNS gián đoạn lâu: `sslip.io` (`dev.pokepoke.221-121-0-96.sslip.io` tự trỏ về IP, không cần tài khoản; nhược điểm: IP nằm trong tên, rủi ro hạn mức Let's Encrypt dùng chung), hoặc mua domain rẻ.
 
 ## 3. Lộ trình
 
@@ -100,8 +102,7 @@ done
 sudo install -d -m 755 /opt/pokepoke/releases
 sudo install -d -m 700 /etc/pokepoke
 sudo install -d -m 750 -o root -g deploy /var/backups/pokepoke   # deploy đọc được để kéo backup về Mac (§9)
-# env file: chép từ deploy/config/env/<env>.env.example, sửa giá trị, quyền 600 root:root
-sudo install -m 600 -o root -g root /tmp/dev.env /etc/pokepoke/dev.env      # tương tự qa, prod
+# env file + key FCM: không đặt tay; nguồn gốc ở Mac, cài bằng deploy/scripts/secrets.sh install <host> (§9a.3)
 ```
 
 ## 6. D04: Google Cloud (đăng nhập Google)
@@ -118,7 +119,7 @@ Các bước (user làm, mỗi project một lần). Trên console mới, các m
 1. **Branding / Audience (OAuth consent screen)**: User type **External**, trạng thái **Testing**, thêm email Google của bạn (và tester) vào **Test users** (≤ 100). Production chỉ cần khi mở cho mọi người (Google yêu cầu trang chủ + privacy policy, có thể host trên GitHub Pages).
 2. **Clients → Web application**: nếu đã có "Web client (auto created by Google Service)" thì dùng luôn; chưa có thì tạo mới, không cần redirect URI. **Client ID của Web client** là giá trị cho `GOOGLE_CLIENT_IDS` (backend) và `serverClientId` (app). Không cần client secret.
 3. **Clients → Android**: mỗi package + SHA-1 một client. Backend **không** dùng các ID này (ID token do Credential Manager cấp có `aud` = Web client ID), nhưng thiếu thì Google Sign-In trên app báo lỗi khó hiểu.
-4. Điền `GOOGLE_CLIENT_IDS` vào `/etc/pokepoke/<env>.env` → `sudo systemctl restart pokepoke-backend@<env>`.
+4. Điền `GOOGLE_CLIENT_IDS` vào `configs/credentials/pokepoke/<env>.env` trên Mac → `deploy/scripts/secrets.sh install pokepoke <env> --restart` (§9a.3).
 5. Kiểm tra: build app flavor `dev` trỏ vào `pokepoke-dev`, đăng nhập Google → `200 authenticated`. Client ID là định danh, **không phải bí mật**.
 
 ## 6a. D12: Firebase Cloud Messaging (push, Phase 1b)
@@ -134,29 +135,29 @@ Các bước (user làm, mỗi project một lần):
 
 1. Google Cloud Console (đúng project) → **APIs & Services**: kiểm **Firebase Cloud Messaging API** (V1) đang bật.
 2. **IAM & Admin → Service accounts** → tạo `fcm-sender`, role **Firebase Cloud Messaging API Admin** (chỉ gửi tin). **Không** dùng `firebase-adminsdk-…` (quyền toàn project, lộ key là mất cả project), không dùng `github-cd`.
-3. Tạo key JSON → chép lên VPS bằng `scp` vào `/tmp`, rồi `sudo install -m 600 -o root -g root /tmp/<file>.json /etc/pokepoke/<env>-fcm.json`, xóa file ở `/tmp` và ở `~/Downloads`. Giữ một bản trong password manager (không để trong repo, không để chung chỗ backup DB).
+3. Tạo key JSON → trên Mac lưu thành `configs/credentials/pokepoke/<env>-fcm.json` (`chmod 600`), xóa file ở `~/Downloads`; cài bằng `deploy/scripts/secrets.sh install pokepoke <env> --restart` (§9a.3). Bản sao nằm trong password manager cùng cả thư mục (không để trong repo, không để chung chỗ backup DB).
 4. Cài unit mới (§8.1 có dòng `LoadCredential`), `sudo systemctl daemon-reload`. **Cả 3 env phải có file** trước khi restart (thiếu file → unit không chạy được).
-5. Thêm `FCM_PROJECT_ID`, `PUSH_TOPICS` vào `/etc/pokepoke/<env>.env` (plan.md §10) → deploy bản có B13 → xem log `journalctl -u pokepoke-backend@<env>` thấy dòng gửi push ở mốc kế tiếp.
+5. Thêm `FCM_PROJECT_ID`, `PUSH_TOPICS` vào `<env>.env` trên Mac (plan.md §10), `secrets.sh install` → deploy bản có B13 → xem log `journalctl -u pokepoke-backend@<env>` thấy dòng gửi push ở mốc kế tiếp.
 
 **Vì sao `LoadCredential`:** env file và `/etc/pokepoke` là của root (700), user `pokepoke` không đọc được. systemd (chạy bằng root) đọc file key rồi đưa cho process một bản trong thư mục riêng `$CREDENTIALS_DIRECTORY` (chỉ process đó đọc được, không ghi ra đĩa thường). Backend đọc `$CREDENTIALS_DIRECTORY/fcm.json` khi `FCM_CREDENTIALS_FILE` rỗng.
 
 ## 6b. D13: dashboard giám sát (Phase 1c)
 
-Không cần tên miền mới: dashboard ở `https://pokepoke-<env>.duckdns.org/admin` (plan.md §8b), Caddy không đổi.
+Không cần tên miền mới: dashboard ở `https://<tên miền của env>/admin` (tên miền: §2; plan.md §8b), Caddy không đổi.
 
-1. Mỗi env một mật khẩu (prod nên là mật khẩu mạnh, lưu password manager). Tạo hash bcrypt trên VPS bằng Caddy (có sẵn), **không** để mật khẩu nằm trong lịch sử shell: `caddy hash-password` (không truyền `--plaintext`, Caddy hỏi mật khẩu hai lần).
-2. Thêm vào `/etc/pokepoke/<env>.env` (dấu nháy đơn vì hash có `$`): `ADMIN_PASSWORD_HASH='$2a$14$…'` (và `ADMIN_USERNAME=admin` nếu muốn ghi rõ). Thêm **trước** khi deploy bản có B15; bản cũ bỏ qua biến lạ.
+1. Mỗi env một mật khẩu (prod nên là mật khẩu mạnh, lưu password manager). Trên Mac: `deploy/scripts/secrets.sh gen-admin <env>` (hỏi mật khẩu hai lần, ghi bcrypt vào `ADMIN_PASSWORD_HASH` trong nháy đơn vì hash có `$`; mật khẩu không nằm trong lịch sử shell).
+2. `deploy/scripts/secrets.sh install pokepoke <env> --restart` (§9a.3). `ADMIN_USERNAME` mặc định `admin`.
 3. Deploy bản có B14 + B15 lần lượt dev → qa → prod; smoke xanh; mở `/admin`, đăng nhập.
 
 ## 6c. D06: khóa ký JWT (Phase 1e)
 
 Backend ký access token bằng HMAC-SHA256 (plan.md §7.1, §10). Không cần Google Cloud hay tên miền mới; Caddy không đổi.
 
-1. **Mỗi env một khóa** (dev, qa, prod khác nhau, để token của env này không dùng được ở env khác). Khóa sinh **trên VPS** và ghi thẳng vào env file, không hiện ra màn hình, không nằm trong lịch sử shell: `kid` (tên khóa, vd. `k2026a`) + `:` + `openssl rand -base64 32`. Làm bằng `deploy/scripts/jwt-key.sh pokepoke` (chạy trên Mac; chỉ thêm cho env chưa có, `--check` kiểm mà không in khóa). Hướng dẫn đầy đủ từng bước + kiểm DoD: [runbook.md §5](runbook.md#5-khóa-ký-jwt-thêm--xoay--bỏ-khóa-cũ).
-2. Lưu một bản vào password manager (`deploy/scripts/jwt-key.sh pokepoke <env> --copy`: vào clipboard, không hiện ra màn hình). Không để chung chỗ backup DB. `copy-secrets.sh` (D14) tự chuyển khóa khi đổi VPS vì nằm trong `/etc/pokepoke/<env>.env`.
+1. **Mỗi env một khóa** (dev, qa, prod khác nhau, để token của env này không dùng được ở env khác). Khóa sinh **trên Mac** vào file secret (D21): `deploy/scripts/secrets.sh gen-jwt <env>` (`kid` = `k<UTC YYYYMMDDHHMMSS>` + `:` + base64 của 32 byte ngẫu nhiên; không in ra màn hình), rồi `secrets.sh install <host>`. `secrets.sh check` kiểm dạng và khóa không trùng giữa env.
+2. Bản sao: cất cả thư mục `configs/credentials/pokepoke/` vào password manager (không để chung chỗ backup DB).
 3. Thêm khóa **trước** khi deploy bản có B11 (thiếu `JWT_SIGNING_KEYS` → backend thoát lúc khởi động, smoke đỏ, `deploy.sh` in lệnh rollback).
 4. **Thứ tự deploy** (B11 đổi hợp đồng đăng nhập, app cũ sẽ bị đăng xuất): deploy **dev** → tích hợp app flavor `dev` tới khi chạy được → deploy **qa** (app `qa` / `stg`) → **prod** cùng lúc phát hành app prod mới.
-5. **Xoay khóa** (định kỳ hoặc nghi lộ): thêm khóa mới **lên đầu** danh sách (`JWT_SIGNING_KEYS=kmoi:…,kcu:…`, `jwt-key.sh … --rotate`, tự restart) → token mới ký bằng khóa mới, token cũ vẫn kiểm được; sau ≥ 15 phút bỏ khóa cũ (`--prune`). **Nghi lộ khóa**: thay luôn bằng khóa mới (bỏ khóa cũ ngay, `--replace`): access token cũ chết, client tự refresh, không ai bị đăng xuất.
+5. **Xoay khóa** (định kỳ hoặc nghi lộ): `gen-jwt <env> --rotate` thêm khóa mới **lên đầu** (`JWT_SIGNING_KEYS=kmoi:…,kcu:…`) + `install <host> <env> --restart` → token mới ký bằng khóa mới, token cũ vẫn kiểm được; sau **≥ 16 phút** mới `gen-jwt <env> --prune` + `install --restart`. **Nghi lộ khóa**: rotate rồi prune luôn: access token cũ chết, client tự refresh, không ai bị đăng xuất. Từng bước: [runbook.md §5](runbook.md#5-secret-trên-mac).
 
 ## 7. D02: Caddy + HTTPS cho 3 tên miền
 
@@ -187,7 +188,7 @@ import sites/*.caddy
 	encode zstd gzip
 
 	# HSTS: browsers use only HTTPS for this host for 1 year. No includeSubDomains / preload:
-	# the parent domain belongs to DuckDNS. Removing this later does not undo it in browsers.
+	# duckdns.org is not ours, and dev. / qa. set their own header. Removing this later does not undo it in browsers.
 	header Strict-Transport-Security "max-age=31536000"
 
 	handle_path /images/* {
@@ -209,22 +210,22 @@ import sites/*.caddy
 	}
 }
 
-pokepoke-dev.duckdns.org {
+dev.pokepoke-khang.duckdns.org {
 	import pokepoke_app dev 8081
 }
 
-pokepoke-qa.duckdns.org {
+qa.pokepoke-khang.duckdns.org {
 	import pokepoke_app qa 8082
 }
 
-pokepoke-prod.duckdns.org {
+pokepoke-khang.duckdns.org {
 	import pokepoke_app prod 8083
 }
 ```
 
 - Cú pháp tham số snippet (`{args[0]}`) theo Caddy 2.7+; đã kiểm bằng Caddy v2.11.9 (`validate` + `fmt` sạch, cả cây thư mục giả có thêm app thứ hai).
 - `import sites/*.caddy` resolve theo thư mục của file đang import (`/etc/caddy`). Glob không khớp file nào chỉ cảnh báo (vẫn hợp lệ, nhưng khi đó Caddy không phục vụ site nào). Hai file khai báo **cùng tên snippet** là lỗi `redeclaration of previously declared snippet`, vì snippet là toàn cục giữa các file được import: do đó mỗi app đặt tên có tiền tố (`pokepoke_app`). Trên VPS chạy `sudo -u caddy caddy validate --config /etc/caddy/Caddyfile` trước khi `sudo systemctl reload caddy`.
-- Trước khi có backend: `reverse_proxy` trả `502`, nhưng cert vẫn được cấp → kiểm `curl -I https://pokepoke-dev.duckdns.org` (cert hợp lệ, status 502 là đúng). Thêm tạm `respond /hello "ok"` nếu muốn thấy 200.
+- Trước khi có backend: `reverse_proxy` trả `502`, nhưng cert vẫn được cấp → kiểm `curl -I https://dev.pokepoke-khang.duckdns.org` (cert hợp lệ, status 502 là đúng). Thêm tạm `respond /hello "ok"` nếu muốn thấy 200.
 - Log access của Caddy không ghi body, và mặc định che header `Authorization`; vẫn kiểm lại một dòng log thật để chắc chắn.
 - `reload` (không phải `restart`): áp cấu hình mới không ngắt kết nối đang có; cấu hình lỗi thì Caddy giữ cấu hình cũ.
 - Xem log: `journalctl -u caddy -f`; lỗi cert thường do cổng 80 bị chặn (kiểm cả hai tường lửa) hoặc DNS chưa trỏ đúng (`dig +short <tên miền>`).
@@ -320,7 +321,7 @@ scp dist/pokepoke-backend pokepoke:/tmp/pokepoke-backend-$VERSION
 # 3. MỘT phiên ssh -t (nhập mật khẩu sudo một lần)
 ssh -t pokepoke "sudo pokepoke-release install $ENV $VERSION /tmp/pokepoke-backend-$VERSION && sudo pokepoke-release activate $ENV $VERSION"
 # 4. Kiểm tra
-deploy/scripts/smoke.sh https://pokepoke-$ENV.duckdns.org
+deploy/scripts/smoke.sh "$(deploy/scripts/env-url.sh $ENV)"
 ```
 
 - Chưa commit thì từ chối build (working tree bẩn) trừ khi `ALLOW_DIRTY=1` (version = `<sha>-dirty-<giờ UTC>`). `DRY_RUN=1` chỉ build và in các lệnh `scp` / `ssh`, không đụng VPS. Có `<version>` thì không build, chỉ kiểm bản đó có trên VPS rồi trỏ symlink.
@@ -406,28 +407,31 @@ CI không gõ được mật khẩu sudo, nhưng không cấp sudo rộng. Thi�
 ### 9a.3. Secret từ file trên Mac (D21)
 
 - **Nguồn gốc của secret là thư mục trên Mac** `configs/credentials/pokepoke/` (đã gitignore, quyền 700 / file 600): `dev.env`, `qa.env`, `prod.env`, `dev-fcm.json`, `qa-fcm.json`, `prod-fcm.json`, `duckdns.env`. Repo chỉ có mẫu: `deploy/config/env/<env>.env.example` (đã có) và `deploy/config/env/duckdns.env.example`. Một bản thư mục cất trong password manager; Mac nên bật FileVault.
-- `deploy/scripts/secrets.sh`:
-  - `init`: chép mẫu sang thư mục trên (không ghi đè file đã có).
-  - `gen-jwt <env>`: sinh khóa (`kid` theo thời gian) ghi vào `JWT_SIGNING_KEYS`; `--rotate` thêm khóa mới lên đầu, giữ khóa cũ. `gen-admin <env>`: hỏi mật khẩu 2 lần, ghi bcrypt vào `ADMIN_PASSWORD_HASH`.
-  - `check`: đủ biến bắt buộc, không còn giá trị mẫu (`CHANGE_ME`), bcrypt / base64 32 byte / JSON hợp lệ, `ENV` khớp tên file. Lỗi một file → dừng, không cài gì.
-  - `install <host> [env...]`: `check` rồi đẩy lên `/etc/pokepoke/` qua một pipe `sudo tar` (như `copy-secrets.sh`), root:root 600; chỉ in tên file **đổi / không đổi** (so sha256), không in nội dung; `--restart` restart env có file đổi.
-  - `pull <host>`: **một lần** khi chuyển sang cách mới, kéo secret đang chạy trên VPS về thư mục trên Mac (ghi thẳng file, không in ra terminal), để giữ khóa JWT / mật khẩu admin hiện có (không làm user bị đăng xuất).
-- Sau D21, xoay khóa JWT = `secrets.sh gen-jwt <env> --rotate` + `install`; `jwt-key.sh` (sinh khóa trên VPS) và `copy-secrets.sh` bỏ, runbook cập nhật theo.
+- `deploy/scripts/secrets.sh` (logic đọc / kiểm / sửa file ở `secrets-env.py`, gọi `python3 -I`):
+  - `init`: chép mẫu sang thư mục trên (không ghi đè file đã có). Mẫu env đánh dấu chỗ phải điền bằng `CHANGE_ME`; comment luôn ở dòng riêng (systemd tính cả comment cuối dòng vào giá trị).
+  - `gen-jwt <env>`: sinh khóa (`kid` theo giờ UTC, 32 byte) vào `JWT_SIGNING_KEYS`, từ chối nếu đã có; `--rotate` thêm khóa mới lên đầu; `--prune` chỉ giữ khóa đầu. `gen-admin <env>`: hỏi mật khẩu 2 lần (≥ 8 ký tự), bcrypt cost 12 bằng `htpasswd -niBC 12` (mật khẩu qua stdin), ghi trong nháy đơn.
+  - `check [env...] [duckdns]`: đủ biến bắt buộc (của `internal/config`, thêm `GOOGLE_CLIENT_IDS` vì smoke cần), không còn `CHANGE_ME`, `ENV` khớp tên file, `ADDR` / `DB_PATH` giống file mẫu, bcrypt, khóa JWT base64 ≥ 32 byte, `kid` không trùng, hai env không chung khóa, không comment cuối dòng, quyền file không cho group / other; `<env>-fcm.json` phải có (unit systemd luôn `LoadCredential`), khi bật push phải là JSON `service_account`; `PUBLIC_IMAGE_BASE_URL` / `PUBLIC_BASE_URL` đúng tên miền của env (`env-url.sh`); `duckdns.env` đủ token + tên cha `pokepoke-khang` (tên cũ `pokepoke-<env>` chỉ cảnh báo). Chỉ in tên file / biến / lý do.
+  - `install <host> [env...] [--restart] [--dry-run]`: `check` (chỉ các env được chọn) rồi **một phiên ssh**: stdin = dòng mật khẩu cho `sudo -S`, dòng đánh dấu, mỗi file một dòng `<tên> <base64>`, `END`. Script trên VPS bỏ mọi thứ trước dòng đánh dấu (nên sudo không mật khẩu cũng không lẫn), ghi file tạm trong `/etc/pokepoke/`, chỉ `mv` khi đã nhận đủ `END`, so bằng `cmp` (tương đương so sha256, không in nội dung), in `đổi` / `không đổi`. `--restart` restart env có file đổi (đã deploy) và chờ `http://127.0.0.1:<port>/health/ready` ngay trên VPS.
+  - `set-urls [env...] [--dry-run]`: sửa tại chỗ `PUBLIC_IMAGE_BASE_URL` (và `PUBLIC_BASE_URL` nếu đang có) theo `env-url.sh`; không đụng / không in biến khác.
+  - `pull <host> [--force]`: **một lần** khi chuyển sang cách mới, kéo secret đang chạy về thư mục trên Mac (không in ra terminal), để giữ khóa JWT / mật khẩu admin hiện có; xong tự `check` 3 env.
+- `jwt-key.sh` và `copy-secrets.sh` đã bỏ.
 
 ### 9a.4. DuckDNS và provision một lệnh (D21)
 
-- `duckdns.env`: `DUCKDNS_TOKEN`, `DUCKDNS_DOMAINS` (mọi tên miền trỏ về VPS này, **gồm cả app khác** như `hanzi-khang`). `deploy/scripts/duckdns.sh <ip>`: gọi API update (token không nằm trên dòng lệnh / log), rồi chờ DNS công cộng (`dig @8.8.8.8`) trả đúng IP, có giới hạn thời gian.
-- Tạo VPS: Ubuntu LTS bình thường, chỉ chọn SSH key của user trong form của nhà cung cấp (để root vào được bằng key, không cần mật khẩu root). Không cloud-init, không image riêng.
-- `deploy/scripts/provision.sh <ip> [--restore <file.db.gz>]` chạy liền:
-  1. kiểm trên Mac: `secrets.sh check`, `duckdns.env`, công cụ cần có;
-  2. `bootstrap.sh` bằng root (gộp mọi bước cài đặt; chỉ hỏi **đặt mật khẩu cho `deploy`** một lần);
-  3. `secrets.sh install`;
-  4. `duckdns.sh <ip>` + chờ DNS;
-  5. chờ Caddy có chứng chỉ cho mọi tên miền pokepoke (thử lại có giới hạn, không bắt user làm tay);
-  6. deploy 3 env (build từ tag `v*` mới nhất cho qa / prod, từ `main` cho dev; bằng `deploy.sh`) + smoke;
-  7. `--restore`: restore DB prod (bắt gõ lại `prod`);
-  8. cập nhật secret `SSH_KNOWN_HOSTS` + biến `SSH_HOST` trên GitHub (`gh`, token trong `configs/credentials/.env`), để CI deploy được vào máy mới.
-  Chạy lại an toàn; lỗi ở bước nào thì sửa rồi chạy lại (`--from <bước>`).
+- `duckdns.env`: `DUCKDNS_TOKEN`, `DUCKDNS_DOMAINS` (mọi tên miền trỏ về VPS này, **gồm cả app khác** như `hanzi-khang`). `deploy/scripts/duckdns.sh <ip>`: gọi API update (URL chứa token đưa vào `curl -K -` qua stdin), đòi body `OK`, rồi chờ `8.8.8.8` và `1.1.1.1` trả đúng IP cho mọi tên (tối đa 10 phút).
+- Tạo VPS: Ubuntu LTS bình thường, chỉ chọn SSH key của user trong form của nhà cung cấp (để root vào được bằng key). Không cloud-init, không image riêng.
+- `deploy/scripts/provision.sh <ip|alias> [--root-host H] [--restore <file.db.gz>] [--from <bước>] [--to <bước>] [--dry-run] [--full-upgrade] [--identity <key>]`. Với IP: user `deploy@<ip>`, máy trắng bootstrap bằng `root@<ip>`, khóa mặc định `~/.ssh/pokepoke_vps`, `StrictHostKeyChecking=accept-new`. Các bước:
+  1. `preflight`: `secrets.sh check`, công cụ, khóa CI đã có, đang ở `main` sạch, `git fetch --tags`;
+  2. `bootstrap`: chép file + `bootstrap.sh` (máy trắng: `--password-stdin` đặt mật khẩu `deploy`); thiếu secret (mã 3) thì đi tiếp;
+  3. `secrets`: `secrets.sh install --restart`;
+  4. `ci-keys`: `ci-keys.sh --install-only` (không sinh khóa mới);
+  5. `dns`: `duckdns.sh <ip>`;
+  6. `certs`: chờ 3 tên miền (`env-url.sh`) có chứng chỉ hợp lệ (`curl --resolve` đúng IP; 502 cũng được vì chưa deploy); sau vài lần chưa được thì restart Caddy một lần;
+  7. `deploy`: dev = HEAD của `main` (`<sha>`), qa = `deploy.sh qa --ref <tag vX.Y.Z mới nhất>` (build trong git worktree tạm; VPS đã có bản đó thì dùng lại, không build đè), prod dùng lại bản của qa; smoke gọi thẳng IP mới (`SMOKE_RESOLVE_IP`);
+  8. `restore` (chỉ với `--restore`): `restore.sh prod` (bắt gõ lại `prod`);
+  9. `github`: `ci-keys.sh --github-host` đặt secret `SSH_KNOWN_HOSTS` (3 Environment) + biến `SSH_HOST` bằng `gh` + token trong `configs/credentials/.env`; `gh` lỗi (vd. 403) thì ghi `github-manual.txt`, mở bằng TextEdit, cảnh báo, không dừng.
+- Mật khẩu sudo hỏi **một lần** (máy trắng: đặt mới, gõ 2 lần), chuyển cho script con qua file descriptor (`POKEPOKE_SUDO_PW_FD`, `lib-sudo.sh`).
+- Chạy lại an toàn; lỗi ở bước nào thì sửa rồi chạy lại (`--from <bước>`).
 
 ## 10. Phase 2
 

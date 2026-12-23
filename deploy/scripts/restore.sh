@@ -18,6 +18,8 @@ SSH=${SSH:-ssh}
 SCP=${SCP:-scp}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SMOKE_SH=${SMOKE_SH:-$HERE/smoke.sh}
+# shellcheck source=/dev/null
+. "$HERE/lib-sudo.sh" # provision.sh đưa mật khẩu sudo qua fd; chạy tay thì sudo tự hỏi (ssh -t)
 
 usage() {
   echo "usage: $0 <ssh-host> <dev|qa|prod> <file.db.gz> | --undo" >&2
@@ -31,7 +33,7 @@ case "$ENV_NAME" in
   dev | qa | prod) ;;
   *) echo "env phải là dev, qa hoặc prod (nhận '$ENV_NAME')" >&2; usage ;;
 esac
-URL="https://pokepoke-$ENV_NAME.duckdns.org"
+URL=$("$HERE/env-url.sh" "$ENV_NAME")
 
 # Script chạy trên VPS bằng root. Tham số: $1=env $2=chế độ (restore|undo) $3=file .db.gz tạm (restore)
 read -r -d '' REMOTE <<'REMOTE_EOF' || true
@@ -98,8 +100,12 @@ remote_root() {
     [ -z "${!v:-}" ] || fwd+=" $v=$(printf '%q' "${!v}")"
   done
   if [ -n "${RESTORE_OWNER+x}" ]; then fwd+=" RESTORE_OWNER=$(printf '%q' "$RESTORE_OWNER")"; fi
-  # shellcheck disable=SC2086
-  $SSH -t "$HOST" "sudo env$fwd bash -c $(printf '%q' "$script") _$args"
+  if [ "$SUDO_PW_GIVEN" = 1 ]; then
+    sudo_ssh "$HOST" "env$fwd bash -c $(printf '%q' "$script") _$args" < /dev/null
+  else
+    # shellcheck disable=SC2086
+    $SSH -t "$HOST" "sudo env$fwd bash -c $(printf '%q' "$script") _$args"
+  fi
 }
 
 confirm_prod() {

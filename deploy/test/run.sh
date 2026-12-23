@@ -3,10 +3,11 @@
 #   - shellcheck + bash -n cho mọi *.sh
 #   - plutil -lint cho plist launchd (bỏ qua nếu không có plutil, vd. Linux)
 #   - bootstrap.sh --dry-run trên thư mục tạm (BOOTSTRAP_ROOT): không ghi gì, nhận ra file đã đúng
-#   - restore.sh, pull-backup.sh, provision.sh, copy-secrets.sh, jwt-key.sh với ssh / scp / sudo / systemctl GIẢ và SQLite tạm
+#   - restore.sh, pull-backup.sh với ssh / scp / sudo / systemctl GIẢ và SQLite tạm
+#   - D21: secrets.sh (check / gen-jwt / gen-admin / install / pull), duckdns.sh, provision.sh, deploy.sh --ref
 #   - D16: pokepoke-ci-gate, pokepoke-release (root tạm), ci-deploy.sh đầu-cuối, release-plan.sh (git tạm),
 #     ci-keys.sh, github-setup.sh (gh / ssh giả)
-# Cần: bash, shellcheck, sqlite3, gzip, tar, openssl, git, ssh-keygen.
+# Cần: bash, shellcheck, sqlite3, gzip, tar, openssl, git, ssh-keygen, python3, make.
 set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -29,7 +30,7 @@ check() { # check <tên> <lệnh test...>
 contains() { grep -qF -- "$2" "$1"; }
 lacks() { ! grep -qF -- "$2" "$1"; }
 
-for tool in shellcheck sqlite3 gzip tar openssl git ssh-keygen; do
+for tool in shellcheck sqlite3 gzip tar openssl git ssh-keygen python3 make; do
   command -v "$tool" > /dev/null || { echo "thiếu công cụ: $tool" >&2; exit 2; }
 done
 
@@ -167,6 +168,7 @@ rc=$?
 check "máy trống: thoát mã 3 (thiếu secret)" test "$rc" = 3
 check "máy trống: in change:" contains "$B/out1.txt" "change: unit systemd"
 check "máy trống: in hướng dẫn thiếu secret" contains "$B/out1.txt" "THIẾU secret"
+check "máy trống: chỉ tới secrets.sh install" contains "$B/out1.txt" "deploy/scripts/secrets.sh install <host>"
 check "dry-run không ghi gì vào thư mục gốc giả" test -z "$(find "$B/root" -mindepth 1 | head -n 1)"
 BOOTSTRAP_ROOT="$B/root" bash "$B/src/bootstrap.sh" > "$B/out2.txt" 2>&1
 check "không --dry-run với BOOTSTRAP_ROOT bị từ chối (mã 2)" test "$?" = 2
@@ -247,7 +249,7 @@ for bad in 'ENV=qa' '# JWT_SIGNING_KEYS=<kid>:<base64>' 'JWT_SIGNING_KEYS=' 'JWT
   printf '%s\n' "$bad" > "$R/etc/pokepoke/qa.env"
   BOOTSTRAP_ROOT="$R" BOOTSTRAP_SRC="$B/src" bash "$B/src/bootstrap.sh" --dry-run > "$B/out8.txt" 2>&1
   check "JWT thiếu ($bad): mã 3" test "$?" = 3
-  check "JWT thiếu ($bad): nêu env và cách thêm" contains "$B/out8.txt" "deploy/scripts/jwt-key.sh <host> qa "
+  check "JWT thiếu ($bad): nêu env và cách thêm" grep -qE "JWT_SIGNING_KEYS của: qa|secrets.sh install <host>" "$B/out8.txt"
 done
 printf "JWT_SIGNING_KEYS='k1:TOPSECRET-qa'\n" > "$R/etc/pokepoke/qa.env"
 BOOTSTRAP_ROOT="$R" BOOTSTRAP_SRC="$B/src" bash "$B/src/bootstrap.sh" --dry-run > "$B/out9.txt" 2>&1
@@ -284,7 +286,7 @@ check "restore dev: giữ before-restore (2 user)" test "$(users "$RS/data/dev/p
 check "restore dev: WAL/SHM cũ đã xóa" test ! -e "$RS/data/dev/pokepoke.db-wal" -a ! -e "$RS/data/dev/pokepoke.db-shm"
 check "restore dev: quyền 600" test "$(stat -c %a "$RS/data/dev/pokepoke.db" 2> /dev/null || stat -f %Lp "$RS/data/dev/pokepoke.db")" = 600
 check "restore dev: stop rồi start" test "$(grep -E '^(stop|start) ' "$FAKE_SYSTEMCTL_LOG" | tr '\n' ' ')" = "stop pokepoke-backend@dev start pokepoke-backend@dev "
-check "restore dev: smoke đúng URL dev" contains "$FAKE_LOG" "smoke https://pokepoke-dev.duckdns.org"
+check "restore dev: smoke đúng URL dev" contains "$FAKE_LOG" "smoke https://dev.pokepoke-khang.duckdns.org"
 check "restore dev: file tạm trên VPS đã dọn" test ! -e /tmp/pokepoke-restore-dev.db.gz
 
 renv fakehost dev --undo > "$RS/out-undo.txt" 2>&1
@@ -307,7 +309,7 @@ echo nope | renv fakehost prod "$RS/prod-2026-12-18.db.gz" > "$RS/out-prod-no.tx
 check "prod: không gõ đúng tên thì dừng, chưa đụng gì" test "$?" != 0 -a "$(users "$RS/data/prod/pokepoke.db")" = 3
 echo prod | renv fakehost prod "$RS/prod-2026-12-18.db.gz" > "$RS/out-prod-yes.txt" 2>&1
 check "prod: gõ 'prod' thì restore" test "$?" = 0 -a "$(users "$RS/data/prod/pokepoke.db")" = 5
-check "prod: smoke URL prod" contains "$FAKE_LOG" "smoke https://pokepoke-prod.duckdns.org"
+check "prod: smoke URL prod" contains "$FAKE_LOG" "smoke https://pokepoke-khang.duckdns.org"
 renv fakehost staging "$RS/prod-2026-12-18.db.gz" > /dev/null 2>&1
 check "env sai bị từ chối" test "$?" = 2
 
@@ -363,171 +365,497 @@ printf 'garbage' > "$PB/remote/prod-2026-12-17.db.gz"
 pull 2026-12-17 > "$PB/o4.txt" 2>&1
 check "bản mới nhất hỏng: thất bại" test "$?" != 0
 
-# ---------------------------------------------------------------- 5. provision.sh
-echo "== provision.sh (ssh giả, chỉ ghi log)"
-PV="$W/prov"
-mkdir -p "$PV"
-pv() { # pv <log> <args...>
-  local log=$1
-  shift
-  : > "$log"
-  PATH="$FB:$PATH" SSH="$FB/ssh" SCP="$FB/scp" DEPLOY_SH="$FB/deploy" SMOKE_SH="$FB/smoke" FAKE_LOG="$log" FAKE_SSH_LOG_ONLY=1 \
-    "$SCRIPTS/provision.sh" "$@"
+# ---------------------------------------------------------------- 5. secrets.sh
+echo "== secrets.sh (thư mục tạm; ssh + sudo + systemctl + curl giả)"
+SC="$W/sec"
+SD="$SC/dir"
+mkdir -p "$SC"
+mode_of() { stat -c %a "$1" 2> /dev/null || stat -f %Lp "$1"; }
+# htpasswd giả: ghi argv, đọc mật khẩu từ stdin, trả một chuỗi đúng dạng bcrypt
+# shellcheck disable=SC2016 # cố ý: chuỗi nguyên văn cho script giả
+FAKE_HASH='$2y$12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234'
+cat > "$SC/htpasswd" <<'FAKE'
+#!/usr/bin/env bash
+echo "$*" >> "$HT_LOG"
+read -r pw
+[ -n "$pw" ] || exit 1
+printf 'admin:%s\n\n' "$FAKE_HASH"
+FAKE
+chmod +x "$SC/htpasswd"
+sec() { # sec <args...>
+  POKEPOKE_SECRETS_DIR="$SD" HTPASSWD="$SC/htpasswd" HT_LOG="$SC/ht.log" FAKE_HASH="$FAKE_HASH" "$SCRIPTS/secrets.sh" "$@"
 }
-pv "$PV/l1" fakehost --skip-dns-check > "$PV/o1.txt" 2>&1
-check "provision: thoát 0" test "$?" = 0
-check "provision: scp bootstrap.sh" contains "$PV/l1" "scp deploy/scripts/bootstrap.sh"
-scp_missing=""
-for f in $(grep '^scp ' "$PV/l1" | tr ' ' '\n' | grep '^deploy/'); do [ -f "$REPO/$f" ] || scp_missing="$scp_missing $f"; done
-check "provision: mọi file scp đều có thật${scp_missing:+:$scp_missing}" test -z "$scp_missing" -a "$(grep '^scp ' "$PV/l1" | tr ' ' '\n' | grep -c '^deploy/')" = 8
-check "provision: bootstrap qua sudo" contains "$PV/l1" "sudo bash .pokepoke-bootstrap/bootstrap.sh"
-check "provision: deploy dev rồi qa, prod" test "$(grep -c '^deploy ' "$PV/l1")" = 3
-check "provision: deploy dùng SSH_HOST=fakehost" contains "$PV/l1" "SSH_HOST=fakehost"
-check "provision: smoke đủ 3 env" test "$(grep -c '^smoke ' "$PV/l1")" = 3
-pv "$PV/l2" fakehost --root-host fakeroot --skip-dns-check > "$PV/o2.txt" 2>&1
-check "provision --root-host: bootstrap qua root, không sudo" contains "$PV/l2" "ssh fakeroot bash .pokepoke-bootstrap/bootstrap.sh"
-check "provision --root-host: không có sudo" lacks "$PV/l2" "sudo bash"
-FAKE_BOOT_RC=3 pv "$PV/l3" fakehost --skip-dns-check > "$PV/o3.txt" 2>&1
-check "provision: bootstrap mã 3 -> thoát 3" test "$?" = 3
-check "provision: mã 3 in lệnh chạy lại --from bootstrap" contains "$PV/o3.txt" "--from bootstrap"
-check "provision: mã 3 chưa deploy" lacks "$PV/l3" "deploy dev"
-FAKE_BOOT_RC=1 pv "$PV/l4" fakehost --skip-dns-check > "$PV/o4.txt" 2>&1
-check "provision: bootstrap lỗi -> thoát 1, in bước chạy lại" test "$?" = 1 -a -n "$(grep -- '--from bootstrap' "$PV/o4.txt")"
-pv "$PV/l5" fakehost --from deploy --skip-dns-check > "$PV/o5.txt" 2>&1
-check "provision --from deploy: bỏ qua scp / bootstrap" test -z "$(grep -E 'scp|bootstrap.sh' "$PV/l5")"
-pv "$PV/l6" fakehost --dry-run --skip-dns-check > "$PV/o6.txt" 2>&1
-check "provision --dry-run: truyền --dry-run, không deploy / smoke" test "$?" = 0 -a -n "$(grep -- 'bootstrap.sh --dry-run' "$PV/l6")" -a -z "$(grep -E '^(deploy|smoke)' "$PV/l6")"
-pv "$PV/l8" fakehost --from bootstrap --to bootstrap --skip-dns-check > "$PV/o8.txt" 2>&1
-check "provision --from bootstrap --to bootstrap: chép lại file, chạy bootstrap, dừng trước deploy" test "$?" = 0 -a -n "$(grep '^scp' "$PV/l8")" -a -n "$(grep 'sudo bash' "$PV/l8")" -a -z "$(grep '^deploy' "$PV/l8")"
-FAKE_SMOKE_FAIL=1 pv "$PV/l7" fakehost --from smoke --skip-dns-check > "$PV/o7.txt" 2>&1
-check "provision: smoke đỏ -> thoát 1, in --from smoke" test "$?" = 1 -a -n "$(grep -- '--from smoke' "$PV/o7.txt")"
-
-# ---------------------------------------------------------------- 6. copy-secrets.sh
-echo "== copy-secrets.sh (ssh + sudo giả, hai 'máy' là hai thư mục)"
-CS="$W/cs"
-setup_cs() {
-  rm -rf "$CS"
-  mkdir -p "$CS/old/etc/pokepoke" "$CS/new/etc"
-  chmod 700 "$CS/old/etc/pokepoke"
+env_get() { grep "^$2=" "$SD/$1.env" | tail -n 1 | cut -d= -f2-; }
+env_set() { # env_set <file> <TÊN> <giá trị> (chỉ cho test)
+  grep -v "^$2=" "$SD/$1" > "$SC/tmp.env" || true
+  printf '%s=%s\n' "$2" "$3" >> "$SC/tmp.env"
+  cp "$SC/tmp.env" "$SD/$1"
+  chmod 600 "$SD/$1"
+}
+fill_secrets() { # dựng thư mục secret hợp lệ, có giá trị "cài cắm" để soi output
+  rm -rf "$SD"
+  sec init > "$SC/init.txt" 2>&1
+  local e
   for e in dev qa prod; do
-    printf 'SECRET_%s=abc123\n' "$e" > "$CS/old/etc/pokepoke/$e.env"
-    printf '{"key":"%s"}\n' "$e" > "$CS/old/etc/pokepoke/$e-fcm.json"
-    chmod 600 "$CS/old/etc/pokepoke/$e.env" "$CS/old/etc/pokepoke/$e-fcm.json"
+    env_set "$e.env" GOOGLE_CLIENT_IDS "PLANTEDCLIENT-$e"
+    sec gen-jwt "$e" >> "$SC/init.txt" 2>&1
+    printf 'matkhau-PLANTEDPW\nmatkhau-PLANTEDPW\n' | sec gen-admin "$e" >> "$SC/init.txt" 2>&1
+    printf '{"type":"service_account","client_email":"a@b","private_key":"PLANTEDPRIVATE-%s"}\n' "$e" > "$SD/$e-fcm.json"
+    chmod 600 "$SD/$e-fcm.json"
+  done
+  env_set duckdns.env DUCKDNS_TOKEN "PLANTEDTOKEN-0000-1111-2222"
+}
+no_secrets() { # no_secrets <file output...>: không lộ giá trị đã cài cắm hay khóa đã sinh
+  local f k
+  for f in "$@"; do
+    ! grep -q -e PLANTED -e "$FAKE_HASH" "$f" || { grep -n -e PLANTED "$f" >&2; return 1; }
+    for k in $(cat "$SD"/*.env 2> /dev/null | grep '^JWT_SIGNING_KEYS=' | cut -d= -f2- | tr ',' '\n' | cut -d: -f2); do
+      [ "$k" = CHANGE_ME ] || ! grep -qF -- "$k" "$f" || return 1
+    done
   done
 }
-csrun() { PATH="$FB:$PATH" SSH="$FB/ssh" FAKE_ROOT="$CS" COPY_SECRETS_ETC=etc "$SCRIPTS/copy-secrets.sh" "$@"; }
-mode_of() { stat -c %a "$1" 2> /dev/null || stat -f %Lp "$1"; }
 
-setup_cs
-FAKE_SUDO_PW='' csrun old new > "$CS/o1.txt" 2>&1
-check "copy-secrets (sudo không mật khẩu): thành công" test "$?" = 0
-check "copy-secrets: đủ 6 file bên mới" test "$(find "$CS/new/etc/pokepoke" -type f | wc -l | tr -d ' ')" = 6
-check "copy-secrets: nội dung giống" cmp -s "$CS/old/etc/pokepoke/prod.env" "$CS/new/etc/pokepoke/prod.env"
-check "copy-secrets: quyền file 600 được giữ" test "$(mode_of "$CS/new/etc/pokepoke/dev-fcm.json")" = 600
-check "copy-secrets: thư mục 700 được giữ" test "$(mode_of "$CS/new/etc/pokepoke")" = 700
-check "copy-secrets: không in nội dung secret" lacks "$CS/o1.txt" "abc123"
-check "copy-secrets: in tên + quyền" contains "$CS/o1.txt" "600"
-
-csrun old new > "$CS/o2.txt" 2>&1
-check "copy-secrets: VPS mới đã có file -> từ chối" test "$?" != 0
-check "copy-secrets: nói cần --force" contains "$CS/o2.txt" "--force"
-
-setup_cs
-printf 'pw-old\npw-new\n' | FAKE_SUDO_PW=pw-old csrun old new > "$CS/o3.txt" 2>&1
-check "copy-secrets: mật khẩu sai ở máy mới -> thất bại" test "$?" != 0
-setup_cs
-printf 'pw\npw\n' | FAKE_SUDO_PW=pw csrun old new > "$CS/o4.txt" 2>&1
-check "copy-secrets (sudo cần mật khẩu qua stdin): thành công" test "$?" = 0
-check "copy-secrets (mật khẩu): không lẫn mật khẩu vào dữ liệu" cmp -s "$CS/old/etc/pokepoke/qa.env" "$CS/new/etc/pokepoke/qa.env"
-check "copy-secrets (mật khẩu): không in mật khẩu" lacks "$CS/o4.txt" "pw"
-
-# ---------------------------------------------------------------- 7. jwt-key.sh
-echo "== jwt-key.sh (ssh + sudo + systemctl giả)"
-JK="$W/jwt"
-JD="$JK/etc"
-jk_setup() {
-  rm -rf "$JK"
-  mkdir -p "$JD"
-  # không có newline cuối file: dòng khóa vẫn phải nằm riêng một dòng
-  for e in dev qa prod; do printf 'ENV=%s\nDB_PATH=/x' "$e" > "$JD/$e.env"; chmod 600 "$JD/$e.env"; done
-  : > "$JK/systemctl.txt"
-}
-jk() { PATH="$FB:$PATH" SSH="$FB/ssh" FAKE_ROOT='' FAKE_LOG='' FAKE_SYSTEMCTL_LOG="$JK/systemctl.txt" \
-  JWT_KEY_DIR="$JD" JWT_SYSTEMCTL="$FB/systemctl" "$SCRIPTS/jwt-key.sh" fakehost "$@"; }
-keys_of() { grep '^JWT_SIGNING_KEYS=' "$JD/$1.env" | cut -d= -f2-; }
-first_secret() { keys_of "$1" | cut -d, -f1 | cut -d: -f2; }
-no_key_printed() { local e s; for e in dev qa prod; do for s in $(keys_of "$e" | tr ',' '\n' | cut -d: -f2); do lacks "$1" "$s" || return 1; done; done; }
-sum_all() { cat "$JD"/*.env | cksum; }
-
-jk_setup
-before=$(sum_all)
-jk --dry-run > "$JK/o0.txt" 2>&1
-check "jwt --dry-run: thoát 0, báo change" test "$?" = 0 -a -n "$(grep 'change: prod' "$JK/o0.txt")"
-check "jwt --dry-run: không ghi" test "$before" = "$(sum_all)"
-jk --check > "$JK/o1.txt" 2>&1
-check "jwt --check khi chưa có khóa: lỗi" test "$?" != 0
-jk > "$JK/o2.txt" 2>&1
-check "jwt thêm khóa: thoát 0" test "$?" = 0
-for e in dev qa prod; do
-  check "jwt $e: đúng một dòng khóa đúng dạng" test "$(grep -cE '^JWT_SIGNING_KEYS=k[0-9]{14}:[A-Za-z0-9+/]{43}=$' "$JD/$e.env")" = 1
-  check "jwt $e: dòng cũ còn nguyên" test "$(grep -c '^DB_PATH=/x$' "$JD/$e.env")" = 1
-  check "jwt $e: quyền 600" test "$(mode_of "$JD/$e.env")" = 600
+sec init > "$SC/o0.txt" 2>&1
+check "secrets init: thoát 0" test "$?" = 0
+check "secrets init: thư mục 700, file 600" test "$(mode_of "$SD")" = 700 -a "$(mode_of "$SD/dev.env")" = 600 -a "$(mode_of "$SD/duckdns.env")" = 600
+echo "# của tôi" >> "$SD/qa.env"
+sec init > /dev/null 2>&1
+check "secrets init: không ghi đè" contains "$SD/qa.env" "# của tôi"
+sec check > "$SC/o1.txt" 2>&1
+check "check mẫu chưa điền: đỏ" test "$?" != 0
+for item in "dev.env: GOOGLE_CLIENT_IDS: còn giá trị mẫu" "prod.env: JWT_SIGNING_KEYS: còn giá trị mẫu" \
+  "qa.env: ADMIN_PASSWORD_HASH: còn giá trị mẫu" "duckdns.env: DUCKDNS_TOKEN: chưa điền" "dev-fcm.json: không có file"; do
+  check "check mẫu: báo $item" contains "$SC/o1.txt" "$item"
 done
-check "jwt: 3 env 3 khóa khác nhau" test "$(for e in dev qa prod; do first_secret $e; done | sort -u | wc -l | tr -d ' ')" = 3
-check "jwt thêm khóa: không in khóa" no_key_printed "$JK/o2.txt"
-check "jwt thêm khóa: không restart" lacks "$JK/systemctl.txt" "restart"
-check "jwt: không để lại file tạm" test "$(find "$JD" -type f | wc -l | tr -d ' ')" = 3
-before=$(sum_all)
-jk > "$JK/o3.txt" 2>&1
-check "jwt chạy lại: idempotent" test "$?" = 0 -a "$before" = "$(sum_all)"
-jk --check > "$JK/o4.txt" 2>&1
-check "jwt --check: OK" test "$?" = 0 -a -n "$(grep 'kiểm khóa JWT: OK' "$JK/o4.txt")"
-check "jwt --check: không in khóa" no_key_printed "$JK/o4.txt"
 
-old_dev=$(keys_of dev)
-jk dev --rotate > "$JK/o5.txt" 2>&1
-check "jwt --rotate: khóa mới đứng đầu, khóa cũ giữ sau" test "$?" = 0 -a "${old_dev}" = "$(keys_of dev | cut -d, -f2)"
-check "jwt --rotate: kid khác nhau" test "$(keys_of dev | tr ',' '\n' | cut -d: -f1 | sort -u | wc -l | tr -d ' ')" = 2
-check "jwt --rotate: restart đúng env" test "$(grep '^restart' "$JK/systemctl.txt")" = "restart pokepoke-backend@dev"
-check "jwt --rotate: không in khóa" no_key_printed "$JK/o5.txt"
-new_secret=$(first_secret dev)
-jk dev --prune > "$JK/o6.txt" 2>&1
-check "jwt --prune: chỉ còn khóa mới" test "$?" = 0 -a "$(keys_of dev | cut -d: -f2)" = "$new_secret"
-jk dev --replace > "$JK/o7.txt" 2>&1
-check "jwt --replace: một khóa mới khác" test "$?" = 0 -a "$(first_secret dev)" != "$new_secret" -a "$(keys_of dev | grep -c ,)" = 0
-check "jwt --replace: không in khóa" no_key_printed "$JK/o7.txt"
-FAKE_START_FAIL=1 jk dev --replace > "$JK/o8.txt" 2>&1
-check "jwt: restart không lên -> lỗi" test "$?" != 0
+fill_secrets
+sec check > "$SC/o2.txt" 2>&1
+check "check thư mục hợp lệ: xanh" test "$?" = 0
+check "init / gen-jwt / gen-admin / check: không in secret" no_secrets "$SC/init.txt" "$SC/o2.txt"
+for e in dev qa prod; do
+  check "gen-jwt $e: kid theo giờ + 32 byte base64" grep -qE '^JWT_SIGNING_KEYS=k[0-9]{14}:[A-Za-z0-9+/]{43}=$' "$SD/$e.env"
+  check "gen-admin $e: bcrypt trong nháy đơn, một dòng" test "$(grep -c '^ADMIN_PASSWORD_HASH=' "$SD/$e.env")" = 1 -a "$(env_get "$e" ADMIN_PASSWORD_HASH)" = "'$FAKE_HASH'"
+done
+check "gen-admin: mật khẩu không lên dòng lệnh, cost 12" test "$(sort -u "$SC/ht.log")" = "-niBC 12 admin"
+printf 'mot-mat-khau\nkhac-mat-khau\n' | sec gen-admin dev > "$SC/o3.txt" 2>&1
+check "gen-admin: hai lần khác nhau -> lỗi" test "$?" != 0
+printf 'ngan\nngan\n' | sec gen-admin dev > /dev/null 2>&1
+check "gen-admin: mật khẩu ngắn -> lỗi" test "$?" != 0
+if command -v htpasswd > /dev/null; then
+  cp "$SD/dev.env" "$SC/dev.keep"
+  printf 'matkhau-that-123\nmatkhau-that-123\n' | POKEPOKE_SECRETS_DIR="$SD" "$SCRIPTS/secrets.sh" gen-admin dev > /dev/null 2>&1
+  sec check dev > "$SC/o4.txt" 2>&1
+  check "gen-admin với htpasswd thật: check xanh" test "$?" = 0
+  cp "$SC/dev.keep" "$SD/dev.env"
+fi
+sec gen-jwt dev > "$SC/o5.txt" 2>&1
+check "gen-jwt khi đã có khóa (không --rotate): từ chối" test "$?" != 0
+old=$(env_get dev JWT_SIGNING_KEYS)
+sec gen-jwt dev --rotate > "$SC/o6.txt" 2>&1
+check "gen-jwt --rotate: khóa mới đứng đầu, khóa cũ giữ sau" test "$?" = 0 -a "$(env_get dev JWT_SIGNING_KEYS | cut -d, -f2)" = "$old" -a "$(env_get dev JWT_SIGNING_KEYS | cut -d, -f1)" != "$old"
+check "gen-jwt --rotate: check vẫn xanh, không in khóa" no_secrets "$SC/o6.txt"
+sec check dev > /dev/null 2>&1
+check "sau rotate: check xanh" test "$?" = 0
+new=$(env_get dev JWT_SIGNING_KEYS | cut -d, -f1)
+sec gen-jwt dev --prune > "$SC/o7.txt" 2>&1
+check "gen-jwt --prune: chỉ còn khóa mới, nhắc 16 phút" test "$(env_get dev JWT_SIGNING_KEYS)" = "$new" -a -n "$(grep '16 phút' "$SC/o7.txt")"
+before=$(cksum "$SD/dev.env")
+sec gen-jwt dev --rotate --dry-run > /dev/null 2>&1
+check "gen-jwt --dry-run: không ghi" test "$before" = "$(cksum "$SD/dev.env")"
 
-grep '^JWT_SIGNING_KEYS=' "$JD/dev.env" >> "$JD/qa.env"
-jk --check > "$JK/o9.txt" 2>&1
-check "jwt --check: hai env trùng khóa -> lỗi" test "$?" != 0 -a -n "$(grep 'trùng' "$JK/o9.txt")"
-jk_setup
-printf '\nJWT_SIGNING_KEYS=broken-SECRETVALUE\n' >> "$JD/qa.env"
-before=$(sum_all)
-jk > "$JK/o10.txt" 2>&1
-check "jwt: giá trị sai dạng -> lỗi, không đổi env nào" test "$?" != 0 -a "$before" = "$(sum_all)"
-check "jwt: không in giá trị sai" lacks "$JK/o10.txt" "SECRETVALUE"
-jk dev --rotate > "$JK/o11.txt" 2>&1
-check "jwt --rotate khi chưa có khóa -> lỗi" test "$?" != 0
-jk --rotate --prune > /dev/null 2>&1
-check "jwt: hai chế độ cùng lúc bị từ chối" test "$?" = 2
-jk --copy > /dev/null 2>&1
-check "jwt --copy không nêu env bị từ chối" test "$?" = 2
+# bad <tên> <chuỗi mong đợi>: sau khi test đã phá một thứ, check phải đỏ, nêu đúng lỗi, không lộ giá trị
+bad() {
+  sec check > "$SC/bad.txt" 2>&1
+  local rc=$?
+  check "check bắt $1" test "$rc" != 0 -a -n "$(grep -F -- "$2" "$SC/bad.txt")"
+  check "check bắt $1: không in giá trị" no_secrets "$SC/bad.txt"
+  cp "$SC/good/"* "$SD/"
+  chmod 600 "$SD"/*.env "$SD"/*.json
+}
+mkdir -p "$SC/good"
+cp "$SD"/*.env "$SD"/*.json "$SC/good/"
+grep -v '^DB_PATH=' "$SC/good/dev.env" > "$SD/dev.env"
+bad "thiếu biến" "dev.env: DB_PATH: thiếu"
+env_set qa.env PUSH_TOPICS 'CHANGE_ME'
+bad "giá trị mẫu" "qa.env: PUSH_TOPICS: còn giá trị mẫu"
+env_set qa.env ENV prod
+bad "ENV sai file" "qa.env: ENV: không khớp"
+env_set prod.env ADDR 127.0.0.1:9999
+bad "cổng khác mẫu" "prod.env: ADDR: khác file mẫu"
+env_set prod.env ADMIN_PASSWORD_HASH "'PLANTEDNOTBCRYPT'"
+bad "bcrypt sai" "prod.env: ADMIN_PASSWORD_HASH: không phải bcrypt"
+env_set dev.env JWT_SIGNING_KEYS "k1:$(printf 'ngan' | base64)"
+bad "khóa JWT ngắn" "mục 1 có 4 byte"
+env_set dev.env JWT_SIGNING_KEYS "$(env_get dev JWT_SIGNING_KEYS),$(env_get dev JWT_SIGNING_KEYS)"
+bad "kid trùng" "mục 2 trùng kid"
+env_set qa.env JWT_SIGNING_KEYS "$(env_get dev JWT_SIGNING_KEYS)"
+bad "hai env chung khóa" "trùng khóa với dev.env"
+env_set dev.env TRUSTED_PROXY 'true   # ghi chú PLANTEDCOMMENT'
+bad "comment cuối dòng" "dev.env: TRUSTED_PROXY: có comment cuối dòng"
+echo 'PLANTEDGARBAGE' >> "$SD/dev.env"
+bad "dòng rác (không in dòng)" "không có dạng TÊN=giá trị"
+echo '{PLANTEDBROKEN' > "$SD/dev-fcm.json"
+bad "JSON hỏng" "dev-fcm.json: không phải JSON"
+echo '{"type":"authorized_user","x":"PLANTEDX"}' > "$SD/dev-fcm.json"
+bad "JSON không phải service account" "không phải key service account"
+chmod 644 "$SD/qa.env"
+bad "quyền rộng (env)" "qa.env: quyền 644 quá rộng"
+chmod 640 "$SD/prod-fcm.json"
+bad "quyền rộng (fcm)" "prod-fcm.json: quyền 640 quá rộng"
+env_set duckdns.env DUCKDNS_DOMAINS hanzi-khang
+bad "thiếu tên miền" "duckdns.env: DUCKDNS_DOMAINS: thiếu pokepoke-khang"
+env_set prod.env PUBLIC_IMAGE_BASE_URL https://pokepoke-prod.duckdns.org/images
+bad "URL ảnh tên miền cũ" "prod.env: PUBLIC_IMAGE_BASE_URL: không đúng tên miền của prod"
+env_set qa.env PUBLIC_BASE_URL https://pokepoke-qa.duckdns.org
+bad "PUBLIC_BASE_URL tên miền cũ" "qa.env: PUBLIC_BASE_URL: không đúng tên miền của qa"
+env_set duckdns.env DUCKDNS_DOMAINS pokepoke-khang,pokepoke-dev
+sec check duckdns > "$SC/legacy.txt" 2>&1
+check "check: tên cũ chỉ cảnh báo" test "$?" = 0 -a -n "$(grep 'CẢNH BÁO.*tên cũ pokepoke-dev' "$SC/legacy.txt")"
+cp "$SC/good/duckdns.env" "$SD/duckdns.env"
+chmod 600 "$SD/duckdns.env"
 
-jk_setup
-jk > /dev/null 2>&1
-cat > "$JK/pbcopy" <<'FAKE'
+# set-urls: chỉ đổi 2 biến URL, giữ mọi thứ khác
+env_set dev.env PUBLIC_IMAGE_BASE_URL https://pokepoke-dev.duckdns.org/images
+env_set dev.env PUBLIC_BASE_URL https://pokepoke-dev.duckdns.org
+others() { grep -v -E '^PUBLIC_(IMAGE_)?BASE_URL=' "$1"; }
+others "$SD/dev.env" > "$SC/others.before"
+before=$(cksum "$SD/dev.env")
+sec set-urls --dry-run > "$SC/u0.txt" 2>&1
+check "set-urls --dry-run: không ghi" test "$?" = 0 -a "$before" = "$(cksum "$SD/dev.env")" -a -n "$(grep 'dry-run.*dev.env' "$SC/u0.txt")"
+sec set-urls > "$SC/u1.txt" 2>&1
+check "set-urls: thoát 0, không in secret" no_secrets "$SC/u1.txt" "$SC/u0.txt"
+check "set-urls: đặt đúng 2 URL" test "$(env_get dev PUBLIC_IMAGE_BASE_URL)" = https://dev.pokepoke-khang.duckdns.org/images -a "$(env_get dev PUBLIC_BASE_URL)" = https://dev.pokepoke-khang.duckdns.org
+others "$SD/dev.env" > "$SC/others.after"
+check "set-urls: dòng khác giữ nguyên, quyền 600" test -z "$(cmp "$SC/others.before" "$SC/others.after" 2>&1)" -a "$(mode_of "$SD/dev.env")" = 600
+check "set-urls: không thêm PUBLIC_BASE_URL khi chưa có" test -z "$(grep '^PUBLIC_BASE_URL=' "$SD/prod.env")"
+sec check > /dev/null 2>&1
+check "sau set-urls: check xanh" test "$?" = 0
+cp "$SC/good/"* "$SD/"
+sec check > /dev/null 2>&1
+check "sau khi khôi phục: check xanh lại" test "$?" = 0
+
+# install / pull: "VPS" là thư mục tạm
+SV="$SC/vps"
+cat > "$SC/curl" <<'FAKE'
 #!/usr/bin/env bash
-cat >> "$CLIP_LOG"
-echo "|" >> "$CLIP_LOG"
+echo "curl $*" >> "$SC/sys.log"
+[ "${FAKE_HEALTH_FAIL:-0}" = 0 ]
 FAKE
-chmod +x "$JK/pbcopy"
-printf 'pw\n\n' | FAKE_SUDO_PW=pw CLIP_LOG="$JK/clip.txt" PBCOPY="$JK/pbcopy" jk prod --copy > "$JK/o12.txt" 2>&1
-check "jwt --copy: thành công" test "$?" = 0
-check "jwt --copy: clipboard nhận dòng khóa rồi bị xóa" test "$(cat "$JK/clip.txt")" = "$(grep '^JWT_SIGNING_KEYS=' "$JD/prod.env")|
-|"
-check "jwt --copy: không in khóa" no_key_printed "$JK/o12.txt"
+chmod +x "$SC/curl"
+vps_reset() {
+  rm -rf "$SV"
+  mkdir -p "$SV/h/etc" "$SV/h/opt/dev/current" "$SV/h/opt/qa/current" "$SV/h/opt/prod/current"
+  : > "$SC/sys.log"
+  : > "$SC/ssh.log"
+}
+# shellcheck disable=SC2097,SC2098 # biến cùng tên được truyền lại cho script giả
+inst() { # inst <mật khẩu sudo gõ vào> <args...>
+  local pw=$1
+  shift
+  printf '%s\n' "$pw" | PATH="$FB:$PATH" SSH="$FB/ssh" FAKE_ROOT="$SV" FAKE_LOG="$SC/ssh.log" FAKE_SYSTEMCTL_LOG="$SC/sys.log" \
+    SECRETS_REMOTE_DIR=etc/pokepoke SECRETS_CURRENT_ROOT=opt SECRETS_SYSTEMCTL="$FB/systemctl" SECRETS_CURL="$SC/curl" SECRETS_HEALTH_TRIES=1 SC="$SC" \
+    POKEPOKE_SECRETS_DIR="$SD" "$SCRIPTS/secrets.sh" "$@"
+}
+vps_reset
+FAKE_SUDO_PW=PLANTEDSUDO inst PLANTEDSUDO install h --dry-run > "$SC/i0.txt" 2>&1
+check "install --dry-run: thoát 0, 6 file 'sẽ đổi', không ghi" test "$?" = 0 -a "$(grep -c 'sẽ đổi' "$SC/i0.txt")" = 6 -a ! -e "$SV/h/etc/pokepoke"
+: > "$SC/ssh.log"
+FAKE_SUDO_PW=PLANTEDSUDO inst PLANTEDSUDO install h > "$SC/i1.txt" 2>&1
+check "install (sudo cần mật khẩu): thành công" test "$?" = 0
+check "install: 6 file 'đổi'" test "$(grep -c ': đổi$' "$SC/i1.txt")" = 6
+for f in dev.env qa.env prod.env dev-fcm.json qa-fcm.json prod-fcm.json; do
+  check "install: $f đúng nội dung, 600" test -z "$(cmp "$SD/$f" "$SV/h/etc/pokepoke/$f" 2>&1)" -a "$(mode_of "$SV/h/etc/pokepoke/$f")" = 600
+done
+check "install: thư mục 700" test "$(mode_of "$SV/h/etc/pokepoke")" = 700
+check "install: một phiên ssh duy nhất" test "$(grep -c '^ssh h ' "$SC/ssh.log")" = 1
+check "install: không restart khi không --restart" lacks "$SC/sys.log" "restart"
+check "install: không in secret / mật khẩu sudo" no_secrets "$SC/i1.txt" "$SC/i0.txt"
+check "install: secret không lên dòng lệnh ssh" no_secrets "$SC/ssh.log"
+FAKE_SUDO_PW=PLANTEDSUDO inst PLANTEDSUDO install h --restart > "$SC/i2.txt" 2>&1
+check "install lần 2: 6 file 'không đổi', không restart" test "$?" = 0 -a "$(grep -c 'không đổi' "$SC/i2.txt")" = 6 -a -z "$(grep restart "$SC/sys.log")"
+sec gen-jwt qa --rotate > /dev/null 2>&1
+FAKE_SUDO_PW=PLANTEDSUDO inst PLANTEDSUDO install h --restart > "$SC/i3.txt" 2>&1
+check "install --restart: chỉ restart env có file đổi" test "$?" = 0 -a "$(grep '^restart' "$SC/sys.log")" = "restart pokepoke-backend@qa"
+check "install --restart: chờ /health/ready đúng cổng" contains "$SC/sys.log" "http://127.0.0.1:8082/health/ready"
+sec gen-jwt qa --prune > /dev/null 2>&1
+FAKE_HEALTH_FAIL=1 FAKE_SUDO_PW=PLANTEDSUDO inst PLANTEDSUDO install h qa --restart > "$SC/i4.txt" 2>&1
+check "install --restart: health không lên -> lỗi" test "$?" != 0 -a -n "$(grep 'health/ready không lên' "$SC/i4.txt")"
+vps_reset
+FAKE_SUDO_PW='' inst '' install h > "$SC/i5.txt" 2>&1
+check "install (sudo không mật khẩu): dòng mật khẩu bị bỏ qua, đúng nội dung" test "$?" = 0 -a -z "$(cmp "$SD/prod.env" "$SV/h/etc/pokepoke/prod.env" 2>&1)"
+vps_reset
+FAKE_SUDO_PW=dung inst sai install h > "$SC/i6.txt" 2>&1
+check "install: sai mật khẩu -> lỗi, không cài gì, không in secret" test "$?" != 0 -a ! -e "$SV/h/etc/pokepoke"
+check "install sai mật khẩu: output sạch" no_secrets "$SC/i6.txt"
+chmod 644 "$SD/qa.env"
+: > "$SC/ssh.log"
+inst '' install h > "$SC/i7.txt" 2>&1
+check "install: check đỏ -> không ssh, không cài gì" test "$?" != 0 -a ! -s "$SC/ssh.log" -a ! -e "$SV/h/etc/pokepoke"
+chmod 600 "$SD/qa.env"
+
+FAKE_SUDO_PW=pw inst pw install h > /dev/null 2>&1
+cp -R "$SD" "$SC/mac.orig"
+rm "$SD"/dev.env "$SD"/qa.env "$SD"/prod.env "$SD"/*-fcm.json
+FAKE_SUDO_PW=PLANTEDSUDO inst PLANTEDSUDO pull h > "$SC/p1.txt" 2>&1
+check "pull: thành công, check xanh" test "$?" = 0 -a -n "$(grep 'check OK' "$SC/p1.txt")"
+for f in dev.env prod.env qa-fcm.json; do
+  check "pull: $f giống VPS, 600" test -z "$(cmp "$SC/mac.orig/$f" "$SD/$f" 2>&1)" -a "$(mode_of "$SD/$f")" = 600
+done
+check "pull: không in secret" no_secrets "$SC/p1.txt"
+check "pull: không còn file tạm" test -z "$(find "$SD" -name '.pull-*' -o -name '.tmp-*')"
+echo "# bản sửa trên Mac" >> "$SD/dev.env"
+FAKE_SUDO_PW=pw inst pw pull h > "$SC/p2.txt" 2>&1
+check "pull: file đã có -> từ chối, giữ nguyên" test "$?" != 0 -a -n "$(grep -- '--force' "$SC/p2.txt")" -a -n "$(grep 'bản sửa trên Mac' "$SD/dev.env")"
+FAKE_SUDO_PW=pw inst pw pull h --force > "$SC/p3.txt" 2>&1
+check "pull --force: ghi đè" test "$?" = 0 -a -z "$(grep 'bản sửa trên Mac' "$SD/dev.env")"
+
+# ---------------------------------------------------------------- 6. duckdns.sh
+echo "== duckdns.sh (curl + dig giả)"
+DK="$W/duck"
+mkdir -p "$DK"
+cat > "$DK/curl" <<'FAKE'
+#!/usr/bin/env bash
+echo "$*" >> "$DK/argv"
+cat >> "$DK/stdin"
+printf '%s' "${DK_BODY:-OK}"
+FAKE
+cat > "$DK/dig" <<'FAKE'
+#!/usr/bin/env bash
+echo "$*" >> "$DK/dig.log"
+n=$(wc -l < "$DK/dig.log" | tr -d ' ')
+if [ "$n" -le "${DK_STALE:-0}" ]; then echo 9.9.9.9; else echo "${DK_IP:-10.1.2.3}"; fi
+FAKE
+chmod +x "$DK"/*
+# shellcheck disable=SC2097,SC2098 # biến cùng tên được truyền lại cho script giả
+duck() { : > "$DK/argv"; : > "$DK/stdin"; : > "$DK/dig.log"; DK="$DK" CURL="$DK/curl" DIG="$DK/dig" DUCKDNS_INTERVAL=0 POKEPOKE_SECRETS_DIR="$SD" "$SCRIPTS/duckdns.sh" "$@"; }
+DK_STALE=3 duck 10.1.2.3 > "$DK/o1.txt" 2>&1
+check "duckdns: OK + chờ tới khi DNS đúng" test "$?" = 0 -a "$(wc -l < "$DK/dig.log" | tr -d ' ')" -gt 4
+check "duckdns: hỏi cả 8.8.8.8 và 1.1.1.1, đủ 2 tên" test "$(grep -c '@1.1.1.1 hanzi-khang.duckdns.org' "$DK/dig.log")" -ge 1 -a "$(grep -c '@8.8.8.8 pokepoke-khang.duckdns.org' "$DK/dig.log")" -ge 1
+check "duckdns: token không lên argv của curl" lacks "$DK/argv" "PLANTEDTOKEN"
+check "duckdns: argv chỉ dùng -K -" grep -q -- '-K -' "$DK/argv"
+check "duckdns: token + ip đi qua stdin" grep -q 'domains=pokepoke-khang,hanzi-khang&token=PLANTEDTOKEN-0000-1111-2222&ip=10.1.2.3' "$DK/stdin"
+check "duckdns: không in token" lacks "$DK/o1.txt" "PLANTEDTOKEN"
+DK_BODY=KO duck 10.1.2.3 > "$DK/o2.txt" 2>&1
+check "duckdns: KO -> lỗi, không in token, không chờ DNS" test "$?" != 0 -a ! -s "$DK/dig.log" -a -z "$(grep PLANTEDTOKEN "$DK/o2.txt")"
+DK_STALE=999 DUCKDNS_TIMEOUT=0 duck 10.1.2.3 > "$DK/o3.txt" 2>&1
+check "duckdns: quá hạn -> lỗi rõ" test "$?" != 0 -a -n "$(grep 'chưa thấy IP mới' "$DK/o3.txt")"
+duck 10.1.2.3 --no-wait > /dev/null 2>&1
+check "duckdns --no-wait: không dig" test "$?" = 0 -a ! -s "$DK/dig.log"
+duck 10.1.2.3 --dry-run > "$DK/o4.txt" 2>&1
+check "duckdns --dry-run: không gọi curl" test "$?" = 0 -a ! -s "$DK/argv"
+for badip in 1.2.3 1.2.3.256 pokepoke "1.2.3.4&x=1"; do
+  duck "$badip" > /dev/null 2>&1
+  check "duckdns: từ chối IP '$badip'" test "$?" = 2 -a ! -s "$DK/argv"
+done
+
+# ---------------------------------------------------------------- 7. provision.sh
+echo "== provision.sh (ssh / git / script con giả)"
+PV="$W/prov"
+mkdir -p "$PV/bin" "$PV/secrets/ci"
+for e in dev qa prod; do : > "$PV/secrets/ci/ci_$e"; : > "$PV/secrets/ci/ci_$e.pub"; done
+: > "$PV/restore.db.gz"
+cat > "$PV/bin/ssh" <<'FAKE'
+#!/usr/bin/env bash
+if [ "$1" = -G ]; then echo "hostname 10.0.0.9"; exit 0; fi
+while [ $# -gt 0 ]; do case "$1" in -o) shift 2 ;; -t) shift ;; *) break ;; esac; done
+host=$1
+shift
+echo "ssh $host $*" >> "$PV/log"
+case "$*" in
+  true) case " ${PV_DOWN:-} " in *" $host "*) exit 255 ;; esac ;;
+  "passwd -S deploy") echo "deploy ${PV_PWSTATE:-P} x" ;;
+  "sudo -S"*)
+    IFS= read -r pw || true
+    echo "$pw" >> "$PV/sudo-stdin"
+    case "$*" in *bootstrap.sh*) exit "${PV_BOOT_RC:-0}" ;; esac
+    ;;
+  *--password-stdin*)
+    IFS= read -r pw || true
+    echo "$pw" >> "$PV/root-stdin"
+    exit "${PV_BOOT_RC:-0}"
+    ;;
+  *bootstrap.sh*) exit "${PV_BOOT_RC:-0}" ;;
+esac
+FAKE
+cat > "$PV/bin/scp" <<'FAKE'
+#!/usr/bin/env bash
+echo "scp $*" >> "$PV/log"
+FAKE
+cat > "$PV/bin/git" <<'FAKE'
+#!/usr/bin/env bash
+case "$*" in
+  "tag -l v*") [ -n "${PV_NOTAG:-}" ] || printf 'v1.9.0\nv1.10.0\nv1.2.0\nv2.0.0-rc1\nvnext\n' ;;
+  "rev-parse --abbrev-ref HEAD") echo "${PV_BRANCH:-main}" ;;
+  "rev-parse --short HEAD") echo abc1234 ;;
+  "rev-parse "*) echo abc1234full ;;
+  "status --porcelain") printf '%s' "${PV_DIRTY:-}" ;;
+  fetch*) : ;;
+esac
+FAKE
+# script con giả: ghi tên + tham số; nếu được đưa mật khẩu qua fd thì ghi riêng (kiểm: không qua argv / env)
+cat > "$PV/bin/child" <<'FAKE'
+#!/usr/bin/env bash
+name=$(basename "$0")
+echo "$name $*" >> "$PV/log"
+if [ -n "${POKEPOKE_SUDO_PW_FD:-}" ]; then
+  IFS= read -r pw <&"$POKEPOKE_SUDO_PW_FD" || true
+  echo "$name $pw" >> "$PV/fd-pw"
+fi
+[ "$name" != deploy ] || echo "env SSH_HOST=${SSH_HOST:-} SMOKE_RESOLVE_IP=${SMOKE_RESOLVE_IP:-}" >> "$PV/log"
+env > "$PV/env.$name"
+case " ${PV_FAIL:-} " in *" $name:$1 "* | *" $name "*) exit "${PV_RC:-1}" ;; esac
+FAKE
+cat > "$PV/bin/curl" <<'FAKE'
+#!/usr/bin/env bash
+echo "curl $*" >> "$PV/log"
+n=$(grep -c '^curl ' "$PV/log")
+[ "$n" -gt "${PV_CERT_FAIL:-0}" ]
+FAKE
+for n in secrets ci-keys duckdns deploy restore; do cp "$PV/bin/child" "$PV/bin/$n"; done
+chmod +x "$PV/bin"/*
+# shellcheck disable=SC2097,SC2098 # biến cùng tên được truyền lại cho script giả
+pv() { # pv <stdin> <args...>
+  local input=$1
+  shift
+  : > "$PV/log"
+  : > "$PV/fd-pw"
+  : > "$PV/sudo-stdin"
+  : > "$PV/root-stdin"
+  printf '%b' "$input" | PV="$PV" SSH="$PV/bin/ssh" SCP="$PV/bin/scp" GIT="$PV/bin/git" CURL="$PV/bin/curl" DIG=true \
+    SECRETS_SH="$PV/bin/secrets" CI_KEYS_SH="$PV/bin/ci-keys" DUCKDNS_SH="$PV/bin/duckdns" DEPLOY_SH="$PV/bin/deploy" RESTORE_SH="$PV/bin/restore" \
+    POKEPOKE_SECRETS_DIR="$PV/secrets" PROVISION_CERT_SLEEP=0 PROVISION_CERT_TRIES=6 "$SCRIPTS/provision.sh" "$@"
+}
+calls() { grep -E '^(secrets|ci-keys|duckdns|deploy|restore|scp) |bootstrap\.sh' "$PV/log" | grep -v 'rm -rf' | sed -E 's/^scp .*/scp/; s/^ssh ([^ ]*) .*bootstrap\.sh.*/bootstrap \1/' | tr '\n' ';'; }
+
+pv 'PLANTEDPW1\n' fakehost > "$PV/o1.txt" 2>&1
+check "provision (máy đang chạy): thoát 0" test "$?" = 0
+want="secrets check;scp;bootstrap fakehost;secrets install fakehost --restart;ci-keys fakehost --install-only;duckdns 10.0.0.9;deploy dev;deploy qa --ref v1.10.0;deploy prod v1.10.0;ci-keys fakehost --github-host;"
+check "provision: đúng thứ tự bước, tag mới nhất theo số (được: $(calls))" test "$(calls)" = "$want"
+check "provision: deploy tới host + smoke thẳng IP" contains "$PV/log" "env SSH_HOST=fakehost SMOKE_RESOLVE_IP=10.0.0.9"
+check "provision: curl chứng chỉ dùng --resolve đúng IP" contains "$PV/log" "--resolve pokepoke-khang.duckdns.org:443:10.0.0.9"
+check "provision: hỏi mật khẩu một lần, đưa cho script con qua fd" test "$(sort "$PV/fd-pw" | tr '\n' ';')" = "ci-keys PLANTEDPW1;deploy PLANTEDPW1;deploy PLANTEDPW1;deploy PLANTEDPW1;secrets PLANTEDPW1;"
+check "provision: bootstrap nhận mật khẩu qua stdin" contains "$PV/sudo-stdin" "PLANTEDPW1"
+check "provision: mật khẩu không ở argv / output" test -z "$(grep PLANTEDPW1 "$PV/log" "$PV/o1.txt")"
+check "provision: mật khẩu không ở biến môi trường script con" test -z "$(grep PLANTEDPW1 "$PV"/env.*)"
+pv 'matkhaumoi1\nmatkhaumoi1\n' 10.0.0.7 > "$PV/o2.txt" 2>&1
+check "provision <ip> đã có deploy: dùng deploy@ip, không đặt mật khẩu mới" test "$?" = 0 -a -n "$(grep '^secrets install deploy@10.0.0.7' "$PV/log")" -a ! -s "$PV/root-stdin"
+PV_DOWN="deploy@10.0.0.7" PV_PWSTATE=L pv 'matkhaumoi1\nmatkhaumoi1\n' 10.0.0.7 --to bootstrap > "$PV/o3.txt" 2>&1
+check "provision máy trắng: deploy chưa vào được sau bootstrap (giả) -> lỗi nói giữ phiên SSH" test "$?" = 1 -a -n "$(grep 'GIỮ các phiên SSH' "$PV/o3.txt")"
+check "provision máy trắng: bootstrap bằng root@ip, mật khẩu mới qua stdin" test -n "$(grep '^ssh root@10.0.0.7 bash .*bootstrap.sh --password-stdin' "$PV/log")" -a "$(cat "$PV/root-stdin")" = matkhaumoi1
+check "provision máy trắng: không dùng sudo" lacks "$PV/log" "sudo -S"
+PV_DOWN="deploy@10.0.0.7" PV_PWSTATE=L pv 'matkhaumoi1\nkhac12345678\n' 10.0.0.7 > "$PV/o4.txt" 2>&1
+check "provision máy trắng: hai lần gõ khác nhau -> dừng trước khi đụng VPS" test "$?" = 1 -a -z "$(grep -E '^scp|bootstrap.sh' "$PV/log")"
+pv 'pw\n' fakehost --root-host fakeroot --to bootstrap > "$PV/o5.txt" 2>&1
+check "provision --root-host: bootstrap qua root" test "$?" = 0 -a -n "$(grep '^ssh fakeroot bash .*bootstrap.sh' "$PV/log")"
+PV_BOOT_RC=3 pv 'pw\n' fakehost > "$PV/o6.txt" 2>&1
+check "provision: bootstrap mã 3 (thiếu secret) -> vẫn chạy tiếp bước secrets" test "$?" = 0 -a -n "$(grep '^secrets install' "$PV/log")"
+PV_BOOT_RC=3 pv 'pw\n' fakehost --to bootstrap > "$PV/o7.txt" 2>&1
+check "provision --to bootstrap: mã 3, in lệnh --from secrets" test "$?" = 3 -a -n "$(grep -- '--from secrets' "$PV/o7.txt")" -a -z "$(grep '^secrets install' "$PV/log")"
+PV_BOOT_RC=1 pv 'pw\n' fakehost > "$PV/o8.txt" 2>&1
+check "provision: bootstrap lỗi -> thoát 1, in --from bootstrap" test "$?" = 1 -a -n "$(grep -- '--from bootstrap' "$PV/o8.txt")"
+pv 'pw\n' fakehost --from ci-keys --to dns > "$PV/o9.txt" 2>&1
+check "provision --from ci-keys --to dns: đúng 2 bước" test "$?" = 0 -a "$(calls)" = "ci-keys fakehost --install-only;duckdns 10.0.0.9;"
+PV_FAIL="duckdns" pv 'pw\n' fakehost > "$PV/o10.txt" 2>&1
+check "provision: dns lỗi -> dừng, in --from dns, chưa deploy" test "$?" = 1 -a -n "$(grep -- '--from dns' "$PV/o10.txt")" -a -z "$(grep '^deploy' "$PV/log")"
+PV_CERT_FAIL=12 pv 'pw\n' fakehost --from certs --to certs > "$PV/o11.txt" 2>&1
+check "provision certs: thử lại, restart caddy đúng một lần" test "$?" = 0 -a "$(grep -c 'systemctl restart caddy' "$PV/log")" = 1
+PV_CERT_FAIL=999 pv 'pw\n' fakehost --from certs > "$PV/o12.txt" 2>&1
+check "provision certs: hết lần thử -> lỗi, chưa deploy" test "$?" = 1 -a -z "$(grep '^deploy' "$PV/log")" -a -n "$(grep -- '--from certs' "$PV/o12.txt")"
+pv 'pw\n' fakehost --restore "$PV/restore.db.gz" --from deploy --to restore > "$PV/o13.txt" 2>&1
+check "provision --restore: restore prod sau deploy" test "$?" = 0 -a "$(calls)" = "deploy dev;deploy qa --ref v1.10.0;deploy prod v1.10.0;restore fakehost prod $PV/restore.db.gz;"
+PV_FAIL="ci-keys:fakehost" PV_RC=4 pv '' fakehost --from github > "$PV/o14.txt" 2>&1
+check "provision github thiếu quyền (mã 4): cảnh báo, vẫn thoát 0, không hỏi mật khẩu" test "$?" = 0 -a -n "$(grep 'github-manual.txt' "$PV/o14.txt")" -a -z "$(grep 'Mật khẩu' "$PV/o14.txt")"
+pv 'pw\n' fakehost --dry-run > "$PV/o15.txt" 2>&1
+check "provision --dry-run: thoát 0" test "$?" = 0
+want="secrets check;scp;bootstrap fakehost;secrets install fakehost --dry-run;ci-keys fakehost --install-only --dry-run;duckdns 10.0.0.9 --dry-run;"
+check "provision --dry-run: chỉ kiểm, không deploy / GitHub (được: $(calls))" test "$(calls)" = "$want" -a -n "$(grep 'bootstrap.sh --dry-run' "$PV/log")"
+PV_NOTAG=1 pv 'pw\n' fakehost > "$PV/o19.txt" 2>&1
+check "provision: chưa có tag release -> báo rõ, chưa đụng VPS" test "$?" = 1 -a -n "$(grep 'chưa có tag' "$PV/o19.txt")" -a -z "$(grep -E '^scp' "$PV/log")"
+PV_DIRTY=" M x" pv '' fakehost > "$PV/o16.txt" 2>&1
+check "provision preflight: working tree bẩn -> dừng" test "$?" = 1 -a -z "$(grep -E '^scp' "$PV/log")"
+PV_BRANCH=task/x pv '' fakehost > "$PV/o17.txt" 2>&1
+check "provision preflight: không ở main -> dừng" test "$?" = 1
+PV_FAIL="secrets:check" pv '' fakehost > "$PV/o18.txt" 2>&1
+check "provision preflight: check đỏ -> dừng" test "$?" = 1 -a -z "$(grep -E '^scp' "$PV/log")"
+pv '' fakehost --from dns --to bootstrap > /dev/null 2>&1
+check "provision: --from sau --to bị từ chối" test "$?" = 2
+pv '' fakehost --from nope > /dev/null 2>&1
+check "provision: tên bước sai bị từ chối" test "$?" = 2
+
+# ---------------------------------------------------------------- 7b. deploy.sh --ref, smoke SMOKE_RESOLVE_IP
+echo "== deploy.sh --ref (repo git tạm)"
+DP="$W/deployref"
+mkdir -p "$DP/repo/deploy/scripts" "$DP/bin"
+cp "$SCRIPTS/deploy.sh" "$SCRIPTS/lib-sudo.sh" "$SCRIPTS/env-url.sh" "$DP/repo/deploy/scripts/"
+# shellcheck disable=SC2016 # cố ý: chuỗi nguyên văn cho script giả
+printf '#!/bin/sh\necho "smoke $*" >> "$DP/log"\n' > "$DP/repo/deploy/scripts/smoke.sh"
+chmod +x "$DP/repo/deploy/scripts/smoke.sh"
+# shellcheck disable=SC2016 # cố ý: chuỗi nguyên văn cho script giả
+printf 'build-linux:\n\t@mkdir -p dist; echo "$(VERSION) $$(cat marker)" > dist/pokepoke-backend\n' > "$DP/repo/Makefile"
+echo dist/ > "$DP/repo/.gitignore"
+dg() { git -C "$DP/repo" -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c tag.gpgsign=false "$@"; }
+git init -q -b main "$DP/repo"
+echo tagged > "$DP/repo/marker"
+dg add -A
+dg commit -qm one
+dg tag v1.0.0
+echo newer > "$DP/repo/marker"
+dg commit -qam two
+cat > "$DP/bin/ssh" <<'FAKE'
+#!/usr/bin/env bash
+while [ $# -gt 0 ]; do case "$1" in -o) shift 2 ;; -t) shift ;; *) break ;; esac; done
+shift
+echo "ssh $*" >> "$DP/log"
+case "$*" in
+  "test -x /opt/pokepoke/releases/"*) [ "${DP_HAS:-0}" = 1 ] ;;
+  "sudo -S"*) read -r pw; echo "$pw" >> "$DP/pw" ;;
+esac
+FAKE
+cat > "$DP/bin/scp" <<'FAKE'
+#!/usr/bin/env bash
+echo "scp $2 | $(cat "$1")" >> "$DP/log"
+FAKE
+chmod +x "$DP/bin"/*
+# shellcheck disable=SC2097,SC2098 # biến cùng tên được truyền lại cho script giả
+dref() { : > "$DP/log"; DP="$DP" PATH="$DP/bin:$PATH" SSH=ssh SSH_HOST=h "$DP/repo/deploy/scripts/deploy.sh" "$@"; }
+dref qa --ref v1.0.0 > "$DP/o1.txt" 2>&1
+check "deploy --ref: thoát 0" test "$?" = 0
+check "deploy --ref: build từ tag, tên bản = tag" contains "$DP/log" "scp h:/tmp/pokepoke-backend-v1.0.0 | v1.0.0 tagged"
+check "deploy --ref: install + activate đúng tên" contains "$DP/log" "pokepoke-release activate qa v1.0.0"
+check "deploy --ref: dọn worktree, repo sạch" test "$(dg worktree list | wc -l | tr -d ' ')" = 1 -a -z "$(dg status --porcelain)"
+DP_HAS=1 dref qa --ref v1.0.0 > "$DP/o2.txt" 2>&1
+check "deploy --ref: VPS đã có bản -> không build đè" test "$?" = 0 -a -z "$(grep '^scp' "$DP/log")" -a -n "$(grep 'activate qa v1.0.0' "$DP/log")"
+dref qa --ref v9.9.9 > /dev/null 2>&1
+check "deploy --ref: tag không có -> lỗi" test "$?" != 0 -a ! -s "$DP/log"
+dref qa --ref main > /dev/null 2>&1
+check "deploy --ref: chỉ nhận vX.Y.Z" test "$?" = 2
+: > "$DP/pw"
+exec 7< <(printf 'PLANTEDPW2\n')
+POKEPOKE_SUDO_PW_FD=7 dref dev > "$DP/o3.txt" 2>&1
+check "deploy với mật khẩu qua fd: sudo -S, không -t, không lộ" test "$?" = 0 -a "$(cat "$DP/pw")" = PLANTEDPW2 -a -z "$(grep PLANTEDPW2 "$DP/log" "$DP/o3.txt")"
+exec 7<&-
+check "deploy với mật khẩu qua fd: lệnh không còn sudo lồng" test -n "$(grep "^ssh sudo -S -k -p '' sh -c " "$DP/log")"
+cat > "$DP/bin/curl" <<'FAKE'
+#!/usr/bin/env bash
+echo "curl $*" >> "$DP/curl.log"
+echo 000
+FAKE
+chmod +x "$DP/bin/curl"
+# shellcheck disable=SC2097,SC2098 # biến cùng tên được truyền lại cho script giả
+DP="$DP" PATH="$DP/bin:$PATH" SMOKE_TRIES=1 SMOKE_SYNC_TRIES=1 SMOKE_SLEEP=0 SMOKE_RESOLVE_IP=10.0.0.5 "$SCRIPTS/smoke.sh" https://qa.pokepoke-khang.duckdns.org > /dev/null 2>&1
+check "smoke SMOKE_RESOLVE_IP: mọi curl có --resolve đúng tên miền" test -s "$DP/curl.log" -a -z "$(grep -v -- '--resolve qa.pokepoke-khang.duckdns.org:443:10.0.0.5' "$DP/curl.log")"
+
+# ---------------------------------------------------------------- 7c. D22: tên miền khớp env-url.sh
+echo "== D22: env-url.sh, Caddy, file env mẫu"
+check "env-url: 3 env" test "$("$SCRIPTS/env-url.sh" dev) $("$SCRIPTS/env-url.sh" qa) $("$SCRIPTS/env-url.sh" prod --host)" = \
+  "https://dev.pokepoke-khang.duckdns.org https://qa.pokepoke-khang.duckdns.org pokepoke-khang.duckdns.org"
+"$SCRIPTS/env-url.sh" staging > /dev/null 2>&1
+check "env-url: env sai -> mã 2" test "$?" = 2
+for e in dev qa prod; do
+  h=$("$SCRIPTS/env-url.sh" "$e" --host)
+  check "Caddy: khối $h đúng env $e" test "$(grep -A1 -xF "$h {" "$CONFIG/caddy/sites/pokepoke.caddy" | tail -n 1 | awk '{print $3}')" = "$e"
+  check "mẫu $e.env: URL ảnh khớp env-url" grep -qxF "PUBLIC_IMAGE_BASE_URL=https://$h/images" "$CONFIG/env/$e.env.example"
+done
 
 # ---------------------------------------------------------------- 8. D16: cấu hình CI
 echo "== D16: authorized_keys.template + sudoers"
@@ -737,7 +1065,7 @@ mkelf "$CD/bin2" two
 cirun dev deploy 1111111 "$CD/bin1" > "$CD/o1.txt" 2>&1
 check "ci-deploy lần đầu: thành công" test "$?" = 0 -a "$(cur dev)" = ../releases/1111111
 cirun dev deploy 2222222 "$CD/bin2" > "$CD/o2.txt" 2>&1
-check "ci-deploy lần 2: current mới, smoke URL dev" test "$?" = 0 -a "$(cur dev)" = ../releases/2222222 -a "$(cat "$CD/smoke.log")" = "smoke https://pokepoke-dev.duckdns.org"
+check "ci-deploy lần 2: current mới, smoke URL dev" test "$?" = 0 -a "$(cur dev)" = ../releases/2222222 -a "$(cat "$CD/smoke.log")" = "smoke https://dev.pokepoke-khang.duckdns.org"
 mkelf "$CD/bin3" three
 FAIL_ON=1 cirun dev deploy 3333333 "$CD/bin3" > "$CD/o3.txt" 2>&1
 check "smoke đỏ: mã lỗi + rollback về bản trước + smoke lại" test "$?" = 1 -a "$(cur dev)" = ../releases/2222222 -a "$(wc -l < "$CD/smoke.log" | tr -d ' ')" = 2
@@ -865,7 +1193,7 @@ echo "$*" >> "$CK/ssh.log"
 case "$*" in
   "id ci-deploy"*) [ "${NO_USER:-0}" = 0 ] ;;
   "cat "*) cat "$CK/vps/authorized_keys" 2> /dev/null ;;
-  "sudo install"*) cp "$CK/vps/uploaded" "$CK/vps/authorized_keys" ;;
+  "sudo sh -c"* | "sudo -S"*) cp "$CK/vps/uploaded" "$CK/vps/authorized_keys" ;;
 esac
 FAKE
 cat > "$CK/bin/scp" <<'FAKE'
@@ -923,6 +1251,26 @@ check "ci-keys thiếu quyền: lỗi, có file hướng dẫn, chưa đặt SSH
 check "ci-keys hướng dẫn: không chứa khóa" no_private "$CK/keys/github-manual.txt" "$CK/o6.txt"
 SCAN_KEY="$CK/otherkey.pub" cikeys fakehost --github > "$CK/o7.txt" 2>&1
 check "ci-keys: khóa host khác known_hosts -> dừng" test "$?" != 0 -a -n "$(grep 'KHÁC' "$CK/o7.txt")"
+
+: > "$CK/gh.log"
+cikeys fakehost --github-host > "$CK/o8.txt" 2>&1
+check "ci-keys --github-host: 3 SSH_KNOWN_HOSTS + SSH_HOST, không đụng CI_SSH_KEY" test "$?" = 0 -a "$(grep -c '^secret set SSH_KNOWN_HOSTS' "$CK/gh.log")" = 3 -a "$(grep -c '^variable set SSH_HOST' "$CK/gh.log")" = 1 -a -z "$(grep CI_SSH_KEY "$CK/gh.log")"
+# shellcheck disable=SC2016 # cố ý: chuỗi nguyên văn cho script giả
+printf '#!/bin/sh\necho "open $*" >> "$CK/open.log"\n' > "$CK/bin/open"
+chmod +x "$CK/bin/open"
+: > "$CK/open.log"
+GH_DENY=1 OPEN="$CK/bin/open" cikeys fakehost --github-host > "$CK/o9.txt" 2>&1
+check "ci-keys --github-host bị 403: mã 4, mở file làm tay không có khóa" test "$?" = 4 -a -n "$(grep github-manual.txt "$CK/open.log")" -a -z "$(grep CI_SSH_KEY "$CK/keys/github-manual.txt")"
+: > "$CK/ssh.log"
+mv "$CK/keys/ci_qa" "$CK/ci_qa.bak"
+cikeys fakehost --install-only > "$CK/o10.txt" 2>&1
+check "ci-keys --install-only thiếu khóa: lỗi, không sinh, không ssh" test "$?" != 0 -a ! -e "$CK/keys/ci_qa" -a ! -s "$CK/ssh.log"
+mv "$CK/ci_qa.bak" "$CK/keys/ci_qa"
+rm "$CK/vps/authorized_keys"
+exec 7< <(printf 'PLANTEDPW3\n')
+POKEPOKE_SUDO_PW_FD=7 cikeys fakehost --install-only > "$CK/o11.txt" 2>&1
+check "ci-keys --install-only với mật khẩu qua fd: cài bằng sudo -S" test "$?" = 0 -a -f "$CK/vps/authorized_keys" -a -n "$(grep '^sudo -S' "$CK/ssh.log")" -a -z "$(grep PLANTEDPW3 "$CK/o11.txt" "$CK/ssh.log")"
+exec 7<&-
 
 # ---------------------------------------------------------------- 13. D16: github-setup.sh
 echo "== github-setup.sh (gh giả)"
