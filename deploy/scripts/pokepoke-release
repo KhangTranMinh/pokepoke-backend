@@ -1,0 +1,198 @@
+#!/usr/bin/env bash
+# Phần chạy trên VPS của một lần deploy (docs/ops/deploy.md §9a.2). Cài vào /usr/local/bin/pokepoke-release
+# (bootstrap.sh), CHỈ chạy bằng root. Một đường deploy duy nhất, hai người gọi:
+#   - CI: user ci-deploy -> pokepoke-ci-gate -> sudo -n (NOPASSWD chỉ cho script này)
+#   - tay: deploy/scripts/deploy.sh -> sudo (mật khẩu của deploy)
+#
+#   pokepoke-release install  <env> <version> <file>   đặt binary vào releases/<version> (xóa <file> khi xong)
+#   pokepoke-release activate <env> <version>          current -> <version> (previous = bản cũ), restart, dọn bản cũ
+#   pokepoke-release rollback <env>                    hoán đổi current <-> previous, restart
+#   pokepoke-release status   <env>                    in env= / current= / previous= / service=
+#
+# <file> chỉ được là /home/ci-deploy/incoming/upload.* hoặc /tmp/pokepoke-backend-<version>
+# (đường thứ hai chỉ cho deploy tay, ci-deploy không dùng được).
+# releases/ dùng CHUNG cho 3 env: khi người gọi là ci-deploy thì bản đã có là BẤT BIẾN (khác nội dung -> từ chối),
+# để khóa CI của một env không thay được binary mà env khác đang chạy.
+#
+# Biến CHỈ để test (deploy/test/run.sh), bị BỎ QUA khi chạy bằng root nên trên VPS không có tác dụng:
+#   POKEPOKE_TEST_ROOT  tiền tố cho /opt/pokepoke, /home/ci-deploy/incoming, /tmp
+#   POKEPOKE_SYSTEMCTL  lệnh thay systemctl
+set -euo pipefail
+export LC_ALL=C
+umask 022
+
+KEEP=5
+MAX_BYTES=$((100 * 1024 * 1024))
+
+die() {
+  echo "pokepoke-release: $*" >&2
+  exit 1
+}
+
+if [ "$(id -u)" = 0 ]; then
+  PREFIX=""
+  SYSTEMCTL=systemctl
+else
+  [ -n "${POKEPOKE_TEST_ROOT:-}" ] || die "cần quyền root (sudo)"
+  PREFIX=$POKEPOKE_TEST_ROOT
+  SYSTEMCTL=${POKEPOKE_SYSTEMCTL:-systemctl}
+  MAX_BYTES=${POKEPOKE_MAX_BYTES:-$MAX_BYTES}
+fi
+ROOT=$PREFIX/opt/pokepoke
+INCOMING=$PREFIX/home/ci-deploy/incoming
+TMPUP=$PREFIX/tmp
+from_ci() { [ "${SUDO_USER:-}" = ci-deploy ]; }
+
+usage() {
+  echo "usage: pokepoke-release install <env> <version> <file> | activate <env> <version> | rollback <env> | status <env>" >&2
+  exit 2
+}
+
+check_env() {
+  case "$1" in dev | qa | prod) ;; *) die "env không hợp lệ" ;; esac
+}
+check_version() {
+  [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]] || die "version không hợp lệ"
+}
+
+# Một thao tác ghi tại một thời điểm (các env dùng chung releases/). Mac không có flock: chỉ khi test.
+lock() {
+  command -v flock > /dev/null 2>&1 || return 0
+  exec 9> "$ROOT/.lock"
+  flock -w 120 9 || die "một lần deploy khác đang chạy"
+}
+
+link_name() { # link_name <symlink>: tên release mà symlink trỏ tới, hoặc none
+  if [ -L "$1" ]; then basename "$(readlink "$1")"; else echo none; fi
+}
+
+is_elf_x86_64() { # magic ELF, 64-bit, little-endian, e_machine = x86-64
+  local h
+  h=$(od -An -v -tx1 -N20 "$1" | tr -d ' \n')
+  [ "${h:0:12}" = 7f454c460201 ] && [ "${h:36:4}" = 3e00 ]
+}
+
+# Giữ $KEEP bản mới nhất + mọi bản đang được current / previous của env nào đó trỏ tới + $1.
+cleanup() {
+  local keep_also=$1 referenced r
+  referenced=$(for l in "$ROOT"/*/current "$ROOT"/*/previous; do
+    if [ -L "$l" ]; then basename "$(readlink "$l")"; fi
+  done)
+  # shellcheck disable=SC2012 # tên release đã qua check_version
+  ls -1t "$ROOT/releases" | tail -n +"$((KEEP + 1))" | while read -r r; do
+    if [ "$r" != "$keep_also" ] && ! printf '%s\n' "$referenced" | grep -qxF -- "$r"; then
+      echo "removing old release $r"
+      rm -rf -- "${ROOT:?}/releases/$r"
+    fi
+  done
+}
+
+cmd_install() {
+  local env=$1 version=$2 file=$3 name dir dest staged size
+  name=${file##*/}
+  if [ "${file%/*}" = "$INCOMING" ] && [[ "$name" =~ ^upload\.[A-Za-z0-9]+$ ]]; then
+    :
+  elif ! from_ci && [ "$file" = "$TMPUP/pokepoke-backend-$version" ]; then
+    :
+  else
+    die "không nhận file ở đường dẫn này"
+  fi
+  [ -f "$file" ] && [ ! -L "$file" ] || die "không thấy file (hoặc không phải file thường)"
+  [ -d "$ROOT/releases" ] || die "thiếu $ROOT/releases (chạy bootstrap trước)"
+  lock
+
+  dir=$ROOT/releases/$version
+  dest=$dir/pokepoke-backend
+  # chép ra bản của root TRƯỚC rồi mới kiểm, để người upload không đổi được nội dung sau khi kiểm
+  staged=$ROOT/.staged.$$
+  trap 'rm -f "$ROOT/.staged.$$"' EXIT
+  head -c "$((MAX_BYTES + 1))" "$file" > "$staged"
+  size=$(wc -c < "$staged" | tr -d ' ')
+  [ "$size" -le "$MAX_BYTES" ] || die "file quá lớn (> $MAX_BYTES byte)"
+  is_elf_x86_64 "$staged" || die "không phải file chạy ELF x86-64"
+  chmod 755 "$staged"
+
+  if [ -e "$dest" ] && cmp -s "$staged" "$dest"; then
+    echo "release $version đã có sẵn (cùng nội dung)"
+  else
+    if [ -e "$dest" ] && from_ci; then
+      die "release $version đã có với nội dung KHÁC, CI không được ghi đè"
+    fi
+    mkdir -p "$dir"
+    chmod 755 "$dir"
+    mv -f "$staged" "$dest" # đổi tên nguyên tử: process đang chạy bản cũ không bị ảnh hưởng
+    echo "installed release $version"
+  fi
+  touch "$dir"
+  rm -f "$file"
+  cleanup "$version"
+}
+
+require_env_dir() { [ -d "$ROOT/$1" ] || die "thiếu $ROOT/$1 (chạy bootstrap trước)"; }
+
+cmd_activate() {
+  local env=$1 version=$2 target
+  require_env_dir "$env"
+  lock
+  [ -x "$ROOT/releases/$version/pokepoke-backend" ] || die "release $version not found"
+  cd "$ROOT/$env"
+  target="../releases/$version"
+  if [ -L current ] && [ "$(readlink current)" != "$target" ]; then
+    ln -sfn "$(readlink current)" previous
+  fi
+  ln -sfn "$target" current
+  "$SYSTEMCTL" restart "pokepoke-backend@$env"
+  cleanup "$version"
+  echo "deployed $version to $env: current -> $(readlink current), previous -> $(readlink previous 2> /dev/null || echo none)"
+}
+
+cmd_rollback() {
+  local env=$1 cur prev
+  require_env_dir "$env"
+  lock
+  cd "$ROOT/$env"
+  [ -L current ] && [ -L previous ] || die "no previous release to roll back to ($env)"
+  cur=$(readlink current)
+  prev=$(readlink previous)
+  [ "$cur" != "$prev" ] || die "current == previous ($cur): nothing to roll back to"
+  [ -x "$prev/pokepoke-backend" ] || die "previous release $prev is missing"
+  # hoán đổi: không bản nào mất tham chiếu nên không bị dọn, chạy lại là tiến lên lại
+  ln -sfn "$prev" current
+  ln -sfn "$cur" previous
+  "$SYSTEMCTL" restart "pokepoke-backend@$env"
+  echo "rolled back $env: current -> $(readlink current), previous -> $(readlink previous)"
+}
+
+cmd_status() {
+  local env=$1
+  require_env_dir "$env"
+  echo "env=$env"
+  echo "current=$(link_name "$ROOT/$env/current")"
+  echo "previous=$(link_name "$ROOT/$env/previous")"
+  echo "service=$("$SYSTEMCTL" is-active "pokepoke-backend@$env" 2> /dev/null || true)"
+}
+
+[ $# -ge 2 ] || usage
+cmd=$1
+check_env "$2"
+case "$cmd" in
+  install)
+    [ $# -eq 4 ] || usage
+    check_version "$3"
+    cmd_install "$2" "$3" "$4"
+    ;;
+  activate)
+    [ $# -eq 3 ] || usage
+    check_version "$3"
+    cmd_activate "$2" "$3"
+    ;;
+  rollback)
+    [ $# -eq 2 ] || usage
+    cmd_rollback "$2"
+    ;;
+  status)
+    [ $# -eq 2 ] || usage
+    cmd_status "$2"
+    ;;
+  *) usage ;;
+esac

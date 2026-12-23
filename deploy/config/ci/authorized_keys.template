@@ -1,0 +1,5 @@
+# /home/ci-deploy/.ssh/authorized_keys (root:root 644). Sinh bởi deploy/scripts/ci-keys.sh: mỗi khóa gắn một env,
+# restrict = không shell, không pty, không forward. Đừng sửa tay trên VPS.
+command="/usr/local/bin/pokepoke-ci-gate dev",restrict __PUBKEY_DEV__
+command="/usr/local/bin/pokepoke-ci-gate qa",restrict __PUBKEY_QA__
+command="/usr/local/bin/pokepoke-ci-gate prod",restrict __PUBKEY_PROD__

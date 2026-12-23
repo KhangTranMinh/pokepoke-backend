@@ -1,0 +1,3 @@
+# Cài vào /etc/sudoers.d/pokepoke-ci (bootstrap.sh, kiểm visudo -cf). docs/ops/deploy.md §9a.2.
+# CI chỉ được chạy đúng MỘT script bằng root, không mật khẩu. Không thêm gì khác vào đây.
+ci-deploy ALL=(root) NOPASSWD: /usr/local/bin/pokepoke-release

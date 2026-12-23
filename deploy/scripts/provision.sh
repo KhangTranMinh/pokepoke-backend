@@ -106,6 +106,7 @@ if reached copy || [ "$FROM" = bootstrap ]; then
   # shellcheck disable=SC2086
   $SCP deploy/scripts/bootstrap.sh deploy/config/caddy/Caddyfile deploy/config/caddy/sites/pokepoke.caddy \
     deploy/config/systemd/pokepoke-backend@.service deploy/scripts/backup-prod.sh \
+    deploy/scripts/pokepoke-release deploy/scripts/pokepoke-ci-gate deploy/config/ci/sudoers \
     "$BOOT_HOST:$REMOTE_DIR/" || fail copy "scp lỗi"
   stop_after copy
 fi

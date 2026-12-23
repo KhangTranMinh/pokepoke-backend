@@ -6,6 +6,9 @@
 #   deploy/scripts/deploy.sh <dev|qa|prod> --rollback  hoán đổi current <-> previous, restart, smoke
 #                                              (chạy lại lần nữa = tiến lên bản vừa rollback)
 #
+# Bản build ở đây tên <sha>; bản release (vX.Y.Z) do GitHub Actions build (docs/ops/deploy.md §9a).
+# Trên VPS cần /usr/local/bin/pokepoke-release (bootstrap.sh).
+#
 # Biến môi trường:
 #   ALLOW_DIRTY=1  cho phép build khi working tree có thay đổi (version = <sha>-dirty-<giờ>)
 #   DRY_RUN=1      chỉ build + in các lệnh ssh/scp/smoke, không đụng VPS
@@ -13,7 +16,6 @@
 set -euo pipefail
 
 HOST=${SSH_HOST:-pokepoke}
-KEEP=5
 
 usage() {
   echo "usage: $0 <dev|qa|prod> [<version> | --rollback]" >&2
@@ -47,62 +49,20 @@ run() {
   fi
 }
 
-# Script chạy trên VPS bằng root, MỘT phiên ssh -t => chỉ nhập mật khẩu sudo một lần.
-# Tham số: $1=env $2=version $3=file tạm đã scp (rỗng nếu dùng lại bản có sẵn) $4=số bản giữ lại
-read -r -d '' REMOTE <<'REMOTE_EOF' || true
-set -euo pipefail
-env=$1 version=$2 tmp=$3 keep=$4
-root=/opt/pokepoke
-if [ -n "$tmp" ]; then
-  install -D -m 755 "$tmp" "$root/releases/$version/pokepoke-backend"
-  rm -f "$tmp"
-fi
-[ -x "$root/releases/$version/pokepoke-backend" ] || { echo "release $version not found" >&2; exit 1; }
-cd "$root/$env"
-target="../releases/$version"
-if [ -L current ] && [ "$(readlink current)" != "$target" ]; then
-  ln -sfn "$(readlink current)" previous
-fi
-ln -sfn "$target" current
-systemctl restart "pokepoke-backend@$env"
-# cleanup: keep newest $keep releases + any release referenced by any env's current/previous
-referenced=$(for l in "$root"/*/current "$root"/*/previous; do
-  [ -L "$l" ] && basename "$(readlink "$l")"
-done || true)
-ls -1t "$root/releases" | tail -n +"$((keep + 1))" | while read -r r; do
-  if ! printf '%s\n' "$referenced" | grep -qxF -- "$r"; then
-    echo "removing old release $r"
-    rm -rf -- "${root:?}/releases/$r"
-  fi
-done
-echo "deployed $version to $env: current -> $(readlink current), previous -> $(readlink previous 2>/dev/null || echo none)"
-REMOTE_EOF
+# Phần chạy trên VPS nằm trong /usr/local/bin/pokepoke-release (bootstrap.sh cài; CI cũng dùng đúng script đó).
+RELEASE_BIN=/usr/local/bin/pokepoke-release
 
-# Script rollback chạy trên VPS bằng root: hoán đổi current <-> previous rồi restart.
-# Tham số: $1=env
-read -r -d '' REMOTE_ROLLBACK <<'REMOTE_EOF' || true
-set -euo pipefail
-env=$1
-root=${POKEPOKE_ROOT:-/opt/pokepoke}
-cd "$root/$env"
-[ -L current ] && [ -L previous ] || { echo "no previous release to roll back to ($env)" >&2; exit 1; }
-cur=$(readlink current)
-prev=$(readlink previous)
-[ "$cur" != "$prev" ] || { echo "current == previous ($cur): nothing to roll back to" >&2; exit 1; }
-[ -x "$prev/pokepoke-backend" ] || { echo "previous release $prev is missing" >&2; exit 1; }
-# swap: neither release becomes unreferenced, so cleanup never removes it and the swap can be undone
-ln -sfn "$prev" current
-ln -sfn "$cur" previous
-systemctl restart "pokepoke-backend@$env"
-echo "rolled back $env: current -> $(readlink current), previous -> $(readlink previous)"
-REMOTE_EOF
+require_release_bin() {
+  [ "$DRY" = 1 ] && return 0
+  ssh -o BatchMode=yes "$HOST" "test -x $RELEASE_BIN" \
+    || { echo "không thấy $RELEASE_BIN trên $HOST (hoặc không ssh được): chạy bootstrap trước (deploy/scripts/provision.sh $HOST --to bootstrap)" >&2; exit 1; }
+}
 
-# Chạy script $1 bằng root trên VPS trong một phiên ssh -t (sudo hỏi mật khẩu một lần); tham số còn lại là $1, $2... của script.
-remote_root() {
-  local script=$1 args="" a
-  shift
-  for a in "$@"; do args+=" $(printf '%q' "$a")"; done
-  run ssh -t "$HOST" "sudo bash -c $(printf '%q' "$script") _$args"
+# Một phiên ssh -t (sudo hỏi mật khẩu một lần); mỗi tham số là một lệnh con của pokepoke-release, chạy lần lượt.
+remote_release() {
+  local cmd="" c
+  for c in "$@"; do cmd+="${cmd:+ && }sudo $RELEASE_BIN $c"; done
+  run ssh -t "$HOST" "$cmd"
 }
 
 ROLLBACK_CMD="deploy/scripts/deploy.sh $ENV_NAME --rollback"
@@ -111,7 +71,8 @@ cd "$REPO"
 
 if [ "$ROLLBACK_MODE" = 1 ]; then
   echo "rolling back $ENV_NAME (swap current <-> previous)"
-  remote_root "$REMOTE_ROLLBACK" "$ENV_NAME"
+  require_release_bin
+  remote_release "rollback $ENV_NAME"
   if [ "$DRY" = 1 ]; then
     echo "[dry-run] would run: deploy/scripts/smoke.sh $URL"
     exit 0
@@ -126,7 +87,7 @@ fi
 
 if [ $# -eq 2 ]; then
   VERSION=$2
-  [[ "$VERSION" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "invalid version '$VERSION'" >&2; exit 2; }
+  [[ "$VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]] || { echo "invalid version '$VERSION'" >&2; exit 2; }
   if [ "$DRY" = 1 ]; then
     echo "[dry-run] would check release $VERSION exists on $HOST"
   else
@@ -134,6 +95,7 @@ if [ $# -eq 2 ]; then
       || { echo "release $VERSION not found on VPS (/opt/pokepoke/releases/)" >&2; exit 1; }
   fi
   TMP=""
+  require_release_bin
 else
   VERSION=$(git rev-parse --short HEAD)
   if [ -n "$(git status --porcelain)" ]; then
@@ -145,6 +107,7 @@ else
       exit 1
     fi
   fi
+  require_release_bin
   echo "building $VERSION"
   make build-linux VERSION="$VERSION"
   TMP="/tmp/pokepoke-backend-$VERSION"
@@ -152,7 +115,11 @@ else
 fi
 
 echo "deploying $VERSION to $ENV_NAME"
-remote_root "$REMOTE" "$ENV_NAME" "$VERSION" "$TMP" "$KEEP"
+if [ -n "$TMP" ]; then
+  remote_release "install $ENV_NAME $VERSION $TMP" "activate $ENV_NAME $VERSION"
+else
+  remote_release "activate $ENV_NAME $VERSION"
+fi
 
 if [ "$DRY" = 1 ]; then
   echo "[dry-run] would run: deploy/scripts/smoke.sh $URL"

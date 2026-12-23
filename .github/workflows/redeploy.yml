@@ -1,0 +1,58 @@
+# Chạy tay: activate một bản ĐÃ CÓ trên VPS, hoặc rollback một env. dev chạy từ nhánh main, qa / prod chạy từ
+# nhánh release ("Use workflow from"); prod vẫn phải Approve. docs/ops/runbook.md §6.
+name: redeploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        type: choice
+        options: [dev, qa, prod]
+        required: true
+      action:
+        type: choice
+        options: [activate, rollback]
+        required: true
+      version:
+        type: string
+        description: "activate: tên release đã có trên VPS (vd. v1.0.0 hoặc <sha>)"
+      simulate_smoke_failure:
+        type: boolean
+        default: false
+        description: "CHỈ dev + activate: giả lập smoke đỏ để diễn tập tự rollback"
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.env }}
+    concurrency:
+      group: deploy-${{ inputs.env }}
+      cancel-in-progress: false
+    steps:
+      - name: check inputs
+        env:
+          DEPLOY_ENV: ${{ inputs.env }}
+          ACTION: ${{ inputs.action }}
+          VERSION: ${{ inputs.version }}
+          SIMULATE: ${{ inputs.simulate_smoke_failure }}
+        run: |
+          if [ "$ACTION" = activate ] && [ -z "$VERSION" ]; then echo "::error::activate cần version"; exit 1; fi
+          if [ "$SIMULATE" = true ] && { [ "$DEPLOY_ENV" != dev ] || [ "$ACTION" != activate ]; }; then
+            echo "::error::simulate_smoke_failure chỉ dùng cho dev + activate"; exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/deploy
+        with:
+          env: ${{ inputs.env }}
+          action: ${{ inputs.action }}
+          version: ${{ inputs.version }}
+          ssh-host: ${{ vars.SSH_HOST }}
+          ssh-key: ${{ secrets.CI_SSH_KEY }}
+          known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+          simulate-smoke-failure: ${{ inputs.simulate_smoke_failure }}

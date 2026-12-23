@@ -1,0 +1,61 @@
+# Một lần deploy / activate / rollback qua pokepoke-ci-gate, có smoke + tự rollback (deploy/scripts/ci-deploy.sh).
+# Cần checkout repo trước. Khóa riêng chỉ nằm trong file tạm 600 và bị xóa khi step kết thúc.
+name: deploy
+description: Deploy qua pokepoke-ci-gate, smoke, rollback khi lỗi
+inputs:
+  env:
+    description: dev | qa | prod
+    required: true
+  action:
+    description: deploy | activate | rollback
+    required: true
+  version:
+    description: tên release (trừ rollback)
+    default: ""
+  binary:
+    description: file binary (chỉ deploy)
+    default: ""
+  ssh-host:
+    required: true
+    description: IP / tên VPS (biến repo SSH_HOST)
+  ssh-key:
+    required: true
+    description: khóa riêng của env (secret CI_SSH_KEY)
+  known-hosts:
+    required: true
+    description: khóa host của VPS (secret SSH_KNOWN_HOSTS)
+  simulate-smoke-failure:
+    description: chỉ dev, để diễn tập rollback
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        DEPLOY_ENV: ${{ inputs.env }}
+        DEPLOY_ACTION: ${{ inputs.action }}
+        DEPLOY_VERSION: ${{ inputs.version }}
+        DEPLOY_BINARY: ${{ inputs.binary }}
+        SSH_HOST: ${{ inputs.ssh-host }}
+        CI_SSH_KEY: ${{ inputs.ssh-key }}
+        SSH_KNOWN_HOSTS: ${{ inputs.known-hosts }}
+        SIMULATE_SMOKE_FAILURE: ${{ inputs.simulate-smoke-failure }}
+      run: |
+        set -euo pipefail
+        if [ -z "$SSH_HOST" ] || [ -z "$CI_SSH_KEY" ] || [ -z "$SSH_KNOWN_HOSTS" ]; then
+          echo "::error::thiếu SSH_HOST / CI_SSH_KEY / SSH_KNOWN_HOSTS cho env $DEPLOY_ENV (docs/ops/runbook.md §6)"
+          exit 1
+        fi
+        umask 077
+        dir=$(mktemp -d "$RUNNER_TEMP/ssh.XXXXXX")
+        trap 'rm -rf "$dir"' EXIT
+        printf '%s\n' "$CI_SSH_KEY" > "$dir/key"
+        printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+        unset CI_SSH_KEY SSH_KNOWN_HOSTS
+        export SSH_KEY_FILE="$dir/key" SSH_KNOWN_HOSTS_FILE="$dir/known_hosts"
+        args=("$DEPLOY_ENV" "$DEPLOY_ACTION")
+        case "$DEPLOY_ACTION" in
+          deploy) args+=("$DEPLOY_VERSION" "$DEPLOY_BINARY") ;;
+          activate) args+=("$DEPLOY_VERSION") ;;
+        esac
+        deploy/scripts/ci-deploy.sh "${args[@]}"
