@@ -1,0 +1,71 @@
+# Merge vào main -> kiểm tra -> build <sha> -> deploy dev -> smoke (đỏ thì tự rollback). docs/ops/deploy.md §9a.
+name: deploy-dev
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Giữ thứ tự push: không cho bản build của commit cũ deploy sau commit mới.
+concurrency:
+  group: deploy-dev-main
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - id: version
+        run: echo "version=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+      - run: make build-linux VERSION="$VERSION"
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pokepoke-backend
+          path: dist/pokepoke-backend
+          if-no-files-found: error
+      - if: vars.SSH_HOST == ''
+        run: echo "::notice::chưa có biến repo SSH_HOST (chưa cấu hình CI/CD) nên bỏ qua deploy"
+
+  deploy:
+    needs: build
+    if: vars.SSH_HOST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: dev
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pokepoke-backend
+          path: dist
+      - uses: ./.github/actions/deploy
+        with:
+          env: dev
+          action: deploy
+          version: ${{ needs.build.outputs.version }}
+          binary: dist/pokepoke-backend
+          ssh-host: ${{ vars.SSH_HOST }}
+          ssh-key: ${{ secrets.CI_SSH_KEY }}
+          known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}

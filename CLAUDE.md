@@ -67,7 +67,10 @@ Có từ B01 (`Makefile`); cập nhật bảng này khi thêm lệnh.
 | **Giống CI** (bắt buộc trước khi push) | `make ci` (= `lint` + `sqlc-check` + `test` + `vuln` + `deploy-check`) |
 | Build binary Linux cho VPS | `make build-linux` (→ `dist/pokepoke-backend`, `linux/amd64`) |
 | Sinh code SQL | `make sqlc` (từ B02); `make sqlc-check` (= `sqlc diff`) kiểm code sinh ra còn khớp |
-| Deploy (user) | `deploy/scripts/deploy.sh <dev\|qa\|prod> [<version>]` (từ D03); rollback: `deploy/scripts/deploy.sh <env> --rollback` |
+| Deploy tay (user) | `deploy/scripts/deploy.sh <dev\|qa\|prod> [<version>]` (từ D03); rollback: `deploy/scripts/deploy.sh <env> --rollback` |
+| Deploy tự động (từ D16) | merge `main` → dev; release: PR bump `VERSION` vào `release` (`docs/ops/runbook.md` §6.2); deploy lại / rollback: workflow `redeploy` |
+| Khóa SSH của CI (user, D16) | `deploy/scripts/ci-keys.sh <host> [--github] [--rotate] [--dry-run]` |
+| Nhánh `release`, Environment, ruleset (user, một lần, D16) | `deploy/scripts/github-setup.sh [--dry-run]` |
 | Kiểm script `deploy/` (D14; cần `shellcheck`, `sqlite3`) | `make deploy-check` (= `deploy/test/run.sh`; nằm trong `make ci`) |
 | Dựng VPS mới / kiểm VPS (user, D14) | `deploy/scripts/provision.sh <host> [--root-host H] [--dry-run] [--from <bước>]`; trên VPS `sudo bash bootstrap.sh [--dry-run]`; trang chính: `docs/ops/runbook.md` |
 | Khóa ký JWT trên VPS (user, D06) | `deploy/scripts/jwt-key.sh <host> [env...] [--check\|--rotate\|--prune\|--replace\|--copy] [--dry-run]`; hướng dẫn: `docs/ops/runbook.md` §5 |

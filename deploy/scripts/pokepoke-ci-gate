@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Cổng duy nhất của khóa SSH CI (docs/ops/deploy.md §9a.2). Cài vào /usr/local/bin/pokepoke-ci-gate, chạy bằng
+# user ci-deploy qua authorized_keys:  command="/usr/local/bin/pokepoke-ci-gate <env>",restrict <khóa>
+# <env> CHỈ lấy từ tham số (tức từ khóa), không bao giờ từ lệnh client gửi. Lệnh client (SSH_ORIGINAL_COMMAND):
+#   upload <version>    binary qua stdin; dev nhận tên <sha>, qa / prod nhận tên vX.Y.Z
+#   activate <version>
+#   rollback
+#   status
+# Mọi thứ khác: từ chối (mã 2) + ghi syslog (tag pokepoke-ci-gate).
+#
+# Biến CHỈ để test: POKEPOKE_CI_INCOMING, POKEPOKE_SUDO, POKEPOKE_RELEASE_BIN, POKEPOKE_MAX_BYTES, POKEPOKE_LOGGER.
+# (sshd trên VPS chỉ nhận LANG / LC_* từ client, và sudoers chỉ cho đúng /usr/local/bin/pokepoke-release.)
+set -euo pipefail
+export LC_ALL=C
+set -f
+umask 077
+
+INCOMING=${POKEPOKE_CI_INCOMING:-/home/ci-deploy/incoming}
+SUDO=${POKEPOKE_SUDO:-sudo}
+RELEASE=${POKEPOKE_RELEASE_BIN:-/usr/local/bin/pokepoke-release}
+MAX_BYTES=${POKEPOKE_MAX_BYTES:-$((100 * 1024 * 1024))}
+LOGGER=${POKEPOKE_LOGGER:-logger}
+
+ENV_NAME=${1:-}
+REQ=${SSH_ORIGINAL_COMMAND:-}
+
+refuse() {
+  local shown
+  shown=$(printf '%s' "$REQ" | tr -c 'A-Za-z0-9._ -' '?' | head -c 100)
+  "$LOGGER" -t pokepoke-ci-gate "refused env=${ENV_NAME:-?} reason='$1' cmd='$shown'" 2> /dev/null || true
+  echo "pokepoke-ci-gate: từ chối: $1" >&2
+  exit 2
+}
+
+[ $# -eq 1 ] || refuse "cấu hình authorized_keys sai"
+case "$ENV_NAME" in dev | qa | prod) ;; *) refuse "env không hợp lệ" ;; esac
+[ -n "$REQ" ] || refuse "không có shell"
+[[ "$REQ" =~ ^[A-Za-z0-9._\ -]+$ ]] || refuse "ký tự không cho phép"
+read -r -a words <<< "$REQ"
+n=${#words[@]}
+[ "$n" -ge 1 ] || refuse "lệnh rỗng"
+cmd=${words[0]}
+
+check_version() {
+  [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]] || refuse "version không hợp lệ"
+}
+release() { "$SUDO" -n "$RELEASE" "$@"; }
+
+case "$cmd" in
+  upload)
+    [ "$n" -eq 2 ] || refuse "sai số tham số"
+    version=${words[1]}
+    check_version "$version"
+    # khóa dev không tạo được tên release (vX.Y.Z) và ngược lại (releases/ dùng chung)
+    if [ "$ENV_NAME" = dev ]; then
+      [[ "$version" =~ ^[0-9a-f]{7,40}$ ]] || refuse "dev chỉ upload bản <sha>"
+    else
+      [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || refuse "$ENV_NAME chỉ upload bản vX.Y.Z"
+    fi
+    tmp=$(mktemp "$INCOMING/upload.XXXXXXXX")
+    trap 'rm -f "$tmp"' EXIT
+    head -c "$((MAX_BYTES + 1))" > "$tmp"
+    size=$(wc -c < "$tmp" | tr -d ' ')
+    [ "$size" -gt 0 ] || refuse "không nhận được dữ liệu"
+    [ "$size" -le "$MAX_BYTES" ] || refuse "file quá lớn"
+    release install "$ENV_NAME" "$version" "$tmp"
+    ;;
+  activate)
+    [ "$n" -eq 2 ] || refuse "sai số tham số"
+    check_version "${words[1]}"
+    release activate "$ENV_NAME" "${words[1]}"
+    ;;
+  rollback | status)
+    [ "$n" -eq 1 ] || refuse "sai số tham số"
+    release "$cmd" "$ENV_NAME"
+    ;;
+  *) refuse "lệnh lạ" ;;
+esac

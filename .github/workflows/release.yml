@@ -1,0 +1,123 @@
+# Push vào release. CHỈ commit merge của PR bump (chỉ đổi VERSION, lớn hơn tag mới nhất) mới release:
+# kiểm tra -> build một lần -> tag + GitHub Release -> qa -> (user Approve) -> prod. docs/ops/deploy.md §9a.1.
+name: release
+
+on:
+  push:
+    branches: [release]
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # HEAD^1 và tag
+          persist-credentials: false
+      - id: plan
+        run: deploy/scripts/release-plan.sh detect
+        env:
+          BRANCH_CREATED: ${{ github.event.created }}
+
+  ci:
+    needs: detect
+    if: needs.detect.outputs.release == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: [detect, ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: make build-linux VERSION="$VERSION"
+        env:
+          VERSION: ${{ needs.detect.outputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pokepoke-backend
+          path: dist/pokepoke-backend
+          if-no-files-found: error
+          retention-days: 30 # prod có thể chờ duyệt lâu
+
+  tag:
+    needs: [detect, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # chỉ job này: tạo tag + GitHub Release
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.detect.outputs.version }}
+        run: |
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            echo "release $VERSION đã có (chạy lại)"
+          else
+            gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
+          fi
+
+  qa:
+    needs: [detect, build, tag]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: qa
+    concurrency:
+      group: deploy-qa
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pokepoke-backend # cùng một binary cho qa và prod
+          path: dist
+      - uses: ./.github/actions/deploy
+        with:
+          env: qa
+          action: deploy
+          version: ${{ needs.detect.outputs.version }}
+          binary: dist/pokepoke-backend
+          ssh-host: ${{ vars.SSH_HOST }}
+          ssh-key: ${{ secrets.CI_SSH_KEY }}
+          known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+
+  prod:
+    needs: [detect, qa]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: prod # required reviewer: chờ user Approve
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pokepoke-backend # cùng một binary cho qa và prod
+          path: dist
+      - uses: ./.github/actions/deploy
+        with:
+          env: prod
+          action: deploy
+          version: ${{ needs.detect.outputs.version }}
+          binary: dist/pokepoke-backend
+          ssh-host: ${{ vars.SSH_HOST }}
+          ssh-key: ${{ secrets.CI_SSH_KEY }}
+          known-hosts: ${{ secrets.SSH_KNOWN_HOSTS }}

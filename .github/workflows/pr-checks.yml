@@ -1,0 +1,34 @@
+# Quy tắc VERSION / release trên PR (docs/ops/deploy.md §9a.1). Tên job là tên check bắt buộc (github-setup.sh).
+# Tách khỏi ci.yml để ci.yml (được gọi lại lúc deploy) không có job bị skip.
+name: pr-checks
+
+on:
+  pull_request:
+    branches: [main, release]
+    types: [opened, synchronize, reopened, edited] # edited: đổi nhánh đích
+
+permissions:
+  contents: read
+
+jobs:
+  version-guard:
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # commit merge của PR: HEAD^1 = nhánh đích
+          persist-credentials: false
+      - run: deploy/scripts/release-plan.sh guard-main
+
+  release-plan:
+    if: github.base_ref == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # cần cả tag
+          persist-credentials: false
+      - run: deploy/scripts/release-plan.sh check

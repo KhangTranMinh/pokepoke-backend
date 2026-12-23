@@ -1,6 +1,6 @@
-# Runbook vận hành: chuyển VPS, restore, backup, khóa JWT
+# Runbook vận hành: chuyển VPS, restore, backup, khóa JWT, release
 
-> Mỗi thao tác một mục, đọc từ đầu đến cuối mục là làm được: **(A) chuyển sang VPS mới khi VPS cũ còn sống**, **(B) dựng lại khi VPS cũ đã chết**, **(C) restore DB** (vào dev / qa / prod), **(D) backup prod tự kéo về Mac mỗi ngày** bằng launchd, **(E) khóa ký JWT**. Cuối trang: giải thích cách hoạt động, bảng sự cố, kiểm DoD. Bố cục VPS và thiết kế: [deploy.md](deploy.md).
+> Mỗi thao tác một mục, đọc từ đầu đến cuối mục là làm được: **(A) chuyển sang VPS mới khi VPS cũ còn sống**, **(B) dựng lại khi VPS cũ đã chết**, **(C) restore DB** (vào dev / qa / prod), **(D) backup prod tự kéo về Mac mỗi ngày** bằng launchd, **(E) khóa ký JWT**, **(F) CI/CD và release**. Cuối trang: giải thích cách hoạt động, bảng sự cố, kiểm DoD. Bố cục VPS và thiết kế: [deploy.md](deploy.md).
 >
 > Mọi bước gắn nhãn **[MAC]** (gõ trong Terminal trên Mac, ở thư mục repo `pokepoke-backend`), **[VPS]** (gõ trên VPS qua `ssh`), **[TRÌNH DUYỆT]** (làm trên web). Dòng bắt đầu bằng `#` là chú thích: nó nói lệnh bên dưới làm gì và vì sao. **Agent không chạy gì trên VPS**: toàn bộ do bạn chạy. Không có bước nào bắt bạn copy output từ terminal: lệnh nào cần kiểm thì ghi sẵn "mong đợi".
 
@@ -12,9 +12,10 @@
 3. [Kịch bản C: chỉ restore DB](#3-kịch-bản-c-chỉ-restore-db)
 4. [Backup tự động ra Mac (launchd)](#4-backup-tự-động-ra-mac-launchd)
 5. [Khóa ký JWT (thêm / xoay / bỏ khóa cũ)](#5-khóa-ký-jwt-thêm--xoay--bỏ-khóa-cũ)
-6. [Giải thích cách hoạt động](#giải-thích-cách-hoạt-động)
-7. [Xử lý sự cố](#xử-lý-sự-cố)
-8. [Kiểm DoD D14](#kiểm-dod-d14) · [Kiểm DoD D06](#kiểm-dod-d06)
+6. [CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI](#6-cicd-cài-lần-đầu-release-deploy-lại--rollback-xoay-khóa-ci)
+7. [Giải thích cách hoạt động](#giải-thích-cách-hoạt-động)
+8. [Xử lý sự cố](#xử-lý-sự-cố)
+9. [Kiểm DoD D14](#kiểm-dod-d14) · [Kiểm DoD D06](#kiểm-dod-d06)
 
 ---
 
@@ -557,6 +558,58 @@ deploy/scripts/jwt-key.sh pokepoke prod --copy
 Nếu nghi lộ cả env file hoặc VPS bị chiếm thì đổi khóa thôi chưa đủ: phải đổi cả các secret khác (FCM, `ADMIN_PASSWORD_HASH`) và xem lại VPS.
 
 `ACCESS_TOKEN_TTL` không cần đặt (mặc định 15 phút).
+
+---
+
+## 6. CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI
+
+Thiết kế và quy tắc: [deploy.md §9a](deploy.md#9a-phase-1f-deploy-tự-động-d16--dựng-vps-một-lệnh-d21). Hằng ngày: merge PR vào `main` là dev tự deploy, không phải gõ gì.
+
+### 6.1. Cài lần đầu (một lần cho mỗi repo / VPS)
+
+```sh
+# [MAC] xem trước việc bootstrap sẽ làm trên VPS (không đổi gì; hỏi mật khẩu sudo)
+deploy/scripts/provision.sh pokepoke --dry-run
+# [MAC] cài user ci-deploy, pokepoke-release, pokepoke-ci-gate, sudoers
+deploy/scripts/provision.sh pokepoke --to bootstrap
+# [MAC] sinh 3 khóa CI + cài authorized_keys lên VPS
+deploy/scripts/ci-keys.sh pokepoke
+# [MAC] tạo nhánh release, Environment dev / qa / prod, ruleset
+deploy/scripts/github-setup.sh
+# [MAC] đặt secret CI_SSH_KEY, SSH_KNOWN_HOSTS và biến SSH_HOST
+deploy/scripts/ci-keys.sh pokepoke --github
+```
+
+`github-setup.sh` hoặc `--github` thiếu quyền token thì in / ghi cách làm tay trên giao diện web. Dựng VPS mới thì chạy lại `provision.sh`, `ci-keys.sh <host> --github` (khóa host đổi: đăng nhập `ssh` một lần để `known_hosts` có khóa mới trước).
+
+### 6.2. Release lên qa / prod
+
+1. **[TRÌNH DUYỆT]** Đưa code cần release: PR `main` → `release`, check `release-plan` báo "PR code: merge không deploy", merge (merge commit).
+2. **[TRÌNH DUYỆT]** Trên GitHub chọn nhánh `release`, mở file `VERSION`, sửa thành `X.Y.Z` (lớn hơn tag mới nhất; lần đầu `1.0.0`), chọn "Create a new branch" tên `bump/vX.Y.Z`, tạo PR vào **`release`** (kiểm ô base, mặc định GitHub chọn `main`), tiêu đề `Release vX.Y.Z`. PR chỉ được sửa đúng file này.
+3. Check `release-plan` phải báo "PR bump: merge sẽ release vX.Y.Z". Đỏ thì đọc lý do, không merge.
+4. Merge. Actions `release`: kiểm tra → build → tag + GitHub Release → deploy qa + smoke → dừng chờ.
+5. Thử trên qa xong: Actions → lần chạy đó → **Review deployments** → `prod` → Approve. Prod nhận đúng binary đã chạy ở qa. Không duyệt thì Reject.
+
+Smoke đỏ ở env nào thì env đó tự quay về bản trước và lần chạy đỏ. Lỗi do code: sửa qua `main` → `release` → bump version mới. Lỗi tạm (mạng): **Re-run failed jobs**.
+
+### 6.3. Deploy lại / rollback bằng Actions
+
+**[TRÌNH DUYỆT]** Actions → `redeploy` → **Run workflow**. "Use workflow from": `main` cho env `dev`, `release` cho `qa` / `prod`. Chọn env, action:
+
+- `rollback`: hoán đổi `current` ↔ `previous` (chạy lần nữa = tiến lên lại), rồi smoke.
+- `activate` + `version`: chạy một bản **đã có trên VPS** (vd. `v1.0.0` hoặc `<sha>` xem ở dashboard; VPS chỉ giữ 5 bản + bản đang dùng), rồi smoke, đỏ thì tự rollback.
+- `simulate_smoke_failure` (chỉ dev + activate): giả lập smoke đỏ để diễn tập tự rollback.
+
+`prod` vẫn phải Approve. Actions hỏng thì dùng `deploy/scripts/deploy.sh <env> [<version> | --rollback]` như trước (hỏi mật khẩu sudo). Lần chạy prod đang chờ duyệt giữ hàng đợi của prod: Reject / Cancel nó nếu cần rollback gấp.
+
+### 6.4. Xoay / thu hồi khóa CI
+
+```sh
+# [MAC] định kỳ hoặc nghi lộ: sinh lại cả 3 khóa, cài lên VPS (khóa cũ hết hiệu lực ngay) và cập nhật secret GitHub
+deploy/scripts/ci-keys.sh pokepoke --rotate --github
+```
+
+Khóa riêng nằm ở `configs/credentials/pokepoke/ci/` (gitignore). Nghi lộ: ngoài xoay khóa, xem `journalctl -t pokepoke-ci-gate` và `ls -l /opt/pokepoke/releases` trên VPS tìm bản lạ.
 
 ---
 

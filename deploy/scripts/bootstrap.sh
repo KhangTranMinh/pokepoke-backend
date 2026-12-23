@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dựng VPS Ubuntu 22.04 / 24.04 cho Poke Poke (D01 + D02 + D03 + D05 + D11 gộp lại). Chạy trên VPS bằng root:
+# Dựng VPS Ubuntu 22.04 / 24.04 cho Poke Poke (D01 + D02 + D03 + D05 + D11 + D16 gộp lại). Chạy trên VPS bằng root:
 #   sudo bash bootstrap.sh [--dry-run] [--full-upgrade]
 #
 # IDEMPOTENT: mỗi bước = kiểm trạng thái hiện tại -> đúng rồi thì in "ok: ...", chưa đúng thì in "change: ..."
@@ -13,7 +13,7 @@
 #
 # Thoát: 0 = xong; 1 = lỗi; 2 = dùng sai; 3 = hệ thống đã đúng nhưng THIẾU file secret (xem hướng dẫn in ra).
 #
-# File nguồn (Caddyfile, pokepoke.caddy, unit, backup-prod.sh): bố cục phẳng khi provision.sh chép lên (các file
+# File nguồn (Caddyfile, pokepoke.caddy, unit, backup-prod.sh, pokepoke-release, pokepoke-ci-gate, sudoers): bố cục phẳng khi provision.sh chép lên (các file
 # cạnh script), hoặc bố cục repo (script ở deploy/scripts/, config ở deploy/config/).
 #
 # Biến môi trường (CHỈ để thử trên Mac / CI, không dùng trên VPS):
@@ -499,6 +499,49 @@ step_backup() {
     '0 3 * * * root /usr/local/bin/pokepoke-backup >> /var/log/pokepoke-backup.log 2>&1\n'
 }
 
+# ---------- 9a. CI/CD (D16): user ci-deploy + gate + sudo cho đúng một script ----------
+# authorized_keys của ci-deploy KHÔNG đặt ở đây (khóa không nằm trong repo): deploy/scripts/ci-keys.sh.
+step_ci() {
+  local release gate sudoers
+  release=$(src_file pokepoke-release pokepoke-release)
+  gate=$(src_file pokepoke-ci-gate pokepoke-ci-gate)
+  sudoers=$(src_file sudoers ../config/ci/sudoers)
+
+  if id ci-deploy > /dev/null 2>&1; then
+    ok "user ci-deploy tồn tại"
+  else
+    # mật khẩu '*' = không đăng nhập được bằng mật khẩu nhưng không bị "locked" (sshd vẫn nhận khóa);
+    # shell /bin/sh vì forced command cần shell
+    change "tạo user hệ thống ci-deploy (không mật khẩu, không sudo group)"
+    run useradd --system --no-create-home --home-dir /home/ci-deploy --shell /bin/sh --password '*' ci-deploy
+  fi
+  if id -nG ci-deploy 2> /dev/null | tr ' ' '\n' | grep -qx sudo; then
+    change "bỏ ci-deploy khỏi nhóm sudo"
+    run gpasswd -d ci-deploy sudo
+  fi
+  # home + .ssh của root: ci-deploy không tự sửa được authorized_keys
+  ensure_dir /home/ci-deploy 755 root root
+  ensure_dir /home/ci-deploy/.ssh 755 root root
+  ensure_dir /home/ci-deploy/incoming 700 ci-deploy ci-deploy
+
+  ensure_file "script pokepoke-release" "$release" /usr/local/bin/pokepoke-release 755 root root
+  ensure_file "script pokepoke-ci-gate" "$gate" /usr/local/bin/pokepoke-ci-gate 755 root root
+
+  local dest
+  dest=$(p /etc/sudoers.d/pokepoke-ci)
+  if [ -f "$dest" ] && cmp -s "$sudoers" "$dest" && meta_ok "$dest" 440 root:root; then
+    ok "sudoers của ci-deploy (/etc/sudoers.d/pokepoke-ci)"
+  else
+    change "sudoers của ci-deploy (/etc/sudoers.d/pokepoke-ci)"
+    if [ "$DRY" != 1 ]; then
+      visudo -cf "$sudoers" > /dev/null || die "visudo -c báo lỗi, KHÔNG cài sudoers"
+      # tên có dấu chấm bị sudo bỏ qua, nên file dở dang không bao giờ có hiệu lực; mv là nguyên tử
+      install -D -m 440 -o root -g root "$sudoers" "$dest.tmp"
+      mv -f "$dest.tmp" "$dest"
+    fi
+  fi
+}
+
 # ---------- 10. secret: chỉ KIỂM, không đọc, không in nội dung ----------
 step_secrets() {
   local env f path
@@ -544,6 +587,7 @@ step_services_basic
 step_caddy
 step_backend
 step_backup
+step_ci
 step_secrets
 
 if [ -f "$(p /var/run/reboot-required)" ]; then
