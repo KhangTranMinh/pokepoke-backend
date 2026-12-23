@@ -44,7 +44,7 @@ esac
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
-URL="https://pokepoke-$ENV_NAME.duckdns.org"
+URL=$("$HERE/env-url.sh" "$ENV_NAME")
 # shellcheck source=/dev/null
 . "$HERE/lib-sudo.sh"
 DRY=${DRY_RUN:-0}

@@ -34,9 +34,9 @@ Một VPS, **mỗi môi trường một instance backend riêng** (DB, ảnh, c�
 
 | Môi trường | Base URL | Flavor app dùng |
 |---|---|---|
-| dev | `https://pokepoke-dev.duckdns.org/` | `dev` |
-| qa | `https://pokepoke-qa.duckdns.org/` | `qa`, `stg` (staging backend tạm bỏ cho nhẹ) |
-| prod | `https://pokepoke-prod.duckdns.org/` | `prod` |
+| dev | `https://dev.pokepoke-khang.duckdns.org/` | `dev` |
+| qa | `https://qa.pokepoke-khang.duckdns.org/` | `qa`, `stg` (staging backend tạm bỏ cho nhẹ) |
+| prod | `https://pokepoke-khang.duckdns.org/` | `prod` |
 
 - Backend local chỉ chạy **unit / integration test** (`go test`, PokeAPI / Google giả). **dev trên VPS là môi trường tích hợp** (Google thật, PokeAPI thật); không chạy backend trên máy cho app gọi.
 - Cùng một binary đi qua dev → qa → prod.
@@ -66,7 +66,7 @@ Script và cấu hình nằm ở `deploy/`: `scripts/` (chạy trên Mac / VPS),
 | Ảnh | File trên disk, Caddy phục vụ tĩnh, header cache dài | Không đi qua process Go |
 | Auth | Google ID token → access token **JWT** HS256 (15 phút, không đọc DB mỗi request) + refresh token ngẫu nhiên (lưu hash, xoay vòng, sliding 60 ngày) (Phase 1e); Phase 2: Argon2id, OTP email, TOTP | Hạn token rõ ràng cho client, ít đọc DB; đổi lại thu hồi access token trễ tối đa 15 phút. Phase 1 dùng session token mờ, đổi sang JWT ở Phase 1e (decisions.md) |
 | Reverse proxy | **Caddy** | HTTPS tự động (Let's Encrypt) cho cả 3 tên miền |
-| Tên miền | **Không mua**: DuckDNS (`pokepoke-{dev,qa,prod}.duckdns.org`) | [deploy.md §2](ops/deploy.md#2-tên-miền-không-mua-domain) |
+| Tên miền | **Không mua**: DuckDNS (`pokepoke-khang.duckdns.org`; `dev.` / `qa.` là tên con) | [deploy.md §2](ops/deploy.md#2-tên-miền-không-mua-domain) |
 | Chạy service | systemd, **một unit template** `pokepoke-backend@<env>` | 3 môi trường cùng một file unit |
 | Backup | Phase 1: cron `sqlite3 .backup` DB prod ra ngoài VPS; Phase 2: Litestream → Cloudflare R2 | VPS không có backup / snapshot |
 | VPS | VPS Việt Nam, KVM, 1 vCPU / 1 GB / 20 GB, IPv4 riêng, Ubuntu 24.04 | [deploy.md §1](ops/deploy.md#1-vps) |

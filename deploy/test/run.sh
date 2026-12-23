@@ -286,7 +286,7 @@ check "restore dev: giữ before-restore (2 user)" test "$(users "$RS/data/dev/p
 check "restore dev: WAL/SHM cũ đã xóa" test ! -e "$RS/data/dev/pokepoke.db-wal" -a ! -e "$RS/data/dev/pokepoke.db-shm"
 check "restore dev: quyền 600" test "$(stat -c %a "$RS/data/dev/pokepoke.db" 2> /dev/null || stat -f %Lp "$RS/data/dev/pokepoke.db")" = 600
 check "restore dev: stop rồi start" test "$(grep -E '^(stop|start) ' "$FAKE_SYSTEMCTL_LOG" | tr '\n' ' ')" = "stop pokepoke-backend@dev start pokepoke-backend@dev "
-check "restore dev: smoke đúng URL dev" contains "$FAKE_LOG" "smoke https://pokepoke-dev.duckdns.org"
+check "restore dev: smoke đúng URL dev" contains "$FAKE_LOG" "smoke https://dev.pokepoke-khang.duckdns.org"
 check "restore dev: file tạm trên VPS đã dọn" test ! -e /tmp/pokepoke-restore-dev.db.gz
 
 renv fakehost dev --undo > "$RS/out-undo.txt" 2>&1
@@ -309,7 +309,7 @@ echo nope | renv fakehost prod "$RS/prod-2026-12-18.db.gz" > "$RS/out-prod-no.tx
 check "prod: không gõ đúng tên thì dừng, chưa đụng gì" test "$?" != 0 -a "$(users "$RS/data/prod/pokepoke.db")" = 3
 echo prod | renv fakehost prod "$RS/prod-2026-12-18.db.gz" > "$RS/out-prod-yes.txt" 2>&1
 check "prod: gõ 'prod' thì restore" test "$?" = 0 -a "$(users "$RS/data/prod/pokepoke.db")" = 5
-check "prod: smoke URL prod" contains "$FAKE_LOG" "smoke https://pokepoke-prod.duckdns.org"
+check "prod: smoke URL prod" contains "$FAKE_LOG" "smoke https://pokepoke-khang.duckdns.org"
 renv fakehost staging "$RS/prod-2026-12-18.db.gz" > /dev/null 2>&1
 check "env sai bị từ chối" test "$?" = 2
 
@@ -502,8 +502,35 @@ chmod 644 "$SD/qa.env"
 bad "quyền rộng (env)" "qa.env: quyền 644 quá rộng"
 chmod 640 "$SD/prod-fcm.json"
 bad "quyền rộng (fcm)" "prod-fcm.json: quyền 640 quá rộng"
-env_set duckdns.env DUCKDNS_DOMAINS pokepoke-dev,pokepoke-qa
-bad "thiếu tên miền" "duckdns.env: DUCKDNS_DOMAINS: thiếu pokepoke-prod"
+env_set duckdns.env DUCKDNS_DOMAINS hanzi-khang
+bad "thiếu tên miền" "duckdns.env: DUCKDNS_DOMAINS: thiếu pokepoke-khang"
+env_set prod.env PUBLIC_IMAGE_BASE_URL https://pokepoke-prod.duckdns.org/images
+bad "URL ảnh tên miền cũ" "prod.env: PUBLIC_IMAGE_BASE_URL: không đúng tên miền của prod"
+env_set qa.env PUBLIC_BASE_URL https://pokepoke-qa.duckdns.org
+bad "PUBLIC_BASE_URL tên miền cũ" "qa.env: PUBLIC_BASE_URL: không đúng tên miền của qa"
+env_set duckdns.env DUCKDNS_DOMAINS pokepoke-khang,pokepoke-dev
+sec check duckdns > "$SC/legacy.txt" 2>&1
+check "check: tên cũ chỉ cảnh báo" test "$?" = 0 -a -n "$(grep 'CẢNH BÁO.*tên cũ pokepoke-dev' "$SC/legacy.txt")"
+cp "$SC/good/duckdns.env" "$SD/duckdns.env"
+chmod 600 "$SD/duckdns.env"
+
+# set-urls: chỉ đổi 2 biến URL, giữ mọi thứ khác
+env_set dev.env PUBLIC_IMAGE_BASE_URL https://pokepoke-dev.duckdns.org/images
+env_set dev.env PUBLIC_BASE_URL https://pokepoke-dev.duckdns.org
+others() { grep -v -E '^PUBLIC_(IMAGE_)?BASE_URL=' "$1"; }
+others "$SD/dev.env" > "$SC/others.before"
+before=$(cksum "$SD/dev.env")
+sec set-urls --dry-run > "$SC/u0.txt" 2>&1
+check "set-urls --dry-run: không ghi" test "$?" = 0 -a "$before" = "$(cksum "$SD/dev.env")" -a -n "$(grep 'dry-run.*dev.env' "$SC/u0.txt")"
+sec set-urls > "$SC/u1.txt" 2>&1
+check "set-urls: thoát 0, không in secret" no_secrets "$SC/u1.txt" "$SC/u0.txt"
+check "set-urls: đặt đúng 2 URL" test "$(env_get dev PUBLIC_IMAGE_BASE_URL)" = https://dev.pokepoke-khang.duckdns.org/images -a "$(env_get dev PUBLIC_BASE_URL)" = https://dev.pokepoke-khang.duckdns.org
+others "$SD/dev.env" > "$SC/others.after"
+check "set-urls: dòng khác giữ nguyên, quyền 600" test -z "$(cmp "$SC/others.before" "$SC/others.after" 2>&1)" -a "$(mode_of "$SD/dev.env")" = 600
+check "set-urls: không thêm PUBLIC_BASE_URL khi chưa có" test -z "$(grep '^PUBLIC_BASE_URL=' "$SD/prod.env")"
+sec check > /dev/null 2>&1
+check "sau set-urls: check xanh" test "$?" = 0
+cp "$SC/good/"* "$SD/"
 sec check > /dev/null 2>&1
 check "sau khi khôi phục: check xanh lại" test "$?" = 0
 
@@ -602,11 +629,11 @@ chmod +x "$DK"/*
 # shellcheck disable=SC2097,SC2098 # biến cùng tên được truyền lại cho script giả
 duck() { : > "$DK/argv"; : > "$DK/stdin"; : > "$DK/dig.log"; DK="$DK" CURL="$DK/curl" DIG="$DK/dig" DUCKDNS_INTERVAL=0 POKEPOKE_SECRETS_DIR="$SD" "$SCRIPTS/duckdns.sh" "$@"; }
 DK_STALE=3 duck 10.1.2.3 > "$DK/o1.txt" 2>&1
-check "duckdns: OK + chờ tới khi DNS đúng" test "$?" = 0 -a "$(wc -l < "$DK/dig.log" | tr -d ' ')" -gt 8
-check "duckdns: hỏi cả 8.8.8.8 và 1.1.1.1, đủ 4 tên" test "$(grep -c '@1.1.1.1 hanzi-khang.duckdns.org' "$DK/dig.log")" -ge 1 -a "$(grep -c '@8.8.8.8 pokepoke-prod' "$DK/dig.log")" -ge 1
+check "duckdns: OK + chờ tới khi DNS đúng" test "$?" = 0 -a "$(wc -l < "$DK/dig.log" | tr -d ' ')" -gt 4
+check "duckdns: hỏi cả 8.8.8.8 và 1.1.1.1, đủ 2 tên" test "$(grep -c '@1.1.1.1 hanzi-khang.duckdns.org' "$DK/dig.log")" -ge 1 -a "$(grep -c '@8.8.8.8 pokepoke-khang.duckdns.org' "$DK/dig.log")" -ge 1
 check "duckdns: token không lên argv của curl" lacks "$DK/argv" "PLANTEDTOKEN"
 check "duckdns: argv chỉ dùng -K -" grep -q -- '-K -' "$DK/argv"
-check "duckdns: token + ip đi qua stdin" grep -q 'domains=pokepoke-dev,pokepoke-qa,pokepoke-prod,hanzi-khang&token=PLANTEDTOKEN-0000-1111-2222&ip=10.1.2.3' "$DK/stdin"
+check "duckdns: token + ip đi qua stdin" grep -q 'domains=pokepoke-khang,hanzi-khang&token=PLANTEDTOKEN-0000-1111-2222&ip=10.1.2.3' "$DK/stdin"
 check "duckdns: không in token" lacks "$DK/o1.txt" "PLANTEDTOKEN"
 DK_BODY=KO duck 10.1.2.3 > "$DK/o2.txt" 2>&1
 check "duckdns: KO -> lỗi, không in token, không chờ DNS" test "$?" != 0 -a ! -s "$DK/dig.log" -a -z "$(grep PLANTEDTOKEN "$DK/o2.txt")"
@@ -705,7 +732,7 @@ check "provision (máy đang chạy): thoát 0" test "$?" = 0
 want="secrets check;scp;bootstrap fakehost;secrets install fakehost --restart;ci-keys fakehost --install-only;duckdns 10.0.0.9;deploy dev;deploy qa --ref v1.10.0;deploy prod v1.10.0;ci-keys fakehost --github-host;"
 check "provision: đúng thứ tự bước, tag mới nhất theo số (được: $(calls))" test "$(calls)" = "$want"
 check "provision: deploy tới host + smoke thẳng IP" contains "$PV/log" "env SSH_HOST=fakehost SMOKE_RESOLVE_IP=10.0.0.9"
-check "provision: curl chứng chỉ dùng --resolve đúng IP" contains "$PV/log" "--resolve pokepoke-prod.duckdns.org:443:10.0.0.9"
+check "provision: curl chứng chỉ dùng --resolve đúng IP" contains "$PV/log" "--resolve pokepoke-khang.duckdns.org:443:10.0.0.9"
 check "provision: hỏi mật khẩu một lần, đưa cho script con qua fd" test "$(sort "$PV/fd-pw" | tr '\n' ';')" = "ci-keys PLANTEDPW1;deploy PLANTEDPW1;deploy PLANTEDPW1;deploy PLANTEDPW1;secrets PLANTEDPW1;"
 check "provision: bootstrap nhận mật khẩu qua stdin" contains "$PV/sudo-stdin" "PLANTEDPW1"
 check "provision: mật khẩu không ở argv / output" test -z "$(grep PLANTEDPW1 "$PV/log" "$PV/o1.txt")"
@@ -759,7 +786,7 @@ check "provision: tên bước sai bị từ chối" test "$?" = 2
 echo "== deploy.sh --ref (repo git tạm)"
 DP="$W/deployref"
 mkdir -p "$DP/repo/deploy/scripts" "$DP/bin"
-cp "$SCRIPTS/deploy.sh" "$SCRIPTS/lib-sudo.sh" "$DP/repo/deploy/scripts/"
+cp "$SCRIPTS/deploy.sh" "$SCRIPTS/lib-sudo.sh" "$SCRIPTS/env-url.sh" "$DP/repo/deploy/scripts/"
 # shellcheck disable=SC2016 # cố ý: chuỗi nguyên văn cho script giả
 printf '#!/bin/sh\necho "smoke $*" >> "$DP/log"\n' > "$DP/repo/deploy/scripts/smoke.sh"
 chmod +x "$DP/repo/deploy/scripts/smoke.sh"
@@ -815,8 +842,20 @@ echo 000
 FAKE
 chmod +x "$DP/bin/curl"
 # shellcheck disable=SC2097,SC2098 # biến cùng tên được truyền lại cho script giả
-DP="$DP" PATH="$DP/bin:$PATH" SMOKE_TRIES=1 SMOKE_SYNC_TRIES=1 SMOKE_SLEEP=0 SMOKE_RESOLVE_IP=10.0.0.5 "$SCRIPTS/smoke.sh" https://pokepoke-qa.duckdns.org > /dev/null 2>&1
-check "smoke SMOKE_RESOLVE_IP: mọi curl có --resolve đúng tên miền" test -s "$DP/curl.log" -a -z "$(grep -v -- '--resolve pokepoke-qa.duckdns.org:443:10.0.0.5' "$DP/curl.log")"
+DP="$DP" PATH="$DP/bin:$PATH" SMOKE_TRIES=1 SMOKE_SYNC_TRIES=1 SMOKE_SLEEP=0 SMOKE_RESOLVE_IP=10.0.0.5 "$SCRIPTS/smoke.sh" https://qa.pokepoke-khang.duckdns.org > /dev/null 2>&1
+check "smoke SMOKE_RESOLVE_IP: mọi curl có --resolve đúng tên miền" test -s "$DP/curl.log" -a -z "$(grep -v -- '--resolve qa.pokepoke-khang.duckdns.org:443:10.0.0.5' "$DP/curl.log")"
+
+# ---------------------------------------------------------------- 7c. D22: tên miền khớp env-url.sh
+echo "== D22: env-url.sh, Caddy, file env mẫu"
+check "env-url: 3 env" test "$("$SCRIPTS/env-url.sh" dev) $("$SCRIPTS/env-url.sh" qa) $("$SCRIPTS/env-url.sh" prod --host)" = \
+  "https://dev.pokepoke-khang.duckdns.org https://qa.pokepoke-khang.duckdns.org pokepoke-khang.duckdns.org"
+"$SCRIPTS/env-url.sh" staging > /dev/null 2>&1
+check "env-url: env sai -> mã 2" test "$?" = 2
+for e in dev qa prod; do
+  h=$("$SCRIPTS/env-url.sh" "$e" --host)
+  check "Caddy: khối $h đúng env $e" test "$(grep -A1 -xF "$h {" "$CONFIG/caddy/sites/pokepoke.caddy" | tail -n 1 | awk '{print $3}')" = "$e"
+  check "mẫu $e.env: URL ảnh khớp env-url" grep -qxF "PUBLIC_IMAGE_BASE_URL=https://$h/images" "$CONFIG/env/$e.env.example"
+done
 
 # ---------------------------------------------------------------- 8. D16: cấu hình CI
 echo "== D16: authorized_keys.template + sudoers"
@@ -1026,7 +1065,7 @@ mkelf "$CD/bin2" two
 cirun dev deploy 1111111 "$CD/bin1" > "$CD/o1.txt" 2>&1
 check "ci-deploy lần đầu: thành công" test "$?" = 0 -a "$(cur dev)" = ../releases/1111111
 cirun dev deploy 2222222 "$CD/bin2" > "$CD/o2.txt" 2>&1
-check "ci-deploy lần 2: current mới, smoke URL dev" test "$?" = 0 -a "$(cur dev)" = ../releases/2222222 -a "$(cat "$CD/smoke.log")" = "smoke https://pokepoke-dev.duckdns.org"
+check "ci-deploy lần 2: current mới, smoke URL dev" test "$?" = 0 -a "$(cur dev)" = ../releases/2222222 -a "$(cat "$CD/smoke.log")" = "smoke https://dev.pokepoke-khang.duckdns.org"
 mkelf "$CD/bin3" three
 FAIL_ON=1 cirun dev deploy 3333333 "$CD/bin3" > "$CD/o3.txt" 2>&1
 check "smoke đỏ: mã lỗi + rollback về bản trước + smoke lại" test "$?" = 1 -a "$(cur dev)" = ../releases/2222222 -a "$(wc -l < "$CD/smoke.log" | tr -d ' ')" = 2

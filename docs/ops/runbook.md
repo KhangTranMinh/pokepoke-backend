@@ -101,7 +101,7 @@ Quay lại VPS cũ khi cần: `deploy/scripts/duckdns.sh <IP-CŨ>`, rồi `ssh -
 ### A.5. [TRÌNH DUYỆT / điện thoại] Kiểm app
 
 - App flavor `prod`: vẫn đăng nhập, favourite còn.
-- `https://pokepoke-prod.duckdns.org/admin`: đăng nhập bằng mật khẩu cũ.
+- `https://pokepoke-khang.duckdns.org/admin`: đăng nhập bằng mật khẩu cũ.
 - dev / qa: DB mới, backend tự sync lại catalog (muốn dữ liệu: [kịch bản C](#3-kịch-bản-c-chỉ-restore-db)).
 
 ### A.6. [MAC] Dọn dẹp
@@ -168,7 +168,7 @@ deploy/scripts/pull-backup.sh
 ```sh
 # restore.sh <host> <env> <file>: kiểm integrity_check TRƯỚC khi đụng gì, dừng env, giữ DB hiện tại thành pokepoke.db.before-restore,
 # xóa WAL/SHM, đặt DB mới (600, owner pokepoke), start, chạy smoke. Hỏi mật khẩu sudo một lần.
-# Mong đợi: "backup OK: users=N" ... "restored dev" ... "smoke OK: https://pokepoke-dev.duckdns.org"
+# Mong đợi: "backup OK: users=N" ... "restored dev" ... "smoke OK: https://dev.pokepoke-khang.duckdns.org"
 deploy/scripts/restore.sh pokepoke dev ~/pokepoke-backups/prod-<ngày>.db.gz
 ```
 
@@ -230,7 +230,7 @@ systemctl is-active pokepoke-backend@$ENV
 sudo journalctl -u pokepoke-backend@$ENV -n 20 --no-pager
 ```
 
-**[MAC]** `deploy/scripts/smoke.sh https://pokepoke-$ENV.duckdns.org` phải xanh.
+**[MAC]** `deploy/scripts/smoke.sh "$(deploy/scripts/env-url.sh $ENV)"` phải xanh.
 
 #### C.5.3. Kiểm dữ liệu đã quay lại
 
@@ -414,7 +414,7 @@ Khóa riêng nằm ở `configs/credentials/pokepoke/ci/` (gitignore). Nghi lộ
 `configs/credentials/pokepoke/duckdns.env` có hai biến (mẫu: `deploy/config/env/duckdns.env.example`):
 
 - `DUCKDNS_TOKEN`: token ở đầu trang https://www.duckdns.org sau khi đăng nhập.
-- `DUCKDNS_DOMAINS`: tên con cách nhau bằng dấu phẩy, không có `.duckdns.org`; **mọi** tên miền đang trỏ về VPS này, kể cả app khác (`hanzi-khang`).
+- `DUCKDNS_DOMAINS`: tên con cách nhau bằng dấu phẩy, không có `.duckdns.org`; **mọi** tên miền đang trỏ về VPS này, kể cả app khác (`hanzi-khang`). Với Poke Poke chỉ khai `pokepoke-khang`: `dev.` / `qa.` là tên con, DuckDNS tự trả cùng IP (deploy.md §2). Đổi tên miền: sửa `env-url.sh` + Caddy + file env mẫu, rồi `deploy/scripts/secrets.sh set-urls`.
 
 ```sh
 # [MAC] trỏ tất cả tên miền về IP, chờ 8.8.8.8 và 1.1.1.1 thấy IP mới (tối đa 10 phút). --dry-run: chỉ in; --no-wait: không chờ
@@ -487,7 +487,7 @@ Backend ghi liên tục vào DB (chế độ WAL: một phần dữ liệu nằm
 | `secrets.sh check`: `có comment cuối dòng` | systemd tính cả comment vào giá trị | Chuyển comment lên dòng riêng |
 | `secrets.sh check`: `quyền 644 quá rộng` | file mới chép vào | `chmod 600 <file>` (lệnh in sẵn) |
 | `secrets.sh pull`: `đã có trong ...` | đã pull trước đó | Giữ bản trên Mac; chắc bản VPS mới đúng thì `--force` |
-| Caddy: log `acme: ... timeout / connection refused / NXDOMAIN` | DNS chưa trỏ đúng IP mới, hoặc cổng 80/443 chưa mở ở tường lửa nhà cung cấp | `dig +short pokepoke-dev.duckdns.org @8.8.8.8` phải ra IP mới; mở 80/443; rồi `ssh -t deploy@<IP> 'sudo systemctl restart caddy'`. Đừng thử dồn dập (Let's Encrypt giới hạn lần lỗi mỗi giờ) |
+| Caddy: log `acme: ... timeout / connection refused / NXDOMAIN` | DNS chưa trỏ đúng IP mới, hoặc cổng 80/443 chưa mở ở tường lửa nhà cung cấp | `dig +short dev.pokepoke-khang.duckdns.org @8.8.8.8` phải ra IP mới; mở 80/443; rồi `ssh -t deploy@<IP> 'sudo systemctl restart caddy'`. Đừng thử dồn dập (Let's Encrypt giới hạn lần lỗi mỗi giờ) |
 | `deploy.sh`: `smoke FAILED` (502) | backend không lên: thiếu biến env, hoặc secret chưa đúng | `ssh pokepoke journalctl -u pokepoke-backend@<env> -n 50 --no-pager`: dòng `invalid configuration: ...` nói thiếu biến nào |
 | `provision.sh`: `working tree có thay đổi` / `đang ở nhánh` | preflight đòi `main` sạch | `git status`; `git switch main && git pull --ff-only` |
 | `restore.sh`: `integrity_check của file backup: ...` | file backup hỏng | Chưa đụng gì tới env. Thử bản cũ hơn trong `~/pokepoke-backups/` |
@@ -508,7 +508,7 @@ Backend ghi liên tục vào DB (chế độ WAL: một phần dữ liệu nằm
 | Script | Chạy ở | Cách dùng | Ghi chú |
 |---|---|---|---|
 | `deploy/scripts/provision.sh` | Mac | `provision.sh <ip\|alias> [--root-host H] [--restore F] [--from B] [--to B] [--dry-run] [--full-upgrade] [--identity K]` | bước: `preflight bootstrap secrets ci-keys dns certs deploy restore github` |
-| `deploy/scripts/secrets.sh` | Mac | `init` \| `gen-jwt <env> [--rotate\|--prune]` \| `gen-admin <env>` \| `check [env...] [duckdns]` \| `install <host> [env...] [--restart]` \| `pull <host> [--force]` | `--dry-run` cho `init`, `gen-jwt`, `install`, `pull` |
+| `deploy/scripts/secrets.sh` | Mac | `init` \| `gen-jwt <env> [--rotate\|--prune]` \| `gen-admin <env>` \| `check [env...] [duckdns]` \| `set-urls [env...]` \| `install <host> [env...] [--restart]` \| `pull <host> [--force]` | `--dry-run` cho `init`, `gen-jwt`, `install`, `pull` |
 | `deploy/scripts/duckdns.sh` | Mac | `duckdns.sh <ip> [--no-wait] [--dry-run]` | |
 | `deploy/scripts/bootstrap.sh` | VPS (root) | `sudo bash bootstrap.sh [--dry-run] [--full-upgrade] [--password-stdin]` | thường chạy qua `provision.sh`; mã thoát 0 / 1 lỗi / 2 dùng sai / 3 thiếu secret |
 | `deploy/scripts/restore.sh` | Mac | `restore.sh <host> <env> <file.db.gz>` hoặc `restore.sh <host> <env> --undo` | `prod` hỏi xác nhận |

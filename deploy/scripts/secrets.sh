@@ -8,9 +8,10 @@
 #   secrets.sh gen-jwt <env> --prune     chỉ giữ khóa đầu (>= 16 phút sau khi đã cài bản rotate)
 #   secrets.sh gen-admin <env>           hỏi mật khẩu /admin 2 lần, ghi bcrypt vào ADMIN_PASSWORD_HASH
 #   secrets.sh check [dev] [qa] [prod] [duckdns]   mặc định: tất cả
+#   secrets.sh set-urls [dev] [qa] [prod]   sửa PUBLIC_IMAGE_BASE_URL / PUBLIC_BASE_URL theo env-url.sh (chỉ 2 biến này)
 #   secrets.sh install <host> [env...] [--restart] check rồi đẩy lên /etc/pokepoke/ (một phiên ssh, một lần mật khẩu sudo)
 #   secrets.sh pull <host> [--force]     MỘT LẦN khi chuyển sang cách này: kéo secret đang chạy trên VPS về thư mục trên
-#   thêm --dry-run (init, gen-jwt, install, pull): chỉ báo việc sẽ làm
+#   thêm --dry-run (init, gen-jwt, set-urls, install, pull): chỉ báo việc sẽ làm
 #
 # Biến (chỉ để test): SSH, HTPASSWD, POKEPOKE_SECRETS_DIR, SECRETS_REMOTE_DIR, SECRETS_CURRENT_ROOT, SECRETS_SYSTEMCTL,
 # SECRETS_CURL, SECRETS_HEALTH_TRIES.
@@ -25,7 +26,7 @@ HTPASSWD=${HTPASSWD:-htpasswd}
 MARK=POKEPOKE-SECRETS-V1
 
 usage() {
-  sed -n '2,17p' "${BASH_SOURCE[0]}" >&2
+  sed -n '2,18p' "${BASH_SOURCE[0]}" >&2
   exit 2
 }
 die() {
@@ -133,6 +134,16 @@ cmd_check() {
   [ -d "$DIR" ] || die "không có thư mục $DIR (secrets.sh init hoặc pull)"
   chmod 700 "$DIR"
   py check "$DIR" "$EXAMPLES" "$@"
+}
+
+cmd_set_urls() {
+  [ $# -gt 0 ] || set -- dev qa prod
+  local e
+  for e in "$@"; do env_file "$e"; done # đủ file rồi mới sửa file đầu tiên
+  for e in "$@"; do
+    py set-urls "$DIR/$e.env" "$e" "$DRY"
+  done
+  [ "$DRY" = 1 ] || echo "tiếp: secrets.sh check, rồi secrets.sh install <host> --restart"
 }
 
 # ---------- install ----------
@@ -311,6 +322,7 @@ case "$CMD" in
   gen-jwt) cmd_gen_jwt "$@" ;;
   gen-admin) cmd_gen_admin "$@" ;;
   check) cmd_check "$@" ;;
+  set-urls) cmd_set_urls "$@" ;;
   install) cmd_install "$@" ;;
   pull) cmd_pull "$@" ;;
   *) usage ;;
