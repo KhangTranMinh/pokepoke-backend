@@ -58,7 +58,8 @@ Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính t
 | 1b | D12 | Service account tối thiểu quyền, systemd `LoadCredential` | Backend gửi được FCM ở dev / qa / prod, key không nằm trong env file |
 | 1e | D06 | Secret trong env file, xoay khóa ký, deploy đổi hợp đồng API theo thứ tự dev → app → qa → prod | Access token JWT chạy trên 3 env, mỗi env một khóa |
 | 2 | D15 | Litestream → Cloudflare R2 | Backup liên tục (mất tối đa vài giây dữ liệu) |
-| 2 | D16 | GitHub Actions, SSH deploy, sudoers tối thiểu | Deploy một nút bấm, tự rollback khi smoke fail |
+| 1f | D16 | GitHub Actions, nhánh release + semver, SSH forced command, sudoers tối thiểu | Merge `main` → dev tự deploy; bump `VERSION` trên `release` → qa → duyệt → prod; tự rollback khi smoke fail |
+| 1f | D21 | Secret quản lý từ file trên Mac, API DuckDNS, provision idempotent | Ubuntu sạch → 3 env chạy bằng một lệnh |
 | 2 | D17 | Uptime monitor, giới hạn log, cảnh báo | Biết khi nào server chết và vì sao |
 | 2 | D18 | Gửi email qua SMTP (Gmail App Password) | OTP email tới hộp thư thật |
 | (tùy chọn) | D19 | Docker / Compose | So sánh với cách systemd |
@@ -350,6 +351,76 @@ Chỉ **prod** có dữ liệu user thật cần giữ; dev / qa mất thì thô
 2. **Ra ngoài VPS** (VPS không có backup / snapshot, nên bản nằm trên VPS không đủ): `deploy/scripts/pull-backup.sh` chạy trên Mac, `rsync` thư mục `/var/backups/pokepoke` về `~/pokepoke-backups/`. **Từ D14 chạy tự động mỗi ngày bằng launchd** (`deploy/scripts/launchd-install.sh`; chạy bù khi Mac thức dậy / đăng nhập, báo lỗi bằng thông báo macOS), và script báo lỗi (mã 3) khi bản mới nhất cũ hơn 2 ngày (cron VPS hỏng). Cron + script backup trên VPS do `deploy/scripts/bootstrap.sh` cài. Phase 2 thay bằng Litestream → R2 (D15).
 3. **Diễn tập restore** (bắt buộc, ghi vào [runbook.md §3](runbook.md#3-kịch-bản-c-chỉ-restore-db); từ D14 có `deploy/scripts/restore.sh <host> <env> <file>` tự động hóa, có `--undo`): giải nén một bản → `sqlite3 <file> 'PRAGMA integrity_check; SELECT count(*) FROM users;'` → dừng `pokepoke-backend@prod`, thay file DB (owner `pokepoke`), chạy lại → đăng nhập + xem favourite. Làm thử trên **dev** trước.
 
+## 9a. Phase 1f: deploy tự động (D16) + dựng VPS một lệnh (D21)
+
+Mục tiêu: deploy hằng ngày không gõ lệnh / mật khẩu (D16); dựng VPS mới từ Ubuntu sạch bằng **một lệnh** với secret điền sẵn trong file trên Mac (D21). Deploy tay (`deploy.sh`) và restore vẫn giữ, vẫn hỏi mật khẩu sudo của `deploy`.
+
+### 9a.1. Luồng nhánh và version (D16)
+
+```
+PR vào main → merge                 → CI: kiểm tra, build, deploy dev, smoke (lỗi → tự rollback dev)
+PR main → release → merge           → CI: chỉ kiểm tra, KHÔNG deploy (gom code chờ release)
+PR bump (chỉ sửa VERSION) → release → merge
+                                    → CI: tag vX.Y.Z + GitHub Release → deploy qa + smoke
+                                    → chờ user Approve (GitHub Environment prod) → deploy prod + smoke
+                                    (smoke lỗi ở env nào → tự rollback env đó, workflow đỏ)
+```
+
+**Quy tắc release (bắt buộc, CI ép):**
+
+1. **Chỉ một PR bump mới deploy qa / prod.** PR bump = PR vào `release` mà diff **chỉ có file `VERSION`**, và `VERSION` mới **lớn hơn** tag `v*` mới nhất (so semver). Branch `bump/vX.Y.Z` tạo từ `release`; tiêu đề PR `Release vX.Y.Z`. Merge PR khác vào `release` không bao giờ deploy.
+2. **Không trộn.** PR vào `release` sửa `VERSION` kèm file khác → check đỏ, không merge được. PR vào `main` sửa `VERSION` → check đỏ (`VERSION` chỉ đổi bằng PR bump trên `release`; trên `main` file này đứng yên, không dùng).
+3. **Chỉ tăng.** `VERSION` sai định dạng `MAJOR.MINOR.PATCH`, bằng hoặc nhỏ hơn tag mới nhất → check đỏ.
+4. **`release` chỉ nhận merge commit** (bảo vệ nhánh: cấm squash / rebase, cấm push thẳng). CI nhận diện PR bump bằng diff giữa cha thứ nhất và commit merge (`git diff --name-only HEAD^1 HEAD` = đúng `VERSION`), không dựa vào message commit hay nhãn.
+
+- **Check `release-plan`** trên mọi PR vào `release` báo trước: "PR bump: merge sẽ release v1.4.0 (qa → duyệt → prod)", "PR code: merge không deploy", hoặc đỏ kèm lý do (vi phạm quy tắc 2 / 3).
+- **Tên bản trên VPS** (`/opt/pokepoke/<env>/releases/<tên>`, `-X main.version`): build từ `main` = `<sha>` (như hiện nay); release = `v1.4.0`. Dashboard hiện đúng chuỗi này.
+- **Build một lần**: release build một binary từ commit merge của PR bump, đưa lên qa, prod dùng **lại đúng file đó** (artifact của workflow), không build lại.
+- Nhánh `release` (tạo từ `main`, bắt đầu với `VERSION` = `1.0.0` chưa có tag, nên PR bump đầu tiên là `1.0.0`) và bảo vệ nhánh do user tạo trên GitHub (agent ghi hướng dẫn).
+- **Chạy tay** (`workflow_dispatch`): deploy lại một bản **đã có trên VPS** lên một env, hoặc rollback một env. prod vẫn phải Approve.
+- Concurrency: mỗi env một hàng đợi, không hai deploy cùng env chạy song song.
+
+### 9a.2. Quyền cho CI trên VPS (D16)
+
+CI không gõ được mật khẩu sudo, nhưng không cấp sudo rộng. Thiết kế:
+
+- User hệ thống **`ci-deploy`**: không mật khẩu, không có trong nhóm `sudo`. Mỗi env một khóa SSH ed25519 riêng (3 khóa). `~ci-deploy/.ssh/authorized_keys` (root sở hữu, 644) gắn mỗi khóa với đúng một env:
+  ```
+  command="/usr/local/bin/pokepoke-ci-gate prod",restrict ssh-ed25519 AAAA… pokepoke-ci-prod
+  ```
+  `restrict` = không shell, không pty, không forward. Khóa công khai commit ở `deploy/config/ci/authorized_keys` (khóa công khai không bí mật); khóa riêng chỉ nằm trong secret của GitHub Environment tương ứng.
+- **`pokepoke-ci-gate <env>`**: đọc `SSH_ORIGINAL_COMMAND`, chỉ nhận `upload <version>` (binary qua stdin, giới hạn kích thước), `activate <version>`, `rollback`, `status`; kiểm `<version>` theo regex; mọi thứ khác → từ chối + log. Env lấy từ tham số của `authorized_keys`, **không** từ lệnh, nên khóa dev không đụng được prod.
+- **`pokepoke-release <env> <lệnh>`** (root, gate gọi qua `sudo`): phần chạy trên VPS của `deploy.sh` (install vào `releases/`, đổi `current` / `previous`, restart, dọn bản cũ). `/etc/sudoers.d/pokepoke-ci`: `ci-deploy ALL=(root) NOPASSWD: /usr/local/bin/pokepoke-release`, kiểm bằng `visudo -c`. **`deploy.sh` cũng gọi `pokepoke-release`** (qua `sudo`, có mật khẩu) để chỉ có một đường deploy.
+- Smoke chạy **từ runner** qua HTTPS (`deploy/scripts/smoke.sh`), lỗi → `rollback` qua gate → smoke lại.
+- GitHub: Environment `dev` (chỉ nhánh `main`), `qa` và `prod` (chỉ nhánh `release`; `prod` cần user duyệt). Secret mỗi Environment: `CI_SSH_KEY` (khóa riêng của env đó), `SSH_KNOWN_HOSTS` (khóa host của VPS, ghim cứng). Biến repo `SSH_HOST` (IP). Workflow deploy chỉ chạy trên `push` (PR từ fork không có secret).
+- `bootstrap.sh` cài user, 2 script, sudoers, `authorized_keys`.
+
+### 9a.3. Secret từ file trên Mac (D21)
+
+- **Nguồn gốc của secret là thư mục trên Mac** `configs/credentials/pokepoke/` (đã gitignore, quyền 700 / file 600): `dev.env`, `qa.env`, `prod.env`, `dev-fcm.json`, `qa-fcm.json`, `prod-fcm.json`, `duckdns.env`. Repo chỉ có mẫu: `deploy/config/env/<env>.env.example` (đã có) và `deploy/config/env/duckdns.env.example`. Một bản thư mục cất trong password manager; Mac nên bật FileVault.
+- `deploy/scripts/secrets.sh`:
+  - `init`: chép mẫu sang thư mục trên (không ghi đè file đã có).
+  - `gen-jwt <env>`: sinh khóa (`kid` theo thời gian) ghi vào `JWT_SIGNING_KEYS`; `--rotate` thêm khóa mới lên đầu, giữ khóa cũ. `gen-admin <env>`: hỏi mật khẩu 2 lần, ghi bcrypt vào `ADMIN_PASSWORD_HASH`.
+  - `check`: đủ biến bắt buộc, không còn giá trị mẫu (`CHANGE_ME`), bcrypt / base64 32 byte / JSON hợp lệ, `ENV` khớp tên file. Lỗi một file → dừng, không cài gì.
+  - `install <host> [env...]`: `check` rồi đẩy lên `/etc/pokepoke/` qua một pipe `sudo tar` (như `copy-secrets.sh`), root:root 600; chỉ in tên file **đổi / không đổi** (so sha256), không in nội dung; `--restart` restart env có file đổi.
+  - `pull <host>`: **một lần** khi chuyển sang cách mới, kéo secret đang chạy trên VPS về thư mục trên Mac (ghi thẳng file, không in ra terminal), để giữ khóa JWT / mật khẩu admin hiện có (không làm user bị đăng xuất).
+- Sau D21, xoay khóa JWT = `secrets.sh gen-jwt <env> --rotate` + `install`; `jwt-key.sh` (sinh khóa trên VPS) và `copy-secrets.sh` bỏ, runbook cập nhật theo.
+
+### 9a.4. DuckDNS và provision một lệnh (D21)
+
+- `duckdns.env`: `DUCKDNS_TOKEN`, `DUCKDNS_DOMAINS` (mọi tên miền trỏ về VPS này, **gồm cả app khác** như `hanzi-khang`). `deploy/scripts/duckdns.sh <ip>`: gọi API update (token không nằm trên dòng lệnh / log), rồi chờ DNS công cộng (`dig @8.8.8.8`) trả đúng IP, có giới hạn thời gian.
+- Tạo VPS: Ubuntu LTS bình thường, chỉ chọn SSH key của user trong form của nhà cung cấp (để root vào được bằng key, không cần mật khẩu root). Không cloud-init, không image riêng.
+- `deploy/scripts/provision.sh <ip> [--restore <file.db.gz>]` chạy liền:
+  1. kiểm trên Mac: `secrets.sh check`, `duckdns.env`, công cụ cần có;
+  2. `bootstrap.sh` bằng root (gộp mọi bước cài đặt; chỉ hỏi **đặt mật khẩu cho `deploy`** một lần);
+  3. `secrets.sh install`;
+  4. `duckdns.sh <ip>` + chờ DNS;
+  5. chờ Caddy có chứng chỉ cho mọi tên miền pokepoke (thử lại có giới hạn, không bắt user làm tay);
+  6. deploy 3 env (build từ tag `v*` mới nhất cho qa / prod, từ `main` cho dev; bằng `deploy.sh`) + smoke;
+  7. `--restore`: restore DB prod (bắt gõ lại `prod`);
+  8. cập nhật secret `SSH_KNOWN_HOSTS` + biến `SSH_HOST` trên GitHub (`gh`, token trong `configs/credentials/.env`), để CI deploy được vào máy mới.
+  Chạy lại an toàn; lỗi ở bước nào thì sửa rồi chạy lại (`--from <bước>`).
+
 ## 10. Phase 2
 
 ### 10.1. D15: Litestream
@@ -359,12 +430,9 @@ Chỉ **prod** có dữ liệu user thật cần giữ; dev / qa mất thì thô
 - Diễn tập restore: `litestream restore -o /tmp/restore.db s3://...` → chạy backend trỏ vào file đó → đăng nhập + xem favourite.
 - `DATA_KEY` / `OTP_KEY` lưu riêng trong password manager: mất `DATA_KEY` thì không giải mã được secret 2FA.
 
-### 10.2. D16: CI/CD (GitHub Actions ở repo backend)
+### 10.2. D16: CI/CD
 
-- `ci.yml` (PR + push `main`): `go vet`, `golangci-lint`, `go test -race -cover ./...`, `govulncheck`, `sqlc diff`. (Có từ B01, không đợi Phase 2.)
-- `deploy.yml` (chạy tay `workflow_dispatch` với input `env`): làm như `deploy.sh`; smoke fail thì tự đổi symlink về `previous` và restart.
-- Secret trong GitHub Environment `dev` / `qa` / `prod` (prod: required reviewer = user): `SSH_PRIVATE_KEY` (key **riêng cho CI**, không dùng `~/.ssh/pokepoke_vps`), `SSH_HOST`, `SSH_KNOWN_HOSTS`.
-- User `deploy` chỉ được `sudo` không mật khẩu đúng các lệnh cần (`/etc/sudoers.d/pokepoke-deploy`: `systemctl restart pokepoke-backend@*`, `ln`, `install` vào `/opt/pokepoke`). Học nguyên tắc quyền tối thiểu.
+Chuyển lên Phase 1f: xem [§9a](#9a-phase-1f-deploy-tự-động-d16--dựng-vps-một-lệnh-d21).
 
 ### 10.3. D17: giám sát
 
