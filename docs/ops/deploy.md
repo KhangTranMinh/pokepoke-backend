@@ -82,22 +82,32 @@ Thứ tự trong Phase 1: B01 → **D02 → D03** (deploy bản chỉ có `/heal
 /opt/pokepoke/prod/{current,previous}
 
 /etc/pokepoke/dev.env  qa.env  prod.env             ← cấu hình từng env (plan.md §10), root:root 600
-/var/lib/pokepoke/<env>/pokepoke.db                  ← SQLite (owner pokepoke, 700)
-/srv/pokepoke/<env>/images/                          ← ảnh (owner pokepoke, 755: Caddy đọc được)
+/var/lib/pokepoke/<env>/pokepoke.db                  ← SQLite (thư mục pokepoke-<env>:pokepoke-<env> 750)
+/var/lib/pokepoke/backup-status.json                 ← trạng thái backup (root 644, §9)
+/srv/pokepoke/<env>/images/                          ← ảnh (pokepoke-<env>, 755: Caddy đọc được)
 /var/backups/pokepoke/                               ← backup DB prod (§9), root:deploy 750
 /var/log/caddy/pokepoke-<env>.access.log              ← log truy cập (có tiền tố app, §7.1)
 ```
 
-- **User hệ thống `pokepoke`** (không shell, không đăng nhập được) chạy cả 3 instance. Tách khỏi `deploy`: lỡ backend bị chiếm quyền thì kẻ tấn công chỉ có quyền của `pokepoke` (ghi được DB / ảnh, không sudo, không đọc được env file vì systemd đọc file đó bằng root rồi mới hạ quyền).
+- **Mỗi env một user hệ thống** (D23): `pokepoke-dev`, `pokepoke-qa`, `pokepoke-prod` (không shell, không đăng nhập được, mỗi user một nhóm riêng). Tách khỏi `deploy`: lỡ backend bị chiếm quyền thì kẻ tấn công chỉ có quyền của user env đó (ghi được DB / ảnh của env đó, không sudo, không đọc được env file vì systemd đọc file đó bằng root rồi mới hạ quyền). Tách giữa các env: dev được deploy tự động từ `main`, nên binary dev bị cài mã độc cũng **không đọc / ghi được** DB, ảnh ghi được, secret, bộ nhớ (`/proc/<pid>/environ`) của qa / prod.
+
+| Đường dẫn | Chủ : quyền | Ai đọc |
+|---|---|---|
+| `/etc/pokepoke/` (`<env>.env`, `<env>-fcm.json`) | root 700, file root:root 600 | chỉ systemd (`EnvironmentFile`, `LoadCredential`: key FCM được đưa riêng cho đúng unit) |
+| `/var/lib/pokepoke/<env>/` | `pokepoke-<env>` 750 | chỉ env đó (và root) |
+| `/srv/pokepoke/<env>/images/` | `pokepoke-<env>` 755 | ghi: env đó; đọc: mọi người (ảnh công khai, Caddy phục vụ) |
+| `/opt/pokepoke/releases/`, `/opt/pokepoke/<env>/` | root 755 | mọi env đọc, không env nào ghi |
+| `/var/backups/pokepoke/` | root:deploy 750 | root, `deploy` |
+
 - **Cùng một binary cho mọi env**: build một lần → thư mục `releases/<version>` → trỏ `dev/current` vào → thử → trỏ `qa/current` vào cùng bản đó → ... → `prod`. Bản lên prod chính là bản đã thử ở dev / qa.
 - Chuẩn bị một lần (user, trên VPS):
 
 ```sh
-sudo useradd --system --no-create-home --shell /usr/sbin/nologin pokepoke
 for env in dev qa prod; do
+  sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin pokepoke-$env
   sudo install -d -m 755 -o root -g root /opt/pokepoke/$env
-  sudo install -d -m 700 -o pokepoke -g pokepoke /var/lib/pokepoke/$env
-  sudo install -d -m 755 -o pokepoke -g pokepoke /srv/pokepoke/$env/images   # D02 đã tạo (root:root): chạy lại để đổi owner
+  sudo install -d -m 750 -o pokepoke-$env -g pokepoke-$env /var/lib/pokepoke/$env
+  sudo install -d -m 755 -o pokepoke-$env -g pokepoke-$env /srv/pokepoke/$env/images   # D02 đã tạo (root:root): chạy lại để đổi owner
 done
 sudo install -d -m 755 /opt/pokepoke/releases
 sudo install -d -m 700 /etc/pokepoke
@@ -261,8 +271,9 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=pokepoke
-Group=pokepoke
+# Mỗi env một user (D23): process của env này không đọc / ghi được dữ liệu, secret, bộ nhớ của env khác.
+User=pokepoke-%i
+Group=pokepoke-%i
 EnvironmentFile=/etc/pokepoke/%i.env
 LoadCredential=fcm.json:/etc/pokepoke/%i-fcm.json
 ExecStart=/opt/pokepoke/%i/current/pokepoke-backend
@@ -285,7 +296,7 @@ WantedBy=multi-user.target
 | Dòng | Lý do |
 |---|---|
 | `After/Wants=network-online.target` | Chờ có mạng mới chạy (job sync gọi PokeAPI ngay khi khởi động) |
-| `User/Group=pokepoke` | Không chạy bằng root (§5) |
+| `User/Group=pokepoke-%i` | Không chạy bằng root; mỗi env một user (§5, D23) |
 | `EnvironmentFile` | Nạp cấu hình của đúng env |
 | `LoadCredential` (từ D12) | Đưa key service account FCM của env vào `$CREDENTIALS_DIRECTORY/fcm.json`, chỉ process này đọc được (§6a). Thiếu file → unit không khởi động |
 | `Restart=on-failure`, `RestartSec=3` | Crash thì tự chạy lại sau 3 giây |
@@ -335,7 +346,7 @@ deploy/scripts/smoke.sh "$(deploy/scripts/env-url.sh $ENV)"
 
 `deploy/scripts/smoke.sh <base-url>` (D03 mới có bước đầu, thử lại tối đa ~30 s vì restart mất ~1 s; các task B04+ thêm dần): `GET /health/live` 200; `/health/ready` 200 (cho phép chờ tối đa vài phút sau lần sync đầu); `GET /v1/pokemon?limit=1` có item với `imageUrl` bắt đầu bằng `<base-url>/images/`; `GET` URL ảnh đó 200; `GET /v1/me` không token → 401. Thoát mã ≠ 0 nếu có bước sai.
 
-Lệnh hữu ích: `systemctl status`, `journalctl -u pokepoke-backend@<env> -f`, `ss -tlnp` (backend chỉ nghe `127.0.0.1`), `htop`, `free -h`, `df -h`, `sudo -u pokepoke sqlite3 /var/lib/pokepoke/<env>/pokepoke.db '.tables'`.
+Lệnh hữu ích: `systemctl status`, `journalctl -u pokepoke-backend@<env> -f`, `ss -tlnp` (backend chỉ nghe `127.0.0.1`), `htop`, `free -h`, `df -h`, `sudo -u pokepoke-<env> sqlite3 /var/lib/pokepoke/<env>/pokepoke.db '.tables'`.
 
 ## 9. D05: backup DB prod (Phase 1)
 
@@ -348,10 +359,10 @@ Chỉ **prod** có dữ liệu user thật cần giữ; dev / qa mất thì thô
    chgrp deploy /var/backups/pokepoke/prod-*.db.gz && chmod 640 /var/backups/pokepoke/prod-*.db.gz
    find /var/backups/pokepoke -name 'prod-*.db.gz' -mtime +14 -delete
    ```
-   Từ B21, backup xong script ghi thêm `/var/lib/pokepoke/backup-status.json` (`BACKUP_STATUS_FILE`; tên file, kích thước, thời điểm, `integrity: ok`; 0644, ghi tạm rồi `mv`, không có bí mật) để dashboard `/admin` của prod hiện bản backup gần nhất (backend khai cùng đường dẫn trong `prod.env`; user `pokepoke` không đọc được `/var/backups/pokepoke`). Backup lỗi thì file giữ nguyên nên dashboard báo cũ.
+   Từ B21, backup xong script ghi thêm `/var/lib/pokepoke/backup-status.json` (`BACKUP_STATUS_FILE`; tên file, kích thước, thời điểm, `integrity: ok`; 0644, ghi tạm rồi `mv`, không có bí mật) để dashboard `/admin` của prod hiện bản backup gần nhất (backend khai cùng đường dẫn trong `prod.env`; user của backend không đọc được `/var/backups/pokepoke`). Backup lỗi thì file giữ nguyên nên dashboard báo cũ.
    `.backup` của SQLite chép nhất quán **trong khi backend vẫn chạy** (chép file `.db` bằng `cp` lúc đang ghi có thể ra bản hỏng, nhất là với WAL). Giữ 14 ngày.
 2. **Ra ngoài VPS** (VPS không có backup / snapshot, nên bản nằm trên VPS không đủ): `deploy/scripts/pull-backup.sh` chạy trên Mac, `rsync` thư mục `/var/backups/pokepoke` về `~/pokepoke-backups/`. **Từ D14 chạy tự động mỗi ngày bằng launchd** (`deploy/scripts/launchd-install.sh`; chạy bù khi Mac thức dậy / đăng nhập, báo lỗi bằng thông báo macOS), và script báo lỗi (mã 3) khi bản mới nhất cũ hơn 2 ngày (cron VPS hỏng). Cron + script backup trên VPS do `deploy/scripts/bootstrap.sh` cài. Phase 2 thay bằng Litestream → R2 (D15).
-3. **Diễn tập restore** (bắt buộc, ghi vào [runbook.md §3](runbook.md#3-kịch-bản-c-chỉ-restore-db); từ D14 có `deploy/scripts/restore.sh <host> <env> <file>` tự động hóa, có `--undo`): giải nén một bản → `sqlite3 <file> 'PRAGMA integrity_check; SELECT count(*) FROM users;'` → dừng `pokepoke-backend@prod`, thay file DB (owner `pokepoke`), chạy lại → đăng nhập + xem favourite. Làm thử trên **dev** trước.
+3. **Diễn tập restore** (bắt buộc, ghi vào [runbook.md §3](runbook.md#3-kịch-bản-c-chỉ-restore-db); từ D14 có `deploy/scripts/restore.sh <host> <env> <file>` tự động hóa, có `--undo`): giải nén một bản → `sqlite3 <file> 'PRAGMA integrity_check; SELECT count(*) FROM users;'` → dừng `pokepoke-backend@prod`, thay file DB (owner `pokepoke-<env>`), chạy lại → đăng nhập + xem favourite. Làm thử trên **dev** trước.
 
 ## 9a. Phase 1f: deploy tự động (D16) + dựng VPS một lệnh (D21)
 
@@ -402,7 +413,9 @@ CI không gõ được mật khẩu sudo, nhưng không cấp sudo rộng. Thi�
 - GitHub: Environment `dev` (chỉ nhánh `main`), `qa` và `prod` (chỉ nhánh `release`; `prod` cần user duyệt). Secret mỗi Environment: `CI_SSH_KEY`, `SSH_KNOWN_HOSTS` (khóa host ghim cứng). Biến repo `SSH_HOST` (IP); chưa có biến này thì `deploy-dev.yml` chỉ build, bỏ qua deploy. Workflow deploy chỉ chạy trên `push` / chạy tay (PR từ fork không có secret). Action bên thứ ba ghim theo commit SHA.
 - `bootstrap.sh` cài user, 2 script, sudoers, thư mục; **không** cài `authorized_keys` (việc của `ci-keys.sh`).
 
-**Giới hạn đã biết**: 3 env chạy chung user hệ thống `pokepoke` (D03), nên ai giữ được một khóa CI (kể cả dev) và đưa được binary độc lên env đó thì code ấy đọc được dữ liệu của env khác trên VPS. Khóa CI chỉ chặn được shell, sudo và việc đổi release của env khác; tách user theo env là việc riêng nếu cần.
+**Tách user theo env (D23)**: mỗi env chạy bằng `pokepoke-<env>` (§5), nên khóa CI dev đưa được binary độc lên dev thì code ấy cũng không đọc được dữ liệu / secret của qa, prod. VPS đang chạy chung user `pokepoke` được `bootstrap.sh` chuyển lần lượt dev → qa → prod: env chưa tới lượt giữ user cũ bằng drop-in tạm `10-legacy-user.conf`; mỗi env: stop → `chown -R` → bỏ drop-in → start → chờ `active` + đúng user + `/health/ready` 200; lỗi thì tự trả env đó về `pokepoke` và dừng (runbook §9). User `pokepoke` cũ được giữ, xóa sau được.
+
+**Giới hạn còn lại**: ba env vẫn chung máy và loopback. Code độc ở dev gọi được API của env khác qua `127.0.0.1` (như người ngoài), giành được cổng của env khác trong lúc env đó đang restart, hoặc ngốn CPU / đĩa (RAM đã có `MemoryMax`). Cần tách hơn nữa thì dùng máy riêng cho prod.
 
 ### 9a.3. Secret từ file trên Mac (D21)
 
@@ -482,7 +495,7 @@ Chuyển lên Phase 1f: xem [§9a.5](#9a5-d17-giám-sát).
 - [x] SSH chỉ bằng key, không cho root login, fail2ban bật (D01).
 - [x] Chỉ mở 22 / 80 / 443 ở **cả** tường lửa nhà cung cấp và `ufw` (D01).
 - [x] `unattended-upgrades` bật (D01).
-- [x] Backend chỉ listen `127.0.0.1` (`ss -tlnp`), chạy bằng user `pokepoke` không shell, systemd sandbox (D03).
+- [x] Backend chỉ listen `127.0.0.1` (`ss -tlnp`), chạy bằng user riêng từng env `pokepoke-<env>` không shell, systemd sandbox (D03, D23).
 - [x] Env file `/etc/pokepoke/*.env` root:root 600; không commit, không ghi log. Secret Phase 2 thêm vào password manager.
 - [x] HTTPS hợp lệ cho 3 tên miền (D02); bật HSTS sau khi chắc chắn HTTPS ổn (HSTS 1 năm, không `includeSubDomains` / `preload`, 2026-12-15).
 - [x] Backup prod có bản ngoài VPS và **đã thử restore** (D05).

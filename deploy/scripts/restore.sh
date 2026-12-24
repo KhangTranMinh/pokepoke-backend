@@ -7,7 +7,7 @@
 # Trình tự trên VPS (một phiên ssh -t, sudo hỏi mật khẩu một lần):
 #   1. giải nén + PRAGMA integrity_check ra file tạm: KHÔNG ok thì dừng, chưa đụng gì
 #   2. dừng backend của env -> giữ DB hiện tại thành pokepoke.db.before-restore -> xóa -wal / -shm cũ
-#   3. đặt DB mới (owner pokepoke, 600) -> start backend; lỗi sau bước 2 thì tự đặt lại DB cũ
+#   3. đặt DB mới (owner = chủ thư mục DB, tức pokepoke-<env>; 600) -> start backend; lỗi sau bước 2 thì tự đặt lại DB cũ
 # Rồi chạy deploy/scripts/smoke.sh. `prod` bắt buộc gõ lại tên env để xác nhận.
 # Lưu ý: restore lần 2 ghi đè .before-restore của lần 1 (chỉ giữ bản ngay trước lần restore gần nhất).
 #
@@ -40,7 +40,8 @@ read -r -d '' REMOTE <<'REMOTE_EOF' || true
 set -Eeuo pipefail # -E: trap ERR cũng chạy khi lỗi nằm trong hàm (start_and_check)
 env=$1 mode=$2 gz=${3:-}
 data=${RESTORE_DATA_DIR:-/var/lib/pokepoke}/$env
-owner=${RESTORE_OWNER-pokepoke:pokepoke}
+# DB thuộc chủ thư mục dữ liệu (pokepoke-<env>, D23): không ghi cứng tên user
+owner=${RESTORE_OWNER-$(stat -c '%U:%G' "$data" 2> /dev/null || stat -f '%Su:%Sg' "$data")}
 sc=${RESTORE_SYSTEMCTL:-systemctl}
 unit=pokepoke-backend@$env
 db=$data/pokepoke.db
@@ -87,6 +88,7 @@ else
   "$sc" stop "$unit"
   drop_wal
   mv -f "$bak" "$db"
+  [ -z "$owner" ] || chown "$owner" "$db" # bản giữ từ trước khi đổi user vẫn mở được
   start_and_check
   echo "undo $env: đã quay về DB trước lần restore"
 fi

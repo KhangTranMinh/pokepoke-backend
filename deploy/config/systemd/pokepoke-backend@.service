@@ -6,8 +6,9 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=pokepoke
-Group=pokepoke
+# Mỗi env một user (D23): process của env này không đọc / ghi được dữ liệu, secret, bộ nhớ của env khác.
+User=pokepoke-%i
+Group=pokepoke-%i
 EnvironmentFile=/etc/pokepoke/%i.env
 LoadCredential=fcm.json:/etc/pokepoke/%i-fcm.json
 ExecStart=/opt/pokepoke/%i/current/pokepoke-backend
