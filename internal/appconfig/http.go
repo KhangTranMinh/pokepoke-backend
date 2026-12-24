@@ -21,15 +21,20 @@ const (
 	heartbeatPath = "/v1/heartbeat"
 )
 
-// Handler serves the app version gate.
-type Handler struct {
-	policy Policy
-	log    *slog.Logger
+// Rules gives the version rules in effect (implemented by *Service).
+type Rules interface {
+	Policy() Policy
 }
 
-// NewHandler returns a handler for policy.
-func NewHandler(policy Policy, log *slog.Logger) *Handler {
-	return &Handler{policy: policy, log: log}
+// Handler serves the app version gate.
+type Handler struct {
+	rules Rules
+	log   *slog.Logger
+}
+
+// NewHandler returns a handler reading rules on every request.
+func NewHandler(rules Rules, log *slog.Logger) *Handler {
+	return &Handler{rules: rules, log: log}
 }
 
 // Register adds GET /v1/app-config to mux.
@@ -38,7 +43,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
-	info, ok := h.policy.Info(r.URL.Query().Get("platform"))
+	info, ok := h.rules.Policy().Info(r.URL.Query().Get("platform"))
 	if !ok {
 		httpx.WriteError(w, r, http.StatusBadRequest, httpx.CodeInvalidParameter, "platform must be android or ios")
 		return
@@ -62,11 +67,16 @@ func exempt(path string) bool {
 func (h *Handler) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		platform, version := r.Header.Get(HeaderPlatform), r.Header.Get(HeaderVersion)
-		if exempt(r.URL.Path) || !h.policy.Outdated(platform, version) {
+		if exempt(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
 		}
-		info, _ := h.policy.Info(platform) // Outdated implies a known platform
+		policy := h.rules.Policy() // one snapshot: the answer matches the check
+		if !policy.Outdated(platform, version) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		info, _ := policy.Info(platform) // Outdated implies a known platform
 		h.log.LogAttrs(r.Context(), slog.LevelInfo, "app update required",
 			slog.String("requestId", httpx.RequestIDFrom(r.Context())),
 			slog.String("platform", platform),

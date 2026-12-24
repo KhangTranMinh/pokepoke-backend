@@ -68,6 +68,14 @@ var tableColumns = map[string][]column{
 		{"Users", "How many users have it as a favourite (the top 10, most first)."},
 		{"Share", "Bar relative to the most favourited Pokémon."},
 	},
+	"appHistory": {
+		{"Time", "When the change was applied (UTC)."},
+		{"Platform", "android or ios."},
+		{"Who", "Admin account that applied it."},
+		{"Minimum version", "Old → new. Builds below it get 426 update_required."},
+		{"Latest version", "Old → new. Announced for the optional “update available” banner."},
+		{"Update URL", "Old → new. Store page the app sends users to."},
+	},
 	"logs": {
 		{"Time", "When the line was written."},
 		{"Level", "INFO = normal activity; WARN = something unusual that was handled; ERROR = something failed and may need attention."},

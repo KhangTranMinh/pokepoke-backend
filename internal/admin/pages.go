@@ -20,22 +20,23 @@ import (
 
 // ---- templates ----
 
-var pageNames = []string{"login", "overview", "devices", "users", "push", "traffic", "logs"}
+var pageNames = []string{"login", "overview", "devices", "users", "push", "traffic", "logs", "app"}
 
 var funcs = template.FuncMap{
-	"abs":    absTime,
-	"when":   newMoment,
-	"next":   nextMoment,
-	"ms":     msTime,
-	"cols":   columns,
-	"job":    jobHelp,
-	"state":  jobPill,
-	"push":   pushPill,
-	"level":  levelPill,
-	"yesno":  yesNoPill,
-	"dur":    humanDuration,
-	"bytes":  func(n int64) string { return byteSize(uint64(max(0, n))) },
-	"ubytes": byteSize,
+	"abs":     absTime,
+	"when":    newMoment,
+	"next":    nextMoment,
+	"ms":      msTime,
+	"cols":    columns,
+	"job":     jobHelp,
+	"state":   jobPill,
+	"push":    pushPill,
+	"level":   levelPill,
+	"yesno":   yesNoPill,
+	"dur":     humanDuration,
+	"bytes":   func(n int64) string { return byteSize(uint64(max(0, n))) },
+	"ubytes":  byteSize,
+	"changed": changedAt,
 }
 
 // byteSize formats a size with binary units.
@@ -151,8 +152,9 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 	ctx, now := r.Context(), h.cfg.Clock.Now()
 	d := overviewData{Env: h.cfg.Env, Version: h.cfg.Version, StartedAt: h.cfg.StartedAt, Uptime: now.Sub(h.cfg.StartedAt), DBSize: h.dbSize(), Jobs: h.cfg.Jobs.Snapshot(),
 		Machine: newMachineData(now, h.cfg.Machine.Read())}
-	for _, platform := range []string{appconfig.Android, appconfig.IOS} {
-		info, _ := h.cfg.Apps.Info(platform) // both platforms are known
+	policy := h.cfg.Apps.Policy()
+	for _, platform := range appPlatforms {
+		info, _ := policy.Info(platform) // both platforms are known
 		d.Apps = append(d.Apps, info)
 	}
 	for _, j := range d.Jobs {
@@ -244,8 +246,9 @@ func (h *Handler) devices(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.loadErr(r, "devices", err, &errs)
 	}
+	policy := h.cfg.Apps.Policy()
 	for _, row := range rows {
-		d.Rows = append(d.Rows, installationRow{InstallationRow: row, BelowMin: h.cfg.Apps.Outdated(row.Platform, row.AppVersion)})
+		d.Rows = append(d.Rows, installationRow{InstallationRow: row, BelowMin: policy.Outdated(row.Platform, row.AppVersion)})
 	}
 	fq := url.Values{}
 	if d.Platform != "" {

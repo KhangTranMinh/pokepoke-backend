@@ -129,7 +129,11 @@ func run() error {
 	hbSvc := heartbeat.NewService(database, clock.System{})
 	routes = append(routes, pokemonHandler.Register, auth.NewHandler(authSvc, logger).Register, favourite.NewHandler(favSvc, authSvc, logger).Register,
 		heartbeat.NewHandler(hbSvc, authSvc, logger).Register)
-	gate := appconfig.NewHandler(cfg.Apps, logger)
+	apps, err := appconfig.NewService(ctx, database, clock.System{}, logger)
+	if err != nil {
+		return err
+	}
+	gate := appconfig.NewHandler(apps, logger)
 	routes = append(routes, gate.Register)
 	cleanupDone := make(chan struct{})
 	go func() {
@@ -209,7 +213,7 @@ func run() error {
 		dash, err := admin.New(admin.Config{
 			Username: cfg.AdminUsername, PasswordHash: cfg.AdminPasswordHash,
 			Env: cfg.Env, Version: version, BaseURL: cfg.PublicBaseURL, DBPath: cfg.DBPath,
-			StartedAt: startedAt, PushTopics: adminTopics, Apps: cfg.Apps, TrustProxy: cfg.TrustedProxy,
+			StartedAt: startedAt, PushTopics: adminTopics, Apps: apps, TrustProxy: cfg.TrustedProxy,
 			Source: database, Jobs: jobs, Logs: logs, Traffic: requests,
 			Machine: machine.System{DBPath: cfg.DBPath, BackupStatusFile: cfg.BackupStatusFile}, Clock: clock.System{}, Log: logger,
 		})

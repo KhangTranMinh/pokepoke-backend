@@ -180,3 +180,23 @@ button.ghost, .button.ghost { background:var(--card); border-color:var(--line); 
 .bar-cell { width:60%; min-width:120px; }
 .hbar { display:block; height:10px; margin-top:5px; background:var(--link); border-radius:0 4px 4px 0; }
 .kpis + .charts, .kpis + .flush { margin-top:16px; }
+
+/* app page: version gate forms */
+.app-forms { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(420px,100%), 1fr)); gap:16px; align-items:start; }
+.app-card { padding:16px; min-width:0; }
+.app-card h3 { margin:0 0 8px; font-size:15px; }
+.app-card dl.current { display:grid; grid-template-columns:auto 1fr; gap:4px 16px; margin:0 0 16px; }
+.app-card dl.current dt { color:var(--muted); }
+.app-card dl.current dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
+.app-form { display:flex; flex-direction:column; gap:12px; }
+.app-form label { display:flex; flex-direction:column; gap:4px; font-weight:600; }
+.app-form input { width:100%; font-weight:400; }
+.app-form input[aria-invalid] { border-color:var(--bad); }
+.app-form small { display:block; font-weight:400; color:var(--muted); }
+.app-form .field-error { color:var(--bad); }
+.app-card .banner { margin:0 0 12px; }
+.notice { background:var(--ok-bg); color:var(--ok); border:1px solid currentColor; padding:8px 16px; border-radius:8px; margin-bottom:16px; }
+.confirm { padding:16px; }
+.confirm .actions { display:flex; gap:12px; flex-wrap:wrap; margin-top:16px; }
+.confirm .banner { margin:12px 0 0; }
+.change { overflow-wrap:anywhere; }
