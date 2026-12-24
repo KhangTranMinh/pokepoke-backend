@@ -115,22 +115,15 @@ Quy tắc phân lớp: **handler → service → db**. Handler không viết SQL
 
 ### 2.3. Bản đồ package
 
-| Package (`internal/`) | Việc | App có gọi? |
+`internal/` chia ba nhóm:
+
+| Nhóm | Là gì | Giống trong Android |
 |---|---|---|
-| `pokemon` | Danh sách, chi tiết, tìm kiếm, job sync | ✅ |
-| `pokeapi` | Client gọi PokeAPI, DTO, mapper | |
-| `search` | Thuật toán tìm gần đúng trong RAM | |
-| `images` | Tải ảnh, tạo thumbnail | ✅ (qua Caddy) |
-| `auth` | Google login, token, session, `/v1/me` | ✅ |
-| `favourite` | Yêu thích | ✅ |
-| `heartbeat` | App báo đang hoạt động | ✅ |
-| `appconfig` | Phiên bản app tối thiểu, trả 426 | ✅ |
-| `push` | Gửi Pokémon ngẫu nhiên qua FCM | ✅ (nhận push) |
-| `db` | SQLite, migration, câu SQL | |
-| `server`, `httpx` | Router, middleware, định dạng lỗi | |
-| `config`, `clock` | Đọc biến môi trường; đồng hồ thay được khi test | |
-| `admin` | Trang web `/admin` | |
-| `traffic`, `logbuf`, `jobstatus`, `machine` | Số liệu cho `/admin` | |
+| `internal/feature/` | API và chức năng phục vụ app | module `feature/*` |
+| `internal/admin/` | Trang web `/admin`, chỉ người vận hành dùng | Màn hình debug nội bộ |
+| `internal/platform/` | Nền dùng chung: database, HTTP, cấu hình | module `core/*` |
+
+**Từng package làm gì, và code mới đặt ở đâu: [internal/README.md](../internal/README.md).**
 
 ## 3. Một request đi qua đâu
 
@@ -204,7 +197,7 @@ sequenceDiagram
 | Access (JWT) | Chữ ký, không đọc DB | 15 phút | Không |
 | Refresh | Tra hash trong DB | 60 ngày kể từ lần refresh gần nhất | Có, xóa session là chết |
 
-Điều phía app phải nhớ: **chỉ refresh một luồng tại một thời điểm** (dùng `Mutex`). Mỗi refresh token chỉ dùng một lần; token cũ gửi lại sau hơn 60 giây thì server coi là bị trộm và xóa phiên. Code: `internal/auth/session.go`, hàm `Refresh`.
+Điều phía app phải nhớ: **chỉ refresh một luồng tại một thời điểm** (dùng `Mutex`). Mỗi refresh token chỉ dùng một lần; token cũ gửi lại sau hơn 60 giây thì server coi là bị trộm và xóa phiên. Code: `internal/feature/auth/session.go`, hàm `Refresh`.
 
 ## 5. Job nền
 
@@ -212,10 +205,10 @@ Chạy trong cùng process với HTTP server, mỗi job một goroutine:
 
 | Job | Chu kỳ | Code |
 |---|---|---|
-| Sync danh sách Pokémon, sau đó tải chi tiết còn thiếu | Lúc khởi động nếu cần, rồi mỗi 24 giờ | `internal/pokemon/job.go`, `warmup.go` |
-| Tải ảnh còn `pending` | Mỗi phút, lỗi thì 5 phút | `internal/images/job.go` |
-| Push | Theo `PUSH_TOPICS`, mốc tính từ 00:00 UTC | `internal/push/job.go` |
-| Dọn session hết hạn, thiết bị im lặng 90 ngày | Lúc khởi động, rồi mỗi 24 giờ | `internal/auth/job.go` |
+| Sync danh sách Pokémon, sau đó tải chi tiết còn thiếu | Lúc khởi động nếu cần, rồi mỗi 24 giờ | `internal/feature/pokemon/job.go`, `warmup.go` |
+| Tải ảnh còn `pending` | Mỗi phút, lỗi thì 5 phút | `internal/feature/pokemon/images/job.go` |
+| Push | Theo `PUSH_TOPICS`, mốc tính từ 00:00 UTC | `internal/feature/push/job.go` |
+| Dọn session hết hạn, thiết bị im lặng 90 ngày | Lúc khởi động, rồi mỗi 24 giờ | `internal/feature/auth/job.go` |
 
 Trạng thái từng job xem ở trang đầu của `/admin`.
 
@@ -235,7 +228,7 @@ Bốn bảng đứng riêng: `sync_state` (lần sync gần nhất), `push_sends
 
 - `pokemon*` là **cache**, mất thì sync lại được. `users`, `sessions`, `favourites` là **dữ liệu thật**, prod được backup mỗi ngày.
 - Thời gian lưu dạng epoch millis UTC; ra JSON thì thành ISO-8601.
-- Đổi SQL: sửa `internal/db/queries/*.sql` rồi chạy `make sqlc`. Đổi bảng: thêm file migration **mới**, không sửa file cũ (DB trên VPS đã chạy file cũ rồi).
+- Đổi SQL: sửa `internal/platform/db/queries/*.sql` rồi chạy `make sqlc`. Đổi bảng: thêm file migration **mới**, không sửa file cũ (DB trên VPS đã chạy file cũ rồi).
 
 ## 7. Đọc Go từ Kotlin
 
@@ -290,7 +283,7 @@ Những thứ **tắt** khi chạy theo mẫu `.env`: đăng nhập Google (503,
 Test và kiểm tra:
 
 ```sh
-go test ./internal/auth -run TestRefresh -v    # một nhóm test
+go test ./internal/feature/auth -run TestRefresh -v    # một nhóm test
 make test                                      # tất cả
 make ci                                        # giống hệt CI, chạy trước khi push
 ```
@@ -343,26 +336,26 @@ Trên VPS, mỗi môi trường chỉ là một symlink (lối tắt) tới mộ
 Đi theo một request, đừng đọc theo bảng chữ cái. Comment tiếng Việt trong code giải thích lý do và so với Android.
 
 1. `cmd/server/main.go`: mọi thứ được tạo và nối ở đây. Đọc lướt, chưa cần hiểu hết.
-2. `internal/server/server.go`, rồi `internal/httpx/`: router, middleware, định dạng lỗi.
-3. `internal/pokemon/handler.go` → `service.go`: endpoint đơn giản nhất, danh sách.
-4. `internal/db/queries/pokemon.sql` → `internal/db/catalog.go` → `internal/db/db.go`: SQL và cách gọi.
-5. `internal/pokemon/detail.go` + `internal/pokeapi/`: cache và gọi API ngoài. Phần khó nhất; bỏ qua `background` ở lần đầu cũng được.
-6. `internal/auth/`: `handler.go` → `google_service.go` → `session.go` → `token.go`.
-7. `internal/favourite/favourite.go`: một tính năng trọn vẹn trong một file, để kiểm lại mình đã hiểu.
-8. Job: `internal/pokemon/job.go` → `internal/images/job.go` → `internal/push/job.go`.
+2. `internal/platform/server/server.go`, rồi `internal/platform/httpx/`: router, middleware, định dạng lỗi.
+3. `internal/feature/pokemon/handler.go` → `service.go`: endpoint đơn giản nhất, danh sách.
+4. `internal/platform/db/queries/pokemon.sql` → `internal/platform/db/catalog.go` → `internal/platform/db/db.go`: SQL và cách gọi.
+5. `internal/feature/pokemon/detail.go` + `internal/feature/pokemon/pokeapi/`: cache và gọi API ngoài. Phần khó nhất; bỏ qua `background` ở lần đầu cũng được.
+6. `internal/feature/auth/`: `handler.go` → `google_service.go` → `session.go` → `token.go`.
+7. `internal/feature/favourite/favourite.go`: một tính năng trọn vẹn trong một file, để kiểm lại mình đã hiểu.
+8. Job: `internal/feature/pokemon/job.go` → `internal/feature/pokemon/images/job.go` → `internal/feature/push/job.go`.
 9. Còn lại khi cần: `appconfig`, `heartbeat`, `search`, `admin`.
 
 Mỗi package có file `_test.go`: tên test mô tả hành vi, đọc danh sách tên test là cách nhanh để biết code phải làm gì.
 
-Có thể bỏ qua: `internal/db/sqlc/` (code sinh ra), `internal/admin/` (chỉ phục vụ trang web).
+Có thể bỏ qua: `internal/platform/db/sqlc/` (code sinh ra), `internal/admin/` (chỉ phục vụ trang web).
 
 ## 11. Thêm một tính năng
 
 Ví dụ thêm ghi chú cho Pokémon:
 
 1. Viết hợp đồng endpoint trong [api.md](api.md).
-2. Thêm file migration mới trong `internal/db/migrations/`, câu SQL trong `internal/db/queries/`, chạy `make sqlc`.
-3. Thêm hàm bọc trong `internal/db/`.
-4. Tạo package mới theo mẫu `internal/favourite/favourite.go`: service nhận interface, handler có `Register`.
+2. Thêm file migration mới trong `internal/platform/db/migrations/`, câu SQL trong `internal/platform/db/queries/`, chạy `make sqlc`.
+3. Thêm hàm bọc trong `internal/platform/db/`.
+4. Tạo package mới theo mẫu `internal/feature/favourite/favourite.go`: service nhận interface, handler có `Register`.
 5. Nối vào `cmd/server/main.go` (thêm `Register` vào `routes`).
 6. Viết test với `httptest`, chạy `make ci`, mở PR.

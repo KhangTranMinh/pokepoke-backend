@@ -79,22 +79,28 @@ Không dùng framework (Gin / Echo / Fiber): stdlib Go từ 1.22 đã có router
 ```
 pokepoke-backend/
   cmd/server/main.go           ← đọc config, mở DB, migrate, dựng dependency, start HTTP + job nền, graceful shutdown
-  internal/
-    config/                    ← Config struct + Load() từ env
-    httpx/                     ← middleware, writeJSON, writeError (api.md §7), parse/validate query
-    db/                        ← Open(), migrations/*.sql (embed), queries/*.sql, sqlc output (db/sqlc)
-    pokemon/                   ← handler, service, pokeapi client + DTO + mapper, sync jobs, search index
-    images/                    ← Store (ghi file nguyên tử, thumbnail), CacheJob
-    auth/                      ← handler, service, session, google, reauth; (P2) password, otp, totp, recovery, mailer
-    favourite/                 ← handler, service
-    appconfig/                 ← (B23) phiên bản app tối thiểu: handler /v1/app-config, middleware 426
-    push/                      ← (1b) Sender (FCM HTTP v1), RandomPokemonJob, lịch theo mốc UTC
-    heartbeat/                 ← (1c) handler + service + dọn bản ghi cũ
-    jobstatus/                 ← (1c) registry trạng thái job nền (lần chạy / lỗi gần nhất) cho dashboard
-    logbuf/                    ← (1c) slog handler giữ N dòng log gần nhất trong RAM
+  internal/                    ← 3 nhóm, giải thích từng package: internal/README.md
+    feature/                   ← phục vụ app
+      pokemon/                 ← handler, service, sync jobs
+        pokeapi/               ← PokeAPI client + DTO + mapper; testdata/ là JSON mẫu thật
+        search/                ← search index (tìm gần đúng)
+        images/                ← Store (ghi file nguyên tử, thumbnail), CacheJob
+      auth/                    ← handler, service, session, google, reauth; (P2) password, otp, totp, recovery, mailer
+      favourite/               ← handler, service
+      push/                    ← (1b) Sender (FCM HTTP v1), RandomPokemonJob, lịch theo mốc UTC
+      heartbeat/               ← (1c) handler + service + dọn bản ghi cũ
+      appconfig/               ← (B23) phiên bản app tối thiểu: handler /v1/app-config, middleware 426
     admin/                     ← (1c) dashboard /admin: đăng nhập, trang HTML (html/template + embed)
-    clock/                     ← interface Clock (test được thời gian)
-  internal/pokeapi/testdata/   ← JSON mẫu thật của PokeAPI
+      traffic/                 ← (B20) middleware đếm request theo route
+      logbuf/                  ← (1c) slog handler giữ N dòng log gần nhất trong RAM
+      machine/                 ← (B21) bộ nhớ, đĩa, trạng thái backup
+    platform/                  ← nền dùng chung, không biết nghiệp vụ
+      config/                  ← Config struct + Load() từ env
+      server/                  ← router, health, graceful shutdown
+      httpx/                   ← middleware, writeJSON, writeError (api.md §7), parse/validate query
+      db/                      ← Open(), migrations/*.sql (embed), queries/*.sql, sqlc output (db/sqlc)
+      clock/                   ← interface Clock (test được thời gian)
+      jobstatus/               ← (1c) registry trạng thái job nền (lần chạy / lỗi gần nhất) cho dashboard
   deploy/scripts/              ← deploy.sh, smoke.sh, provision.sh, bootstrap.sh, restore.sh, backup-prod.sh, pull-backup.sh...
   deploy/config/               ← caddy/, systemd/, env/<env>.env.example, launchd/; (P2) litestream.yml
   deploy/test/run.sh           ← kiểm script (make deploy-check)
@@ -387,11 +393,11 @@ Hợp đồng tin (topic, lịch, payload): [api.md §10](api.md#10-push-notific
 
 Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/admin` ([deploy.md §2](ops/deploy.md#2-tên-miền-không-mua-domain)), chạy **trong cùng binary** (không thêm service, không thêm tên miền DuckDNS, Caddy không đổi vì mọi path đã proxy về backend). Mỗi dashboard chỉ thấy dữ liệu của môi trường đó.
 
-**Heartbeat client** (`internal/heartbeat`, hợp đồng api.md §11): validate → upsert `client_installations` theo `installation_id` (giữ `first_seen_at`); Bearer hợp lệ → gắn `user_id`, sai → bỏ qua (không 401). Job dọn hằng ngày xóa hàng có `last_seen_at` cũ hơn 90 ngày.
+**Heartbeat client** (`internal/feature/heartbeat`, hợp đồng api.md §11): validate → upsert `client_installations` theo `installation_id` (giữ `first_seen_at`); Bearer hợp lệ → gắn `user_id`, sai → bỏ qua (không 401). Job dọn hằng ngày xóa hàng có `last_seen_at` cũ hơn 90 ngày.
 
-**Heartbeat backend** (`internal/jobstatus`): mỗi job nền (catalog sync, warmup, image cache, push theo từng topic, dọn dẹp) báo `Start` / `Finish(err)` vào một registry trong RAM; dashboard hiện lần chạy gần nhất, thời lượng, lỗi gần nhất, lần chạy kế (nếu job biết). Không lưu DB (restart thì reset, có ghi thời điểm khởi động).
+**Heartbeat backend** (`internal/platform/jobstatus`): mỗi job nền (catalog sync, warmup, image cache, push theo từng topic, dọn dẹp) báo `Start` / `Finish(err)` vào một registry trong RAM; dashboard hiện lần chạy gần nhất, thời lượng, lỗi gần nhất, lần chạy kế (nếu job biết). Không lưu DB (restart thì reset, có ghi thời điểm khởi động).
 
-**Log gần nhất** (`internal/logbuf`): `slog.Handler` bọc handler JSON hiện có, ghi thêm mỗi record vào ring buffer **2.000 dòng** trong RAM (mất khi restart; lịch sử đầy đủ vẫn ở `journalctl`). Lý do không đọc journald: user `pokepoke` không có quyền đọc journal, cấp quyền thì đọc được log của cả máy. Log vốn không chứa secret (§7.7) nên hiển thị được nguyên văn. (B19) Request `/admin` và `/admin/*` có status < 400 **không** ghi log `request` (trang Tổng quan tự tải lại 30 s sẽ đẩy log thật khỏi buffer); 4xx / 5xx và log sự kiện của dashboard vẫn ghi, Caddy access log vẫn có mọi request.
+**Log gần nhất** (`internal/admin/logbuf`): `slog.Handler` bọc handler JSON hiện có, ghi thêm mỗi record vào ring buffer **2.000 dòng** trong RAM (mất khi restart; lịch sử đầy đủ vẫn ở `journalctl`). Lý do không đọc journald: user `pokepoke` không có quyền đọc journal, cấp quyền thì đọc được log của cả máy. Log vốn không chứa secret (§7.7) nên hiển thị được nguyên văn. (B19) Request `/admin` và `/admin/*` có status < 400 **không** ghi log `request` (trang Tổng quan tự tải lại 30 s sẽ đẩy log thật khỏi buffer); 4xx / 5xx và log sự kiện của dashboard vẫn ghi, Caddy access log vẫn có mọi request.
 
 **Đăng nhập** (`internal/admin`):
 - Một tài khoản: `ADMIN_USERNAME` (mặc định `admin`) + `ADMIN_PASSWORD_HASH` (bcrypt, tạo bằng `deploy/scripts/secrets.sh gen-admin <env>` trên Mac, deploy.md §6b). `ADMIN_PASSWORD_HASH` rỗng → mọi path `/admin*` trả 404 (tắt dashboard). Chưa có phân quyền.
@@ -410,7 +416,7 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 | `/admin/devices` | **Thiết bị** (heartbeat client): đếm theo nền tảng × flavor × phiên bản trong 24 giờ / 7 ngày / 30 ngày; bảng các bản cài (lọc `platform`, `flavor`; sắp theo `last_seen_at`): model, OS, phiên bản, ngôn ngữ, push bật / tắt, đã đăng nhập (chỉ hiện có / không, không hiện email), lần đầu / gần nhất; (B23) bản cài có phiên bản thấp hơn mức tối thiểu mang nhãn "below min" |
 | `/admin/users` | **Users** (B22, tab riêng để Tổng quan không quá dài): tổng user, user mới 24 giờ / 7 ngày / 30 ngày, phiên còn hạn và user đang đăng nhập (`sessions.expires_at`), tổng favourite, user có ≥ 1 favourite, trung bình mỗi user; top 10 Pokémon được thích (id, tên, số user); biểu đồ 30 ngày (ngày UTC) user mới (`users.created_at`) và bản cài mới (`client_installations.first_seen_at`). Không hiện tên / email. Không có lịch sử thiết bị hoạt động theo ngày (chỉ lưu `last_seen_at`), không thêm bảng / migration |
 | `/admin/push` | **Push**: mỗi topic trong `PUSH_TOPICS` (interval, mốc kế tiếp, kết quả mốc gần nhất); bảng `push_sends` gần nhất (topic, mốc, Pokémon, trạng thái, `message_id`), lọc theo topic / trạng thái; đếm sent / failed 7 ngày |
-| `/admin/traffic` | **Traffic** (B20): request 24 giờ gần nhất (giờ UTC hiện tại + 23 giờ trước), đếm trong RAM bởi `internal/traffic` (middleware), gom theo **mẫu route** của `ServeMux` (không theo path thô; không khớp route → `(unmatched)`), bỏ `/admin*`, tính cả `/health/*`: tổng 24 giờ / 60 phút, tỉ lệ 4xx / 5xx, p95; biểu đồ cột theo giờ (CSS); bảng theo route (4xx, 5xx, % lỗi = 5xx / request, p50, p95 = cận trên của bucket histogram 5–5000 ms) |
+| `/admin/traffic` | **Traffic** (B20): request 24 giờ gần nhất (giờ UTC hiện tại + 23 giờ trước), đếm trong RAM bởi `internal/admin/traffic` (middleware), gom theo **mẫu route** của `ServeMux` (không theo path thô; không khớp route → `(unmatched)`), bỏ `/admin*`, tính cả `/health/*`: tổng 24 giờ / 60 phút, tỉ lệ 4xx / 5xx, p95; biểu đồ cột theo giờ (CSS); bảng theo route (4xx, 5xx, % lỗi = 5xx / request, p50, p95 = cận trên của bucket histogram 5–5000 ms) |
 | `/admin/app` | **App** (B24, tab duy nhất sửa dữ liệu): mỗi nền tảng hiện giá trị đang dùng, form sửa min / latest / update URL (`MAJOR.MINOR.PATCH`, min ≤ latest, URL `https://` ≤ 512 ký tự) và cảnh báo số thiết bị hoạt động 30 ngày thấp hơn mức tối thiểu. Lưu hai bước: `POST /admin/app` hiện tóm tắt (diff cũ → mới, số thiết bị sẽ bị chặn), `POST /admin/app/apply` mới ghi. Cả hai cần token CSRF của phiên (HMAC, so hằng thời gian) cộng kiểm `Origin` / `Sec-Fetch-Site` sẵn có → 403. Dưới form: 10 thay đổi gần nhất |
 | `/admin/logs` | **Log**: ring buffer mới nhất trước, lọc theo mức (`INFO` / `WARN` / `ERROR`), theo `requestId`, theo chuỗi con; xem JSON đầy đủ của một dòng |
 
@@ -423,7 +429,7 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 - `/v1/pokemon*`: `Cache-Control: public, max-age=300` + `ETag`. `/v1/me/*` và `/v1/auth/*`: `no-store`.
 - Tài liệu OpenAPI viết tay `openapi.yaml` trong repo backend (nguồn: api.md).
 
-- Cổng phiên bản app (B23, `internal/appconfig`, api.md §12): middleware chạy sau request id / log / rate limit, trước xác thực; `GET /v1/app-config`.
+- Cổng phiên bản app (B23, `internal/feature/appconfig`, api.md §12): middleware chạy sau request id / log / rate limit, trước xác thực; `GET /v1/app-config`.
 - (B24) Giá trị của cổng **không phải biến môi trường** mà là dữ liệu vận hành trong DB: bảng `app_config` (mỗi nền tảng một hàng; không có hàng = `0.0.0`, không có `latestVersion` / `updateUrl`) và `app_config_history` (giá trị cũ / mới, thời điểm, người sửa, request id), migration `007`. `appconfig.Service` giữ bản chụp trong RAM, nạp lúc khởi động và thay ngay sau mỗi lần lưu; mỗi env một process và chỉ nó ghi nên không nạp lại định kỳ (sửa tay DB thì phải restart).
 
 ## 10. Cấu hình (biến môi trường)

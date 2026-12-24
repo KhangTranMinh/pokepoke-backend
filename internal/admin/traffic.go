@@ -1,13 +1,13 @@
 package admin
 
-// Trang /admin/traffic: trình bày số liệu do internal/traffic thu thập.
+// Trang /admin/traffic: trình bày số liệu do internal/admin/traffic thu thập.
 
 import (
 	"fmt"
 	"net/http"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/traffic"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/traffic"
 )
 
 type routeRow struct {

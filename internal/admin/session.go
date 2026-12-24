@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/clock"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 )
 
 // sessions keeps live admin sessions in memory: sha256(token) -> absolute

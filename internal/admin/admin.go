@@ -30,14 +30,14 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/appconfig"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/clock"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/httpx"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/logbuf"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/machine"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/traffic"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/logbuf"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/machine"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/traffic"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/jobstatus"
 )
 
 const (

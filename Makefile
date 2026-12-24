@@ -22,8 +22,8 @@ lint:
 	go vet ./...
 	go tool golangci-lint run
 
-# sqlc (pinned by `tool` in go.mod) generates internal/db/sqlc from internal/db/{migrations,queries}.
-sqlc: ## Regenerate internal/db/sqlc
+# sqlc (pinned by `tool` in go.mod) generates internal/platform/db/sqlc from internal/platform/db/{migrations,queries}.
+sqlc: ## Regenerate internal/platform/db/sqlc
 	go tool sqlc generate
 
 sqlc-check: ## Fail if the generated code is out of date (also checks queries compile)

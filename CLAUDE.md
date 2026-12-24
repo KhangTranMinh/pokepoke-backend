@@ -44,13 +44,13 @@ Backend của app Poke Poke (Go + SQLite, chạy trên VPS). Tài liệu: [`docs
 
 ## Quy ước code
 
-- Cấu trúc theo `docs/plan.md` §3: `cmd/server` (chỉ wiring), `internal/<module>`. Phân lớp **handler → service → store (sqlc)**: handler chỉ parse / validate / map lỗi sang api.md §7; service chứa nghiệp vụ, nhận **interface** (store, `Clock`, `GoogleVerifier`, PokeAPI client) để test bằng fake; store là code sqlc sinh ra.
+- Cấu trúc theo `docs/plan.md` §3: `cmd/server` (chỉ wiring), `internal/feature/<module>` (phục vụ app), `internal/admin` (trang `/admin`), `internal/platform` (nền dùng chung); chọn nhóm và chiều import theo `internal/README.md`. Phân lớp **handler → service → store (sqlc)**: handler chỉ parse / validate / map lỗi sang api.md §7; service chứa nghiệp vụ, nhận **interface** (store, `Clock`, `GoogleVerifier`, PokeAPI client) để test bằng fake; store là code sqlc sinh ra.
 - Lỗi: trả `error`, bọc ngữ cảnh bằng `fmt.Errorf("...: %w", err)`; lỗi nghiệp vụ là giá trị / sentinel (`errors.Is` / `errors.As`), handler map sang `code` của api.md §7. Không `panic` cho lỗi thường (middleware recover chỉ là lưới an toàn). Không bỏ qua `error` (trừ khi ghi chú lý do).
 - `context.Context` là tham số đầu cho mọi hàm có I/O; job nền dừng theo `context` khi shutdown. Không goroutine "mồ côi": mọi goroutine có cách dừng.
 - Thời gian: luôn qua interface `Clock` (không gọi `time.Now()` trực tiếp trong service); lưu epoch millis UTC; JSON ISO-8601 UTC.
-- Cấu hình chỉ từ biến môi trường (`internal/config`, `docs/plan.md` §10); không hardcode URL / port / đường dẫn theo môi trường. Code không biết có bao nhiêu môi trường.
+- Cấu hình chỉ từ biến môi trường (`internal/platform/config`, `docs/plan.md` §10); không hardcode URL / port / đường dẫn theo môi trường. Code không biết có bao nhiêu môi trường.
 - Log: `log/slog` JSON, có `requestId`. **Không bao giờ** log token, ID token, header `Authorization`, mật khẩu, OTP, secret.
-- SQL: viết trong `internal/db/queries/*.sql`, sinh bằng `sqlc`; migration `goose` **chỉ thêm file mới**, không sửa migration đã merge, luôn tương thích ngược (rollback binary không vỡ DB).
+- SQL: viết trong `internal/platform/db/queries/*.sql`, sinh bằng `sqlc`; migration `goose` **chỉ thêm file mới**, không sửa migration đã merge, luôn tương thích ngược (rollback binary không vỡ DB).
 - Test: `testing` table-driven, `httptest`, SQLite file tạm (`t.TempDir()`); không gọi mạng thật (PokeAPI, Google). Tên test mô tả hành vi: `TestSession_ExpiredTokenReturns401` hoặc subtest `t.Run("expired token returns 401", ...)`. Coverage ≥ 80% (không tính `cmd/`).
 - `gofmt` / `goimports`; tên package ngắn, chữ thường; exported chỉ khi package khác cần.
 
