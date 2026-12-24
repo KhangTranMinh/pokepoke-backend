@@ -122,6 +122,7 @@ Thứ tự: **D16 → D21**. Thiết kế: [deploy.md §9a](ops/deploy.md#9a-pha
 ## Phase 1g: an toàn khi đổi API
 
 - [x] **B23: Kiểm phiên bản app tối thiểu.** Xong 2026-12-23: `GET /v1/app-config`, header `X-App-Platform` / `X-App-Version`, `426 update_required` cho bản thấp hơn `APP_MIN_VERSION_*` (api.md §12), dashboard hiện mức cấu hình và đánh dấu bản cài cũ. Không cần làm gì trên VPS; khi phát hành thay đổi không tương thích mới đặt biến (runbook). Repo app tích hợp theo api.md §8 / §12.
+- [x] **B24: Sửa cổng phiên bản app trên `/admin`.** Xong 2026-12-24: tab **App** sửa min / latest / update URL từng nền tảng (xác nhận hai bước, số thiết bị sẽ bị chặn, CSRF, lịch sử thay đổi), lưu trong bảng `app_config` + `app_config_history` (migration 007), hiệu lực ngay không cần restart; bỏ 6 biến `APP_*`. Hợp đồng API không đổi (api.md §12, plan.md §8b, runbook §5.5). Không cần làm gì trên VPS.
 
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
 

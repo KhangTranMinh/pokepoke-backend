@@ -1,7 +1,7 @@
 // Package admin serves the monitoring dashboard at /admin (docs/plan.md §8b):
 // one account (ADMIN_USERNAME + a bcrypt ADMIN_PASSWORD_HASH), in-memory
-// sessions, and six server-rendered pages (overview, devices, users, push,
-// traffic, log).
+// sessions, and seven server-rendered pages (overview, devices, users, push,
+// traffic, log, app). Only the app page changes data (the version gate).
 // Without a password hash the dashboard is off: no /admin route is registered,
 // so every /admin* path answers the router's 404.
 package admin
@@ -49,6 +49,13 @@ const (
 //go:embed templates/*.html static/style.css
 var assets embed.FS
 
+// AppVersions is the app version gate (implemented by *appconfig.Service).
+type AppVersions interface {
+	Policy() appconfig.Policy
+	Save(ctx context.Context, platform string, s appconfig.Settings, actor, requestID string) (bool, error)
+	History(ctx context.Context, limit int) ([]db.AppConfigChange, error)
+}
+
 // Source is the read-only data the pages show (implemented by *db.DB).
 type Source interface {
 	CatalogSynced(ctx context.Context) (bool, error)
@@ -94,8 +101,8 @@ type Config struct {
 	StartedAt  time.Time
 	PushTopics []Topic
 	TrustProxy bool
-	Apps       appconfig.Policy // app version gate, shown on Overview and Devices
 
+	Apps    AppVersions // app version gate: shown on Overview and Devices, edited on App
 	Source  Source
 	Traffic Traffic
 	Machine Machine
@@ -164,6 +171,9 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/push", h.secured(h.authed(h.push)))
 	mux.HandleFunc("GET /admin/traffic", h.secured(h.authed(h.traffic)))
 	mux.HandleFunc("GET /admin/logs", h.secured(h.authed(h.logs)))
+	mux.HandleFunc("GET "+appPath, h.secured(h.authed(h.app)))
+	mux.HandleFunc("POST "+appPath, h.secured(h.authed(h.appReview)))
+	mux.HandleFunc("POST "+appPath+"/apply", h.secured(h.authed(h.appApply)))
 }
 
 // secured adds the security headers and the same-origin check for POST.

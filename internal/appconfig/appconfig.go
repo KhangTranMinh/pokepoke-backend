@@ -14,12 +14,12 @@ const NoMinimum = "0.0.0"
 
 // Settings is the configuration of one platform. Empty strings = not set.
 type Settings struct {
-	MinVersion    string // MAJOR.MINOR.PATCH (validated by internal/config)
+	MinVersion    string // MAJOR.MINOR.PATCH (see Validate)
 	LatestVersion string // MAJOR.MINOR.PATCH
 	UpdateURL     string // https URL of the store page
 }
 
-// Policy is the configured version rules of both platforms. The zero value
+// Policy is the version rules of both platforms. The zero value
 // requires and announces nothing.
 type Policy struct {
 	Android, IOS Settings
@@ -41,6 +41,17 @@ func (p Policy) settings(platform string) (Settings, bool) {
 		return p.IOS, true
 	}
 	return Settings{}, false
+}
+
+// with returns a copy of p holding s for platform (unchanged if unknown).
+func (p Policy) with(platform string, s Settings) Policy {
+	switch platform {
+	case Android:
+		p.Android = s
+	case IOS:
+		p.IOS = s
+	}
+	return p
 }
 
 // Info returns the rules of platform; false for an unknown platform.

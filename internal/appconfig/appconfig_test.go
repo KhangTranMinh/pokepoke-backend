@@ -74,7 +74,10 @@ var testPolicy = Policy{
 	IOS:     Settings{MinVersion: "2.0.0"},
 }
 
-func testHandler(p Policy) (http.Handler, *bytes.Buffer) {
+// Policy makes a fixed Policy usable as Rules.
+func (p Policy) Policy() Policy { return p }
+
+func testHandler(p Rules) (http.Handler, *bytes.Buffer) {
 	logs := &bytes.Buffer{}
 	h := NewHandler(p, slog.New(slog.NewJSONHandler(logs, nil)))
 	mux := http.NewServeMux()

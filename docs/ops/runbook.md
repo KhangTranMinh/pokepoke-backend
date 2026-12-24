@@ -361,16 +361,15 @@ Sửa file trên Mac (`open -e configs/credentials/pokepoke/dev.env`, comment �
 
 ### 5.5. Bắt buộc app cập nhật (đổi API không tương thích)
 
-Chỉ làm khi bản app mới đã có trên store và đã gửi header phiên bản (api.md §12). Thử ở dev trước.
+Sửa trên web, **không cần restart, không cần SSH**. Mỗi env có giá trị riêng trong DB của nó: thử ở dev trước. Quy trình khuyến nghị:
 
-```sh
-# [MAC] thêm / sửa các dòng APP_MIN_VERSION_ANDROID=1.6.0, APP_UPDATE_URL_ANDROID=https://... (tương tự IOS), rồi cài + restart
-open -e configs/credentials/pokepoke/dev.env
-deploy/scripts/secrets.sh install pokepoke dev --restart
-curl 'https://dev.pokepoke-khang.duckdns.org/v1/app-config?platform=android'
-```
+1. Phát hành bản app mới lên store (bản đó phải gửi header phiên bản, api.md §12).
+2. Mở `https://<tên miền của env>/admin` → tab **App** → nền tảng tương ứng → đặt **Latest version** và **Update URL** → **Review change** → **Confirm**. App chỉ hiện banner mời cập nhật.
+3. Sau này, khi đa số thiết bị đã cập nhật (tab **Devices**) và API đổi không tương thích: đặt **Minimum version** → **Review change**, xem số thiết bị sẽ bị chặn → **Confirm**.
 
-`install` restart báo lỗi nghĩa là giá trị sai (phiên bản không đúng `X.Y.Z`, URL không phải https, min > latest): xem `journalctl`. Gỡ chặn: xóa dòng `APP_MIN_VERSION_*` rồi `install --restart`.
+Kiểm: `curl 'https://dev.pokepoke-khang.duckdns.org/v1/app-config?platform=android'` (app / proxy có thể còn giữ câu trả lời cũ tới 5 phút). Gỡ chặn: đặt Minimum version về `0.0.0`. Trang App giữ 10 thay đổi gần nhất (ai, lúc nào, cũ → mới).
+
+Giá trị nằm trong DB nên đi theo backup: restore DB của env này sang env khác ([Kịch bản C](#3-kịch-bản-c-chỉ-restore-db)) mang theo cả cổng phiên bản, restore xong nên mở tab App kiểm lại.
 
 ---
 

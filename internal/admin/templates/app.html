@@ -1,0 +1,98 @@
+{{define "content"}}
+{{with .Data}}
+<div class="page-head">
+  <h1>App</h1>
+  <p class="subtitle">The app version gate of this environment, read by the apps at /v1/app-config. A change applies at once, without a restart; apps may keep the old answer for up to 5 minutes.</p>
+</div>
+
+{{with .Confirm}}
+<div class="card confirm">
+  <h2>Confirm the change for {{.Platform}}</h2>
+  <div class="scroll">
+    <table class="data">
+      <thead><tr><th scope="col">Setting</th><th scope="col">Now</th><th scope="col">New</th></tr></thead>
+      <tbody>
+      {{range .Changes}}
+      <tr><td>{{.Name}}</td><td class="change">{{if .Old}}{{.Old}}{{else}}<span class="muted">not set</span>{{end}}</td><td class="change"><strong>{{if .New}}{{.New}}{{else}}not set{{end}}</strong></td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  <p class="banner" role="alert">{{if .CountKnown}}This will block <strong>{{.Blocked}}</strong> active {{.Platform}} device(s) (seen in the last 30 days) using a version older than {{.Form.MinVersion}}.{{else}}The number of devices this would block could not be counted.{{end}} Builds that do not send their version are never blocked.</p>
+  <div class="actions">
+    <form method="post" action="/admin/app/apply">
+      <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+      <input type="hidden" name="platform" value="{{.Platform}}">
+      <input type="hidden" name="min" value="{{.Form.MinVersion}}">
+      <input type="hidden" name="latest" value="{{.Form.LatestVersion}}">
+      <input type="hidden" name="url" value="{{.Form.UpdateURL}}">
+      <button type="submit">Confirm</button>
+    </form>
+    <a class="button ghost" href="/admin/app">Cancel</a>
+  </div>
+</div>
+{{else}}
+
+{{if .Saved}}<p class="notice" role="status">Saved the {{.Saved}} version gate. It is in effect now.</p>{{end}}
+
+<p class="section-intro">Recommended order: release the app to the store, then set the latest version, and raise the minimum later, once most devices have updated.</p>
+<div class="app-forms">
+  {{range .Cards}}
+  <section class="card app-card" aria-labelledby="h-{{.Platform}}">
+    <h3 id="h-{{.Platform}}">{{.Platform}}</h3>
+    <dl class="current">
+      <dt>Minimum now</dt><dd>{{.Current.MinVersion}}</dd>
+      <dt>Latest now</dt><dd>{{if .Current.LatestVersion}}{{.Current.LatestVersion}}{{else}}not set{{end}}</dd>
+      <dt>Update URL now</dt><dd>{{if .Current.UpdateURL}}{{.Current.UpdateURL}}{{else}}not set{{end}}</dd>
+    </dl>
+    {{if .Message}}<p class="banner" role="status">{{.Message}}</p>{{end}}
+    {{if .BelowMin}}{{if .Below}}<p class="banner">{{.Below}} active device(s) (seen in the last 30 days) use a version older than {{.BelowMin}}.</p>{{end}}{{end}}
+    <form method="post" action="/admin/app" class="app-form">
+      <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+      <input type="hidden" name="platform" value="{{.Platform}}">
+      <label>Minimum version
+        <input name="min" value="{{.Form.MinVersion}}" inputmode="decimal" autocomplete="off" required{{if index .Errors "min"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "min"}}<small class="field-error" role="alert">Minimum version {{.}}</small>{{end}}
+        <small>Older builds that send their version get 426 update_required and cannot use the app until they update. 0.0.0 refuses no build.</small>
+      </label>
+      <label>Latest version
+        <input name="latest" value="{{.Form.LatestVersion}}" inputmode="decimal" autocomplete="off"{{if index .Errors "latest"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "latest"}}<small class="field-error" role="alert">Latest version {{.}}</small>{{end}}
+        <small>Newest version in the store, for the optional “update available” banner. Empty = not announced.</small>
+      </label>
+      <label>Update URL
+        <input name="url" type="url" value="{{.Form.UpdateURL}}" maxlength="512" autocomplete="off"{{if index .Errors "url"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "url"}}<small class="field-error" role="alert">Update URL {{.}}</small>{{end}}
+        <small>Store page of the app (https only). Empty = none.</small>
+      </label>
+      <button type="submit">Review change</button>
+    </form>
+  </section>
+  {{end}}
+</div>
+
+<h2>Recent changes</h2>
+<p class="section-intro">The last 10 changes of both platforms, newest first.</p>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "appHistory")}}
+      <tbody>
+      {{range .History}}
+      <tr>
+        <td class="nowrap">{{abs (changed .)}}</td><td>{{.Platform}}</td><td>{{.ChangedBy}}</td>
+        <td class="nowrap">{{.Old.MinVersion}} → {{.New.MinVersion}}</td>
+        <td class="nowrap">{{or .Old.LatestVersion "not set"}} → {{or .New.LatestVersion "not set"}}</td>
+        <td class="change">{{or .Old.UpdateURL "not set"}} → {{or .New.UpdateURL "not set"}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="6" class="empty">No changes yet.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "appHistory")}}
+</div>
+{{end}}
+{{end}}
+{{end}}

@@ -338,7 +338,7 @@ Client báo "đang hoạt động" để dashboard (plan.md §8b) đếm thiết
 
 ## 12. Phiên bản app tối thiểu
 
-Khi API đổi không tương thích, server đặt phiên bản tối thiểu để bản app cũ báo người dùng cập nhật thay vì hỏng âm thầm. Cấu hình theo môi trường và nền tảng (plan.md §10).
+Khi API đổi không tương thích, server đặt phiên bản tối thiểu để bản app cũ báo người dùng cập nhật thay vì hỏng âm thầm. Cấu hình theo môi trường và nền tảng, **người vận hành sửa trên `/admin/app`** (B24, plan.md §8b; lưu trong DB của môi trường), **có hiệu lực ngay, không cần restart**; response `GET /v1/app-config` có thể còn được cache tới 5 phút.
 
 ### 12.1. `GET /v1/app-config?platform=android|ios`
 
