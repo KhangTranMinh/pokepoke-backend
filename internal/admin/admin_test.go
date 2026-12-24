@@ -85,11 +85,15 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 	logger := slog.New(logbuf.NewHandler(slog.NewJSONHandler(e.stdout, nil), e.logs))
 	e.reqs = traffic.New(clk)
 	e.host = &fakeMachine{}
+	apps, err := appconfig.NewService(t.Context(), d, clk, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
 	cfg := Config{
 		Username: "admin", PasswordHash: hashOf(t, testPass), Env: "dev", Version: "abc1234",
 		BaseURL: baseURL + "/", DBPath: path, StartedAt: clk.Now().Add(-90 * time.Minute),
 		PushTopics: []Topic{{Name: "random-pokemon-dev", Interval: 12 * time.Hour}},
-		Source:     d, Jobs: e.jobs, Logs: e.logs, Traffic: e.reqs, Machine: e.host, Clock: clk, Log: logger,
+		Source:     d, Apps: apps, Jobs: e.jobs, Logs: e.logs, Traffic: e.reqs, Machine: e.host, Clock: clk, Log: logger,
 	}
 	for _, m := range mutate {
 		m(&cfg)
@@ -477,6 +481,13 @@ func TestPOST_NullOriginFromSameOriginFetchIsAccepted(t *testing.T) {
 
 // ---- pages ----
 
+func (e *env) setApp(t *testing.T, platform string, s appconfig.Settings) {
+	t.Helper()
+	if _, err := e.dash.cfg.Apps.Save(t.Context(), platform, s, "admin", "test"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (e *env) seed(t *testing.T) {
 	t.Helper()
 	ctx := t.Context()
@@ -575,9 +586,8 @@ func TestDevices_ShowsCountsTableAndEscapesValues(t *testing.T) {
 }
 
 func TestOverview_ShowsTheAppVersionGate(t *testing.T) {
-	e := newEnv(t, func(c *Config) {
-		c.Apps.Android = appconfig.Settings{MinVersion: "1.6.0", LatestVersion: "1.7.0", UpdateURL: "https://example.com/store"}
-	})
+	e := newEnv(t)
+	e.setApp(t, appconfig.Android, appconfig.Settings{MinVersion: "1.6.0", LatestVersion: "1.7.0", UpdateURL: "https://example.com/store"})
 	body := e.get(t, e.login(t), "/admin")
 	mustContain(t, body, "Minimum version, android", ">1.6.0<", ">1.7.0<", "https://example.com/store",
 		"Minimum version, ios", ">0.0.0<", "not set")
@@ -585,7 +595,8 @@ func TestOverview_ShowsTheAppVersionGate(t *testing.T) {
 
 func TestDevices_MarksInstallationsBelowTheMinimum(t *testing.T) {
 	const marker = ">below min</span>"
-	e := newEnv(t, func(c *Config) { c.Apps.IOS = appconfig.Settings{MinVersion: "1.2.0"} })
+	e := newEnv(t)
+	e.setApp(t, appconfig.IOS, appconfig.Settings{MinVersion: "1.2.0"})
 	e.seed(t) // ios 1.1.0, android 1.2.0
 	c := e.login(t)
 	if got := strings.Count(e.get(t, c, "/admin/devices"), marker); got != 1 {

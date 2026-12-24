@@ -81,7 +81,7 @@
 </dl>
 
 <h2>App versions</h2>
-<p class="section-intro">The version gate of this environment (APP_MIN_VERSION_*, APP_LATEST_VERSION_*, APP_UPDATE_URL_*). Apps read it at /v1/app-config.</p>
+<p class="section-intro">The version gate of this environment. Apps read it at /v1/app-config; change it on the <a href="/admin/app">App</a> page.</p>
 <dl class="kpis">
   {{range .Apps}}
   <div class="kpi"><dt>Minimum version, {{.Platform}}</dt><dd class="value">{{.MinVersion}}</dd><dd class="help">Older builds that send their version get 426 update_required; their heartbeats are still accepted, so Devices keeps showing them. 0.0.0 = no build is refused.</dd></div>

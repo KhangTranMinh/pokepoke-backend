@@ -8,6 +8,29 @@ import (
 	"database/sql"
 )
 
+type AppConfig struct {
+	Platform      string
+	MinVersion    string
+	LatestVersion sql.NullString
+	UpdateUrl     sql.NullString
+	UpdatedAt     int64
+	UpdatedBy     string
+}
+
+type AppConfigHistory struct {
+	ID               int64
+	Platform         string
+	OldMinVersion    string
+	OldLatestVersion sql.NullString
+	OldUpdateUrl     sql.NullString
+	NewMinVersion    string
+	NewLatestVersion sql.NullString
+	NewUpdateUrl     sql.NullString
+	ChangedAt        int64
+	ChangedBy        string
+	RequestID        string
+}
+
 type ClientInstallation struct {
 	InstallationID string
 	Platform       string
