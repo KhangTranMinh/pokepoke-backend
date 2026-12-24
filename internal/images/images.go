@@ -3,6 +3,8 @@
 // atomically, and records the result in pokemon.image_status.
 package images
 
+// Tải ảnh gốc về đĩa VPS và tạo thumbnail 256 px. Trên VPS, Go chỉ GHI ảnh; Caddy đọc file và trả cho app.
+
 import (
 	"bytes"
 	"context"
@@ -152,6 +154,9 @@ func (s Store) Save(id int64, artwork, thumb []byte) error {
 }
 
 // writeAtomic writes to a temp file in the same directory, then renames it.
+//
+// Ghi ra file tạm rồi đổi tên. Đổi tên là thao tác nguyên tử, nên không ai đọc phải ảnh ghi dở,
+// kể cả khi server tắt giữa chừng.
 func writeAtomic(path string, data []byte) (err error) {
 	f, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
 	if err != nil {

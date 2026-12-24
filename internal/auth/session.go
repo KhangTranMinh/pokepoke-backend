@@ -1,5 +1,7 @@
 package auth
 
+// Refresh token và session. Một dòng trong bảng sessions = một thiết bị đang đăng nhập.
+
 import (
 	"context"
 	"crypto/rand"
@@ -38,6 +40,9 @@ type Session struct {
 }
 
 // HashToken is the stored form of a refresh token.
+//
+// Chỉ lưu hash. SHA-256 đủ vì token là 32 byte ngẫu nhiên, không đoán được
+// (mật khẩu do người đặt thì phải dùng hàm băm chậm như bcrypt / Argon2).
 func HashToken(token string) []byte {
 	h := sha256.Sum256([]byte(token))
 	return h[:]
@@ -99,6 +104,11 @@ func (s *Service) Authenticate(_ context.Context, token string) (Principal, erro
 // is accepted for RefreshReuseWindow after the rotation; presented later it is
 // taken as stolen and the whole session is deleted. Every refusal is
 // ErrUnauthorized.
+//
+// Mỗi refresh token chỉ dùng một lần ("rotation"): đổi xong thì token cũ hết giá trị.
+// Token cũ xuất hiện lại sau 60 giây nghĩa là có hai bên cùng giữ nó, có thể bị trộm, nên xóa cả session.
+// Khoảng 60 giây là cho trường hợp app gửi refresh nhưng mất mạng, chưa nhận được token mới.
+// VÌ VẬY app phải khóa refresh bằng Mutex: nhiều request cùng gặp 401 thì chỉ một request được đi refresh.
 func (s *Service) Refresh(ctx context.Context, token string) (Session, error) {
 	if token == "" || len(token) > maxRefreshTokenLen {
 		return Session{}, ErrUnauthorized
@@ -142,6 +152,8 @@ func (s *Service) Refresh(ctx context.Context, token string) (Session, error) {
 		if err != nil {
 			return Session{}, err
 		}
+		// Compare-and-swap: SQL chỉ cập nhật nếu token_hash vẫn là giá trị vừa đọc. rotated = false nghĩa là
+		// một request khác đã đổi trước, vòng lặp đọc lại và thử lần nữa.
 		rotated, err := s.store.RotateSession(ctx, db.Rotation{
 			ID: rec.ID, CurrentHash: rec.TokenHash, NewHash: HashToken(refresh),
 			Now: now.UnixMilli(), ExpiresAt: expires.UnixMilli(),

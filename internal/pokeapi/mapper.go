@@ -1,5 +1,7 @@
 package pokeapi
 
+// Map DTO -> model của mình, giống DtoMapper trong app. Hàm thuần, không I/O, nên test chỉ cần JSON mẫu ở testdata/.
+
 import (
 	"fmt"
 	"net/url"
@@ -59,6 +61,7 @@ func MapDetail(p Pokemon, chain EvolutionChain) (Detail, error) {
 	return d, nil
 }
 
+// Đệ quy: chuỗi tiến hóa là một cây (Eevee có nhiều nhánh). Nút gốc không có điều kiện tiến hóa.
 func mapChain(l ChainLink, withCondition bool) (EvolutionNode, error) {
 	id, err := IDFromURL(l.Species.URL)
 	if err != nil {

@@ -193,6 +193,8 @@ func (h *Handler) appReview(w http.ResponseWriter, r *http.Request) {
 }
 
 // appApply is step two: the confirmed values are stored.
+//
+// Lưu xong thì redirect (303) thay vì trả HTML luôn, để user bấm F5 không gửi lại form lần nữa.
 func (h *Handler) appApply(w http.ResponseWriter, r *http.Request) {
 	platform, s, ok := h.appForm(w, r)
 	if !ok {

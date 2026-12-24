@@ -1,5 +1,8 @@
 package auth
 
+// Kiểm Google ID token. Không được tin thông tin user do app gửi lên (ai cũng gọi API được bằng curl);
+// chỉ tin nội dung có chữ ký của Google và phát hành cho đúng app của mình (claim aud).
+
 import (
 	"context"
 	"errors"
@@ -54,6 +57,9 @@ type IDTokenVerifier struct {
 var googleIssuers = []string{"accounts.google.com", "https://accounts.google.com"}
 
 // Verify implements GoogleVerifier.
+//
+// aud là Web client ID, đúng giá trị `serverClientId` mà app truyền cho Credential Manager.
+// Đăng nhập bị 401 invalid_google_token thường do hai bên cấu hình hai client ID khác nhau.
 func (v *IDTokenVerifier) Verify(ctx context.Context, token string) (GoogleClaims, error) {
 	validate := v.validate
 	if validate == nil {

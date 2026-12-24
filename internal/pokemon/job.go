@@ -1,5 +1,8 @@
 package pokemon
 
+// Job nền: đồng bộ danh sách Pokémon lúc khởi động (nếu cần) rồi mỗi 24 giờ. Giống PeriodicWorkRequest,
+// nhưng không cần WorkManager vì process luôn sống: chỉ là vòng lặp với timer trong một goroutine.
+
 import (
 	"context"
 	"log/slog"
@@ -71,6 +74,7 @@ func (j *Job) Run(ctx context.Context) {
 	if err == nil && !due && j.Warmer != nil {
 		j.warm(ctx)
 	}
+	// Khung chung của mọi job trong project: chờ timer HOẶC lệnh dừng, làm việc, đặt lại timer.
 	for {
 		select {
 		case <-ctx.Done():

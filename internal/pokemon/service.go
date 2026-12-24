@@ -2,6 +2,12 @@
 // catalog from PokeAPI, the periodic sync job and the paginated list endpoint.
 package pokemon
 
+// Tầng nghiệp vụ (UseCase + Repository). Package này là tính năng mẫu để đọc trước, theo thứ tự:
+//   handler.go  nhận HTTP, kiểm tham số, đổi lỗi thành mã HTTP
+//   service.go  sync danh mục + list
+//   detail.go   chi tiết một con, có cache (phần khó nhất)
+//   search.go   tìm gần đúng;  job.go + warmup.go  việc chạy nền
+
 import (
 	"context"
 	"encoding/json"
@@ -25,6 +31,9 @@ var ErrNotReady = errors.New("pokemon: catalog not synced yet")
 const imageCached = "cached"
 
 // Upstream is the part of the PokeAPI client the service needs (*pokeapi.Client).
+//
+// Interface khai báo ở phía DÙNG, chỉ gồm hàm mà service cần. *pokeapi.Client và *db.DB tự khớp,
+// còn test đưa bản giả vào nên không cần mạng.
 type Upstream interface {
 	ListPokemon(ctx context.Context) ([]pokeapi.ListItem, error)
 	FetchDetail(ctx context.Context, id int) (pokeapi.Detail, error)
@@ -59,6 +68,8 @@ type Page struct {
 }
 
 // Service implements the catalog use cases.
+//
+// index dùng atomic.Pointer: job sync thay cả index mới trong khi nhiều request đang đọc index cũ, không cần khóa.
 type Service struct {
 	store        Store
 	catalog      Upstream
@@ -80,6 +91,8 @@ func NewService(store Store, up Upstream, clk clock.Clock, imageBaseURL string, 
 // SyncCatalog fetches the whole catalog from PokeAPI and stores it in one
 // transaction (see db.ApplyCatalog). An empty answer is rejected so a faulty
 // upstream can never hide the entire catalog.
+//
+// (s *Service) đứng trước tên hàm là "receiver", tức `this`. Go không có class, hàm gắn vào struct theo cách này.
 func (s *Service) SyncCatalog(ctx context.Context) error {
 	items, err := s.catalog.ListPokemon(ctx)
 	if err != nil {
@@ -145,6 +158,9 @@ func (s *Service) imageURLs(r db.ListedPokemon) (image, thumb string) {
 // ImageURLs builds the image and thumbnail URLs of a Pokémon from
 // PUBLIC_IMAGE_BASE_URL (no trailing slash) and its image_status; the push job
 // reuses it so notifications carry the same thumbnail as the list endpoint.
+//
+// Server không trả null cho ảnh: chưa tải xong thì trả ảnh placeholder. Tải xong, URL đổi sang ảnh thật,
+// nên thư viện ảnh trong app (Coil / Glide) tự coi là ảnh mới và không dính cache cũ.
 func ImageURLs(baseURL string, id int64, imageStatus string) (image, thumb string) {
 	if imageStatus == imageCached {
 		return fmt.Sprintf("%s/artwork/%d.png", baseURL, id), fmt.Sprintf("%s/thumb/%d.png", baseURL, id)

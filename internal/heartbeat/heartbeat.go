@@ -4,6 +4,9 @@
 // a valid access token attaches the user, anything else is anonymous.
 package heartbeat
 
+// App gọi POST /v1/heartbeat để báo "bản cài này còn hoạt động"; dashboard đếm số thiết bị theo phiên bản.
+// Một kiểu analytics tối giản, tự làm.
+
 import (
 	"context"
 	"errors"
@@ -51,6 +54,9 @@ type Report struct {
 
 // Validate checks the report against api.md §11.1. It returns the installation
 // to store (without UserID) and the names of the invalid fields.
+//
+// Gom mọi trường sai vào `bad` rồi trả một lần, app dev thấy hết lỗi trong một response.
+// str và oneOf là hàm cục bộ (lambda) dùng chung biến bad.
 func (r Report) Validate() (db.Installation, []string) {
 	var bad []string
 	str := func(name string, v *string, maxLen int) string {

@@ -1,5 +1,8 @@
 package admin
 
+// Mỗi hàm một trang: lấy số liệu -> đổ vào struct xxxData -> render template cùng tên. Một phần số liệu lỗi thì
+// trang vẫn hiện phần còn lại kèm banner (loadErr), vì dashboard cần nhất là lúc có sự cố.
+
 import (
 	"encoding/json"
 	"fmt"
@@ -22,6 +25,7 @@ import (
 
 var pageNames = []string{"login", "overview", "devices", "users", "push", "traffic", "logs", "app"}
 
+// Hàm gọi được trong file .html, ví dụ {{bytes .DBSize}}.
 var funcs = template.FuncMap{
 	"abs":     absTime,
 	"when":    newMoment,

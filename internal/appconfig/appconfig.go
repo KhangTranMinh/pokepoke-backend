@@ -3,6 +3,9 @@
 // answers 426 update_required to builds below the minimum.
 package appconfig
 
+// Force update: phiên bản tối thiểu và mới nhất cho từng platform. File này là phần tính toán thuần;
+// service.go giữ giá trị hiện hành, http.go là endpoint và middleware.
+
 // Platforms of the apps.
 const (
 	Android = "android"

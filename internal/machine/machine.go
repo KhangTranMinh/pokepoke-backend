@@ -41,6 +41,8 @@ type Backup struct {
 }
 
 // System reads the real machine.
+//
+// /proc là thư mục ảo của Linux chứa số liệu hệ thống. Chạy local trên Mac không có, nên các số đó hiện "không rõ".
 type System struct {
 	DBPath           string
 	BackupStatusFile string // "" = not configured

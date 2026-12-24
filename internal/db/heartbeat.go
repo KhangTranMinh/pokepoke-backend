@@ -24,6 +24,8 @@ type Installation struct {
 
 // UpsertInstallation inserts the installation or overwrites everything but
 // first_seen_at with the latest report (user_id becomes NULL when UserID is "").
+//
+// Upsert = chưa có thì thêm, có rồi thì cập nhật (@Upsert của Room). Mỗi bản cài app chỉ có một dòng.
 func (d *DB) UpsertInstallation(ctx context.Context, in Installation, nowMillis int64) error {
 	var push int64
 	if in.PushEnabled {

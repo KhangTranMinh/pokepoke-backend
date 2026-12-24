@@ -3,6 +3,12 @@
 // idempotent, the list is newest first.
 package favourite
 
+// Tính năng nhỏ nhất có đủ handler + service + store trong MỘT file: đọc sau internal/pokemon để thấy trọn một luồng
+// có đăng nhập. Muốn thêm tính năng mới thì bắt chước file này.
+//
+// Idempotent = gọi một lần hay nhiều lần kết quả như nhau. Nhờ vậy app có thể cập nhật UI trước (optimistic)
+// và retry thoải mái khi mạng chập chờn.
+
 import (
 	"context"
 	"errors"
@@ -137,6 +143,8 @@ func NewHandler(svc *Service, a auth.Authenticator, log *slog.Logger) *Handler {
 }
 
 // Register adds the routes to mux.
+//
+// {pokemonId} là path param, đọc bằng r.PathValue (như @Path của Retrofit nhưng ở đầu nhận).
 func (h *Handler) Register(mux *http.ServeMux) {
 	req := func(f http.HandlerFunc) http.HandlerFunc { return auth.Require(h.auth, h.log, f) }
 	mux.HandleFunc("GET /v1/me/favourites", req(h.list))

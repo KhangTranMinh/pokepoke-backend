@@ -218,3 +218,4 @@
 | 2026-12-24 | B24 | Chữ trên tab App bằng tiếng Anh như cả dashboard (B18) | Một ngôn ngữ cho giao diện |
 | 2026-12-24 | B24 | Lưu giá trị không đổi thì không ghi gì (không có dòng lịch sử); không khóa lạc quan giữa bước xem và bước xác nhận | Một admin; lịch sử luôn ghi đúng giá trị cũ thật |
 | 2026-12-24 | B24 | Số thiết bị "sẽ bị chặn" = bản cài có heartbeat trong 30 ngày, phiên bản đọc được và thấp hơn mức mới (hậu tố bỏ qua) | Cùng cửa sổ với tab Devices; là ước lượng, bản không gửi header không bị chặn |
+| 2026-12-24 | Docs | Doc comment của Go giữ tiếng Anh; comment giải thích thêm (lý do, so với Android) viết tiếng Việt, không comment lại từng dòng | Người đọc code là dev mobile; hai loại comment tách rõ, doc comment vẫn đúng quy ước Go |

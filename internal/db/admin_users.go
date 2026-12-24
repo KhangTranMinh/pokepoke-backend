@@ -1,5 +1,7 @@
 package db
 
+// Số liệu cho trang /admin/users. App không dùng file này; có thể bỏ qua ở lần đọc đầu.
+
 import (
 	"context"
 	"fmt"

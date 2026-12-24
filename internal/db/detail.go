@@ -22,6 +22,12 @@ type DetailRecord struct {
 }
 
 // FindPokemon returns the catalog row of id; ok is false when it is unknown.
+//
+// Kiểu trả về (giá trị, ok, err) lặp lại khắp package:
+//
+//	err != nil -> DB hỏng;  ok == false -> không tìm thấy (không phải lỗi).
+//
+// Kotlin sẽ viết là `PokemonRecord?` cộng với throw.
 func (d *DB) FindPokemon(ctx context.Context, id int64) (rec PokemonRecord, ok bool, err error) {
 	row, err := d.ReadQ.GetPokemon(ctx, id)
 	switch {

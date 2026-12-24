@@ -79,6 +79,8 @@ type Store interface {
 // Service holds the rules in memory: they are read on every request. Save is
 // the only writer and there is one process per environment, so the snapshot is
 // loaded once and replaced after each save (no periodic reload).
+//
+// Luật được đọc ở MỌI request nên giữ trong RAM. Lưu xong DB thì thay luôn bản trong RAM, không cần restart.
 type Service struct {
 	store Store
 	clk   clock.Clock
@@ -96,6 +98,7 @@ func NewService(ctx context.Context, store Store, clk clock.Clock, log *slog.Log
 	}
 	var p Policy
 	for platform, v := range rows {
+		// Settings(v) ép kiểu trực tiếp giữa hai struct có cùng các trường.
 		p = p.with(platform, Settings(v))
 	}
 	s := &Service{store: store, clk: clk, log: log}

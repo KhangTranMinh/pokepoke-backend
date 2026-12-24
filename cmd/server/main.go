@@ -1,6 +1,16 @@
 // Command server is the Poke Poke backend. It only wires dependencies.
 package main
 
+// ĐỌC FILE NÀY ĐẦU TIÊN. Hướng dẫn đọc code cho dev mobile: docs/code-tour.md.
+//
+// Với app Android, file này giống Application.onCreate() + các Hilt @Module gộp lại: tạo từng
+// đối tượng rồi truyền vào nhau qua constructor. Project không dùng thư viện DI, mọi thứ nối bằng tay ở đây.
+//
+// Khác app mobile: process này chạy liên tục nhiều ngày, phục vụ nhiều người cùng lúc. Vì vậy run() có ba phần:
+//   1. Dựng: đọc cấu hình -> mở DB + migrate -> tạo service / handler.
+//   2. Chạy: các job nền (goroutine) chạy song song với HTTP server.
+//   3. Tắt: nhận SIGTERM (lúc deploy bản mới) -> ngừng nhận request -> dừng job -> đóng DB.
+
 import (
 	"context"
 	"fmt"
@@ -33,8 +43,12 @@ import (
 )
 
 // version is set at build time: -ldflags "-X main.version=<v>".
+//
+// Giống BuildConfig.VERSION_NAME: giá trị được nhét vào lúc build, không sửa tay ở đây.
 var version = "dev"
 
+// main chỉ gọi run() rồi đổi lỗi thành exit code. Tách ra vì os.Exit bỏ qua mọi defer:
+// nếu gọi os.Exit ngay trong run() thì DB sẽ không được đóng.
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
@@ -43,6 +57,8 @@ func main() {
 }
 
 func run() error {
+	// Go không có exception: hàm trả thêm giá trị `error`, người gọi tự kiểm `if err != nil`.
+	// Cấu hình sai thì thoát ngay, không chạy với cấu hình thiếu.
 	cfg, err := config.Load(os.Getenv)
 	if err != nil {
 		return err
@@ -57,9 +73,13 @@ func run() error {
 	// Request statistics of the last 24 h, shown at /admin/traffic.
 	requests := traffic.New(clock.System{})
 
+	// ctx (context) gần giống CoroutineScope: truyền xuống mọi hàm có I/O, hủy nó thì mọi việc bên dưới dừng.
+	// ctx này bị hủy khi hệ điều hành gửi SIGTERM (systemd dừng / restart service) hoặc SIGINT (Ctrl+C).
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
+	// defer = "chạy khi hàm run() kết thúc". Nhiều defer chạy theo thứ tự NGƯỢC (khai báo sau chạy trước).
+	// DB mở trước các service và job nên được đóng sau chúng, khi không còn ai dùng nữa.
 	database, err := db.Open(ctx, cfg.DBPath)
 	if err != nil {
 		return fmt.Errorf("open database: %w", err)
@@ -70,10 +90,14 @@ func run() error {
 			logger.Error("close database", "error", err)
 		}
 	}()
+	// Giống Room Migration: chạy các file internal/db/migrations/*.sql chưa chạy.
 	if err := database.Migrate(ctx); err != nil {
 		return err
 	}
 
+	// Từ đây là phần "nối dây". Chuỗi phụ thuộc của mỗi tính năng đều giống nhau:
+	//   handler (nhận HTTP) -> service (nghiệp vụ) -> database (SQL)
+	// Tương đương: màn hình / ViewModel -> UseCase -> Repository + DAO.
 	pokeClient, err := pokeapi.New(cfg.PokeAPIBaseURL, pokeapi.WithUserAgent("pokepoke-backend/"+version))
 	if err != nil {
 		return fmt.Errorf("pokeapi client: %w", err)
@@ -86,6 +110,10 @@ func run() error {
 
 	// The sync job runs beside the HTTP server (ready stays 503 until the first
 	// sync succeeds). It is stopped and awaited before the database is closed.
+	//
+	// `go func() {...}()` chạy một goroutine, gần giống scope.launch { }.
+	// jobDone là channel dùng làm tín hiệu "job đã xong": close(jobDone) báo xong, <-jobDone đứng chờ
+	// (như job.join()). Mẫu này lặp lại cho mọi job bên dưới: stopJob() yêu cầu dừng, rồi chờ dừng hẳn.
 	jobCtx, stopJob := context.WithCancel(ctx)
 	jobDone := make(chan struct{})
 	go func() {
@@ -110,11 +138,14 @@ func run() error {
 
 	// Image cache: placeholder at startup, then the download job (stopped and
 	// awaited before the database closes, like the sync job).
+	//
+	// routes gom các hàm Register của từng tính năng; server.NewHandlerWith sẽ gọi hết ở cuối.
 	var routes []server.Route
 	keys := make([]auth.SigningKey, len(cfg.JWTKeys))
 	for i, k := range cfg.JWTKeys {
 		keys[i] = auth.SigningKey{ID: k.ID, Secret: k.Secret}
 	}
+	// tokens ký và kiểm access token (JWT). authSvc dùng nó cho mọi việc đăng nhập.
 	tokens, err := auth.NewJWTIssuer(keys, cfg.PublicBaseURL, cfg.AccessTokenTTL, clock.System{})
 	if err != nil {
 		return err
@@ -133,8 +164,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	// gate có hai vai: endpoint GET /v1/app-config và middleware chặn bản app quá cũ (trả 426).
 	gate := appconfig.NewHandler(apps, logger)
 	routes = append(routes, gate.Register)
+	// Job dọn dữ liệu hết hạn, mỗi ngày một lần: phiên đăng nhập cũ và thiết bị im lặng quá 90 ngày.
 	cleanupDone := make(chan struct{})
 	go func() {
 		defer close(cleanupDone)
@@ -177,6 +210,7 @@ func run() error {
 		logger.Info("image cache disabled (IMAGE_DIR not set): responses use the placeholder URL")
 	}
 
+	// Push chỉ bật khi env có PUSH_TOPICS; chạy local mặc định là tắt.
 	if len(cfg.PushTopics) > 0 {
 		creds, err := push.CredentialOptions(cfg.FCMCredentialsFile, os.Getenv("CREDENTIALS_DIRECTORY"))
 		if err != nil {
@@ -205,6 +239,7 @@ func run() error {
 		logger.Info("push disabled (PUSH_TOPICS not set)")
 	}
 
+	// Dashboard web /admin cho người vận hành. Không có mật khẩu thì không đăng ký route nào (404).
 	if cfg.AdminPasswordHash != "" {
 		adminTopics := make([]admin.Topic, len(cfg.PushTopics))
 		for i, t := range cfg.PushTopics {
@@ -228,12 +263,15 @@ func run() error {
 
 	limiter := &httpx.RateLimiter{TrustProxy: cfg.TrustedProxy, Clock: clock.System{}}
 
+	// Mở cổng TCP. Trên VPS chỉ nghe ở 127.0.0.1: bên ngoài không gọi thẳng được, phải đi qua Caddy (HTTPS).
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Addr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
 	}
 	logger.Info("starting", "version", version, "addr", ln.Addr().String())
 
+	// Dòng này CHẶN tới khi server dừng. Khi nó trả về, các defer phía trên chạy: dừng job rồi đóng DB.
+	// Thứ tự middleware thêm vào: đếm request -> giới hạn tần suất -> chặn app cũ -> router.
 	if err := server.Serve(ctx, ln, server.NewHandlerWith(logger, database, []func(http.Handler) http.Handler{requests.Middleware, limiter.Middleware, gate.Middleware}, routes...), server.ShutdownTimeout, logger); err != nil {
 		return err
 	}

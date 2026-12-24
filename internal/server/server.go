@@ -24,6 +24,13 @@ type CatalogChecker interface {
 
 // readyHandler answers /health/ready: 200 when the DB works and the catalog
 // is synced, otherwise 503 not_ready (DB errors are logged, never returned).
+//
+// Hai câu hỏi sức khỏe khác nhau:
+//
+//	/health/live  = process còn sống không? (luôn 200 nếu trả lời được)
+//	/health/ready = đã phục vụ được chưa? (DB đọc được VÀ đã có danh sách Pokémon)
+//
+// Lần chạy đầu tiên, ready trả 503 vài giây cho tới khi sync xong từ PokeAPI.
 func readyHandler(logger *slog.Logger, catalog CatalogChecker) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		synced, err := catalog.CatalogSynced(r.Context())
@@ -39,6 +46,9 @@ func readyHandler(logger *slog.Logger, catalog CatalogChecker) http.HandlerFunc 
 }
 
 // Route registers feature routes on the mux (e.g. (*pokemon.Handler).Register).
+//
+// Nhìn từ Android: Retrofit khai báo endpoint để GỌI, còn ở đây khai báo endpoint để PHỤC VỤ.
+// mux (router) giữ bảng "GET /v1/pokemon/{id}" -> hàm xử lý.
 type Route func(mux *http.ServeMux)
 
 // NewHandler returns the router wrapped in the standard middleware chain
@@ -62,6 +72,10 @@ func NewHandlerWith(logger *slog.Logger, catalog CatalogChecker, extra []func(ht
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, http.StatusNotFound, httpx.CodeNotFound, "Not found")
 	})
+	// Middleware = interceptor của OkHttp nhưng ở phía server: mỗi lớp bọc lớp bên trong, có thể
+	// trả lời luôn (429, 426...) mà không gọi tiếp. Thứ tự từ ngoài vào trong:
+	//   RequestID -> Logging -> Recover -> BodyLimit -> [extra: traffic, rate limit, chặn app cũ] -> router
+	// Đăng nhập không nằm ở đây: route nào cần thì tự bọc bằng auth.Require.
 	mws := append([]func(http.Handler) http.Handler{
 		httpx.RequestID,
 		httpx.Logging(logger),
@@ -74,6 +88,7 @@ func NewHandlerWith(logger *slog.Logger, catalog CatalogChecker, extra []func(ht
 // Serve serves h on ln until ctx is cancelled, then shuts down gracefully,
 // waiting at most timeout for in-flight requests.
 func Serve(ctx context.Context, ln net.Listener, h http.Handler, timeout time.Duration, logger *slog.Logger) error {
+	// Timeout bắt buộc phải có ở server: thiếu nó, một client mạng chậm (hoặc cố ý) giữ kết nối mãi mãi.
 	srv := &http.Server{
 		Handler:           h,
 		ReadHeaderTimeout: 5 * time.Second,
@@ -82,15 +97,20 @@ func Serve(ctx context.Context, ln net.Listener, h http.Handler, timeout time.Du
 		IdleTimeout:       60 * time.Second,
 	}
 
+	// Mỗi request được net/http chạy trong một goroutine riêng, nên handler viết code tuần tự,
+	// chặn bình thường (không suspend, không callback). Hệ quả: dữ liệu dùng chung phải có khóa.
 	errCh := make(chan error, 1)
 	go func() { errCh <- srv.Serve(ln) }()
 
+	// select chờ cái nào tới trước: server lỗi, hoặc ctx bị hủy (nhận SIGTERM).
 	select {
 	case err := <-errCh:
 		return fmt.Errorf("serve: %w", err)
 	case <-ctx.Done():
 	}
 
+	// Graceful shutdown: ngừng nhận kết nối mới, chờ request đang chạy xong (tối đa timeout).
+	// Dùng context.Background() vì ctx đã bị hủy rồi.
 	logger.Info("shutting down", "timeout", timeout.String())
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()

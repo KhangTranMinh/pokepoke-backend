@@ -1,5 +1,7 @@
 package db
 
+// Các câu đọc cho trang /admin. App không dùng file này; có thể bỏ qua ở lần đọc đầu.
+
 import (
 	"context"
 	"database/sql"

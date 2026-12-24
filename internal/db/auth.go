@@ -1,5 +1,8 @@
 package db
 
+// Bảng users, user_identities (tài khoản Google liên kết) và sessions (mỗi lần đăng nhập trên một máy = một dòng).
+// Token gốc không bao giờ vào DB, chỉ có hash SHA-256: lộ file DB cũng không đăng nhập được.
+
 import (
 	"context"
 	"database/sql"
@@ -71,6 +74,7 @@ type Identity struct {
 	CreatedAt                        int64
 }
 
+// Cột NULL đọc ra kiểu sql.NullInt64 / NullString (= Long? / String? của Kotlin): Valid = false nghĩa là NULL.
 func toUser(r sqlc.User, providers []string) User {
 	return User{
 		ID: r.ID, Email: r.Email, EmailVerified: r.EmailVerifiedAt.Valid,

@@ -1,5 +1,9 @@
 package httpx
 
+// Giới hạn số request theo IP, tránh một client dò mật khẩu hoặc làm nghẽn server.
+// Thuật toán token bucket: mỗi IP có một "xô" token, mỗi request lấy một token, xô đầy lại đều theo thời gian.
+// Lưu trong RAM nên restart là đếm lại từ đầu; chấp nhận được vì chỉ có một process mỗi môi trường.
+
 import (
 	"math"
 	"net"
@@ -31,6 +35,8 @@ func ClientIP(r *http.Request, trustProxy bool) string {
 	if err != nil {
 		host = r.RemoteAddr
 	}
+	// Mọi request đều tới từ Caddy (127.0.0.1), nên IP thật nằm trong header X-Forwarded-For do Caddy ghi.
+	// Ai cũng gửi được header này, nên chỉ tin khi kết nối đến từ chính máy này.
 	if trustProxy && net.ParseIP(host).IsLoopback() {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 			parts := strings.Split(xff, ",")
@@ -87,6 +93,8 @@ func (l *RateLimiter) allow(ip string, perMinute int, auth bool) (wait time.Dura
 	if l.auth == nil {
 		l.auth, l.other = map[string]*bucket{}, map[string]*bucket{}
 	}
+	// Dọn IP lâu không gọi, nếu không map sẽ phình mãi. App mobile ít gặp vì process hay bị kill,
+	// còn server chạy nhiều tuần nên mọi map trong RAM đều cần cách dọn.
 	if now.Sub(l.lastSweep) >= sweepEvery {
 		for _, m := range []map[string]*bucket{l.auth, l.other} {
 			for k, b := range m {

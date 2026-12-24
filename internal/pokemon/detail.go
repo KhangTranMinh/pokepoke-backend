@@ -1,5 +1,11 @@
 package pokemon
 
+// Chi tiết Pokémon theo kiểu cache "stale-while-revalidate":
+//   có bản lưu < 30 ngày   -> trả luôn
+//   có bản lưu cũ hơn      -> vẫn trả luôn bản cũ, làm mới ở nền cho lần sau
+//   chưa có                -> gọi PokeAPI, lưu, rồi trả (chỉ người đầu tiên phải chờ)
+// Tương tự offline-first với Room trong app, chỉ khác là cache dùng chung cho mọi người dùng.
+
 import (
 	"context"
 	"encoding/json"
@@ -67,6 +73,9 @@ type EvolutionView struct {
 
 // background owns everything that outlives a request: the singleflight group,
 // background refreshes and their bookkeeping. close stops and awaits all of it.
+//
+// Những việc sống lâu hơn request sinh ra nó. Giống việc phải chạy ở applicationScope thay vì viewModelScope.
+// wg (WaitGroup) đếm việc đang chạy để lúc tắt server chờ hết; mu (Mutex) bảo vệ các trường bên dưới nó.
 type background struct {
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -151,6 +160,9 @@ func (s *Service) Detail(ctx context.Context, id int64) (DetailView, error) {
 // await fetches and stores the detail of id through the singleflight group and
 // waits for it, or for ctx. The fetch itself is detached from ctx (one caller
 // leaving must not fail the others) and bounded by fetchTimeout and Close.
+//
+// singleflight: 10 người cùng mở một Pokémon chưa có cache thì chỉ gọi PokeAPI MỘT lần, cả 10 dùng chung kết quả.
+// Giống nhiều coroutine cùng await một Deferred.
 func (s *Service) await(ctx context.Context, id int64) (db.DetailRecord, error) {
 	ch := s.bg.flight.DoChan(strconv.FormatInt(id, 10), func() (any, error) { return s.fetchStore(id) })
 	select {
@@ -222,6 +234,7 @@ func (s *Service) refreshInBackground(id int64) {
 		return
 	}
 	select {
+	// select có default = thử, không được thì đi tiếp ngay (như tryAcquire). Hết chỗ thì bỏ qua lần làm mới này.
 	case b.sem <- struct{}{}:
 	default:
 		b.mu.Unlock()
@@ -260,6 +273,8 @@ func (s *Service) fetchStoreShared(id int64) (db.DetailRecord, error) {
 // view builds the response: stored payload + image URLs from the pokemon
 // table + evolution nodes enriched with images and types. Nodes whose id is
 // not in the catalog keep their name and get the placeholder and no types.
+//
+// Payload trong DB không chứa URL ảnh. URL ghép lúc trả lời, nên ảnh vừa tải xong là response đổi theo ngay.
 func (s *Service) view(ctx context.Context, rec db.PokemonRecord, stored db.DetailRecord) (DetailView, error) {
 	var d pokeapi.Detail
 	if err := json.Unmarshal([]byte(stored.Payload), &d); err != nil {
@@ -313,6 +328,7 @@ func (s *Service) evolutionView(ctx context.Context, n pokeapi.EvolutionNode, ca
 	return v, nil
 }
 
+// Slice nil được encode thành `null`; app mong nhận mảng, nên đổi thành [] để không vỡ kiểu List<T> non-null.
 func nonNil[T any](s []T) []T {
 	if s == nil {
 		return []T{}

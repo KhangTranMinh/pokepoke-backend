@@ -64,6 +64,9 @@ func exempt(path string) bool {
 // Middleware answers 426 update_required to a request whose app headers name a
 // version below the minimum. Requests without (or with unreadable) headers pass:
 // builds released before the headers existed must keep working.
+//
+// App gửi X-App-Platform + X-App-Version ở mọi request (gắn một chỗ bằng interceptor). Bản quá cũ nhận 426
+// thì hiện màn "Vui lòng cập nhật". Bản không gửi header vẫn được đi qua.
 func (h *Handler) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		platform, version := r.Header.Get(HeaderPlatform), r.Header.Get(HeaderVersion)

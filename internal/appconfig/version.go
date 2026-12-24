@@ -37,6 +37,8 @@ func ParseVersion(s string) (Version, bool) {
 }
 
 // Compare returns -1, 0 or +1 as v is older than, equal to or newer than o.
+//
+// cmp.Or trả giá trị khác 0 đầu tiên: so major, bằng nhau thì minor, rồi patch (như compareBy nhiều khóa).
 func (v Version) Compare(o Version) int {
 	return cmp.Or(cmp.Compare(v.Major, o.Major), cmp.Compare(v.Minor, o.Minor), cmp.Compare(v.Patch, o.Patch))
 }

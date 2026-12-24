@@ -1,5 +1,11 @@
 package push
 
+// Mỗi topic một vòng lặp: ngủ tới mốc giờ kế tiếp (00:00 UTC + k × interval), chọn Pokémon, gửi FCM.
+//
+// Điểm cần để ý: server có thể restart bất cứ lúc nào (mỗi lần deploy). Để không gửi trùng, job GHI vào DB
+// "mốc này đã xử lý" trước rồi mới gửi. Đổi lại, nếu chết đúng giữa hai bước thì mất một tin; với push
+// giải trí thì mất một tin tốt hơn gửi hai lần.
+
 import (
 	"context"
 	"errors"
@@ -66,6 +72,8 @@ func JobName(topic string) string { return "push " + topic }
 
 // SlotAt returns the latest slot at or before now: 00:00 UTC of now's day plus
 // a whole number of intervals.
+//
+// Chia số nguyên bị cắt phần dư: (đã qua / interval) * interval = mốc gần nhất không vượt quá now.
 func SlotAt(now time.Time, interval time.Duration) time.Time {
 	now = now.UTC()
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
@@ -201,6 +209,8 @@ func (j *RandomPokemonJob) sendSlot(ctx context.Context, t Topic, slot time.Time
 
 // sendWithRetry sends m; ErrPermanent is not retried, anything else is retried
 // up to maxRetries times with doubling backoff while the slot window (end, by the injected Clock) allows.
+//
+// Chờ 1 s, 2 s, 4 s giữa các lần (exponential backoff). Lỗi 4xx (sai topic, sai quyền) thì gửi lại cũng vô ích.
 func (j *RandomPokemonJob) sendWithRetry(ctx context.Context, m Message, end time.Time) (string, error) {
 	backoff := j.Backoff
 	if backoff <= 0 {

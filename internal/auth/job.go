@@ -1,5 +1,7 @@
 package auth
 
+// Dọn session hết hạn mỗi ngày. Session hết hạn đã bị từ chối ở Refresh rồi; job này chỉ để DB không phình.
+
 import (
 	"context"
 	"errors"

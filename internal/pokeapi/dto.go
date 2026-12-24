@@ -1,5 +1,7 @@
 package pokeapi
 
+// DTO của PokeAPI, chỉ khai báo các trường cần dùng (như data class cho Retrofit).
+
 // DTOs hold only the PokeAPI fields the backend uses; encoding/json ignores
 // the rest. Shapes follow https://pokeapi.co/api/v2/ (samples in testdata/).
 

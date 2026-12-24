@@ -11,6 +11,9 @@ import (
 
 // Message is one data-only message to an FCM topic. The sender adds the
 // Android options (priority HIGH, ttl, collapse key).
+//
+// Tin data-only: FCM không tự hiện notification, app nhận trong onMessageReceived rồi tự dựng.
+// Gửi tới topic nên server không cần giữ FCM token của từng máy.
 type Message struct {
 	Topic       string
 	Data        map[string]string

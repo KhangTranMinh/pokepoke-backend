@@ -4,6 +4,15 @@
 // job. Google login (B09) creates users and sessions through this service.
 package auth
 
+// Đăng nhập, nhìn từ phía server. Luồng đầy đủ:
+//   1. App lấy Google ID token (Credential Manager) -> POST /v1/auth/google         [google_service.go]
+//   2. Server kiểm token với Google, tìm hoặc tạo user, tạo session                  [google.go, session.go]
+//   3. Trả về cặp token: access token (15 phút) + refresh token (60 ngày)            [token.go, session.go]
+//   4. App gửi "Authorization: Bearer <access>"; middleware Require kiểm chữ ký      [handler.go]
+//   5. Nhận 401 token_expired -> POST /v1/auth/refresh lấy cặp mới (Authenticator của OkHttp)
+// Vì sao hai token: access token kiểm bằng phép tính, không đọc DB, nên nhanh nhưng không thu hồi ngay được;
+// do đó cho sống ngắn. Refresh token nằm trong DB nên thu hồi được, và chỉ dùng ở refresh / logout.
+
 import (
 	"context"
 	"errors"
@@ -48,12 +57,18 @@ type Store interface {
 }
 
 // Principal is the authenticated caller, put in the request context.
+//
+// "Ai đang gọi". Lấy từ access token, handler đọc bằng PrincipalFrom(ctx). Không bao giờ lấy user id từ body / URL,
+// vì client có thể gửi id của người khác.
 type Principal struct {
 	UserID    string
 	SessionID string
 }
 
 // UserView is the User model of api.md §2.
+//
+// UserView là hình dạng JSON trả cho app; db.User là hình dạng trong DB. Tách ra để đổi DB không làm đổi API
+// và để không lỡ trả ra trường nhạy cảm.
 type UserView struct {
 	ID              string   `json:"id"`
 	Email           string   `json:"email"`
@@ -92,6 +107,8 @@ func NewService(store Store, tokens TokenIssuer, clk clock.Clock, log *slog.Logg
 
 // requireUser is ErrUnauthorized if the user of a still-valid access token has
 // been deleted.
+//
+// Access token vẫn đúng chữ ký tới 15 phút sau khi tài khoản bị xóa, nên chỗ cần user thật phải hỏi lại DB.
 func (s *Service) requireUser(ctx context.Context, userID string) error {
 	_, ok, err := s.store.GetUser(ctx, userID)
 	if err != nil {

@@ -11,6 +11,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/httpx"
 )
 
+// Kiểu riêng làm khóa để không đụng khóa của package khác trong cùng context.
 type ctxKey struct{}
 
 // PrincipalFrom returns the authenticated caller set by Require.
@@ -49,6 +50,11 @@ func Unauthorized(w http.ResponseWriter, r *http.Request) {
 // Require wraps next so it only runs for a valid access token and finds the
 // Principal in its context. Otherwise it answers 401 token_expired (refresh and
 // retry) or 401 unauthorized, both with WWW-Authenticate.
+//
+// "Interceptor" cho route cần đăng nhập. App phân biệt hai loại 401 bằng error.code:
+//
+//	token_expired -> gọi refresh rồi gửi lại request
+//	unauthorized  -> xóa session trong máy, về màn đăng nhập
 func Require(a Authenticator, log *slog.Logger, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		p, err := a.Authenticate(r.Context(), BearerToken(r))
@@ -79,6 +85,8 @@ type Handler struct {
 func NewHandler(svc *Service, log *slog.Logger) *Handler { return &Handler{svc: svc, log: log} }
 
 // Register adds the routes to mux.
+//
+// Đọc nhanh hàm này là biết mọi endpoint của package. Route bọc trong req(...) cần access token.
 func (h *Handler) Register(mux *http.ServeMux) {
 	req := func(f http.HandlerFunc) http.HandlerFunc { return Require(h.svc, h.log, f) }
 	mux.HandleFunc("POST /v1/auth/logout", h.logout)
@@ -146,6 +154,7 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) patchMe(w http.ResponseWriter, r *http.Request) {
 	p, _ := PrincipalFrom(r.Context())
 	var body struct {
+		// Con trỏ để phân biệt "không gửi trường này" (nil) với "gửi chuỗi rỗng".
 		DisplayName *string `json:"displayName"`
 	}
 	noStore(w)

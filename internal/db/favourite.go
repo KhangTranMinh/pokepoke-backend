@@ -22,6 +22,8 @@ type FavouriteRow struct {
 // transaction. Adding an existing favourite changes nothing (added_at is
 // kept). A new one beyond limit is ErrFavouriteLimit.
 func (d *DB) AddFavourite(ctx context.Context, userID string, pokemonID, nowMillis int64, limit int) (err error) {
+	// Kiểm tra số lượng và thêm mới phải nằm chung transaction: nếu tách ra, hai request cùng lúc
+	// có thể cùng thấy "còn chỗ" rồi cùng thêm, vượt giới hạn.
 	tx, err := d.Write.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin favourite tx: %w", err)

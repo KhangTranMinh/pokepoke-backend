@@ -1,5 +1,9 @@
 package httpx
 
+// Các middleware chung. Hình dạng luôn là: nhận handler `next`, trả handler mới bọc ngoài.
+// Code TRƯỚC next.ServeHTTP chạy lúc request đi vào, code SAU nó chạy lúc response đi ra
+// (giống trước / sau chain.proceed(request) trong OkHttp Interceptor).
+
 import (
 	"context"
 	"crypto/rand"
@@ -29,6 +33,8 @@ func RequestIDFrom(ctx context.Context) string {
 
 // RequestID generates a fresh id per request (a client supplied one is never
 // trusted), stores it in the context and sets X-Request-Id on the response.
+//
+// Khi app báo lỗi, lấy X-Request-Id trong response rồi tìm đúng id đó ở /admin/logs để thấy log của request ấy.
 func RequestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := newRequestID()
@@ -46,6 +52,8 @@ func newRequestID() string {
 	return hex.EncodeToString(b[:])
 }
 
+// http.ResponseWriter chỉ cho ghi, không cho đọc lại status. Bọc nó để Logging biết đã trả mã nào.
+// Khai báo kiểu không tên trường là "embedding": gần giống `class X(w: Writer) : Writer by w` của Kotlin.
 type statusRecorder struct {
 	http.ResponseWriter
 	status int
@@ -103,6 +111,9 @@ func Logging(logger *slog.Logger) func(http.Handler) http.Handler {
 
 // Recover turns a handler panic into 500 internal_error without leaking
 // details to the client; the panic value and stack go to the log only.
+//
+// panic giống exception không ai bắt. Không có lớp này, client chỉ thấy kết nối bị ngắt;
+// có nó thì client nhận 500 đúng định dạng JSON, chi tiết chỉ nằm trong log.
 func Recover(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -144,6 +155,7 @@ func BodyLimit(limit int64) func(http.Handler) http.Handler {
 
 // Chain applies middleware so that the first one is the outermost.
 func Chain(h http.Handler, mw ...func(http.Handler) http.Handler) http.Handler {
+	// Bọc từ trong ra ngoài, nên phần tử đầu danh sách là lớp ngoài cùng.
 	for i := len(mw) - 1; i >= 0; i-- {
 		h = mw[i](h)
 	}

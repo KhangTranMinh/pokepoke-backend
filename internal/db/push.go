@@ -47,6 +47,9 @@ func (d *DB) PickPushPokemon(ctx context.Context, topic string) (p PushPokemon, 
 
 // BeginPushSend records a pending send for (topic, slotAt). created is false
 // when the slot already has a row (handled before): nothing is changed.
+//
+// Khóa chính là (topic, slot_at), nên chính DB bảo đảm mỗi mốc giờ chỉ gửi một lần:
+// lần thêm thứ hai không tạo dòng nào và created = false.
 func (d *DB) BeginPushSend(ctx context.Context, topic string, slotAt, pokemonID, nowMillis int64) (created bool, err error) {
 	n, err := d.WriteQ.InsertPushSend(ctx, sqlc.InsertPushSendParams{
 		Topic: topic, SlotAt: slotAt, PokemonID: pokemonID, CreatedAt: nowMillis, UpdatedAt: nowMillis,

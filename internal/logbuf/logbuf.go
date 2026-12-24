@@ -35,6 +35,8 @@ type Filter struct {
 }
 
 // Buffer is a goroutine-safe ring of the last N entries.
+//
+// Ring buffer: đầy thì dòng mới đè dòng cũ nhất, nên bộ nhớ luôn có trần.
 type Buffer struct {
 	mu      sync.Mutex
 	entries []Entry // ring storage, len <= cap
@@ -141,6 +143,8 @@ func (b *Buffer) Get(id uint64) (Entry, bool) {
 }
 
 // Handler is a slog.Handler that passes every record to Inner and captures it in Buffer.
+//
+// Giống một Timber.Tree gửi log tới hai nơi: stdout (systemd lưu lại, xem bằng journalctl) và RAM cho /admin/logs.
 type Handler struct {
 	inner   slog.Handler
 	capture slog.Handler

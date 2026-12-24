@@ -1,5 +1,7 @@
 package admin
 
+// Hàm định dạng để hiển thị (thời gian tương đối, nhãn màu...), không có I/O.
+
 import (
 	"fmt"
 	"strings"

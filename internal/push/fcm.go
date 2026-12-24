@@ -1,5 +1,8 @@
 package push
 
+// Gọi FCM HTTP v1 bằng thư viện Google. Khóa service account là bí mật: trên VPS systemd đưa file vào
+// $CREDENTIALS_DIRECTORY, không nằm trong repo.
+
 import (
 	"context"
 	"errors"

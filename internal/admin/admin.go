@@ -6,6 +6,13 @@
 // so every /admin* path answers the router's 404.
 package admin
 
+// Dashboard web cho người vận hành, ở https://<env>/admin. App mobile KHÔNG dùng package này, nên đọc cuối cùng.
+//
+// Khác API cho app ở hai điểm:
+//   - Trả HTML dựng sẵn ở server (templates/*.html), không phải JSON, không có JavaScript.
+//   - Đăng nhập bằng cookie thay cho Bearer token. Trình duyệt TỰ gửi cookie kèm mọi request, kể cả request do
+//     trang web khác kích hoạt, nên cần chống CSRF (sameOrigin, csrfToken). App tự gắn header nên không gặp vấn đề này.
+
 import (
 	"bytes"
 	"context"
@@ -177,6 +184,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 }
 
 // secured adds the security headers and the same-origin check for POST.
+//
+// Các header này ra lệnh cho trình duyệt: không cache, không cho nhúng vào iframe, chỉ nạp tài nguyên cùng trang.
 func (h *Handler) secured(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		hd := w.Header()
@@ -267,6 +276,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	user, pass := r.PostFormValue("username"), r.PostFormValue("password")
 	// Both checks always run, so a wrong username costs the same as a wrong password.
 	sum := sha256.Sum256([]byte(user))
+	// So sánh thời gian cố định: `==` dừng ở ký tự sai đầu tiên, kẻ tấn công đo thời gian có thể đoán dần.
 	userOK := subtle.ConstantTimeCompare(sum[:], h.userSum[:]) == 1
 	passOK := bcrypt.CompareHashAndPassword([]byte(h.cfg.PasswordHash), []byte(pass)) == nil
 	if !userOK || !passOK {
@@ -319,6 +329,7 @@ func (h *Handler) page(r *http.Request, active string, data any) page {
 	return page{Active: active, Env: h.cfg.Env, Version: h.cfg.Version, LoggedIn: h.loggedIn(r), Now: h.cfg.Clock.Now(), Data: data}
 }
 
+// Dựng ra bộ nhớ trước rồi mới gửi: template lỗi giữa chừng thì vẫn trả được 500 thay vì nửa trang HTML.
 func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, name string, p page) {
 	var buf bytes.Buffer
 	if err := h.tmpl[name].ExecuteTemplate(&buf, "layout", p); err != nil {
