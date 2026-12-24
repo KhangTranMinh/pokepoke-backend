@@ -48,11 +48,22 @@
 
 | File trên Mac | Là gì |
 |---|---|
-| `dev.env`, `qa.env`, `prod.env` | cấu hình + secret từng env (`JWT_SIGNING_KEYS`, `ADMIN_PASSWORD_HASH`, `GOOGLE_CLIENT_IDS`...) |
-| `dev-fcm.json`, `qa-fcm.json`, `prod-fcm.json` | key FCM service account |
+| `dev/backend.env`, `qa/backend.env`, `prod/backend.env` | cấu hình + secret từng env (`JWT_SIGNING_KEYS`, `ADMIN_PASSWORD_HASH`, `GOOGLE_CLIENT_IDS`...) |
+| `dev/fcm.json`, `qa/fcm.json`, `prod/fcm.json` | key FCM service account |
 | `duckdns.env` | token DuckDNS + danh sách tên miền |
 | `monitoring.env` | URL ping healthchecks.io (tùy chọn, mục 8) |
 | `ci/` | khóa SSH của CI (mục 6) |
+
+Trên VPS các file này tên là `/etc/pokepoke/<env>.env` và `<env>-fcm.json`; output của `install` dùng tên trên VPS. Không có folder `stg`: app `stg` dùng backend qa.
+
+Còn file kiểu cũ (`dev.env`, `dev-fcm.json`... nằm ngay trong `pokepoke/`, vd. chép lại từ bản cũ trong password manager): chạy một lần
+
+```sh
+# [MAC] xem trước, rồi chuyển vào folder từng env (không ghi đè, không in secret), rồi kiểm
+deploy/scripts/secrets.sh migrate --dry-run
+deploy/scripts/secrets.sh migrate
+deploy/scripts/secrets.sh check
+```
 
 **Cất một bản cả thư mục vào password manager** (đính kèm file), cập nhật mỗi lần đổi secret; Mac nên bật FileVault. Ngoài ra cần lưu: mật khẩu sudo của `deploy`, mật khẩu `/admin`, khóa SSH `~/.ssh/pokepoke_vps`, tài khoản DuckDNS / GitHub / Google Cloud / Firebase. Sau này (Phase 2) `DATA_KEY`, `OTP_KEY` cũng ở env file: **không sinh khóa mới** nếu còn dữ liệu cũ.
 
@@ -333,7 +344,7 @@ Dựng từ con số không (không có VPS để pull): `secrets.sh init`, đi�
 Khóa **đầu tiên** trong `JWT_SIGNING_KEYS` dùng để ký, mọi khóa trong danh sách đều kiểm được. Ví dụ prod:
 
 ```sh
-# [MAC] thêm khóa mới lên đầu (giữ khóa cũ) trong prod.env trên Mac, rồi cài + restart prod
+# [MAC] thêm khóa mới lên đầu (giữ khóa cũ) trong prod/backend.env trên Mac, rồi cài + restart prod
 deploy/scripts/secrets.sh gen-jwt prod --rotate
 deploy/scripts/secrets.sh install pokepoke prod --restart
 # [MAC] ĐỢI >= 16 phút (mọi access token ký bằng khóa cũ đã hết hạn) rồi mới bỏ khóa cũ và cài lại
@@ -348,7 +359,7 @@ Mong đợi mỗi lần `install`: `prod.env: đổi`, `prod: đã restart, /hea
 ### 5.3. Đổi mật khẩu `/admin`
 
 ```sh
-# [MAC] hỏi mật khẩu mới 2 lần (không hiện), ghi bcrypt vào qa.env, rồi cài + restart qa
+# [MAC] hỏi mật khẩu mới 2 lần (không hiện), ghi bcrypt vào qa/backend.env, rồi cài + restart qa
 deploy/scripts/secrets.sh gen-admin qa
 deploy/scripts/secrets.sh install pokepoke qa --restart
 ```
@@ -357,7 +368,7 @@ Tắt `/admin` của một env: xóa dòng `ADMIN_PASSWORD_HASH` rồi `install 
 
 ### 5.4. Đổi biến khác / key FCM
 
-Sửa file trên Mac (`open -e configs/credentials/pokepoke/dev.env`, comment ở dòng riêng) hoặc chép đè `dev-fcm.json` (`chmod 600`), rồi `deploy/scripts/secrets.sh install pokepoke dev --restart`. **Đừng sửa thẳng trên VPS**: lần `install` sau sẽ ghi đè.
+Sửa file trên Mac (`open -e configs/credentials/pokepoke/dev/backend.env`, comment ở dòng riêng) hoặc chép đè `dev/fcm.json` (`chmod 600`), rồi `deploy/scripts/secrets.sh install pokepoke dev --restart`. **Đừng sửa thẳng trên VPS**: lần `install` sau sẽ ghi đè.
 
 ### 5.5. Bắt buộc app cập nhật (đổi API không tương thích)
 
