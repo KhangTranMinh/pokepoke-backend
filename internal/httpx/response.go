@@ -26,6 +26,7 @@ const (
 	CodeFavouriteLimitReached = "favourite_limit_reached"
 	CodeInvalidDisplayName    = "invalid_display_name"
 	CodeRateLimited           = "rate_limited"
+	CodeUpdateRequired        = "update_required"
 
 	CodePokemonNotFound     = "pokemon_not_found"
 	CodeUpstreamUnavailable = "upstream_unavailable"
@@ -43,6 +44,8 @@ type ErrorDetail struct {
 	RequestID    string   `json:"requestId,omitempty"`
 	AttemptsLeft *int     `json:"attemptsLeft,omitempty"`
 	Fields       []string `json:"fields,omitempty"`
+	MinVersion   string   `json:"minVersion,omitempty"`
+	UpdateURL    string   `json:"updateUrl,omitempty"`
 }
 
 // WriteJSON writes v as JSON with the given status.

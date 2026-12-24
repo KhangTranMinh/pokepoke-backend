@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/auth"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/config"
@@ -128,6 +129,8 @@ func run() error {
 	hbSvc := heartbeat.NewService(database, clock.System{})
 	routes = append(routes, pokemonHandler.Register, auth.NewHandler(authSvc, logger).Register, favourite.NewHandler(favSvc, authSvc, logger).Register,
 		heartbeat.NewHandler(hbSvc, authSvc, logger).Register)
+	gate := appconfig.NewHandler(cfg.Apps, logger)
+	routes = append(routes, gate.Register)
 	cleanupDone := make(chan struct{})
 	go func() {
 		defer close(cleanupDone)
@@ -206,7 +209,7 @@ func run() error {
 		dash, err := admin.New(admin.Config{
 			Username: cfg.AdminUsername, PasswordHash: cfg.AdminPasswordHash,
 			Env: cfg.Env, Version: version, BaseURL: cfg.PublicBaseURL, DBPath: cfg.DBPath,
-			StartedAt: startedAt, PushTopics: adminTopics, TrustProxy: cfg.TrustedProxy,
+			StartedAt: startedAt, PushTopics: adminTopics, Apps: cfg.Apps, TrustProxy: cfg.TrustedProxy,
 			Source: database, Jobs: jobs, Logs: logs, Traffic: requests,
 			Machine: machine.System{DBPath: cfg.DBPath, BackupStatusFile: cfg.BackupStatusFile}, Clock: clock.System{}, Log: logger,
 		})
@@ -227,7 +230,7 @@ func run() error {
 	}
 	logger.Info("starting", "version", version, "addr", ln.Addr().String())
 
-	if err := server.Serve(ctx, ln, server.NewHandlerWith(logger, database, []func(http.Handler) http.Handler{requests.Middleware, limiter.Middleware}, routes...), server.ShutdownTimeout, logger); err != nil {
+	if err := server.Serve(ctx, ln, server.NewHandlerWith(logger, database, []func(http.Handler) http.Handler{requests.Middleware, limiter.Middleware, gate.Middleware}, routes...), server.ShutdownTimeout, logger); err != nil {
 		return err
 	}
 	logger.Info("stopped")

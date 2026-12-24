@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dựng VPS Ubuntu 22.04 / 24.04 cho Poke Poke (D01 + D02 + D03 + D05 + D11 + D16 gộp lại). Chạy trên VPS bằng root:
+# Dựng VPS Ubuntu 22.04 / 24.04 cho Poke Poke (D01 + D02 + D03 + D05 + D11 + D16 + D17 gộp lại). Chạy trên VPS bằng root:
 #   sudo bash bootstrap.sh [--dry-run] [--full-upgrade] [--password-stdin]
 #
 # IDEMPOTENT: mỗi bước = kiểm trạng thái hiện tại -> đúng rồi thì in "ok: ...", chưa đúng thì in "change: ..."
@@ -10,17 +10,24 @@
 #
 # Script KHÔNG tạo / sinh / in secret: chỉ kiểm /etc/pokepoke/<env>.env và <env>-fcm.json tồn tại, root:root 600,
 # và <env>.env có dòng JWT_SIGNING_KEYS= với giá trị khác rỗng (grep -q, không in nội dung).
+# /etc/pokepoke/monitoring.env (URL ping healthchecks.io) là TÙY CHỌN: thiếu chỉ cảnh báo.
+# Mỗi env chạy bằng một user riêng pokepoke-<env> (D23). VPS đang chạy chung user `pokepoke` được chuyển lần lượt
+# dev -> qa -> prod: dừng env, chown dữ liệu, start, chờ /health/ready; lỗi thì trả env đó về `pokepoke` và dừng.
+# User `pokepoke` cũ được giữ lại (không xóa).
 # KHÔNG đụng file Caddy của app khác (/etc/caddy/sites/*.caddy khác pokepoke.caddy), KHÔNG xóa rule ufw nào.
 #
 # Thoát: 0 = xong; 1 = lỗi; 2 = dùng sai; 3 = hệ thống đã đúng nhưng THIẾU file secret (xem hướng dẫn in ra).
 #
-# File nguồn (Caddyfile, pokepoke.caddy, unit, backup-prod.sh, pokepoke-release, pokepoke-ci-gate, sudoers): bố cục phẳng khi provision.sh chép lên (các file
+# File nguồn (Caddyfile, pokepoke.caddy, unit, backup-prod.sh, pokepoke-release, pokepoke-ci-gate, sudoers, lib-ping.sh, env-url.sh, vps-health.sh + unit / timer): bố cục phẳng khi provision.sh chép lên (các file
 # cạnh script), hoặc bố cục repo (script ở deploy/scripts/, config ở deploy/config/).
 #
 # Biến môi trường (CHỈ để thử trên Mac / CI, không dùng trên VPS):
 #   BOOTSTRAP_ROOT  tiền tố cho mọi đường dẫn (vd. thư mục tạm). Chỉ chạy được cùng --dry-run, không cần root,
 #                   bỏ qua kiểm owner (không chown được ngoài root).
 #   BOOTSTRAP_SRC   thư mục chứa file nguồn (mặc định: thư mục của script)
+#   BOOTSTRAP_ONLY=backend  (chỉ khi có BOOTSTRAP_ROOT, không phải root) chạy THẬT riêng bước user / thư mục / unit
+#                   với useradd / chown / install / systemctl / stat / curl giả (deploy/test/run.sh)
+#   BOOTSTRAP_HEALTH_TRIES  số lần chờ /health/ready khi chuyển user (mặc định 30, cách nhau 2 giây)
 set -euo pipefail
 
 ROOT=${BOOTSTRAP_ROOT:-}
@@ -30,6 +37,12 @@ FULL_UPGRADE=0
 PASSWORD_STDIN=0
 NEW_PASSWORD=""
 ENVS="dev qa prod"
+# env:cổng, khớp ADDR trong deploy/config/env/<env>.env.example (deploy/test/run.sh kiểm)
+ENV_PORTS="dev:8081 qa:8082 prod:8083"
+LEGACY_USER=pokepoke
+HEALTH_TRIES=${BOOTSTRAP_HEALTH_TRIES:-30}
+ONLY=""
+[ -z "$ROOT" ] || ONLY=${BOOTSTRAP_ONLY:-}
 CHANGES=0
 MISSING_SECRETS=""
 MISSING_JWT=""
@@ -50,7 +63,8 @@ for arg in "$@"; do
 done
 
 if [ -n "$ROOT" ]; then
-  [ "$DRY" = 1 ] || { echo "BOOTSTRAP_ROOT chỉ dùng được cùng --dry-run" >&2; exit 2; }
+  [ "$DRY" = 1 ] || { [ "$ONLY" = backend ] && [ "$(id -u)" -ne 0 ]; } ||
+    { echo "BOOTSTRAP_ROOT chỉ dùng được cùng --dry-run" >&2; exit 2; }
 elif [ "$(id -u)" -ne 0 ]; then
   echo "bootstrap.sh cần quyền root (kể cả --dry-run, vì /etc/pokepoke chỉ root đọc được). Chạy: sudo bash $0 $*" >&2
   exit 2
@@ -188,7 +202,7 @@ step_os() {
 
 # ---------- 1. gói ----------
 step_packages() {
-  local want="ufw fail2ban unattended-upgrades sqlite3 curl cron rsync gnupg debian-keyring debian-archive-keyring apt-transport-https" missing="" pkg
+  local want="ufw fail2ban unattended-upgrades sqlite3 curl cron rsync gnupg debian-keyring debian-archive-keyring apt-transport-https openssl" missing="" pkg
   for pkg in $want; do
     pkg_installed "$pkg" || missing="$missing $pkg"
   done
@@ -470,28 +484,163 @@ step_caddy() {
   ensure_service caddy
 }
 
-# ---------- 8. user pokepoke, thư mục, unit ----------
-step_backend() {
-  if id pokepoke > /dev/null 2>&1; then
-    ok "user pokepoke tồn tại"
-  else
-    change "tạo user hệ thống pokepoke (nologin, không có /home)"
-    run useradd --system --no-create-home --shell /usr/sbin/nologin pokepoke
-  fi
-  local env
-  for env in $ENVS; do
-    ensure_dir "/opt/pokepoke/$env" 755 root root
-    ensure_dir "/var/lib/pokepoke/$env" 700 pokepoke pokepoke
-    ensure_dir "/srv/pokepoke/$env/images" 755 pokepoke pokepoke
+# ---------- 8. user theo env (D23), thư mục, unit ----------
+
+env_user() { echo "pokepoke-$1"; }
+env_port() {
+  local pair
+  for pair in $ENV_PORTS; do
+    if [ "${pair%:*}" = "$1" ]; then echo "${pair#*:}"; return 0; fi
   done
+  return 1
+}
+owner_of() { stat -c %U "$1" 2> /dev/null || stat -f %Su "$1" 2> /dev/null; }
+# BOOTSTRAP_ROOT trên Mac / CI không có owner thật để kiểm (trừ khi test giả lập bằng BOOTSTRAP_ONLY)
+checks_owner() { [ -z "$ROOT" ] || [ "$ONLY" = backend ]; }
+dropin() { echo "/etc/systemd/system/pokepoke-backend@$1.service.d/10-legacy-user.conf"; }
+marker() { p "/var/lib/pokepoke/.migrate-$1"; } # còn file này = env đã bị dừng để chuyển, chưa start lại xong
+
+# running_user <env>: user của process đang chạy, rỗng nếu không chạy
+running_user() {
+  local pid=""
+  have systemctl || return 0
+  pid=$(systemctl show -p MainPID --value "pokepoke-backend@$1" 2> /dev/null || true)
+  [[ $pid =~ ^[1-9][0-9]*$ ]] || return 0
+  owner_of "/proc/$pid" || true
+}
+
+# needs_migration <env>: còn dữ liệu / process của user khác, hoặc lần chuyển trước bị ngắt giữa chừng
+needs_migration() {
+  local u data f running
+  u=$(env_user "$1")
+  data=$(p "/var/lib/pokepoke/$1")
+  if [ -f "$(marker "$1")" ] || [ -f "$(p "$(dropin "$1")")" ]; then return 0; fi
+  [ -d "$data" ] && checks_owner || return 1
+  for f in "$data" "$(p "/srv/pokepoke/$1/images")" "$data"/pokepoke.db*; do
+    [ -e "$f" ] || continue
+    [ "$(owner_of "$f")" = "$u" ] || return 0
+  done
+  running=$(running_user "$1")
+  [ -n "$running" ] && [ "$running" != "$u" ]
+}
+
+write_legacy_dropin() { # giữ env chạy bằng user cũ tới lượt chuyển (unit mới đã đặt User=pokepoke-%i)
+  ensure_text "pokepoke-backend@$1 tạm giữ user $LEGACY_USER" "$(dropin "$1")" 644 \
+    "# D23, tạm thời: bootstrap.sh xóa khi đã chuyển env này sang $(env_user "$1")\n[Service]\nUser=$LEGACY_USER\nGroup=$LEGACY_USER\n"
+}
+
+# chown_env <env> <user> <mode thư mục DB>
+chown_env() {
+  local data img
+  data=$(p "/var/lib/pokepoke/$1")
+  img=$(p "/srv/pokepoke/$1/images")
+  chown -R "$2:$2" "$data" || return 1
+  chmod "$3" "$data" || return 1
+  [ ! -d "$img" ] || chown -R "$2:$2" "$img"
+}
+
+# start_env <env> <user mong đợi>: start rồi chờ active, đúng user, /health/ready 200
+start_env() {
+  local unit="pokepoke-backend@$1" port i
+  port=$(env_port "$1") || return 1
+  systemctl reset-failed "$unit" 2> /dev/null || true
+  systemctl start "$unit" || return 1
+  for ((i = 1; i <= HEALTH_TRIES; i++)); do
+    if [ "$(systemctl is-active "$unit" 2> /dev/null || true)" = active ] &&
+      curl -fsS -o /dev/null -m 5 "http://127.0.0.1:$port/health/ready" 2> /dev/null &&
+      [ "$(running_user "$1")" = "$2" ]; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+switch_env() { # switch_env <env> <start=0|1>: env đã dừng -> đổi owner, bỏ drop-in, start
+  local u drop
+  u=$(env_user "$1")
+  drop=$(p "$(dropin "$1")")
+  chown_env "$1" "$u" 750 || return 1
+  rm -f "$drop" || return 1
+  rmdir "${drop%/*}" 2> /dev/null || true
+  systemctl daemon-reload || return 1
+  [ "$2" = 0 ] || start_env "$1" "$u"
+}
+
+revert_env() { # trả env về user cũ sau khi chuyển lỗi
+  id "$LEGACY_USER" > /dev/null 2>&1 || return 1
+  systemctl stop "pokepoke-backend@$1" || true
+  write_legacy_dropin "$1"
+  chown_env "$1" "$LEGACY_USER" 700 || return 1
+  systemctl daemon-reload || return 1
+  start_env "$1" "$LEGACY_USER" || return 1
+  rm -f "$(marker "$1")"
+}
+
+migrate_env() {
+  local env=$1 u state start=1
+  u=$(env_user "$env")
+  change "chuyển $env sang user $u: dừng, chown -R /var/lib/pokepoke/$env + /srv/pokepoke/$env/images, start lại, chờ /health/ready"
+  [ "$DRY" != 1 ] || return 0
+  state=$(systemctl is-active "pokepoke-backend@$env" 2> /dev/null || true)
+  # đang tắt có chủ đích (chưa deploy, hoặc user đã stop): chỉ đổi quyền, không start
+  if [ "$state" = inactive ] && [ ! -f "$(marker "$env")" ]; then start=0; fi
+  # cùng khóa với pokepoke-release: không để một lần deploy restart env giữa chừng
+  if have flock; then
+    exec 9> "$(p /opt/pokepoke/.lock)"
+    flock -w 120 9 || die "một lần deploy đang chạy, thử lại sau"
+  fi
+  [ "$start" = 0 ] || : > "$(marker "$env")"
+  systemctl stop "pokepoke-backend@$env" || die "không dừng được pokepoke-backend@$env (chưa đổi quyền)"
+  if ! switch_env "$env" "$start"; then
+    if revert_env "$env"; then
+      die "chuyển $env sang $u thất bại, ĐÃ trả $env về user $LEGACY_USER (đang chạy); env sau chưa chuyển. Xem: journalctl -u pokepoke-backend@$env -n 50"
+    fi
+    die "chuyển $env sang $u thất bại và KHÔNG tự trả lại được. DỪNG, xem: journalctl -u pokepoke-backend@$env -n 50; runbook mục 9"
+  fi
+  rm -f "$(marker "$env")"
+  if have flock; then exec 9>&-; fi
+  if [ "$start" = 1 ]; then ok "$env chạy bằng $u, /health/ready 200"; else ok "$env đã đổi quyền sang $u (service đang tắt, không start)"; fi
+}
+
+step_backend() {
+  local env u migrate="" reload=0
+  for env in $ENVS; do
+    u=$(env_user "$env")
+    if id "$u" > /dev/null 2>&1; then
+      ok "user $u tồn tại"
+    else
+      change "tạo user hệ thống $u (nhóm riêng, nologin, không có /home)"
+      run useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "$u"
+    fi
+  done
+
   ensure_dir /opt/pokepoke/releases 755 root root
+  ensure_dir /var/lib/pokepoke 755 root root
   ensure_dir /etc/pokepoke 700 root root
   ensure_dir /var/backups/pokepoke 750 root deploy
+  for env in $ENVS; do
+    u=$(env_user "$env")
+    ensure_dir "/opt/pokepoke/$env" 755 root root
+    if needs_migration "$env"; then
+      migrate="$migrate $env"
+      # PHẢI trước khi cài unit mới: env chưa tới lượt vẫn chạy được bằng user cũ
+      if checks_owner && id "$LEGACY_USER" > /dev/null 2>&1 &&
+        [ "$(owner_of "$(p "/var/lib/pokepoke/$env")")" = "$LEGACY_USER" ]; then
+        write_legacy_dropin "$env"
+        [ "$LAST_CHANGED" = 0 ] || reload=1
+      fi
+    else
+      ensure_dir "/var/lib/pokepoke/$env" 750 "$u" "$u"
+      ensure_dir "/srv/pokepoke/$env/images" 755 "$u" "$u"
+    fi
+  done
 
   local unit
   unit=$(src_file pokepoke-backend@.service ../config/systemd/pokepoke-backend@.service)
   ensure_file "unit systemd" "$unit" /etc/systemd/system/pokepoke-backend@.service 644 root root
-  if [ "$LAST_CHANGED" = 1 ]; then run systemctl daemon-reload; fi
+  [ "$LAST_CHANGED" = 0 ] || reload=1
+  if [ "$reload" = 1 ]; then run systemctl daemon-reload; fi
   for env in $ENVS; do
     if have systemctl && [ "$(systemctl is-enabled "pokepoke-backend@$env" 2> /dev/null || true)" = enabled ]; then
       ok "pokepoke-backend@$env enabled (tự chạy khi boot)"
@@ -499,6 +648,10 @@ step_backend() {
       change "systemctl enable pokepoke-backend@$env (chỉ enable, chưa start: cần deploy + secret trước)"
       run systemctl enable "pokepoke-backend@$env"
     fi
+  done
+
+  for env in $migrate; do # thứ tự dev -> qa -> prod; lỗi ở env nào thì die, env sau không đụng
+    migrate_env "$env"
   done
 }
 
@@ -509,6 +662,32 @@ step_backup() {
   ensure_file "script backup prod" "$script" /usr/local/bin/pokepoke-backup 755 root root
   ensure_text "cron backup 03:00 UTC" /etc/cron.d/pokepoke-backup 644 \
     '0 3 * * * root /usr/local/bin/pokepoke-backup >> /var/log/pokepoke-backup.log 2>&1\n'
+}
+
+# ---------- 9b. giám sát (D17): journald có trần, vps-health + timer ----------
+step_monitoring() {
+  ensure_text "journald SystemMaxUse=200M" /etc/systemd/journald.conf.d/pokepoke.conf 644 '[Journal]\nSystemMaxUse=200M\n'
+  if [ "$LAST_CHANGED" = 1 ]; then run systemctl restart systemd-journald; fi
+
+  local lib urls health svc timer
+  lib=$(src_file lib-ping.sh lib-ping.sh)
+  urls=$(src_file env-url.sh env-url.sh)
+  health=$(src_file vps-health.sh vps-health.sh)
+  svc=$(src_file pokepoke-vps-health.service ../config/systemd/pokepoke-vps-health.service)
+  timer=$(src_file pokepoke-vps-health.timer ../config/systemd/pokepoke-vps-health.timer)
+
+  ensure_dir /usr/local/lib/pokepoke 755 root root
+  ensure_file "thư viện ping" "$lib" /usr/local/lib/pokepoke/lib-ping.sh 644 root root
+  ensure_file "env-url.sh cho vps-health" "$urls" /usr/local/lib/pokepoke/env-url.sh 755 root root
+  ensure_file "script vps-health" "$health" /usr/local/bin/pokepoke-vps-health 755 root root
+  local reload=0 timer_changed=0
+  ensure_file "unit vps-health" "$svc" /etc/systemd/system/pokepoke-vps-health.service 644 root root
+  [ "$LAST_CHANGED" = 0 ] || reload=1
+  ensure_file "timer vps-health" "$timer" /etc/systemd/system/pokepoke-vps-health.timer 644 root root
+  [ "$LAST_CHANGED" = 0 ] || { reload=1; timer_changed=1; }
+  if [ "$reload" = 1 ]; then run systemctl daemon-reload; fi
+  ensure_service pokepoke-vps-health.timer
+  if [ "$timer_changed" = 1 ]; then run systemctl restart pokepoke-vps-health.timer; fi
 }
 
 # ---------- 9a. CI/CD (D16): user ci-deploy + gate + sudo cho đúng một script ----------
@@ -572,6 +751,15 @@ step_secrets() {
     done
     step_jwt_key "$env"
   done
+  path=$(p /etc/pokepoke/monitoring.env)
+  if [ ! -f "$path" ]; then
+    warn "chưa có /etc/pokepoke/monitoring.env (tùy chọn): backup / vps-health chạy nhưng không ping healthchecks.io"
+  elif meta_ok "$path" 600 root:root; then
+    ok "secret /etc/pokepoke/monitoring.env (root:root 600)"
+  else
+    change "quyền /etc/pokepoke/monitoring.env -> root:root 600"
+    if [ "$DRY" != 1 ]; then chmod 600 "$path"; chown root:root "$path"; fi
+  fi
 }
 
 # step_jwt_key <env>: env file phải có JWT_SIGNING_KEYS khác rỗng ('' / "" cũng là rỗng). Chỉ grep -q.
@@ -588,6 +776,10 @@ step_jwt_key() {
 }
 
 # ---------- chạy ----------
+if [ "$ONLY" = backend ]; then
+  step_backend
+  exit 0
+fi
 [ "$DRY" = 1 ] && echo "== DRY-RUN: chỉ kiểm, không ghi gì lên hệ thống =="
 step_os
 step_packages
@@ -599,6 +791,7 @@ step_services_basic
 step_caddy
 step_backend
 step_backup
+step_monitoring
 step_ci
 step_secrets
 

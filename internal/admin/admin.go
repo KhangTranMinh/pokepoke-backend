@@ -23,6 +23,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/KhangTranMinh/pokepoke-backend/internal/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/httpx"
@@ -93,6 +94,7 @@ type Config struct {
 	StartedAt  time.Time
 	PushTopics []Topic
 	TrustProxy bool
+	Apps       appconfig.Policy // app version gate, shown on Overview and Devices
 
 	Source  Source
 	Traffic Traffic

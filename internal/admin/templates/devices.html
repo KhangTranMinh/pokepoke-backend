@@ -56,7 +56,7 @@
       {{range .Rows}}
       <tr>
         <td>{{.Platform}}</td><td>{{.Flavor}}</td><td class="nowrap">{{.DeviceModel}}</td><td class="nowrap">{{.OSVersion}}</td>
-        <td class="nowrap">{{.AppVersion}} ({{.BuildNumber}})</td><td>{{.Locale}}</td><td>{{template "pill" (yesno .PushEnabled)}}</td><td>{{template "pill" (yesno .SignedIn)}}</td>
+        <td class="nowrap">{{.AppVersion}} ({{.BuildNumber}}){{if .BelowMin}} <span class="pill bad" title="Older than the configured minimum version">below min</span>{{end}}</td><td>{{.Locale}}</td><td>{{template "pill" (yesno .PushEnabled)}}</td><td>{{template "pill" (yesno .SignedIn)}}</td>
         <td class="nowrap">{{template "when" (when $.Now (ms .FirstSeenAt))}}</td><td class="nowrap">{{template "when" (when $.Now (ms .LastSeenAt))}}</td>
       </tr>
       {{else}}

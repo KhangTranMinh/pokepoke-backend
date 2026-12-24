@@ -2,12 +2,12 @@
 # Secret của backend: NGUỒN GỐC là thư mục configs/credentials/pokepoke/ trên Mac (gitignore, 700 / 600), VPS chỉ là bản
 # cài (docs/ops/deploy.md §9a.3, runbook §5). Chạy trên Mac. Không lệnh nào in giá trị secret.
 #
-#   secrets.sh init                      chép file mẫu -> <env>.env, duckdns.env còn thiếu (không ghi đè)
+#   secrets.sh init                      chép file mẫu -> <env>.env, duckdns.env, monitoring.env còn thiếu (không ghi đè)
 #   secrets.sh gen-jwt <env>             sinh khóa JWT cho env chưa có
 #   secrets.sh gen-jwt <env> --rotate    thêm khóa mới LÊN ĐẦU, giữ khóa cũ
 #   secrets.sh gen-jwt <env> --prune     chỉ giữ khóa đầu (>= 16 phút sau khi đã cài bản rotate)
 #   secrets.sh gen-admin <env>           hỏi mật khẩu /admin 2 lần, ghi bcrypt vào ADMIN_PASSWORD_HASH
-#   secrets.sh check [dev] [qa] [prod] [duckdns]   mặc định: tất cả
+#   secrets.sh check [dev] [qa] [prod] [duckdns] [monitoring]   mặc định: tất cả (monitoring.env tùy chọn)
 #   secrets.sh set-urls [dev] [qa] [prod]   sửa PUBLIC_IMAGE_BASE_URL / PUBLIC_BASE_URL theo env-url.sh (chỉ 2 biến này)
 #   secrets.sh install <host> [env...] [--restart] check rồi đẩy lên /etc/pokepoke/ (một phiên ssh, một lần mật khẩu sudo)
 #   secrets.sh pull <host> [--force]     MỘT LẦN khi chuyển sang cách này: kéo secret đang chạy trên VPS về thư mục trên
@@ -76,7 +76,7 @@ cmd_init() {
   [ $# -eq 0 ] || usage
   [ "$DRY" = 1 ] || ensure_dir
   local f
-  for f in dev.env qa.env prod.env duckdns.env; do
+  for f in dev.env qa.env prod.env duckdns.env monitoring.env; do
     if [ -e "$DIR/$f" ]; then
       echo "ok: $f đã có, giữ nguyên"
     elif [ "$DRY" = 1 ]; then
@@ -128,9 +128,9 @@ cmd_gen_admin() {
 }
 
 cmd_check() {
-  [ $# -gt 0 ] || set -- dev qa prod duckdns
+  [ $# -gt 0 ] || set -- dev qa prod duckdns monitoring
   local i
-  for i in "$@"; do is_env "$i" || [ "$i" = duckdns ] || usage; done
+  for i in "$@"; do is_env "$i" || [ "$i" = duckdns ] || [ "$i" = monitoring ] || usage; done
   [ -d "$DIR" ] || die "không có thư mục $DIR (secrets.sh init hoặc pull)"
   chmod 700 "$DIR"
   py check "$DIR" "$EXAMPLES" "$@"
@@ -173,7 +173,7 @@ changed=" "
 while read -r name blob; do
   if [ "$name" = END ]; then complete=1; break; fi
   case "$name" in
-    dev.env | qa.env | prod.env | dev-fcm.json | qa-fcm.json | prod-fcm.json) ;;
+    dev.env | qa.env | prod.env | dev-fcm.json | qa-fcm.json | prod-fcm.json | monitoring.env) ;;
     *) echo "tên file lạ, dừng" >&2; exit 1 ;;
   esac
   if [ "$dry" = 1 ]; then
@@ -243,6 +243,10 @@ payload() { # payload <env...>: dữ liệu cho REMOTE_INSTALL
       printf '%s %s\n' "$f" "$(base64 < "$DIR/$f" | tr -d '\n')"
     done
   done
+  # chỉ hai URL VPS cần (HC_MAC_BACKUP_URL ở lại Mac)
+  if [ -f "$DIR/monitoring.env" ]; then
+    printf 'monitoring.env %s\n' "$({ grep -E '^HC_(BACKUP|VPS_HEALTH)_URL=' "$DIR/monitoring.env" || true; } | base64 | tr -d '\n')"
+  fi
   printf 'END\n'
 }
 
@@ -254,7 +258,14 @@ cmd_install() {
     is_env "$e" || usage
     pairs="$pairs $e:$(port_of "$e")"
   done
-  cmd_check "$@" || die "check đỏ: chưa cài gì lên $HOST"
+  local extra=""
+  if [ -f "$DIR/monitoring.env" ]; then
+    extra=monitoring
+  else
+    echo "chú ý: không có monitoring.env, không cài URL giám sát (secrets.sh init)"
+  fi
+  # shellcheck disable=SC2086
+  cmd_check "$@" $extra || die "check đỏ: chưa cài gì lên $HOST"
   # shellcheck disable=SC2086
   for a in "$MARK" "$DRY" "${SECRETS_REMOTE_DIR:-/etc/pokepoke}" "$RESTART" "${SECRETS_SYSTEMCTL:-systemctl}" \
     "${SECRETS_CURL:-curl}" "${SECRETS_CURRENT_ROOT:-/opt/pokepoke}" "${SECRETS_HEALTH_TRIES:-90}" $pairs; do
@@ -270,7 +281,7 @@ cmd_install() {
 read -r -d '' REMOTE_PULL <<'REMOTE_EOF' || true
 set -euo pipefail
 cd "$1"
-for f in dev.env qa.env prod.env dev-fcm.json qa-fcm.json prod-fcm.json; do
+for f in dev.env qa.env prod.env dev-fcm.json qa-fcm.json prod-fcm.json monitoring.env; do
   [ -f "$f" ] || continue
   printf '%s %s\n' "$f" "$(base64 < "$f" | tr -d '\n')"
 done
@@ -280,7 +291,7 @@ REMOTE_EOF
 cmd_pull() {
   [ -n "$HOST" ] && [ $# -eq 0 ] || usage
   local f existing="" out name blob n=0 complete=0
-  for f in dev.env qa.env prod.env dev-fcm.json qa-fcm.json prod-fcm.json; do
+  for f in dev.env qa.env prod.env dev-fcm.json qa-fcm.json prod-fcm.json monitoring.env; do
     [ ! -e "$DIR/$f" ] || existing="$existing $f"
   done
   if [ -n "$existing" ] && [ "$FORCE" != 1 ]; then
@@ -298,7 +309,7 @@ cmd_pull() {
   while read -r name blob; do
     if [ "$name" = END ]; then complete=1; break; fi
     case "$name" in
-      dev.env | qa.env | prod.env | dev-fcm.json | qa-fcm.json | prod-fcm.json) ;;
+      dev.env | qa.env | prod.env | dev-fcm.json | qa-fcm.json | prod-fcm.json | monitoring.env) ;;
       *) die "tên file lạ từ $HOST" ;;
     esac
     printf '%s' "$blob" | base64 -d > "$DIR/.pull-$name"
@@ -309,6 +320,10 @@ cmd_pull() {
   for f in "$DIR"/.pull-*; do
     [ -e "$f" ] || continue
     name=${f##*/.pull-}
+    # URL của Mac không có trên VPS: giữ lại dòng đang có
+    if [ "$name" = monitoring.env ] && [ -f "$DIR/$name" ]; then
+      grep '^HC_MAC_BACKUP_URL=' "$DIR/$name" >> "$f" || true
+    fi
     mv -f "$f" "$DIR/$name"
     echo "  đã kéo về: $name"
   done
