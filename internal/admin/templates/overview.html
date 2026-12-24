@@ -80,6 +80,15 @@
   <div class="kpi{{if .PushPending24h}} warn{{end}}"><dt>Push pending, 24 hours</dt><dd class="value">{{.PushPending24h}}</dd><dd class="help">Slots recorded without a result: being sent now, or interrupted by a restart.</dd></div>
 </dl>
 
+<h2>App versions</h2>
+<p class="section-intro">The version gate of this environment (APP_MIN_VERSION_*, APP_LATEST_VERSION_*, APP_UPDATE_URL_*). Apps read it at /v1/app-config.</p>
+<dl class="kpis">
+  {{range .Apps}}
+  <div class="kpi"><dt>Minimum version, {{.Platform}}</dt><dd class="value">{{.MinVersion}}</dd><dd class="help">Older builds that send their version get 426 update_required; their heartbeats are still accepted, so Devices keeps showing them. 0.0.0 = no build is refused.</dd></div>
+  <div class="kpi"><dt>Latest version, {{.Platform}}</dt><dd class="value">{{if .LatestVersion}}{{.LatestVersion}}{{else}}not set{{end}}</dd><dd class="help">Announced to apps for the optional “update available” banner. Update link: {{if .UpdateURL}}{{.UpdateURL}}{{else}}not set{{end}}.</dd></div>
+  {{end}}
+</dl>
+
 <h2>Background jobs</h2>
 <p class="section-intro">Tasks running inside the server. This history lives in memory and starts over after a restart.</p>
 <div class="card flush">

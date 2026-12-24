@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"github.com/KhangTranMinh/pokepoke-backend/internal/appconfig"
 )
 
 // testJWTKeys is a fixed fake signing key (32 bytes).
@@ -353,4 +355,56 @@ func TestLoad_AccessTokenTTL(t *testing.T) {
 			t.Errorf("%q: err = %v", bad, err)
 		}
 	}
+}
+
+func TestLoad_AppVersionGate(t *testing.T) {
+	load := func(extra map[string]string) (Config, error) {
+		m := map[string]string{"ENV": "dev", "ADDR": ":8080", "DB_PATH": "x.db", "PUBLIC_IMAGE_BASE_URL": "http://img.test/images"}
+		for k, v := range extra {
+			m[k] = v
+		}
+		return Load(env(m))
+	}
+
+	t.Run("all optional", func(t *testing.T) {
+		cfg, err := load(nil)
+		if err != nil || cfg.Apps != (appconfig.Policy{}) {
+			t.Fatalf("apps=%+v err=%v", cfg.Apps, err)
+		}
+	})
+	t.Run("both platforms are read", func(t *testing.T) {
+		cfg, err := load(map[string]string{
+			"APP_MIN_VERSION_ANDROID": " 1.6.0 ", "APP_LATEST_VERSION_ANDROID": "1.6.0", "APP_UPDATE_URL_ANDROID": "https://play.example/a",
+			"APP_MIN_VERSION_IOS": "2.0.0", "APP_LATEST_VERSION_IOS": "2.1.0", "APP_UPDATE_URL_IOS": "https://apps.example/i",
+		})
+		want := appconfig.Policy{
+			Android: appconfig.Settings{MinVersion: "1.6.0", LatestVersion: "1.6.0", UpdateURL: "https://play.example/a"},
+			IOS:     appconfig.Settings{MinVersion: "2.0.0", LatestVersion: "2.1.0", UpdateURL: "https://apps.example/i"},
+		}
+		if err != nil || cfg.Apps != want {
+			t.Fatalf("apps=%+v err=%v", cfg.Apps, err)
+		}
+	})
+
+	invalid := []struct{ key, value string }{
+		{"APP_MIN_VERSION_ANDROID", "1.6"},
+		{"APP_MIN_VERSION_IOS", "1.6.0-beta"},
+		{"APP_LATEST_VERSION_ANDROID", "v1.6.0"},
+		{"APP_LATEST_VERSION_IOS", "01.6.0"},
+		{"APP_UPDATE_URL_ANDROID", "http://play.example/a"},
+		{"APP_UPDATE_URL_IOS", "apps.example/i"},
+	}
+	for _, c := range invalid {
+		t.Run(c.key+" "+c.value+" is rejected", func(t *testing.T) {
+			if _, err := load(map[string]string{c.key: c.value}); err == nil || !strings.Contains(err.Error(), c.key) {
+				t.Fatalf("err=%v", err)
+			}
+		})
+	}
+	t.Run("minimum above latest is rejected", func(t *testing.T) {
+		_, err := load(map[string]string{"APP_MIN_VERSION_IOS": "1.10.0", "APP_LATEST_VERSION_IOS": "1.9.0"})
+		if err == nil || !strings.Contains(err.Error(), "APP_MIN_VERSION_IOS") {
+			t.Fatalf("err=%v", err)
+		}
+	})
 }

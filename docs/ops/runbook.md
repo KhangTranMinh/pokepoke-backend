@@ -357,6 +357,19 @@ Tắt `/admin` của một env: xóa dòng `ADMIN_PASSWORD_HASH` rồi `install 
 
 Sửa file trên Mac (`open -e configs/credentials/pokepoke/dev.env`, comment ở dòng riêng) hoặc chép đè `dev-fcm.json` (`chmod 600`), rồi `deploy/scripts/secrets.sh install pokepoke dev --restart`. **Đừng sửa thẳng trên VPS**: lần `install` sau sẽ ghi đè.
 
+### 5.5. Bắt buộc app cập nhật (đổi API không tương thích)
+
+Chỉ làm khi bản app mới đã có trên store và đã gửi header phiên bản (api.md §12). Thử ở dev trước.
+
+```sh
+# [MAC] thêm / sửa các dòng APP_MIN_VERSION_ANDROID=1.6.0, APP_UPDATE_URL_ANDROID=https://... (tương tự IOS), rồi cài + restart
+open -e configs/credentials/pokepoke/dev.env
+deploy/scripts/secrets.sh install pokepoke dev --restart
+curl 'https://dev.pokepoke-khang.duckdns.org/v1/app-config?platform=android'
+```
+
+`install` restart báo lỗi nghĩa là giá trị sai (phiên bản không đúng `X.Y.Z`, URL không phải https, min > latest): xem `journalctl`. Gỡ chặn: xóa dòng `APP_MIN_VERSION_*` rồi `install --restart`.
+
 ---
 
 ## 6. CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI

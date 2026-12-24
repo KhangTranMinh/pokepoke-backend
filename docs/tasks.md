@@ -118,6 +118,10 @@ Thứ tự: **D16 → D21**. Thiết kế: [deploy.md §9a](ops/deploy.md#9a-pha
   - Lưu ý: repo Android / iOS phải đổi base URL (task riêng ở các repo đó, không thuộc D22); app bản cũ không gọi được backend.
 - [ ] **D17: Giám sát.** *(Đã viết; chờ user xác nhận DoD để tick.)* deploy.md §9a.5, runbook §8. Agent viết: `deploy/scripts/vps-health.sh` + systemd service / timer, `deploy/scripts/lib-ping.sh`, ping trong `backup-prod.sh` / `pull-backup.sh`, `monitoring.env` trong `secrets.sh`, journald 200M + cài đặt trong `bootstrap.sh`, test, tài liệu. DoD (user): monitor UptimeRobot xanh và đã nhận một cảnh báo thử (monitor tạm với keyword sai); 3 check healthchecks.io xanh sau lần chạy đầu; `sudo pokepoke-vps-health --simulate-fail` làm tới cảnh báo email / Telegram; sau lần backup 03:00 UTC, check `backup` nhận ping.
 
+## Phase 1g: an toàn khi đổi API
+
+- [x] **B23: Kiểm phiên bản app tối thiểu.** Xong 2026-12-23: `GET /v1/app-config`, header `X-App-Platform` / `X-App-Version`, `426 update_required` cho bản thấp hơn `APP_MIN_VERSION_*` (api.md §12), dashboard hiện mức cấu hình và đánh dấu bản cài cũ. Không cần làm gì trên VPS; khi phát hành thay đổi không tương thích mới đặt biến (runbook). Repo app tích hợp theo api.md §8 / §12.
+
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
 
 Thứ tự: D18 → B16 → B17; D15 xen kẽ bất kỳ lúc nào.

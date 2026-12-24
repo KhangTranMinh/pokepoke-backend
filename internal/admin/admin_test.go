@@ -17,6 +17,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/KhangTranMinh/pokepoke-backend/internal/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/logbuf"
@@ -571,6 +572,28 @@ func TestDevices_ShowsCountsTableAndEscapesValues(t *testing.T) {
 	}
 	// android/dev 1.2.0: 1 in 24h, 1 in 7d, 2 in 30d.
 	mustContain(t, body, "<td>android</td><td>dev</td><td>1.2.0</td><td>1</td><td>1</td><td>2</td>")
+}
+
+func TestOverview_ShowsTheAppVersionGate(t *testing.T) {
+	e := newEnv(t, func(c *Config) {
+		c.Apps.Android = appconfig.Settings{MinVersion: "1.6.0", LatestVersion: "1.7.0", UpdateURL: "https://example.com/store"}
+	})
+	body := e.get(t, e.login(t), "/admin")
+	mustContain(t, body, "Minimum version, android", ">1.6.0<", ">1.7.0<", "https://example.com/store",
+		"Minimum version, ios", ">0.0.0<", "not set")
+}
+
+func TestDevices_MarksInstallationsBelowTheMinimum(t *testing.T) {
+	const marker = ">below min</span>"
+	e := newEnv(t, func(c *Config) { c.Apps.IOS = appconfig.Settings{MinVersion: "1.2.0"} })
+	e.seed(t) // ios 1.1.0, android 1.2.0
+	c := e.login(t)
+	if got := strings.Count(e.get(t, c, "/admin/devices"), marker); got != 1 {
+		t.Errorf("marked rows = %d, want 1 (the ios 1.1.0 one)", got)
+	}
+	if strings.Contains(e.get(t, c, "/admin/devices?platform=android"), marker) {
+		t.Error("android has no minimum but a row is marked")
+	}
 }
 
 func TestDevices_FiltersByPlatformAndFlavor(t *testing.T) {
