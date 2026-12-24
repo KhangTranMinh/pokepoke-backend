@@ -1,5 +1,7 @@
 package pokeapi
 
+// Model của MÌNH (sau khi map), lưu dạng JSON trong bảng pokemon_detail. Model của PokeAPI nằm ở dto.go.
+
 import "time"
 
 // Detail is the Pokémon detail payload of docs/api.md §3.2 as stored in

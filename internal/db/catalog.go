@@ -36,6 +36,9 @@ type ListedPokemon struct {
 // Items not returned stay at -id: hidden, never deleted. Duplicate ids keep
 // the first occurrence. Readers never see the intermediate state.
 func (d *DB) ApplyCatalog(ctx context.Context, items []CatalogItem, nowMillis int64) (err error) {
+	// Transaction (@Transaction của Room): tất cả thành công hoặc không có gì thay đổi.
+	// Mẫu này dùng khắp package: BeginTx -> defer Rollback nếu lỗi -> Commit ở cuối.
+	// `err` là giá trị trả về có tên, nên defer đọc được lỗi cuối cùng của hàm.
 	tx, err := d.Write.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin catalog tx: %w", err)
@@ -47,6 +50,8 @@ func (d *DB) ApplyCatalog(ctx context.Context, items []CatalogItem, nowMillis in
 	}()
 	q := d.WriteQ.WithTx(tx)
 
+	// Ẩn hết rồi hiện lại từng con có trong danh sách mới. Con nào PokeAPI đã bỏ sẽ ở lại trạng thái ẩn,
+	// không xóa vì có thể đang nằm trong favourite của user.
 	if err = q.HideAllPokemon(ctx); err != nil {
 		return fmt.Errorf("hide catalog: %w", err)
 	}

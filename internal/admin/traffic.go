@@ -1,5 +1,7 @@
 package admin
 
+// Trang /admin/traffic: trình bày số liệu do internal/traffic thu thập.
+
 import (
 	"fmt"
 	"net/http"

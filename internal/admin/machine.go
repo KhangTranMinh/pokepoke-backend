@@ -1,5 +1,7 @@
 package admin
 
+// Đổi số liệu máy (RAM, đĩa, backup) thành màu ok / warn / bad cho trang Overview.
+
 import (
 	"time"
 

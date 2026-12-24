@@ -2,6 +2,9 @@
 // The server is the only component that talks to PokeAPI.
 package pokeapi
 
+// Chỗ duy nhất server đóng vai CLIENT: gọi pokeapi.co. Tương đương Retrofit + OkHttp với timeout và retry tự viết.
+// App không gọi PokeAPI nữa; nó gọi backend này, và backend giữ bản lưu trong SQLite.
+
 import (
 	"context"
 	"encoding/json"
@@ -41,6 +44,9 @@ const (
 
 // Client talks to PokeAPI with a per-attempt timeout, retries and a cap on
 // concurrent requests. Safe for concurrent use.
+//
+// sem là channel có sức chứa cố định, dùng như Semaphore của coroutine: muốn gọi phải gửi được một phần tử vào,
+// xong thì lấy ra. Đầy thì chờ, nên không bao giờ có quá 4 request cùng lúc tới PokeAPI.
 type Client struct {
 	base      string
 	http      *http.Client
@@ -53,6 +59,9 @@ type Client struct {
 }
 
 // Option customises a Client.
+//
+// "Functional options": cách Go thay cho tham số mặc định / Builder. New(url) dùng mặc định,
+// New(url, WithTimeout(...)) đổi một thứ. Chủ yếu để test rút ngắn thời gian chờ.
 type Option func(*Client)
 
 // WithHTTPClient replaces the transport (tests).
@@ -145,6 +154,9 @@ func (c *Client) EvolutionChain(ctx context.Context, id int) (EvolutionChain, er
 // the result. FetchedAt is left for the caller. ErrNotFound if the Pokémon
 // does not exist; a 404 on species / chain is an upstream inconsistency and is
 // reported as ErrUpstream.
+//
+// Ba request nối tiếp mà trước đây app phải tự gọi, vì mỗi URL sau nằm trong response trước.
+// Bây giờ app chỉ cần một GET /v1/pokemon/{id}.
 func (c *Client) FetchDetail(ctx context.Context, id int) (Detail, error) {
 	p, err := c.Pokemon(ctx, id)
 	if err != nil {
@@ -181,6 +193,9 @@ func relatedErr(err error, what string, id int) error {
 }
 
 // get performs GET base+path with retries and decodes the JSON body into out.
+//
+// Thử lại tối đa 3 lần, chỉ với lỗi tạm thời (mạng, timeout, 5xx, 429). Chờ 500 ms rồi 1 s giữa các lần.
+// 404 không thử lại: gọi lại cũng vẫn 404.
 func (c *Client) get(ctx context.Context, path string, out any) error {
 	target := c.base + path
 	var lastErr error

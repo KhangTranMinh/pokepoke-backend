@@ -1,5 +1,9 @@
 package auth
 
+// Access token dạng JWT: ba phần header.payload.chữ_ký. Payload ai cũng đọc được (chỉ là base64), nhưng không ai
+// sửa được nếu không có khóa bí mật của server. Đừng bao giờ để dữ liệu nhạy cảm trong payload.
+// Claims dùng ở đây: sub = user id, sid = session id, iss = môi trường phát hành, exp = hạn dùng.
+
 import (
 	"errors"
 	"fmt"
@@ -63,6 +67,8 @@ func NewJWTIssuer(keys []SigningKey, issuer string, ttl time.Duration, clk clock
 	}
 	return &JWTIssuer{
 		signing: keys[0], keys: byID, issuer: issuer, ttl: ttl, clock: clk,
+		// Kiểm chặt: chỉ nhận HS256 (chặn trò đổi thuật toán thành "none"), đúng iss (token của dev không dùng được ở prod),
+		// đúng aud, bắt buộc có exp, cho lệch đồng hồ 30 giây.
 		parser: jwt.NewParser(
 			jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
 			jwt.WithIssuer(issuer),
@@ -99,6 +105,7 @@ func (i *JWTIssuer) Verify(token string) (Principal, error) {
 		return Principal{}, ErrUnauthorized
 	}
 	var c accessClaims
+	// Thư viện gọi lại hàm này để hỏi "dùng khóa nào kiểm chữ ký?". kid trong header cho biết khóa.
 	_, err := i.parser.ParseWithClaims(token, &c, func(t *jwt.Token) (any, error) {
 		kid, _ := t.Header[jwt.HeaderKeyID].(string)
 		key, ok := i.keys[kid]

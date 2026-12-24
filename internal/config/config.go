@@ -2,6 +2,12 @@
 // environment variables (docs/plan.md §10).
 package config
 
+// Cấu hình của một môi trường. App Android có build flavor (mỗi flavor một APK); backend thì ngược lại:
+// CÙNG một binary chạy ở dev / qa / prod, khác nhau chỉ ở biến môi trường.
+//   - Máy của bạn: file .env (chép từ .env.example), `make run` nạp.
+//   - VPS: /etc/pokepoke/<env>.env, systemd nạp.
+// Danh sách biến đầy đủ: docs/plan.md §10.
+
 import (
 	"encoding/base64"
 	"errors"
@@ -93,6 +99,9 @@ type Config struct {
 }
 
 // JWTKey is one signing key of JWT_SIGNING_KEYS.
+//
+// Cho phép nhiều khóa để xoay khóa mà không ai bị đăng xuất: khóa đầu dùng để ký token mới,
+// các khóa còn lại vẫn kiểm được token cũ cho tới khi chúng hết hạn.
 type JWTKey struct {
 	ID     string
 	Secret []byte
@@ -218,6 +227,9 @@ const DefaultPokeAPIBaseURL = "https://pokeapi.co/api/v2/"
 
 // Load reads the configuration through getenv (usually os.Getenv). Every
 // problem is collected, so one run reports all missing or invalid variables.
+//
+// Nhận hàm getenv thay vì gọi thẳng os.Getenv, để test truyền vào một map giả.
+// fail(...) gom lỗi lại thay vì dừng ở lỗi đầu, nên một lần chạy báo hết mọi biến sai.
 func Load(getenv func(string) string) (Config, error) {
 	var (
 		cfg   Config

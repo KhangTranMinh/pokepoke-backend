@@ -1,5 +1,7 @@
 package images
 
+// Chỉ dùng khi chạy local (SERVE_IMAGES=true). Trên VPS, /images/* do Caddy trả thẳng từ đĩa.
+
 import (
 	"net/http"
 	"os"

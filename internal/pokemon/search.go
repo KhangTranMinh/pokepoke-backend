@@ -60,6 +60,7 @@ func (s *Service) Search(ctx context.Context, q string, limit int) (SearchResult
 			}
 		}
 	}
+	// Index trong RAM chỉ trả id theo thứ tự điểm; ảnh và types lấy từ DB để luôn là dữ liệu mới nhất.
 	hits := idx.Search(norm, limit)
 	items := make([]Item, 0, len(hits))
 	for _, h := range hits {

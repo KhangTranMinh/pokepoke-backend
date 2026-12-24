@@ -45,6 +45,7 @@ Một VPS, **mỗi môi trường một instance backend riêng** (DB, ảnh, c�
 
 | File | Nội dung |
 |---|---|
+| [code-tour.md](code-tour.md) | **Mới đọc code thì bắt đầu ở đây**: sơ đồ kiến trúc, so sánh với Android, thứ tự đọc code, cách chạy, deploy |
 | [plan.md](plan.md) | Kiến trúc, tech stack, storage (SQLite), cache / sync PokeAPI, auth, cấu hình, quy ước |
 | [api.md](api.md) | Hợp đồng REST API (endpoint, JSON, mã lỗi) + ghi chú cho client |
 | [ops/deploy.md](ops/deploy.md) | Tài liệu vận hành chính: VPS, bố cục 3 môi trường, Caddy, systemd, deploy, backup |

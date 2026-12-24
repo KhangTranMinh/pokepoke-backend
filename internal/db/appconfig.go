@@ -1,5 +1,7 @@
 package db
 
+// Phiên bản app tối thiểu / mới nhất theo platform, sửa ở /admin/app. Mỗi lần đổi ghi thêm một dòng lịch sử.
+
 import (
 	"context"
 	"database/sql"
@@ -58,6 +60,7 @@ func (d *DB) SaveAppConfig(ctx context.Context, c AppConfigChange) (_ AppConfigC
 	case !errors.Is(err, sql.ErrNoRows):
 		return c, false, fmt.Errorf("get app config: %w", err)
 	}
+	// Struct chỉ gồm giá trị thì so sánh bằng == được, như data class.
 	if c.Old == c.New {
 		return c, false, nil
 	}

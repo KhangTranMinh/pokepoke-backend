@@ -4,6 +4,9 @@
 // groups is bounded by the number of routes. Nothing is persisted.
 package traffic
 
+// Đếm request 24 giờ gần nhất cho /admin/traffic, chỉ trong RAM. Gộp theo mẫu route ("GET /v1/pokemon/{id}")
+// chứ không theo đường dẫn thật, để bot quét linh tinh không làm phình bộ nhớ.
+
 import (
 	"fmt"
 	"net/http"
@@ -75,6 +78,7 @@ func (c *counts) percentile(p int64) Latency {
 	return Latency{Millis: bounds[len(bounds)-1], Over: true, Valid: true}
 }
 
+// Mảng vòng: ô = giờ % 24. Ô mang số giờ khác nghĩa là dữ liệu của ngày trước, ghi đè khi dùng lại.
 type hourBucket struct {
 	hour   int64 // Unix time / 3600
 	routes map[string]*counts

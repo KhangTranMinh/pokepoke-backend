@@ -27,6 +27,8 @@ type Job struct {
 }
 
 // Registry holds the jobs by name.
+//
+// Bảng trạng thái cho trang Overview: các job ghi vào, dashboard đọc ra, nên cần mutex.
 type Registry struct {
 	clk  clock.Clock
 	mu   sync.Mutex

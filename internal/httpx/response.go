@@ -10,6 +10,9 @@ import (
 )
 
 // Error codes from docs/api.md §7 used by this package.
+//
+// Các code này là hợp đồng với app: app phân nhánh theo `error.code`, không theo message.
+// Bảng đầy đủ: docs/api.md §7.
 const (
 	CodeInvalidBody      = "invalid_body"
 	CodeInvalidParameter = "invalid_parameter"
@@ -38,6 +41,9 @@ type ErrorBody struct {
 }
 
 // ErrorDetail is the "error" object of docs/api.md §7.
+//
+// Phần trong dấu `...` là struct tag, giống @SerialName của kotlinx.serialization.
+// omitempty = bỏ trường khỏi JSON nếu rỗng. *int là con trỏ: nil nghĩa là "không có", khác với số 0.
 type ErrorDetail struct {
 	Code         string   `json:"code"`
 	Message      string   `json:"message"`
@@ -71,6 +77,8 @@ func WriteErrorDetail(w http.ResponseWriter, r *http.Request, status int, d Erro
 // DecodeJSON decodes the request body into dst. On failure it writes the
 // error response (413 payload_too_large when the body limit was hit,
 // otherwise 400 invalid_body) and returns false.
+//
+// Quy ước: trả false nghĩa là ĐÃ ghi response lỗi rồi, handler chỉ việc return.
 func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	err := json.NewDecoder(r.Body).Decode(dst)
 	if err == nil {

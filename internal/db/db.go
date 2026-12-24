@@ -6,6 +6,15 @@
 // SQLITE_BUSY) and Read is a separate pool of read-only connections.
 package db
 
+// Tầng dữ liệu, tương đương RoomDatabase. Cả "database server" chỉ là một file SQLite trên đĩa VPS,
+// giống SQLite trong app, không có MySQL / Postgres chạy riêng.
+//
+// Ba thư mục liên quan:
+//   migrations/*.sql  schema, chạy tự động lúc khởi động (như Room Migration). Không sửa file đã merge, chỉ thêm file mới.
+//   queries/*.sql     câu SQL viết tay (như @Query trong DAO).
+//   sqlc/*.go         code Go SINH RA từ hai thư mục trên bằng `make sqlc` (như DAO_Impl). Không sửa tay.
+// Các file còn lại trong package db bọc code sinh ra thành hàm dễ dùng cho service.
+
 import (
 	"context"
 	"database/sql"
@@ -22,6 +31,8 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/db/sqlc"
 )
 
+// //go:embed nhét file .sql vào trong binary (như assets trong APK), nên deploy chỉ cần chép một file.
+//
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
 
@@ -36,6 +47,9 @@ const (
 )
 
 // DB is the pair of connection pools plus ready-made query sets.
+//
+// Vì sao hai pool: SQLite chỉ cho một nơi ghi tại một thời điểm. Pool ghi có đúng 1 kết nối nên các lệnh ghi
+// tự xếp hàng; pool đọc có 4 kết nối, và nhờ chế độ WAL, đọc không phải chờ ghi.
 type DB struct {
 	Write *sql.DB // exactly 1 connection; every INSERT / UPDATE / DELETE goes here
 	Read  *sql.DB // read-only pool
@@ -46,6 +60,8 @@ type DB struct {
 
 // dsn builds a modernc.org/sqlite DSN. Pragmas are applied to every new connection.
 func dsn(path string, extra ...string) string {
+	// WAL: ghi vào file phụ .db-wal trước, đọc và ghi không chặn nhau.
+	// foreign_keys: SQLite mặc định TẮT khóa ngoại; phải bật thì ON DELETE CASCADE mới có tác dụng.
 	pragmas := append([]string{
 		"busy_timeout(5000)",
 		"journal_mode(WAL)",
@@ -126,6 +142,7 @@ func (d *DB) CatalogSynced(ctx context.Context) (bool, error) {
 	switch {
 	case err == nil:
 		return true, nil
+	// "Không có dòng nào" được database/sql báo bằng lỗi ErrNoRows. Ở đây đó là kết quả bình thường (chưa sync).
 	case errors.Is(err, sql.ErrNoRows):
 		return false, nil
 	default:

@@ -2,6 +2,9 @@
 // (docs/plan.md §6). ~1,300 entries are scanned per query, well under 1 ms.
 package search
 
+// Tìm gần đúng, ví dụ "pikahcu" vẫn ra pikachu. Chỉ ~1.300 tên nên duyệt hết trong RAM, không cần search engine.
+// Điểm: đúng id > đúng tên > bắt đầu bằng > chứa > gõ sai chút ít.
+
 import (
 	"sort"
 	"strconv"
@@ -128,6 +131,7 @@ func nameScore(q, name string) float64 {
 	return best
 }
 
+// Số ký tự phải thêm / bớt / thay để biến a thành b. Dùng cho lỗi gõ.
 func levenshtein(a, b string) int {
 	if len(a) == 0 || len(b) == 0 {
 		return max(len(a), len(b))
@@ -151,6 +155,7 @@ func levenshtein(a, b string) int {
 	return prev[len(b)]
 }
 
+// Độ giống nhau 0..1, cộng điểm nếu trùng những ký tự đầu. Bắt tốt lỗi đảo chữ. Có thể đọc như hộp đen.
 func jaroWinkler(a, b string) float64 {
 	j := jaro(a, b)
 	if j == 0 {

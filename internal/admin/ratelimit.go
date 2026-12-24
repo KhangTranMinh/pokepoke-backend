@@ -1,5 +1,7 @@
 package admin
 
+// Chống dò mật khẩu /admin: tối đa 5 lần đăng nhập mỗi phút mỗi IP, chặt hơn rate limit chung ở httpx.
+
 import (
 	"sync"
 	"time"

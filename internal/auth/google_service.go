@@ -65,6 +65,8 @@ func (s *Service) LoginWithGoogle(ctx context.Context, idToken, deviceName strin
 	return LoginResult{Status: "authenticated", Session: sess, User: u}, nil
 }
 
+// Định danh bằng `sub` của Google chứ không bằng email, vì email của một tài khoản có thể đổi.
+// Ba nhánh: đã liên kết -> user đó; email đã thuộc user khác -> 409; còn lại -> tạo user mới.
 func (s *Service) googleUserID(ctx context.Context, c GoogleClaims) (string, error) {
 	ident, ok, err := s.gstore.GetIdentity(ctx, providerGoogle, c.Subject)
 	if err != nil {
@@ -96,6 +98,8 @@ func (s *Service) googleUserID(ctx context.Context, c GoogleClaims) (string, err
 	if name == "" {
 		name, _, _ = strings.Cut(email, "@")
 	}
+	// Hai request đăng nhập lần đầu cùng lúc: cả hai thấy "chưa có", một bên tạo trước, bên kia lỗi UNIQUE.
+	// Bên thua tìm lại identity thay vì trả lỗi. App ít gặp kiểu race này, server thì phải tính tới.
 	err = s.gstore.CreateUserWithIdentity(ctx,
 		db.NewUser{ID: id.String(), Email: email, EmailVerified: true, DisplayName: truncate(name, maxDisplayName), CreatedAt: now},
 		db.Identity{Provider: providerGoogle, Subject: c.Subject, Email: email, CreatedAt: now})

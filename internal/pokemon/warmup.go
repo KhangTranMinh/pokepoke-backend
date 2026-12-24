@@ -1,5 +1,7 @@
 package pokemon
 
+// Warmup: tải trước chi tiết của mọi Pokémon còn thiếu (~1.300 con) để list có `types` ngay, không đợi ai mở.
+
 import (
 	"context"
 	"errors"
@@ -38,6 +40,9 @@ func (s *Service) Warmup(ctx context.Context) (WarmupResult, error) {
 	}
 	res := WarmupResult{Missing: len(ids)}
 	var fetched, failed, consecutive atomic.Int64
+	// Worker pool: vòng lặp feed đẩy id vào channel `work`, 4 goroutine cùng lấy ra xử lý.
+	// close(work) báo hết việc để các vòng `range work` kết thúc; wg.Wait() chờ cả 4 xong.
+	// atomic.Int64 vì nhiều goroutine cùng tăng một biến đếm.
 	work := make(chan int64)
 	var wg sync.WaitGroup
 	for range WarmupWorkers {

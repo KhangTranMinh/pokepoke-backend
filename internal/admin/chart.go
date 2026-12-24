@@ -1,5 +1,7 @@
 package admin
 
+// Biểu đồ cột vẽ bằng CSS, chiều cao tính sẵn theo phần trăm ở server.
+
 // chartBar is one column of the CSS bar chart (templates/chart.html).
 type chartBar struct {
 	Title  string // tooltip with the exact numbers

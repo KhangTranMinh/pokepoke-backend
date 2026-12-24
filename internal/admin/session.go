@@ -1,5 +1,7 @@
 package admin
 
+// Phiên đăng nhập của /admin, chỉ trong RAM: deploy bản mới là phải đăng nhập lại. Không liên quan session của app.
+
 import (
 	"crypto/rand"
 	"crypto/sha256"

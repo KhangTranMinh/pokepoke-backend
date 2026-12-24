@@ -1,5 +1,7 @@
 package admin
 
+// Trang /admin/users: chỉ có số đếm, không hiện email hay tên người dùng.
+
 import (
 	"fmt"
 	"net/http"

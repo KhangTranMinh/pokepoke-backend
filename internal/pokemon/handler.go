@@ -1,5 +1,8 @@
 package pokemon
 
+// Tầng HTTP. Mỗi handler luôn theo ba bước: đọc và kiểm tham số -> gọi service -> đổi kết quả / lỗi thành response.
+// Không có nghiệp vụ ở đây.
+
 import (
 	"context"
 	"crypto/sha256"
@@ -23,6 +26,8 @@ const (
 )
 
 // Lister is what the handler needs from the service.
+//
+// Handler chỉ biết interface này, không biết *Service cụ thể, để test handler riêng.
 type Lister interface {
 	List(ctx context.Context, offset, limit int) (Page, error)
 	Detail(ctx context.Context, id int64) (DetailView, error)
@@ -51,6 +56,8 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, http.StatusBadRequest, httpx.CodeInvalidParameter, msg)
 		return
 	}
+	// errors.Is so lỗi theo giá trị, tương tự `catch (e: NotReadyException)`. Lỗi đã biết -> mã riêng cho app;
+	// còn lại -> 500 chung chung, chi tiết chỉ ghi log.
 	page, err := h.svc.List(r.Context(), offset, limit)
 	switch {
 	case errors.Is(err, ErrNotReady):
@@ -124,6 +131,9 @@ func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 // writeCached sends v as JSON with Cache-Control and an ETag that is a hash of
 // the exact body (changes whenever anything in the body changes and never
 // otherwise); a matching If-None-Match gets 304.
+//
+// ETag = "dấu vân tay" của nội dung. OkHttp có bật Cache sẽ tự gửi lại nó trong If-None-Match; nội dung chưa đổi
+// thì server trả 304 không kèm body, tiết kiệm băng thông. max-age=300: trong 5 phút không cần hỏi lại server.
 func (h *Handler) writeCached(w http.ResponseWriter, r *http.Request, v any) {
 	body, err := json.Marshal(v)
 	if err != nil {

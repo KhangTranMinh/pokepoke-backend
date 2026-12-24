@@ -1,5 +1,7 @@
 package admin
 
+// Chỉ là chữ chú thích cho các cột và job trên dashboard.
+
 import "strings"
 
 // column is a table column: its header and a plain-English explanation, shown

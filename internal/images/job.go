@@ -1,5 +1,9 @@
 package images
 
+// Job tải ảnh. Trạng thái nằm ở cột pokemon.image_status: pending -> cached (có ảnh) hoặc missing (nguồn 404).
+// Lỗi mạng thì giữ pending để lượt sau thử lại, nên restart giữa chừng không mất gì.
+// Phần worker pool giống internal/pokemon/warmup.go.
+
 import (
 	"context"
 	"errors"
