@@ -79,8 +79,10 @@ for pair in $ENV_PORTS; do
     fi
   fi
 
+  # Dưới DynamicUser của timer, systemctl không hỏi được systemd (in rỗng): khi đó bỏ qua, /health/ready bên dưới đã
+  # bắt được backend chết. Chỉ báo lỗi khi systemctl trả về một trạng thái thật khác active.
   state=$(systemctl is-active "pokepoke-backend@$env" 2> /dev/null)
-  [ "$state" = active ] || problem "pokepoke-backend@$env không active (${state:-?})"
+  [ -z "$state" ] || [ "$state" = active ] || problem "pokepoke-backend@$env không active ($state)"
 
   # thử lại khi từ chối kết nối: deploy đang restart service
   curl -fsS -o /dev/null -m 10 --retry 2 --retry-delay 5 --retry-connrefused "http://127.0.0.1:$port/health/ready" 2> /dev/null ||

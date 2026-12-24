@@ -407,6 +407,7 @@ FAKE
 cat > "$HM/bin/systemctl" <<'FAKE'
 #!/usr/bin/env bash
 if [ "$2" = "pokepoke-backend@${FAKE_INACTIVE:-none}" ]; then echo failed; exit 3; fi
+[ "${FAKE_NOBUS:-0}" = 0 ] || { echo "Failed to connect to bus" >&2; exit 1; }
 echo active
 FAKE
 chmod +x "$HM/bin"/*
@@ -438,6 +439,8 @@ FAKE_NOCERT=pokepoke-khang.duckdns.org health; HRC=$?; hfail "không lấy đư�
 : > "$HM/reboot"
 FAKE_REBOOT="$HM/reboot" health; HRC=$?; hfail "cần reboot" "cần reboot"
 FAKE_INACTIVE=qa health; HRC=$?; hfail "dịch vụ chết" "pokepoke-backend@qa không active (failed)"
+FAKE_NOBUS=1 health; check "vps-health: systemctl không hỏi được systemd (DynamicUser) -> bỏ qua, vẫn OK" test "$?" = 0
+FAKE_NOBUS=1 FAKE_DOWN_PORT=8082 health; HRC=$?; hfail "không hỏi được systemd, backend chết" "qa: /health/ready không trả 200"
 FAKE_DOWN_PORT=8083 health; HRC=$?; hfail "health/ready lỗi" "prod: /health/ready không trả 200"
 health --simulate-fail; HRC=$?; hfail "--simulate-fail" "lỗi GIẢ"
 health --bogus
