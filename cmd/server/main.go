@@ -23,23 +23,23 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/appconfig"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/auth"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/clock"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/config"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/favourite"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/heartbeat"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/httpx"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/images"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/logbuf"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/machine"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/pokeapi"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/pokemon"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/push"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/server"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/traffic"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/logbuf"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/machine"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/traffic"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/auth"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/favourite"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/heartbeat"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/pokeapi"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/push"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/config"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/jobstatus"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/server"
 )
 
 // version is set at build time: -ldflags "-X main.version=<v>".
@@ -90,7 +90,7 @@ func run() error {
 			logger.Error("close database", "error", err)
 		}
 	}()
-	// Giống Room Migration: chạy các file internal/db/migrations/*.sql chưa chạy.
+	// Giống Room Migration: chạy các file internal/platform/db/migrations/*.sql chưa chạy.
 	if err := database.Migrate(ctx); err != nil {
 		return err
 	}

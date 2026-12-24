@@ -23,7 +23,7 @@ import tempfile
 
 PLACEHOLDER = "CHANGE_ME"
 ENVS = ("dev", "qa", "prod")
-# Biến bắt buộc: internal/config đòi (ENV, ADDR, DB_PATH, PUBLIC_IMAGE_BASE_URL, JWT_SIGNING_KEYS),
+# Biến bắt buộc: internal/platform/config đòi (ENV, ADDR, DB_PATH, PUBLIC_IMAGE_BASE_URL, JWT_SIGNING_KEYS),
 # cộng GOOGLE_CLIENT_IDS vì smoke.sh đỏ khi thiếu (đăng nhập Google trả 503).
 REQUIRED = ("ENV", "ADDR", "DB_PATH", "PUBLIC_IMAGE_BASE_URL", "JWT_SIGNING_KEYS", "GOOGLE_CLIENT_IDS")
 # Phải giống file mẫu (Caddy, unit systemd dựa vào): bắt buộc / chỉ khi có.

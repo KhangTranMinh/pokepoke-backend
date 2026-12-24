@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/clock"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 )
 
 // attemptLimiter allows at most limit attempts per IP in any sliding window.

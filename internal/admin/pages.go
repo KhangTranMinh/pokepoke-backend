@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/appconfig"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/logbuf"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/push"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/logbuf"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/push"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/jobstatus"
 )
 
 // ---- templates ----

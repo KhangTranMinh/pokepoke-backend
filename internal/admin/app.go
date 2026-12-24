@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/appconfig"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/httpx"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
 
 // The App page edits the app version gate in two steps: POST /admin/app shows

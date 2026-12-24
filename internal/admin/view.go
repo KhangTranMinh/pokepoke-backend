@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/jobstatus"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/jobstatus"
 )
 
 // ---- times ----

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/appconfig"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 
 var csrfInput = regexp.MustCompile(`name="csrf" value="([^"]+)"`)

@@ -5,7 +5,7 @@ package admin
 import (
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/machine"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/machine"
 )
 
 // Thresholds of the Machine section.

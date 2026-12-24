@@ -1,0 +1,51 @@
+# `internal/`: folder nào làm gì
+
+Chia theo **người dùng của code**: phục vụ app, phục vụ người vận hành, hay làm nền cho cả hai. Sơ đồ và thứ tự đọc: [docs/code-tour.md](../docs/code-tour.md).
+
+## `feature/`: phục vụ app
+
+Giống module `feature/*` bên Android. Phần lớn có `handler` (nhận HTTP) và `service` (nghiệp vụ).
+
+| Package | Làm gì | App dùng qua |
+|---|---|---|
+| `pokemon` | Danh sách, chi tiết, tìm kiếm; job sync từ PokeAPI | `GET /v1/pokemon...` |
+| `pokemon/pokeapi` | Client gọi PokeAPI, DTO, mapper | |
+| `pokemon/search` | Thuật toán tìm gần đúng, chạy trong RAM | |
+| `pokemon/images` | Tải ảnh Pokémon, tạo thumbnail | `GET /images/...` (trên VPS do Caddy trả) |
+| `auth` | Đăng nhập Google, token, phiên, tài khoản | `/v1/auth/...`, `/v1/me` |
+| `favourite` | Pokémon yêu thích | `/v1/me/favourites` |
+| `push` | Gửi Pokémon ngẫu nhiên theo lịch | Thông báo FCM |
+| `heartbeat` | App báo đang hoạt động | `POST /v1/heartbeat` |
+| `appconfig` | Phiên bản app tối thiểu; app quá cũ nhận 426 | `GET /v1/app-config` |
+
+## `admin/`: trang web `/admin`
+
+Chỉ người vận hành mở bằng trình duyệt; app không gọi. Đọc sau cùng cũng được.
+
+| Package | Làm gì |
+|---|---|
+| `admin` | Đăng nhập, các trang HTML |
+| `admin/traffic` | Đếm request theo route |
+| `admin/logbuf` | Giữ các dòng log gần nhất trong RAM |
+| `admin/machine` | Bộ nhớ, ổ đĩa, bản backup gần nhất |
+
+## `platform/`: nền dùng chung
+
+Giống module `core/*` bên Android. Không chứa nghiệp vụ.
+
+| Package | Làm gì |
+|---|---|
+| `config` | Đọc biến môi trường |
+| `server` | Router, health check, dừng server êm |
+| `httpx` | Middleware, định dạng JSON và lỗi |
+| `db` | Mở SQLite, migration, câu SQL (`db/sqlc` là code sinh ra, không sửa tay) |
+| `clock` | Đồng hồ, thay được khi test |
+| `jobstatus` | Job nền ghi trạng thái vào đây để `/admin` hiển thị |
+
+## Code mới đặt ở đâu
+
+1. App gọi tới hoặc nhận kết quả → `feature/<tên>`. Chỉ một tính năng dùng → folder con của tính năng đó.
+2. Chỉ để hiện trên `/admin` → `admin/`.
+3. Nhiều nhóm cùng cần và không chứa nghiệp vụ → `platform/`.
+
+Chiều import: `admin` → `feature` → `platform`, không đi ngược. `cmd/server/main.go` nối tất cả lại.
