@@ -738,6 +738,7 @@ echo "== secrets.sh (thư mục tạm; ssh + sudo + systemctl + curl giả)"
 SC="$W/sec"
 SD="$SC/dir"
 mkdir -p "$SC"
+mac_of() { case "$1" in *-fcm.json) echo "${1%-fcm.json}/fcm.json" ;; *) echo "${1%.env}/backend.env" ;; esac; } # tên trên VPS -> trên Mac
 mode_of() { stat -c %a "$1" 2> /dev/null || stat -f %Lp "$1"; }
 # htpasswd giả: ghi argv, đọc mật khẩu từ stdin, trả một chuỗi đúng dạng bcrypt
 # shellcheck disable=SC2016 # cố ý: chuỗi nguyên văn cho script giả
@@ -753,7 +754,7 @@ chmod +x "$SC/htpasswd"
 sec() { # sec <args...>
   POKEPOKE_SECRETS_DIR="$SD" HTPASSWD="$SC/htpasswd" HT_LOG="$SC/ht.log" FAKE_HASH="$FAKE_HASH" "$SCRIPTS/secrets.sh" "$@"
 }
-env_get() { grep "^$2=" "$SD/$1.env" | tail -n 1 | cut -d= -f2-; }
+env_get() { grep "^$2=" "$SD/$1/backend.env" | tail -n 1 | cut -d= -f2-; }
 env_set() { # env_set <file> <TÊN> <giá trị> (chỉ cho test)
   grep -v "^$2=" "$SD/$1" > "$SC/tmp.env" || true
   printf '%s=%s\n' "$2" "$3" >> "$SC/tmp.env"
@@ -765,11 +766,11 @@ fill_secrets() { # dựng thư mục secret hợp lệ, có giá trị "cài c�
   sec init > "$SC/init.txt" 2>&1
   local e
   for e in dev qa prod; do
-    env_set "$e.env" GOOGLE_CLIENT_IDS "PLANTEDCLIENT-$e"
+    env_set "$e/backend.env" GOOGLE_CLIENT_IDS "PLANTEDCLIENT-$e"
     sec gen-jwt "$e" >> "$SC/init.txt" 2>&1
     printf 'matkhau-PLANTEDPW\nmatkhau-PLANTEDPW\n' | sec gen-admin "$e" >> "$SC/init.txt" 2>&1
-    printf '{"type":"service_account","client_email":"a@b","private_key":"PLANTEDPRIVATE-%s"}\n' "$e" > "$SD/$e-fcm.json"
-    chmod 600 "$SD/$e-fcm.json"
+    printf '{"type":"service_account","client_email":"a@b","private_key":"PLANTEDPRIVATE-%s"}\n' "$e" > "$SD/$e/fcm.json"
+    chmod 600 "$SD/$e/fcm.json"
   done
   env_set duckdns.env DUCKDNS_TOKEN "PLANTEDTOKEN-0000-1111-2222"
   env_set monitoring.env HC_BACKUP_URL "$HC_B"
@@ -783,7 +784,7 @@ no_secrets() { # no_secrets <file output...>: không lộ giá trị đã cài c
   local f k
   for f in "$@"; do
     ! grep -q -e PLANTED -e "$FAKE_HASH" "$f" || { grep -n -e PLANTED "$f" >&2; return 1; }
-    for k in $(cat "$SD"/*.env 2> /dev/null | grep '^JWT_SIGNING_KEYS=' | cut -d= -f2- | tr ',' '\n' | cut -d: -f2); do
+    for k in $(cat "$SD"/*/backend.env 2> /dev/null | grep '^JWT_SIGNING_KEYS=' | cut -d= -f2- | tr ',' '\n' | cut -d: -f2); do
       [ "$k" = CHANGE_ME ] || ! grep -qF -- "$k" "$f" || return 1
     done
   done
@@ -791,14 +792,14 @@ no_secrets() { # no_secrets <file output...>: không lộ giá trị đã cài c
 
 sec init > "$SC/o0.txt" 2>&1
 check "secrets init: thoát 0" test "$?" = 0
-check "secrets init: thư mục 700, file 600" test "$(mode_of "$SD")" = 700 -a "$(mode_of "$SD/dev.env")" = 600 -a "$(mode_of "$SD/duckdns.env")" = 600
-echo "# của tôi" >> "$SD/qa.env"
+check "secrets init: thư mục 700, file 600" test "$(mode_of "$SD")" = 700 -a "$(mode_of "$SD/dev")" = 700 -a "$(mode_of "$SD/dev/backend.env")" = 600 -a "$(mode_of "$SD/duckdns.env")" = 600
+echo "# của tôi" >> "$SD/qa/backend.env"
 sec init > /dev/null 2>&1
-check "secrets init: không ghi đè" contains "$SD/qa.env" "# của tôi"
+check "secrets init: không ghi đè" contains "$SD/qa/backend.env" "# của tôi"
 sec check > "$SC/o1.txt" 2>&1
 check "check mẫu chưa điền: đỏ" test "$?" != 0
-for item in "dev.env: GOOGLE_CLIENT_IDS: còn giá trị mẫu" "prod.env: JWT_SIGNING_KEYS: còn giá trị mẫu" \
-  "qa.env: ADMIN_PASSWORD_HASH: còn giá trị mẫu" "duckdns.env: DUCKDNS_TOKEN: chưa điền" "dev-fcm.json: không có file"; do
+for item in "dev/backend.env: GOOGLE_CLIENT_IDS: còn giá trị mẫu" "prod/backend.env: JWT_SIGNING_KEYS: còn giá trị mẫu" \
+  "qa/backend.env: ADMIN_PASSWORD_HASH: còn giá trị mẫu" "duckdns.env: DUCKDNS_TOKEN: chưa điền" "dev/fcm.json: không có file"; do
   check "check mẫu: báo $item" contains "$SC/o1.txt" "$item"
 done
 
@@ -807,8 +808,8 @@ sec check > "$SC/o2.txt" 2>&1
 check "check thư mục hợp lệ: xanh" test "$?" = 0
 check "init / gen-jwt / gen-admin / check: không in secret" no_secrets "$SC/init.txt" "$SC/o2.txt"
 for e in dev qa prod; do
-  check "gen-jwt $e: kid theo giờ + 32 byte base64" grep -qE '^JWT_SIGNING_KEYS=k[0-9]{14}:[A-Za-z0-9+/]{43}=$' "$SD/$e.env"
-  check "gen-admin $e: bcrypt trong nháy đơn, một dòng" test "$(grep -c '^ADMIN_PASSWORD_HASH=' "$SD/$e.env")" = 1 -a "$(env_get "$e" ADMIN_PASSWORD_HASH)" = "'$FAKE_HASH'"
+  check "gen-jwt $e: kid theo giờ + 32 byte base64" grep -qE '^JWT_SIGNING_KEYS=k[0-9]{14}:[A-Za-z0-9+/]{43}=$' "$SD/$e/backend.env"
+  check "gen-admin $e: bcrypt trong nháy đơn, một dòng" test "$(grep -c '^ADMIN_PASSWORD_HASH=' "$SD/$e/backend.env")" = 1 -a "$(env_get "$e" ADMIN_PASSWORD_HASH)" = "'$FAKE_HASH'"
 done
 check "gen-admin: mật khẩu không lên dòng lệnh, cost 12" test "$(sort -u "$SC/ht.log")" = "-niBC 12 admin"
 printf 'mot-mat-khau\nkhac-mat-khau\n' | sec gen-admin dev > "$SC/o3.txt" 2>&1
@@ -816,11 +817,11 @@ check "gen-admin: hai lần khác nhau -> lỗi" test "$?" != 0
 printf 'ngan\nngan\n' | sec gen-admin dev > /dev/null 2>&1
 check "gen-admin: mật khẩu ngắn -> lỗi" test "$?" != 0
 if command -v htpasswd > /dev/null; then
-  cp "$SD/dev.env" "$SC/dev.keep"
+  cp "$SD/dev/backend.env" "$SC/dev.keep"
   printf 'matkhau-that-123\nmatkhau-that-123\n' | POKEPOKE_SECRETS_DIR="$SD" "$SCRIPTS/secrets.sh" gen-admin dev > /dev/null 2>&1
   sec check dev > "$SC/o4.txt" 2>&1
   check "gen-admin với htpasswd thật: check xanh" test "$?" = 0
-  cp "$SC/dev.keep" "$SD/dev.env"
+  cp "$SC/dev.keep" "$SD/dev/backend.env"
 fi
 sec gen-jwt dev > "$SC/o5.txt" 2>&1
 check "gen-jwt khi đã có khóa (không --rotate): từ chối" test "$?" != 0
@@ -833,9 +834,9 @@ check "sau rotate: check xanh" test "$?" = 0
 new=$(env_get dev JWT_SIGNING_KEYS | cut -d, -f1)
 sec gen-jwt dev --prune > "$SC/o7.txt" 2>&1
 check "gen-jwt --prune: chỉ còn khóa mới, nhắc 16 phút" test "$(env_get dev JWT_SIGNING_KEYS)" = "$new" -a -n "$(grep '16 phút' "$SC/o7.txt")"
-before=$(cksum "$SD/dev.env")
+before=$(cksum "$SD/dev/backend.env")
 sec gen-jwt dev --rotate --dry-run > /dev/null 2>&1
-check "gen-jwt --dry-run: không ghi" test "$before" = "$(cksum "$SD/dev.env")"
+check "gen-jwt --dry-run: không ghi" test "$before" = "$(cksum "$SD/dev/backend.env")"
 
 # bad <tên> <chuỗi mong đợi>: sau khi test đã phá một thứ, check phải đỏ, nêu đúng lỗi, không lộ giá trị
 bad() {
@@ -843,47 +844,46 @@ bad() {
   local rc=$?
   check "check bắt $1" test "$rc" != 0 -a -n "$(grep -F -- "$2" "$SC/bad.txt")"
   check "check bắt $1: không in giá trị" no_secrets "$SC/bad.txt"
-  cp "$SC/good/"* "$SD/"
-  chmod 600 "$SD"/*.env "$SD"/*.json
+  cp -R "$SC/good/." "$SD/"
+  chmod 600 "$SD"/*.env "$SD"/*/*
 }
-mkdir -p "$SC/good"
-cp "$SD"/*.env "$SD"/*.json "$SC/good/"
+cp -R "$SD" "$SC/good"
 sec check monitoring > "$SC/mon0.txt" 2>&1
 check "check monitoring hợp lệ (key/slug + uuid): xanh, không in URL" test "$?" = 0 -a -z "$(grep hc-ping.com/ "$SC/mon0.txt" | grep PLANTED)"
-grep -v '^DB_PATH=' "$SC/good/dev.env" > "$SD/dev.env"
-bad "thiếu biến" "dev.env: DB_PATH: thiếu"
-env_set qa.env PUSH_TOPICS 'CHANGE_ME'
-bad "giá trị mẫu" "qa.env: PUSH_TOPICS: còn giá trị mẫu"
-env_set qa.env ENV prod
-bad "ENV sai file" "qa.env: ENV: không khớp"
-env_set prod.env ADDR 127.0.0.1:9999
-bad "cổng khác mẫu" "prod.env: ADDR: khác file mẫu"
-env_set prod.env ADMIN_PASSWORD_HASH "'PLANTEDNOTBCRYPT'"
-bad "bcrypt sai" "prod.env: ADMIN_PASSWORD_HASH: không phải bcrypt"
-env_set dev.env JWT_SIGNING_KEYS "k1:$(printf 'ngan' | base64)"
+grep -v '^DB_PATH=' "$SC/good/dev/backend.env" > "$SD/dev/backend.env"
+bad "thiếu biến" "dev/backend.env: DB_PATH: thiếu"
+env_set qa/backend.env PUSH_TOPICS 'CHANGE_ME'
+bad "giá trị mẫu" "qa/backend.env: PUSH_TOPICS: còn giá trị mẫu"
+env_set qa/backend.env ENV prod
+bad "ENV sai file" "qa/backend.env: ENV: không khớp"
+env_set prod/backend.env ADDR 127.0.0.1:9999
+bad "cổng khác mẫu" "prod/backend.env: ADDR: khác file mẫu"
+env_set prod/backend.env ADMIN_PASSWORD_HASH "'PLANTEDNOTBCRYPT'"
+bad "bcrypt sai" "prod/backend.env: ADMIN_PASSWORD_HASH: không phải bcrypt"
+env_set dev/backend.env JWT_SIGNING_KEYS "k1:$(printf 'ngan' | base64)"
 bad "khóa JWT ngắn" "mục 1 có 4 byte"
-env_set dev.env JWT_SIGNING_KEYS "$(env_get dev JWT_SIGNING_KEYS),$(env_get dev JWT_SIGNING_KEYS)"
+env_set dev/backend.env JWT_SIGNING_KEYS "$(env_get dev JWT_SIGNING_KEYS),$(env_get dev JWT_SIGNING_KEYS)"
 bad "kid trùng" "mục 2 trùng kid"
-env_set qa.env JWT_SIGNING_KEYS "$(env_get dev JWT_SIGNING_KEYS)"
-bad "hai env chung khóa" "trùng khóa với dev.env"
-env_set dev.env TRUSTED_PROXY 'true   # ghi chú PLANTEDCOMMENT'
-bad "comment cuối dòng" "dev.env: TRUSTED_PROXY: có comment cuối dòng"
-echo 'PLANTEDGARBAGE' >> "$SD/dev.env"
+env_set qa/backend.env JWT_SIGNING_KEYS "$(env_get dev JWT_SIGNING_KEYS)"
+bad "hai env chung khóa" "trùng khóa với dev/backend.env"
+env_set dev/backend.env TRUSTED_PROXY 'true   # ghi chú PLANTEDCOMMENT'
+bad "comment cuối dòng" "dev/backend.env: TRUSTED_PROXY: có comment cuối dòng"
+echo 'PLANTEDGARBAGE' >> "$SD/dev/backend.env"
 bad "dòng rác (không in dòng)" "không có dạng TÊN=giá trị"
-echo '{PLANTEDBROKEN' > "$SD/dev-fcm.json"
-bad "JSON hỏng" "dev-fcm.json: không phải JSON"
-echo '{"type":"authorized_user","x":"PLANTEDX"}' > "$SD/dev-fcm.json"
+echo '{PLANTEDBROKEN' > "$SD/dev/fcm.json"
+bad "JSON hỏng" "dev/fcm.json: không phải JSON"
+echo '{"type":"authorized_user","x":"PLANTEDX"}' > "$SD/dev/fcm.json"
 bad "JSON không phải service account" "không phải key service account"
-chmod 644 "$SD/qa.env"
-bad "quyền rộng (env)" "qa.env: quyền 644 quá rộng"
-chmod 640 "$SD/prod-fcm.json"
-bad "quyền rộng (fcm)" "prod-fcm.json: quyền 640 quá rộng"
+chmod 644 "$SD/qa/backend.env"
+bad "quyền rộng (env)" "qa/backend.env: quyền 644 quá rộng"
+chmod 640 "$SD/prod/fcm.json"
+bad "quyền rộng (fcm)" "prod/fcm.json: quyền 640 quá rộng"
 env_set duckdns.env DUCKDNS_DOMAINS hanzi-khang
 bad "thiếu tên miền" "duckdns.env: DUCKDNS_DOMAINS: thiếu pokepoke-khang"
-env_set prod.env PUBLIC_IMAGE_BASE_URL https://pokepoke-prod.duckdns.org/images
-bad "URL ảnh tên miền cũ" "prod.env: PUBLIC_IMAGE_BASE_URL: không đúng tên miền của prod"
-env_set qa.env PUBLIC_BASE_URL https://pokepoke-qa.duckdns.org
-bad "PUBLIC_BASE_URL tên miền cũ" "qa.env: PUBLIC_BASE_URL: không đúng tên miền của qa"
+env_set prod/backend.env PUBLIC_IMAGE_BASE_URL https://pokepoke-prod.duckdns.org/images
+bad "URL ảnh tên miền cũ" "prod/backend.env: PUBLIC_IMAGE_BASE_URL: không đúng tên miền của prod"
+env_set qa/backend.env PUBLIC_BASE_URL https://pokepoke-qa.duckdns.org
+bad "PUBLIC_BASE_URL tên miền cũ" "qa/backend.env: PUBLIC_BASE_URL: không đúng tên miền của qa"
 env_set duckdns.env DUCKDNS_DOMAINS pokepoke-khang,pokepoke-dev
 sec check duckdns > "$SC/legacy.txt" 2>&1
 check "check: tên cũ chỉ cảnh báo" test "$?" = 0 -a -n "$(grep 'CẢNH BÁO.*tên cũ pokepoke-dev' "$SC/legacy.txt")"
@@ -910,22 +910,22 @@ cp "$SC/good/monitoring.env" "$SD/"
 chmod 600 "$SD/monitoring.env"
 
 # set-urls: chỉ đổi 2 biến URL, giữ mọi thứ khác
-env_set dev.env PUBLIC_IMAGE_BASE_URL https://pokepoke-dev.duckdns.org/images
-env_set dev.env PUBLIC_BASE_URL https://pokepoke-dev.duckdns.org
+env_set dev/backend.env PUBLIC_IMAGE_BASE_URL https://pokepoke-dev.duckdns.org/images
+env_set dev/backend.env PUBLIC_BASE_URL https://pokepoke-dev.duckdns.org
 others() { grep -v -E '^PUBLIC_(IMAGE_)?BASE_URL=' "$1"; }
-others "$SD/dev.env" > "$SC/others.before"
-before=$(cksum "$SD/dev.env")
+others "$SD/dev/backend.env" > "$SC/others.before"
+before=$(cksum "$SD/dev/backend.env")
 sec set-urls --dry-run > "$SC/u0.txt" 2>&1
-check "set-urls --dry-run: không ghi" test "$?" = 0 -a "$before" = "$(cksum "$SD/dev.env")" -a -n "$(grep 'dry-run.*dev.env' "$SC/u0.txt")"
+check "set-urls --dry-run: không ghi" test "$?" = 0 -a "$before" = "$(cksum "$SD/dev/backend.env")" -a -n "$(grep 'dry-run.*dev/backend.env' "$SC/u0.txt")"
 sec set-urls > "$SC/u1.txt" 2>&1
 check "set-urls: thoát 0, không in secret" no_secrets "$SC/u1.txt" "$SC/u0.txt"
 check "set-urls: đặt đúng 2 URL" test "$(env_get dev PUBLIC_IMAGE_BASE_URL)" = https://dev.pokepoke-khang.duckdns.org/images -a "$(env_get dev PUBLIC_BASE_URL)" = https://dev.pokepoke-khang.duckdns.org
-others "$SD/dev.env" > "$SC/others.after"
-check "set-urls: dòng khác giữ nguyên, quyền 600" test -z "$(cmp "$SC/others.before" "$SC/others.after" 2>&1)" -a "$(mode_of "$SD/dev.env")" = 600
-check "set-urls: không thêm PUBLIC_BASE_URL khi chưa có" test -z "$(grep '^PUBLIC_BASE_URL=' "$SD/prod.env")"
+others "$SD/dev/backend.env" > "$SC/others.after"
+check "set-urls: dòng khác giữ nguyên, quyền 600" test -z "$(cmp "$SC/others.before" "$SC/others.after" 2>&1)" -a "$(mode_of "$SD/dev/backend.env")" = 600
+check "set-urls: không thêm PUBLIC_BASE_URL khi chưa có" test -z "$(grep '^PUBLIC_BASE_URL=' "$SD/prod/backend.env")"
 sec check > /dev/null 2>&1
 check "sau set-urls: check xanh" test "$?" = 0
-cp "$SC/good/"* "$SD/"
+cp -R "$SC/good/." "$SD/"
 sec check > /dev/null 2>&1
 check "sau khi khôi phục: check xanh lại" test "$?" = 0
 
@@ -959,7 +959,7 @@ FAKE_SUDO_PW=PLANTEDSUDO inst PLANTEDSUDO install h > "$SC/i1.txt" 2>&1
 check "install (sudo cần mật khẩu): thành công" test "$?" = 0
 check "install: 7 file 'đổi'" test "$(grep -c ': đổi$' "$SC/i1.txt")" = 7
 for f in dev.env qa.env prod.env dev-fcm.json qa-fcm.json prod-fcm.json; do
-  check "install: $f đúng nội dung, 600" test -z "$(cmp "$SD/$f" "$SV/h/etc/pokepoke/$f" 2>&1)" -a "$(mode_of "$SV/h/etc/pokepoke/$f")" = 600
+  check "install: $f đúng nội dung, 600" test -z "$(cmp "$SD/$(mac_of "$f")" "$SV/h/etc/pokepoke/$f" 2>&1)" -a "$(mode_of "$SV/h/etc/pokepoke/$f")" = 600
 done
 check "install: monitoring.env chỉ có 2 URL của VPS, 600" test "$(cat "$SV/h/etc/pokepoke/monitoring.env")" = "$(printf 'HC_BACKUP_URL=%s\nHC_VPS_HEALTH_URL=%s' "$HC_B" "$HC_V")" -a "$(mode_of "$SV/h/etc/pokepoke/monitoring.env")" = 600
 check "install: thư mục 700" test "$(mode_of "$SV/h/etc/pokepoke")" = 700
@@ -978,35 +978,75 @@ FAKE_HEALTH_FAIL=1 FAKE_SUDO_PW=PLANTEDSUDO inst PLANTEDSUDO install h qa --rest
 check "install --restart: health không lên -> lỗi" test "$?" != 0 -a -n "$(grep 'health/ready không lên' "$SC/i4.txt")"
 vps_reset
 FAKE_SUDO_PW='' inst '' install h > "$SC/i5.txt" 2>&1
-check "install (sudo không mật khẩu): dòng mật khẩu bị bỏ qua, đúng nội dung" test "$?" = 0 -a -z "$(cmp "$SD/prod.env" "$SV/h/etc/pokepoke/prod.env" 2>&1)"
+check "install (sudo không mật khẩu): dòng mật khẩu bị bỏ qua, đúng nội dung" test "$?" = 0 -a -z "$(cmp "$SD/prod/backend.env" "$SV/h/etc/pokepoke/prod.env" 2>&1)"
 vps_reset
 FAKE_SUDO_PW=dung inst sai install h > "$SC/i6.txt" 2>&1
 check "install: sai mật khẩu -> lỗi, không cài gì, không in secret" test "$?" != 0 -a ! -e "$SV/h/etc/pokepoke"
 check "install sai mật khẩu: output sạch" no_secrets "$SC/i6.txt"
-chmod 644 "$SD/qa.env"
+chmod 644 "$SD/qa/backend.env"
 : > "$SC/ssh.log"
 inst '' install h > "$SC/i7.txt" 2>&1
 check "install: check đỏ -> không ssh, không cài gì" test "$?" != 0 -a ! -s "$SC/ssh.log" -a ! -e "$SV/h/etc/pokepoke"
-chmod 600 "$SD/qa.env"
+chmod 600 "$SD/qa/backend.env"
 
 FAKE_SUDO_PW=pw inst pw install h > /dev/null 2>&1
 cp -R "$SD" "$SC/mac.orig"
-rm "$SD"/dev.env "$SD"/qa.env "$SD"/prod.env "$SD"/monitoring.env "$SD"/*-fcm.json
+rm -r "${SD:?}"/dev "${SD:?}"/qa "${SD:?}"/prod "${SD:?}"/monitoring.env
 FAKE_SUDO_PW=PLANTEDSUDO inst PLANTEDSUDO pull h > "$SC/p1.txt" 2>&1
 check "pull: thành công, check xanh" test "$?" = 0 -a -n "$(grep 'check OK' "$SC/p1.txt")"
-for f in dev.env prod.env qa-fcm.json; do
+for f in dev/backend.env prod/backend.env qa/fcm.json; do
   check "pull: $f giống VPS, 600" test -z "$(cmp "$SC/mac.orig/$f" "$SD/$f" 2>&1)" -a "$(mode_of "$SD/$f")" = 600
 done
 check "pull: monitoring.env có 2 URL từ VPS" test "$(grep -c '^HC_' "$SD/monitoring.env")" = 2
 check "pull: không in secret" no_secrets "$SC/p1.txt"
 check "pull: không còn file tạm" test -z "$(find "$SD" -name '.pull-*' -o -name '.tmp-*')"
-echo "# bản sửa trên Mac" >> "$SD/dev.env"
+echo "# bản sửa trên Mac" >> "$SD/dev/backend.env"
 FAKE_SUDO_PW=pw inst pw pull h > "$SC/p2.txt" 2>&1
-check "pull: file đã có -> từ chối, giữ nguyên" test "$?" != 0 -a -n "$(grep -- '--force' "$SC/p2.txt")" -a -n "$(grep 'bản sửa trên Mac' "$SD/dev.env")"
+check "pull: file đã có -> từ chối, giữ nguyên" test "$?" != 0 -a -n "$(grep -- '--force' "$SC/p2.txt")" -a -n "$(grep 'bản sửa trên Mac' "$SD/dev/backend.env")"
 FAKE_SUDO_PW=pw inst pw pull h --force > "$SC/p3.txt" 2>&1
-check "pull --force: ghi đè" test "$?" = 0 -a -z "$(grep 'bản sửa trên Mac' "$SD/dev.env")"
+check "pull --force: ghi đè" test "$?" = 0 -a -z "$(grep 'bản sửa trên Mac' "$SD/dev/backend.env")"
 
 check "pull --force: giữ HC_MAC_BACKUP_URL đang có" test -z "$(env_set monitoring.env HC_MAC_BACKUP_URL "$HC_M"; FAKE_SUDO_PW=pw inst pw pull h --force > "$SC/p4.txt" 2>&1; grep -qxF "HC_MAC_BACKUP_URL=$HC_M" "$SD/monitoring.env" || echo mất)"
+
+echo "== secrets.sh migrate (file kiểu cũ -> folder từng env)"
+rm -rf "$SC/new"
+cp -Rp "$SD" "$SC/new"
+to_old() { # đưa $SD về kiểu cũ: dev.env, dev-fcm.json... nằm cùng một chỗ
+  rm -rf "$SD"
+  cp -Rp "$SC/new" "$SD"
+  local e
+  for e in dev qa prod; do
+    mv "$SD/$e/backend.env" "$SD/$e.env"
+    mv "$SD/$e/fcm.json" "$SD/$e-fcm.json"
+    rmdir "$SD/$e"
+  done
+}
+to_old
+cp -Rp "$SD" "$SC/old"
+for c in init check "gen-jwt dev --rotate" "set-urls" "install h" "pull h --force"; do
+  # shellcheck disable=SC2086 # cố ý tách từ
+  inst '' $c > "$SC/g.txt" 2>&1
+  check "còn file kiểu cũ: '$c' dừng, chỉ lệnh migrate, không đổi gì" test "$?" != 0 -a -n "$(grep 'secrets.sh migrate' "$SC/g.txt")" -a -z "$(diff -r "$SC/old" "$SD" 2>&1)"
+done
+sec migrate --dry-run > "$SC/m0.txt" 2>&1
+check "migrate --dry-run: báo 6 file, không đổi gì" test "$?" = 0 -a "$(grep -c 'sẽ chuyển' "$SC/m0.txt")" = 6 -a -z "$(diff -r "$SC/old" "$SD" 2>&1)"
+mkdir "$SD/qa"
+echo "bản khác" > "$SD/qa/backend.env"
+sec migrate > "$SC/m1.txt" 2>&1
+check "migrate: file đích đã có -> từ chối, chưa chuyển file nào" test "$?" != 0 -a -f "$SD/dev.env" -a -f "$SD/qa.env" -a "$(cat "$SD/qa/backend.env")" = "bản khác"
+rm -r "$SD/qa"
+chmod 640 "$SD/qa.env"
+sec migrate > "$SC/m2.txt" 2>&1
+check "migrate: thành công, nội dung giữ nguyên" test "$?" = 0 -a -z "$(diff -r "$SC/new" "$SD" 2>&1)"
+check "migrate: folder 700; file giữ quyền cũ để check báo" test "$(mode_of "$SD/qa")" = 700 -a "$(mode_of "$SD/dev/backend.env")" = 600 -a "$(mode_of "$SD/qa/backend.env")" = 640
+chmod 600 "$SD/qa/backend.env"
+check "migrate: không in secret" no_secrets "$SC/m0.txt" "$SC/m1.txt" "$SC/m2.txt" "$SC/g.txt"
+sec check > /dev/null 2>&1
+check "sau migrate: check xanh" test "$?" = 0
+FAKE_SUDO_PW=pw inst pw install h > "$SC/m3.txt" 2>&1
+check "sau migrate: install thấy 7 file không đổi so với VPS" test "$?" = 0 -a "$(grep -c 'không đổi' "$SC/m3.txt")" = 7
+sec migrate > "$SC/m4.txt" 2>&1
+check "migrate lần 2: không làm gì" test "$?" = 0 -a -n "$(grep 'không cần chuyển' "$SC/m4.txt")"
 
 # ---------------------------------------------------------------- 6. duckdns.sh
 echo "== duckdns.sh (curl + dig giả)"

@@ -129,7 +129,7 @@ Các bước (user làm, mỗi project một lần). Trên console mới, các m
 1. **Branding / Audience (OAuth consent screen)**: User type **External**, trạng thái **Testing**, thêm email Google của bạn (và tester) vào **Test users** (≤ 100). Production chỉ cần khi mở cho mọi người (Google yêu cầu trang chủ + privacy policy, có thể host trên GitHub Pages).
 2. **Clients → Web application**: nếu đã có "Web client (auto created by Google Service)" thì dùng luôn; chưa có thì tạo mới, không cần redirect URI. **Client ID của Web client** là giá trị cho `GOOGLE_CLIENT_IDS` (backend) và `serverClientId` (app). Không cần client secret.
 3. **Clients → Android**: mỗi package + SHA-1 một client. Backend **không** dùng các ID này (ID token do Credential Manager cấp có `aud` = Web client ID), nhưng thiếu thì Google Sign-In trên app báo lỗi khó hiểu.
-4. Điền `GOOGLE_CLIENT_IDS` vào `configs/credentials/pokepoke/<env>.env` trên Mac → `deploy/scripts/secrets.sh install pokepoke <env> --restart` (§9a.3).
+4. Điền `GOOGLE_CLIENT_IDS` vào `configs/credentials/pokepoke/<env>/backend.env` trên Mac → `deploy/scripts/secrets.sh install pokepoke <env> --restart` (§9a.3).
 5. Kiểm tra: build app flavor `dev` trỏ vào `pokepoke-dev`, đăng nhập Google → `200 authenticated`. Client ID là định danh, **không phải bí mật**.
 
 ## 6a. D12: Firebase Cloud Messaging (push, Phase 1b)
@@ -145,9 +145,9 @@ Các bước (user làm, mỗi project một lần):
 
 1. Google Cloud Console (đúng project) → **APIs & Services**: kiểm **Firebase Cloud Messaging API** (V1) đang bật.
 2. **IAM & Admin → Service accounts** → tạo `fcm-sender`, role **Firebase Cloud Messaging API Admin** (chỉ gửi tin). **Không** dùng `firebase-adminsdk-…` (quyền toàn project, lộ key là mất cả project), không dùng `github-cd`.
-3. Tạo key JSON → trên Mac lưu thành `configs/credentials/pokepoke/<env>-fcm.json` (`chmod 600`), xóa file ở `~/Downloads`; cài bằng `deploy/scripts/secrets.sh install pokepoke <env> --restart` (§9a.3). Bản sao nằm trong password manager cùng cả thư mục (không để trong repo, không để chung chỗ backup DB).
+3. Tạo key JSON → trên Mac lưu thành `configs/credentials/pokepoke/<env>/fcm.json` (`chmod 600`), xóa file ở `~/Downloads`; cài bằng `deploy/scripts/secrets.sh install pokepoke <env> --restart` (§9a.3). Bản sao nằm trong password manager cùng cả thư mục (không để trong repo, không để chung chỗ backup DB).
 4. Cài unit mới (§8.1 có dòng `LoadCredential`), `sudo systemctl daemon-reload`. **Cả 3 env phải có file** trước khi restart (thiếu file → unit không chạy được).
-5. Thêm `FCM_PROJECT_ID`, `PUSH_TOPICS` vào `<env>.env` trên Mac (plan.md §10), `secrets.sh install` → deploy bản có B13 → xem log `journalctl -u pokepoke-backend@<env>` thấy dòng gửi push ở mốc kế tiếp.
+5. Thêm `FCM_PROJECT_ID`, `PUSH_TOPICS` vào `<env>/backend.env` trên Mac (plan.md §10), `secrets.sh install` → deploy bản có B13 → xem log `journalctl -u pokepoke-backend@<env>` thấy dòng gửi push ở mốc kế tiếp.
 
 **Vì sao `LoadCredential`:** env file và `/etc/pokepoke` là của root (700), user `pokepoke` không đọc được. systemd (chạy bằng root) đọc file key rồi đưa cho process một bản trong thư mục riêng `$CREDENTIALS_DIRECTORY` (chỉ process đó đọc được, không ghi ra đĩa thường). Backend đọc `$CREDENTIALS_DIRECTORY/fcm.json` khi `FCM_CREDENTIALS_FILE` rỗng.
 
@@ -419,14 +419,15 @@ CI không gõ được mật khẩu sudo, nhưng không cấp sudo rộng. Thi�
 
 ### 9a.3. Secret từ file trên Mac (D21)
 
-- **Nguồn gốc của secret là thư mục trên Mac** `configs/credentials/pokepoke/` (đã gitignore, quyền 700 / file 600): `dev.env`, `qa.env`, `prod.env`, `dev-fcm.json`, `qa-fcm.json`, `prod-fcm.json`, `duckdns.env`, `monitoring.env` (tùy chọn, D17, §9a.5). Repo chỉ có mẫu: `deploy/config/env/<env>.env.example` (đã có) và `deploy/config/env/duckdns.env.example`. Một bản thư mục cất trong password manager; Mac nên bật FileVault.
+- **Nguồn gốc của secret là thư mục trên Mac** `configs/credentials/pokepoke/` (đã gitignore, quyền 700 / file 600): mỗi env một folder `dev/`, `qa/`, `prod/` chứa `backend.env` + `fcm.json`; dùng chung: `duckdns.env`, `monitoring.env` (tùy chọn, D17, §9a.5), `ci/`. Trên VPS tên vẫn là `/etc/pokepoke/<env>.env`, `<env>-fcm.json` (`secrets.sh` đổi tên khi `install` / `pull`). Không có folder `stg`: app `stg` dùng backend qa. Repo chỉ có mẫu: `deploy/config/env/<env>.env.example` (đã có) và `deploy/config/env/duckdns.env.example`. Một bản thư mục cất trong password manager; Mac nên bật FileVault.
 - `deploy/scripts/secrets.sh` (logic đọc / kiểm / sửa file ở `secrets-env.py`, gọi `python3 -I`):
   - `init`: chép mẫu sang thư mục trên (không ghi đè file đã có). Mẫu env đánh dấu chỗ phải điền bằng `CHANGE_ME`; comment luôn ở dòng riêng (systemd tính cả comment cuối dòng vào giá trị).
   - `gen-jwt <env>`: sinh khóa (`kid` theo giờ UTC, 32 byte) vào `JWT_SIGNING_KEYS`, từ chối nếu đã có; `--rotate` thêm khóa mới lên đầu; `--prune` chỉ giữ khóa đầu. `gen-admin <env>`: hỏi mật khẩu 2 lần (≥ 8 ký tự), bcrypt cost 12 bằng `htpasswd -niBC 12` (mật khẩu qua stdin), ghi trong nháy đơn.
-  - `check [env...] [duckdns]`: đủ biến bắt buộc (của `internal/platform/config`, thêm `GOOGLE_CLIENT_IDS` vì smoke cần), không còn `CHANGE_ME`, `ENV` khớp tên file, `ADDR` / `DB_PATH` giống file mẫu, bcrypt, khóa JWT base64 ≥ 32 byte, `kid` không trùng, hai env không chung khóa, không comment cuối dòng, quyền file không cho group / other; `<env>-fcm.json` phải có (unit systemd luôn `LoadCredential`), khi bật push phải là JSON `service_account`; `PUBLIC_IMAGE_BASE_URL` / `PUBLIC_BASE_URL` đúng tên miền của env (`env-url.sh`); `duckdns.env` đủ token + tên cha `pokepoke-khang` (tên cũ `pokepoke-<env>` chỉ cảnh báo). Chỉ in tên file / biến / lý do.
+  - `check [env...] [duckdns]`: đủ biến bắt buộc (của `internal/platform/config`, thêm `GOOGLE_CLIENT_IDS` vì smoke cần), không còn `CHANGE_ME`, `ENV` khớp tên folder, `ADDR` / `DB_PATH` giống file mẫu, bcrypt, khóa JWT base64 ≥ 32 byte, `kid` không trùng, hai env không chung khóa, không comment cuối dòng, quyền file không cho group / other; `<env>/fcm.json` phải có (unit systemd luôn `LoadCredential`), khi bật push phải là JSON `service_account`; `PUBLIC_IMAGE_BASE_URL` / `PUBLIC_BASE_URL` đúng tên miền của env (`env-url.sh`); `duckdns.env` đủ token + tên cha `pokepoke-khang` (tên cũ `pokepoke-<env>` chỉ cảnh báo). Chỉ in tên file / biến / lý do.
   - `install <host> [env...] [--restart] [--dry-run]`: `check` (chỉ các env được chọn) rồi **một phiên ssh**: stdin = dòng mật khẩu cho `sudo -S`, dòng đánh dấu, mỗi file một dòng `<tên> <base64>`, `END`. Script trên VPS bỏ mọi thứ trước dòng đánh dấu (nên sudo không mật khẩu cũng không lẫn), ghi file tạm trong `/etc/pokepoke/`, chỉ `mv` khi đã nhận đủ `END`, so bằng `cmp` (tương đương so sha256, không in nội dung), in `đổi` / `không đổi`. `--restart` restart env có file đổi (đã deploy) và chờ `http://127.0.0.1:<port>/health/ready` ngay trên VPS.
   - `set-urls [env...] [--dry-run]`: sửa tại chỗ `PUBLIC_IMAGE_BASE_URL` (và `PUBLIC_BASE_URL` nếu đang có) theo `env-url.sh`; không đụng / không in biến khác.
   - `pull <host> [--force]`: **một lần** khi chuyển sang cách mới, kéo secret đang chạy về thư mục trên Mac (không in ra terminal), để giữ khóa JWT / mật khẩu admin hiện có; xong tự `check` 3 env.
+  - `migrate [--dry-run]`: **một lần**, chuyển file kiểu cũ (`dev.env`, `dev-fcm.json`... nằm cùng một chỗ) vào folder từng env; không ghi đè. Còn file kiểu cũ thì mọi lệnh khác dừng và nhắc chạy lệnh này.
 - `jwt-key.sh` và `copy-secrets.sh` đã bỏ.
 
 ### 9a.4. DuckDNS và provision một lệnh (D21)

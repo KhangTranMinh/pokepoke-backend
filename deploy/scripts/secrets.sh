@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Secret của backend: NGUỒN GỐC là thư mục configs/credentials/pokepoke/ trên Mac (gitignore, 700 / 600), VPS chỉ là bản
 # cài (docs/ops/deploy.md §9a.3, runbook §5). Chạy trên Mac. Không lệnh nào in giá trị secret.
+# Trên Mac: <env>/backend.env, <env>/fcm.json, duckdns.env, monitoring.env. Trên VPS: <env>.env, <env>-fcm.json, monitoring.env.
 #
-#   secrets.sh init                      chép file mẫu -> <env>.env, duckdns.env, monitoring.env còn thiếu (không ghi đè)
+#   secrets.sh init                      chép file mẫu -> <env>/backend.env, duckdns.env, monitoring.env còn thiếu (không ghi đè)
 #   secrets.sh gen-jwt <env>             sinh khóa JWT cho env chưa có
 #   secrets.sh gen-jwt <env> --rotate    thêm khóa mới LÊN ĐẦU, giữ khóa cũ
 #   secrets.sh gen-jwt <env> --prune     chỉ giữ khóa đầu (>= 16 phút sau khi đã cài bản rotate)
@@ -11,7 +12,8 @@
 #   secrets.sh set-urls [dev] [qa] [prod]   sửa PUBLIC_IMAGE_BASE_URL / PUBLIC_BASE_URL theo env-url.sh (chỉ 2 biến này)
 #   secrets.sh install <host> [env...] [--restart] check rồi đẩy lên /etc/pokepoke/ (một phiên ssh, một lần mật khẩu sudo)
 #   secrets.sh pull <host> [--force]     MỘT LẦN khi chuyển sang cách này: kéo secret đang chạy trên VPS về thư mục trên
-#   thêm --dry-run (init, gen-jwt, set-urls, install, pull): chỉ báo việc sẽ làm
+#   secrets.sh migrate                   MỘT LẦN: chuyển file kiểu cũ (dev.env, dev-fcm.json...) vào folder từng env
+#   thêm --dry-run (init, gen-jwt, set-urls, install, pull, migrate): chỉ báo việc sẽ làm
 #
 # Biến (chỉ để test): SSH, HTPASSWD, POKEPOKE_SECRETS_DIR, SECRETS_REMOTE_DIR, SECRETS_CURRENT_ROOT, SECRETS_SYSTEMCTL,
 # SECRETS_CURL, SECRETS_HEALTH_TRIES.
@@ -24,9 +26,10 @@ DIR=${POKEPOKE_SECRETS_DIR:-$HERE/../../configs/credentials/pokepoke}
 EXAMPLES=$HERE/../config/env
 HTPASSWD=${HTPASSWD:-htpasswd}
 MARK=POKEPOKE-SECRETS-V1
+VPS_FILES="dev.env qa.env prod.env dev-fcm.json qa-fcm.json prod-fcm.json monitoring.env" # tên trong /etc/pokepoke
 
 usage() {
-  sed -n '2,18p' "${BASH_SOURCE[0]}" >&2
+  sed -n '2,19p' "${BASH_SOURCE[0]}" >&2
   exit 2
 }
 die() {
@@ -36,8 +39,23 @@ die() {
 py() { python3 -I "$HERE/secrets-env.py" "$@"; }
 
 ensure_dir() {
-  mkdir -p "$DIR"
-  chmod 700 "$DIR"
+  mkdir -p "$DIR"/dev "$DIR"/qa "$DIR"/prod
+  chmod 700 "$DIR" "$DIR"/dev "$DIR"/qa "$DIR"/prod
+}
+
+mac_path() { # mac_path <tên trên VPS>: đường dẫn trong thư mục secret trên Mac
+  case "$1" in
+    *-fcm.json) echo "${1%-fcm.json}/fcm.json" ;;
+    dev.env | qa.env | prod.env) echo "${1%.env}/backend.env" ;;
+    *) echo "$1" ;;
+  esac
+}
+
+old_files() { # file còn nằm kiểu cũ (ngay trong $DIR, tên giống trên VPS)
+  local f
+  for f in $VPS_FILES; do
+    [ "$(mac_path "$f")" = "$f" ] || [ ! -e "$DIR/$f" ] || echo "$f"
+  done
 }
 
 is_env() { case "$1" in dev | qa | prod) return 0 ;; *) return 1 ;; esac; }
@@ -75,23 +93,24 @@ set -- $ARGS
 cmd_init() {
   [ $# -eq 0 ] || usage
   [ "$DRY" = 1 ] || ensure_dir
-  local f
+  local f to
   for f in dev.env qa.env prod.env duckdns.env monitoring.env; do
-    if [ -e "$DIR/$f" ]; then
-      echo "ok: $f đã có, giữ nguyên"
+    to=$(mac_path "$f")
+    if [ -e "$DIR/$to" ]; then
+      echo "ok: $to đã có, giữ nguyên"
     elif [ "$DRY" = 1 ]; then
-      echo "(dry-run) sẽ tạo $f từ file mẫu"
+      echo "(dry-run) sẽ tạo $to từ file mẫu"
     else
-      (umask 077 && cp "$EXAMPLES/$f.example" "$DIR/$f")
-      chmod 600 "$DIR/$f"
-      echo "change: đã tạo $DIR/$f (điền các chỗ CHANGE_ME)"
+      (umask 077 && cp "$EXAMPLES/$f.example" "$DIR/$to")
+      chmod 600 "$DIR/$to"
+      echo "change: đã tạo $DIR/$to (điền các chỗ CHANGE_ME)"
     fi
   done
 }
 
 env_file() { # env_file <env>: đường dẫn, phải có sẵn
   is_env "$1" || usage
-  [ -f "$DIR/$1.env" ] || die "không có $DIR/$1.env (secrets.sh init hoặc pull)"
+  [ -f "$DIR/$1/backend.env" ] || die "không có $DIR/$1/backend.env (secrets.sh init hoặc pull)"
 }
 
 cmd_gen_jwt() {
@@ -101,7 +120,7 @@ cmd_gen_jwt() {
   local mode=new
   [ "$ROTATE" = 0 ] || mode=rotate
   [ "$PRUNE" = 0 ] || mode=prune
-  py gen-jwt "$DIR/$1.env" "$mode" "$DRY"
+  py gen-jwt "$DIR/$1/backend.env" "$mode" "$DRY"
   [ "$DRY" = 1 ] && return 0
   echo "tiếp: secrets.sh install <host> $1 --restart"
   [ "$mode" != rotate ] || echo "LƯU Ý: đợi >= 16 phút sau khi cài (mọi access token cũ hết hạn) rồi mới: secrets.sh gen-jwt $1 --prune"
@@ -123,8 +142,8 @@ cmd_gen_admin() {
   line=$(printf '%s\n' "$first" | "$HTPASSWD" -niBC 12 admin) || die "htpasswd lỗi"
   line=${line#admin:}
   [[ $line == \$2* ]] || die "htpasswd không trả bcrypt"
-  printf "'%s'\n" "$line" | py set "$DIR/$1.env" ADMIN_PASSWORD_HASH
-  echo "$1.env: đã ghi ADMIN_PASSWORD_HASH. Lưu mật khẩu vào password manager; tiếp: secrets.sh install <host> $1 --restart"
+  printf "'%s'\n" "$line" | py set "$DIR/$1/backend.env" ADMIN_PASSWORD_HASH
+  echo "$1/backend.env: đã ghi ADMIN_PASSWORD_HASH. Lưu mật khẩu vào password manager; tiếp: secrets.sh install <host> $1 --restart"
 }
 
 cmd_check() {
@@ -132,7 +151,7 @@ cmd_check() {
   local i
   for i in "$@"; do is_env "$i" || [ "$i" = duckdns ] || [ "$i" = monitoring ] || usage; done
   [ -d "$DIR" ] || die "không có thư mục $DIR (secrets.sh init hoặc pull)"
-  chmod 700 "$DIR"
+  for i in "$DIR" "$DIR"/dev "$DIR"/qa "$DIR"/prod; do [ ! -d "$i" ] || chmod 700 "$i"; done
   py check "$DIR" "$EXAMPLES" "$@"
 }
 
@@ -141,7 +160,7 @@ cmd_set_urls() {
   local e
   for e in "$@"; do env_file "$e"; done # đủ file rồi mới sửa file đầu tiên
   for e in "$@"; do
-    py set-urls "$DIR/$e.env" "$e" "$DRY"
+    py set-urls "$DIR/$e/backend.env" "$e" "$DRY"
   done
   [ "$DRY" = 1 ] || echo "tiếp: secrets.sh check, rồi secrets.sh install <host> --restart"
 }
@@ -240,7 +259,7 @@ payload() { # payload <env...>: dữ liệu cho REMOTE_INSTALL
   printf '%s\n' "$MARK"
   for e in "$@"; do
     for f in "$e.env" "$e-fcm.json"; do
-      printf '%s %s\n' "$f" "$(base64 < "$DIR/$f" | tr -d '\n')"
+      printf '%s %s\n' "$f" "$(base64 < "$DIR/$(mac_path "$f")" | tr -d '\n')"
     done
   done
   # chỉ hai URL VPS cần (HC_MAC_BACKUP_URL ở lại Mac)
@@ -290,9 +309,10 @@ REMOTE_EOF
 
 cmd_pull() {
   [ -n "$HOST" ] && [ $# -eq 0 ] || usage
-  local f existing="" out name blob n=0 complete=0
-  for f in dev.env qa.env prod.env dev-fcm.json qa-fcm.json prod-fcm.json monitoring.env; do
-    [ ! -e "$DIR/$f" ] || existing="$existing $f"
+  local f to existing="" out name blob n=0 complete=0
+  for f in $VPS_FILES; do
+    to=$(mac_path "$f")
+    [ ! -e "$DIR/$to" ] || existing="$existing $to"
   done
   if [ -n "$existing" ] && [ "$FORCE" != 1 ]; then
     die "đã có trong $DIR:$existing. Không ghi đè (thêm --force nếu chắc bản trên $HOST mới là đúng)"
@@ -324,13 +344,47 @@ cmd_pull() {
     if [ "$name" = monitoring.env ] && [ -f "$DIR/$name" ]; then
       grep '^HC_MAC_BACKUP_URL=' "$DIR/$name" >> "$f" || true
     fi
-    mv -f "$f" "$DIR/$name"
-    echo "  đã kéo về: $name"
+    to=$(mac_path "$name")
+    mv -f "$f" "$DIR/$to"
+    echo "  đã kéo về: $to"
   done
   [ "$n" -gt 0 ] || die "$HOST không có file nào trong /etc/pokepoke"
   echo "đã kéo $n file về $DIR (600). Kiểm:"
   cmd_check dev qa prod
 }
+
+# ---------- migrate ----------
+cmd_migrate() {
+  [ $# -eq 0 ] || usage
+  local f to files clash=""
+  files=$(old_files)
+  if [ -z "$files" ]; then
+    echo "không có file kiểu cũ trong $DIR, không cần chuyển"
+    return 0
+  fi
+  # kiểm hết rồi mới chuyển file đầu tiên
+  for f in $files; do
+    to=$(mac_path "$f")
+    [ ! -e "$DIR/$to" ] || clash="$clash $f->$to"
+  done
+  [ -z "$clash" ] || die "file đích đã có, chưa chuyển gì:$clash. Xem hai bản, giữ bản đúng rồi chạy lại"
+  [ "$DRY" = 1 ] || ensure_dir
+  for f in $files; do
+    to=$(mac_path "$f")
+    if [ "$DRY" = 1 ]; then
+      echo "(dry-run) sẽ chuyển $f -> $to"
+    else
+      mv -n "$DIR/$f" "$DIR/$to"
+      echo "  đã chuyển: $f -> $to"
+    fi
+  done
+  [ "$DRY" = 1 ] || echo "xong. Kiểm: secrets.sh check. Nhớ cập nhật bản cất trong password manager"
+}
+
+# Còn file kiểu cũ thì dừng mọi lệnh khác: init sẽ tạo file mẫu trống cạnh secret thật, check / install sẽ báo thiếu file
+if [ -n "$CMD" ] && [ "$CMD" != migrate ] && [ -n "$(old_files)" ]; then
+  die "$DIR còn file kiểu cũ ($(old_files | tr '\n' ' ')): chạy deploy/scripts/secrets.sh migrate một lần rồi chạy lại lệnh này"
+fi
 
 case "$CMD" in
   init) cmd_init "$@" ;;
@@ -339,6 +393,7 @@ case "$CMD" in
   check) cmd_check "$@" ;;
   set-urls) cmd_set_urls "$@" ;;
   install) cmd_install "$@" ;;
+  migrate) cmd_migrate "$@" ;;
   pull) cmd_pull "$@" ;;
   *) usage ;;
 esac

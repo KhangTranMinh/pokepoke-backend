@@ -39,6 +39,15 @@ HC_URL = re.compile(
 TOPIC = re.compile(r"^[a-zA-Z0-9\-_.~%]+=([0-9]+(h|m|s))+$")
 
 
+def env_file(secret_dir, env):
+    return os.path.join(secret_dir, env, "backend.env")
+
+
+def label(path):
+    """Tên để báo: 'dev/backend.env', không chỉ 'backend.env'."""
+    return os.path.join(os.path.basename(os.path.dirname(os.path.abspath(path))), os.path.basename(path))
+
+
 def parse_env(path):
     """Đọc như EnvironmentFile của systemd. Trả (dict biến, list lỗi)."""
     values, errors = {}, []
@@ -109,7 +118,7 @@ def url_vars(env):
 
 
 def set_urls(path, env, dry):
-    name = os.path.basename(path)
+    name = label(path)
     values, _ = parse_env(path)
     changed = []
     for key, want in url_vars(env).items():
@@ -131,9 +140,11 @@ def set_urls(path, env, dry):
 
 
 def check_env(secret_dir, example_dir, env, errors):
-    name = env + ".env"
-    path = os.path.join(secret_dir, name)
-    fcm = os.path.join(secret_dir, env + "-fcm.json")
+    path = env_file(secret_dir, env)
+    name = label(path)
+    example_name = env + ".env.example"
+    fname = env + "/fcm.json"
+    fcm = os.path.join(secret_dir, env, "fcm.json")
 
     def err(msg, file=name):
         errors.append("%s: %s" % (file, msg))
@@ -157,11 +168,11 @@ def check_env(secret_dir, example_dir, env, errors):
                 err("%s: còn giá trị mẫu %s" % (key, PLACEHOLDER))
         v = {k: ("" if PLACEHOLDER in s else s) for k, s in v.items()}
         if v.get("ENV") and v["ENV"] != env:
-            err("ENV: không khớp tên file (cần %s)" % env)
-        example, _ = parse_env(os.path.join(example_dir, name + ".example"))
+            err("ENV: không khớp tên folder (cần %s)" % env)
+        example, _ = parse_env(os.path.join(example_dir, example_name))
         for key in SAME_AS_EXAMPLE + SAME_IF_SET:
             if v.get(key) and key in example and v[key] != example[key]:
-                err("%s: khác file mẫu deploy/config/env/%s.example" % (key, name))
+                err("%s: khác file mẫu deploy/config/env/%s" % (key, example_name))
         for key, want in url_vars(env).items():
             if v.get(key) and v[key].rstrip("/") != want:
                 err("%s: không đúng tên miền của %s (cần %s): chạy deploy/scripts/secrets.sh set-urls %s" % (key, env, want, env))
@@ -181,7 +192,6 @@ def check_env(secret_dir, example_dir, env, errors):
             err("FCM_PROJECT_ID: bắt buộc khi PUSH_TOPICS khác rỗng")
 
     # unit systemd luôn LoadCredential file này nên phải có kể cả khi tắt push
-    fname = env + "-fcm.json"
     if not os.path.isfile(fcm):
         err("không có file (unit systemd cần nó để khởi động)", fname)
         return
@@ -224,14 +234,14 @@ def check_shared_keys(secret_dir, errors):
     """Mỗi env một khóa: token env này không được dùng ở env khác."""
     owner = {}
     for env in ENVS:
-        path = os.path.join(secret_dir, env + ".env")
+        path = env_file(secret_dir, env)
         if not os.path.isfile(path):
             continue
         values, _ = parse_env(path)
         for _, key in jwt_entries(values.get("JWT_SIGNING_KEYS", "")):
             raw = decode_key(key)
             if raw and owner.setdefault(raw, env) != env:
-                errors.append("%s.env: JWT_SIGNING_KEYS: trùng khóa với %s.env (mỗi env một khóa)" % (env, owner[raw]))
+                errors.append("%s/backend.env: JWT_SIGNING_KEYS: trùng khóa với %s/backend.env (mỗi env một khóa)" % (env, owner[raw]))
 
 
 def check_duckdns(secret_dir, errors):
@@ -339,7 +349,7 @@ def set_var(path, key, value):
 
 
 def gen_jwt(path, mode, dry):
-    name = os.path.basename(path)
+    name = label(path)
     values, _ = parse_env(path)
     current = values.get("JWT_SIGNING_KEYS", "")
     if PLACEHOLDER in current:
