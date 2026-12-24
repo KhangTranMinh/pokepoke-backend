@@ -1,6 +1,6 @@
 # Runbook vận hành: dựng / chuyển VPS, restore, backup, secret, release
 
-> Mỗi thao tác một mục, đọc từ đầu đến cuối mục là làm được: **(A) chuyển sang VPS mới khi VPS cũ còn sống**, **(B) dựng lại khi VPS cũ đã chết**, **(C) restore DB** (vào dev / qa / prod), **(D) backup prod tự kéo về Mac mỗi ngày** bằng launchd, **(E) secret trên Mac** (chuyển lần đầu, khóa JWT, mật khẩu `/admin`), **(F) CI/CD và release**, **(G) DuckDNS**, **(H) giám sát**. Cuối trang: giải thích cách hoạt động, bảng sự cố. Bố cục VPS và thiết kế: [deploy.md](deploy.md).
+> Mỗi thao tác một mục, đọc từ đầu đến cuối mục là làm được: **(A) chuyển sang VPS mới khi VPS cũ còn sống**, **(B) dựng lại khi VPS cũ đã chết**, **(C) restore DB** (vào dev / qa / prod), **(D) backup prod tự kéo về Mac mỗi ngày** bằng launchd, **(E) secret trên Mac** (chuyển lần đầu, khóa JWT, mật khẩu `/admin`), **(F) CI/CD và release**, **(G) DuckDNS**, **(H) giám sát**, **(I) user riêng cho từng env**. Cuối trang: giải thích cách hoạt động, bảng sự cố. Bố cục VPS và thiết kế: [deploy.md](deploy.md).
 >
 > Mọi bước gắn nhãn **[MAC]** (gõ trong Terminal trên Mac, ở thư mục repo `pokepoke-backend`), **[VPS]** (gõ trên VPS qua `ssh`), **[TRÌNH DUYỆT]** (làm trên web). Dòng bắt đầu bằng `#` là chú thích: nó nói lệnh bên dưới làm gì và vì sao. **Agent không chạy gì trên VPS**: toàn bộ do bạn chạy. Không có bước nào bắt bạn copy output từ terminal: lệnh nào cần kiểm thì ghi sẵn "mong đợi".
 
@@ -15,8 +15,9 @@
 6. [CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI](#6-cicd-cài-lần-đầu-release-deploy-lại--rollback-xoay-khóa-ci)
 7. [DuckDNS](#7-duckdns)
 8. [Giám sát](#8-giám-sát)
-9. [Giải thích cách hoạt động](#giải-thích-cách-hoạt-động)
-10. [Xử lý sự cố](#xử-lý-sự-cố)
+9. [Mỗi env một user (D23)](#9-mỗi-env-một-user-d23)
+10. [Giải thích cách hoạt động](#giải-thích-cách-hoạt-động)
+11. [Xử lý sự cố](#xử-lý-sự-cố)
 
 ---
 
@@ -169,7 +170,7 @@ deploy/scripts/pull-backup.sh
 
 ```sh
 # restore.sh <host> <env> <file>: kiểm integrity_check TRƯỚC khi đụng gì, dừng env, giữ DB hiện tại thành pokepoke.db.before-restore,
-# xóa WAL/SHM, đặt DB mới (600, owner pokepoke), start, chạy smoke. Hỏi mật khẩu sudo một lần.
+# xóa WAL/SHM, đặt DB mới (600, owner pokepoke-<env>), start, chạy smoke. Hỏi mật khẩu sudo một lần.
 # Mong đợi: "backup OK: users=N" ... "restored dev" ... "smoke OK: https://dev.pokepoke-khang.duckdns.org"
 deploy/scripts/restore.sh pokepoke dev ~/pokepoke-backups/prod-<ngày>.db.gz
 ```
@@ -222,8 +223,8 @@ sudo systemctl stop pokepoke-backend@$ENV
 # 3. giữ DB hiện tại làm bản dự phòng (để quay lại được), xóa file WAL / SHM cũ vì không còn khớp với DB mới
 sudo mv /var/lib/pokepoke/$ENV/pokepoke.db /var/lib/pokepoke/$ENV/pokepoke.db.before-restore
 sudo rm -f /var/lib/pokepoke/$ENV/pokepoke.db-wal /var/lib/pokepoke/$ENV/pokepoke.db-shm
-# 4. đặt DB mới, owner pokepoke, quyền 600 như DB thường
-sudo install -m 600 -o pokepoke -g pokepoke /tmp/restore.db /var/lib/pokepoke/$ENV/pokepoke.db
+# 4. đặt DB mới, owner pokepoke-<env>, quyền 600 như DB thường
+sudo install -m 600 -o pokepoke-$ENV -g pokepoke-$ENV /tmp/restore.db /var/lib/pokepoke/$ENV/pokepoke.db
 rm -f /tmp/restore.db /tmp/restore.db.gz
 # 5. chạy lại; migration mới (nếu bản code mới hơn backup) tự chạy khi khởi động
 sudo systemctl start pokepoke-backend@$ENV
@@ -237,7 +238,7 @@ sudo journalctl -u pokepoke-backend@$ENV -n 20 --no-pager
 #### C.5.3. Kiểm dữ liệu đã quay lại
 
 - Đăng nhập Google bằng app (flavor trỏ vào env vừa restore) bằng **cùng tài khoản Google** đã dùng ở prod: identity `(google, sub)` nằm trong DB đã restore nên vào đúng user cũ (không tạo user mới), tab favourite còn đủ danh sách.
-- Hoặc trên VPS: `sudo -u pokepoke sqlite3 /var/lib/pokepoke/$ENV/pokepoke.db 'SELECT count(*) FROM users; SELECT count(*) FROM favourites;'` khớp với C.5.1.
+- Hoặc trên VPS: `sudo -u pokepoke-$ENV sqlite3 /var/lib/pokepoke/$ENV/pokepoke.db 'SELECT count(*) FROM users; SELECT count(*) FROM favourites;'` khớp với C.5.1.
 
 #### C.5.4. Quay lại bản trước khi restore
 
@@ -245,6 +246,7 @@ sudo journalctl -u pokepoke-backend@$ENV -n 20 --no-pager
 sudo systemctl stop pokepoke-backend@$ENV
 sudo rm -f /var/lib/pokepoke/$ENV/pokepoke.db-wal /var/lib/pokepoke/$ENV/pokepoke.db-shm
 sudo mv /var/lib/pokepoke/$ENV/pokepoke.db.before-restore /var/lib/pokepoke/$ENV/pokepoke.db
+sudo chown pokepoke-$ENV:pokepoke-$ENV /var/lib/pokepoke/$ENV/pokepoke.db
 sudo systemctl start pokepoke-backend@$ENV
 ```
 
@@ -497,6 +499,55 @@ deploy/scripts/provision.sh pokepoke --from bootstrap --to secrets
 | `mac-backup` **fail** / **down** | Mac không kéo được backup, hoặc Mac tắt lâu | `deploy/scripts/launchd-install.sh --status` |
 
 Kiểm tay / diễn tập: `ssh -t pokepoke 'sudo pokepoke-vps-health'` (in kết quả và ping); thêm `--simulate-fail` để nhận cảnh báo thử, chạy lại không có cờ để check xanh lại. Timer chạy 15 phút một lần nên lỗi giả cũng tự hết ở lần sau. Log: `journalctl -u pokepoke-vps-health`.
+
+---
+
+## 9. Mỗi env một user (D23)
+
+dev / qa / prod chạy bằng `pokepoke-dev` / `pokepoke-qa` / `pokepoke-prod` (deploy.md §5). Máy mới: `bootstrap.sh` tạo sẵn, không cần làm gì thêm. Máy đang chạy chung user `pokepoke`: chuyển một lần.
+
+### 9.1. [MAC] Chuyển
+
+```sh
+# xem trước (không đổi gì; hỏi mật khẩu sudo): 3 dòng "change: tạo user ...", 3 dòng "change: chuyển <env> ..."
+deploy/scripts/provision.sh pokepoke --from bootstrap --to bootstrap --dry-run
+# chạy thật: từng env dừng vài giây. Mong đợi 3 dòng "ok: <env> chạy bằng pokepoke-<env>, /health/ready 200"
+deploy/scripts/provision.sh pokepoke --from bootstrap --to bootstrap
+```
+
+Một env không lên được bằng user mới: script **tự trả env đó về `pokepoke`**, không đụng env sau, và thoát lỗi. Dừng lại, xem log (`ssh -t pokepoke 'sudo journalctl -u pokepoke-backend@<env> -n 50 --no-pager'`). Sửa xong chạy lại đúng lệnh trên (env đã chuyển được bỏ qua). Bị ngắt giữa chừng (mất mạng) cũng chạy lại lệnh đó.
+
+### 9.2. Kiểm
+
+```sh
+# 3 user khác nhau
+ssh pokepoke 'ps -o user:32= -C pokepoke-backend'
+# mong đợi "Permission denied": user dev không đọc được DB prod
+ssh -t pokepoke 'sudo -u pokepoke-dev cat /var/lib/pokepoke/prod/pokepoke.db'
+```
+
+### 9.3. Quay lại user chung (chỉ khi cần)
+
+Đổi binary (rollback release) không liên quan: chỉ quyền file đổi, bản cũ chạy bình thường. Muốn bỏ việc tách user:
+
+**[VPS]** (`ssh pokepoke`); làm từng env, ví dụ `ENV=dev`:
+
+```sh
+ENV=dev
+sudo systemctl stop pokepoke-backend@$ENV
+# drop-in ghi đè User / Group của unit
+sudo mkdir -p /etc/systemd/system/pokepoke-backend@$ENV.service.d
+printf '[Service]\nUser=pokepoke\nGroup=pokepoke\n' | sudo tee /etc/systemd/system/pokepoke-backend@$ENV.service.d/10-legacy-user.conf
+sudo chown -R pokepoke:pokepoke /var/lib/pokepoke/$ENV /srv/pokepoke/$ENV/images
+sudo chmod 700 /var/lib/pokepoke/$ENV
+sudo systemctl daemon-reload
+sudo systemctl start pokepoke-backend@$ENV
+systemctl is-active pokepoke-backend@$ENV
+```
+
+`pokepoke-backup` và `restore.sh` tự theo chủ thư mục DB, không cần sửa. **Lần chạy `bootstrap.sh` sau sẽ chuyển lại** sang user riêng; muốn giữ lâu dài thì phải revert D23 trong repo.
+
+User `pokepoke` cũ không còn process / file nào sau khi chuyển cả 3 env và chạy ổn một thời gian: xóa được bằng `sudo userdel pokepoke` (sau đó mục 9.3 cần `sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin pokepoke` trước).
 
 ---
 

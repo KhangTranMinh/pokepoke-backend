@@ -3,6 +3,7 @@
 #   - shellcheck + bash -n cho mọi *.sh
 #   - plutil -lint cho plist launchd (bỏ qua nếu không có plutil, vd. Linux)
 #   - bootstrap.sh --dry-run trên thư mục tạm (BOOTSTRAP_ROOT): không ghi gì, nhận ra file đã đúng
+#   - D23: bootstrap chuyển sang một user mỗi env (useradd / chown / install / systemctl / stat / curl giả)
 #   - restore.sh, pull-backup.sh với ssh / scp / sudo / systemctl GIẢ và SQLite tạm
 #   - D21: secrets.sh (check / gen-jwt / gen-admin / install / pull), duckdns.sh, provision.sh, deploy.sh --ref
 #   - D17: vps-health (df / free / openssl / systemctl / curl giả), ping healthchecks.io (URL không lên argv)
@@ -211,7 +212,7 @@ chmod 440 "$R/etc/sudoers.d/pokepoke-ci"
 for e in dev qa prod; do
   mkdir -p "$R/opt/pokepoke/$e" "$R/var/lib/pokepoke/$e" "$R/srv/pokepoke/$e/images"
   chmod 755 "$R/opt/pokepoke/$e" "$R/srv/pokepoke/$e/images"
-  chmod 700 "$R/var/lib/pokepoke/$e"
+  chmod 750 "$R/var/lib/pokepoke/$e"
   printf 'ENV=%s\nJWT_SIGNING_KEYS=k1:TOPSECRET-%s\n' "$e" "$e" > "$R/etc/pokepoke/$e.env"
   : > "$R/etc/pokepoke/$e-fcm.json"
   chmod 600 "$R/etc/pokepoke/$e.env" "$R/etc/pokepoke/$e-fcm.json"
@@ -228,7 +229,7 @@ BOOTSTRAP_ROOT="$R" BOOTSTRAP_SRC="$B/src" bash "$B/src/bootstrap.sh" --dry-run 
 check "máy đã đúng: thoát 0 (đủ secret)" test "$?" = 0
 for item in "unit systemd" "Caddy site pokepoke" "Caddyfile gốc đã import" "script backup prod" "cron backup 03:00 UTC" \
   "secret /etc/pokepoke/prod.env (root:root 600)" "secret /etc/pokepoke/dev-fcm.json" "/var/backups/pokepoke (750 root:deploy)" \
-  "/etc/pokepoke (700 root:root)" "/var/lib/pokepoke/qa (700" "dev.env có JWT_SIGNING_KEYS" "prod.env có JWT_SIGNING_KEYS" \
+  "/etc/pokepoke (700 root:root)" "/var/lib/pokepoke/qa (750" "dev.env có JWT_SIGNING_KEYS" "prod.env có JWT_SIGNING_KEYS" \
   "journald SystemMaxUse=200M" "thư viện ping" "env-url.sh cho vps-health" "script vps-health" "unit vps-health" "timer vps-health" \
   "script pokepoke-release" "script pokepoke-ci-gate" "sudoers của ci-deploy" "/home/ci-deploy/incoming (700" "/home/ci-deploy/.ssh (755"; do
   check "máy đã đúng: ok $item" contains "$B/out4.txt" "ok: $item"
@@ -274,6 +275,211 @@ printf "JWT_SIGNING_KEYS='k1:TOPSECRET-qa'\n" > "$R/etc/pokepoke/qa.env"
 BOOTSTRAP_ROOT="$R" BOOTSTRAP_SRC="$B/src" bash "$B/src/bootstrap.sh" --dry-run > "$B/out9.txt" 2>&1
 check "JWT có (trong nháy đơn): mã 0" test "$?" = 0
 check "JWT có: không in khóa" lacks "$B/out9.txt" "TOPSECRET"
+
+# ---------------------------------------------------------------- D23: một user mỗi env
+echo "== D23: bootstrap chuyển dev / qa / prod sang user riêng (mọi công cụ quyền là giả)"
+EU="$W/envusers"
+mkdir -p "$EU/bin"
+cat > "$EU/bin/id" <<'FAKE'
+#!/usr/bin/env bash
+case "$1" in
+  -u) echo 1000 ;;
+  -*) exit 0 ;;
+  *) grep -qx -- "$1" "$EU/users" ;;
+esac
+FAKE
+cat > "$EU/bin/useradd" <<'FAKE'
+#!/usr/bin/env bash
+echo "useradd $*" >> "$EU/log"
+echo "${*: -1}" >> "$EU/users"
+FAKE
+# chủ sở hữu giả: mỗi dòng "<path> <user>", dòng sau thắng; -R ghi cho mọi thứ bên dưới
+cat > "$EU/bin/chown" <<'FAKE'
+#!/usr/bin/env bash
+rec=0
+[ "$1" != -R ] || { rec=1; shift; }
+who=${1%%:*}
+shift
+echo "chown rec=$rec $who $*" >> "$EU/log"
+for p in "$@"; do
+  if [ "$rec" = 1 ]; then find "$p" | sed "s|\$| $who|" >> "$EU/owners"; else echo "$p $who" >> "$EU/owners"; fi
+done
+FAKE
+cat > "$EU/bin/stat" <<'FAKE'
+#!/usr/bin/env bash
+if [ "$1" = -c ] && [ "$2" = %U ]; then
+  case "$3" in
+    /proc/*) e=$(cat "$EU/pid.${3#/proc/}"); cat "$EU/run.$e" ;;
+    *) awk -v p="$3" '$1 == p {u = $2} END {print (u == "" ? "root" : u)}' "$EU/owners" ;;
+  esac
+  exit 0
+fi
+exec "$REAL_STAT" "$@"
+FAKE
+cat > "$EU/bin/install" <<'FAKE'
+#!/usr/bin/env bash
+dir=0
+owner=root
+mode=755
+args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -d) dir=1 ;;
+    -D) ;;
+    -m) mode=$2; shift ;;
+    -o) owner=$2; shift ;;
+    -g) shift ;;
+    *) args+=("$1") ;;
+  esac
+  shift
+done
+if [ "$dir" = 1 ]; then
+  dest=${args[0]}
+  mkdir -p "$dest"
+else
+  dest=${args[1]}
+  mkdir -p "$(dirname "$dest")"
+  cp "${args[0]}" "$dest"
+fi
+chmod "$mode" "$dest"
+echo "$dest $owner" >> "$EU/owners"
+FAKE
+# systemctl giả: user của process lúc start = drop-in legacy ? pokepoke : pokepoke-<env>
+cat > "$EU/bin/systemctl" <<'FAKE'
+#!/usr/bin/env bash
+echo "systemctl $*" >> "$EU/log"
+unit=${*: -1}
+env=${unit#pokepoke-backend@}
+case "$1" in
+  is-enabled) echo enabled ;;
+  is-active) cat "$EU/state.$env" 2> /dev/null || echo inactive ;;
+  show) case "$env" in dev) echo 101 ;; qa) echo 102 ;; prod) echo 103 ;; esac ;;
+  stop) echo inactive > "$EU/state.$env"; rm -f "$EU/run.$env" ;;
+  start)
+    echo active > "$EU/state.$env"
+    if [ -f "$R/etc/systemd/system/pokepoke-backend@$env.service.d/10-legacy-user.conf" ]; then
+      echo pokepoke > "$EU/run.$env"
+    else
+      echo "pokepoke-$env" > "$EU/run.$env"
+    fi
+    # tại thời điểm start, dữ liệu phải thuộc đúng user sẽ chạy
+    db="$R/var/lib/pokepoke/$env/pokepoke.db"
+    echo "start $env as $(cat "$EU/run.$env") db=$(stat -c %U "$db") img=$(stat -c %U "$R/srv/pokepoke/$env/images/thumb/1.png")" >> "$EU/starts"
+    ;;
+esac
+exit 0
+FAKE
+# /health/ready lỗi cho env FAKE_BAD khi chạy bằng user MỚI
+cat > "$EU/bin/curl" <<'FAKE'
+#!/usr/bin/env bash
+case "${*: -1}" in *:8081/*) env=dev ;; *:8082/*) env=qa ;; *) env=prod ;; esac
+[ "$env" != "${FAKE_BAD:-none}" ] || [ "$(cat "$EU/run.$env")" = pokepoke ]
+FAKE
+printf '#!/bin/sh\nexit 0\n' > "$EU/bin/flock"
+printf '#!/bin/sh\nexit 0\n' > "$EU/bin/sleep"
+chmod +x "$EU/bin"/*
+REAL_STAT=$(command -v stat)
+export EU REAL_STAT
+
+eu_reset() { # máy đang chạy chung user pokepoke, cả 3 env active
+  R="$EU/root"
+  rm -rf "$R" "$EU"/{log,starts,owners,users,state.*,run.*}
+  : > "$EU/log"
+  : > "$EU/starts"
+  : > "$EU/owners"
+  printf 'pokepoke\n' > "$EU/users"
+  local e
+  for e in dev qa prod; do
+    mkdir -p "$R/var/lib/pokepoke/$e" "$R/srv/pokepoke/$e/images/thumb" "$R/opt/pokepoke"
+    echo db > "$R/var/lib/pokepoke/$e/pokepoke.db"
+    echo old > "$R/var/lib/pokepoke/$e/pokepoke.db.before-restore"
+    echo png > "$R/srv/pokepoke/$e/images/thumb/1.png"
+    find "$R/var/lib/pokepoke/$e" "$R/srv/pokepoke/$e/images" | sed 's|$| pokepoke|' >> "$EU/owners"
+    echo active > "$EU/state.$e"
+    echo pokepoke > "$EU/run.$e"
+  done
+  echo dev > "$EU/pid.101"
+  echo qa > "$EU/pid.102"
+  echo prod > "$EU/pid.103"
+  export R
+}
+eu_run() { # eu_run <out> [--dry-run]
+  local out=$1
+  shift
+  PATH="$EU/bin:$PATH" BOOTSTRAP_ROOT="$R" BOOTSTRAP_SRC="$B/src" BOOTSTRAP_ONLY=backend BOOTSTRAP_HEALTH_TRIES=2 \
+    bash "$B/src/bootstrap.sh" "$@" > "$out" 2>&1
+}
+eu_owner() { PATH="$EU/bin:$PATH" stat -c %U "$R$1"; }
+dropins() { find "$R/etc" -name 10-legacy-user.conf 2> /dev/null | wc -l | tr -d ' '; }
+
+if [ "$(id -u)" = 0 ]; then
+  echo "  skip D23 (BOOTSTRAP_ONLY không chạy bằng root)"
+else
+  eu_reset
+  eu_run "$EU/dry.txt" --dry-run
+  check "D23 dry-run: thoát 0" test "$?" = 0
+  for e in dev qa prod; do
+    check "D23 dry-run: tạo user pokepoke-$e" contains "$EU/dry.txt" "change: tạo user hệ thống pokepoke-$e"
+    check "D23 dry-run: chuyển $e" contains "$EU/dry.txt" "change: chuyển $e sang user pokepoke-$e"
+  done
+  check "D23 dry-run: không useradd / chown / stop" test -z "$(grep -E '^(useradd|chown|systemctl (stop|start|daemon-reload))' "$EU/log")"
+  check "D23 dry-run: không có drop-in / unit" test "$(dropins)" = 0 -a ! -e "$R/etc/systemd"
+
+  eu_run "$EU/real.txt"
+  check "D23 chuyển: thoát 0" test "$?" = 0
+  check "D23: 3 user, mỗi user nhóm riêng, nologin" test "$(grep -c '^useradd --system --user-group --no-create-home --shell /usr/sbin/nologin pokepoke-' "$EU/log")" = 3
+  check "D23: start lần lượt dev, qa, prod; dữ liệu đúng chủ trước khi start" test "$(cat "$EU/starts")" = \
+    "$(printf 'start %s as pokepoke-%s db=pokepoke-%s img=pokepoke-%s\n' dev dev dev dev qa qa qa qa prod prod prod prod)"
+  for e in dev qa prod; do
+    check "D23: $e before-restore cũng đổi chủ" test "$(eu_owner "/var/lib/pokepoke/$e/pokepoke.db.before-restore")" = "pokepoke-$e"
+    check "D23: thư mục DB $e 750" test "$("$REAL_STAT" -c %a "$R/var/lib/pokepoke/$e" 2> /dev/null || "$REAL_STAT" -f %Lp "$R/var/lib/pokepoke/$e")" = 750
+  done
+  check "D23: không còn drop-in legacy, không còn marker" test "$(dropins)" = 0 -a -z "$(find "$R/var/lib/pokepoke" -name '.migrate-*')"
+  check "D23: unit mới đã cài" cmp -s "$CONFIG/systemd/pokepoke-backend@.service" "$R/etc/systemd/system/pokepoke-backend@.service"
+  check "D23: không xóa user pokepoke cũ" grep -qx pokepoke "$EU/users"
+
+  : > "$EU/log"
+  eu_run "$EU/again.txt"
+  check "D23 chạy lại: thoát 0, không đổi gì" test "$?" = 0 -a -z "$(grep '^change:' "$EU/again.txt")"
+  check "D23 chạy lại: không restart / chown" test -z "$(grep -E '^(useradd|chown|systemctl (stop|start|daemon-reload))' "$EU/log")"
+
+  eu_reset
+  FAKE_BAD=qa eu_run "$EU/fail.txt"
+  check "D23 qa lỗi: thoát 1, báo đã trả về" test "$?" = 1 -a -n "$(grep 'ĐÃ trả qa về user pokepoke' "$EU/fail.txt")"
+  check "D23 qa lỗi: dev đã chuyển" test "$(cat "$EU/run.dev")" = pokepoke-dev
+  check "D23 qa lỗi: qa chạy lại bằng pokepoke, dữ liệu trả về" test "$(cat "$EU/run.qa")" = pokepoke -a "$(eu_owner /var/lib/pokepoke/qa/pokepoke.db)" = pokepoke
+  check "D23 qa lỗi: prod không bị đụng" test "$(grep -c 'systemctl stop pokepoke-backend@prod' "$EU/log")" = 0 -a "$(eu_owner /var/lib/pokepoke/prod/pokepoke.db)" = pokepoke
+  check "D23 qa lỗi: qa + prod còn drop-in giữ user cũ, dev không" test "$(dropins)" = 2 -a ! -e "$R/etc/systemd/system/pokepoke-backend@dev.service.d"
+  eu_run "$EU/resume.txt"
+  check "D23 chạy lại sau lỗi: thoát 0, không đụng dev" test "$?" = 0 -a -z "$(grep 'chuyển dev' "$EU/resume.txt")"
+  check "D23 chạy lại sau lỗi: qa + prod chạy bằng user mới" test "$(cat "$EU/run.qa") $(cat "$EU/run.prod") $(dropins)" = "pokepoke-qa pokepoke-prod 0"
+
+  eu_reset
+  echo inactive > "$EU/state.qa"
+  rm "$EU/run.qa"
+  eu_run "$EU/stopped.txt"
+  check "D23 env đang tắt: đổi quyền nhưng không start" test "$?" = 0 -a -z "$(grep 'start qa' "$EU/starts")" -a "$(eu_owner /var/lib/pokepoke/qa/pokepoke.db)" = pokepoke-qa
+  # lần chuyển bị ngắt sau khi dừng env (còn marker) -> chạy lại phải start
+  : > "$R/var/lib/pokepoke/.migrate-qa"
+  eu_run "$EU/marker.txt"
+  check "D23 bị ngắt giữa chừng: chạy lại start env" test "$?" = 0 -a "$(cat "$EU/run.qa" 2> /dev/null)" = pokepoke-qa -a ! -e "$R/var/lib/pokepoke/.migrate-qa"
+
+  eu_reset
+  rm -rf "${R:?}/var" "${R:?}/srv"
+  : > "$EU/users"
+  : > "$EU/owners"
+  for e in dev qa prod; do echo inactive > "$EU/state.$e"; rm "$EU/run.$e"; done
+  eu_run "$EU/fresh.txt"
+  check "D23 máy trắng: thoát 0, không chuyển / không drop-in / không tạo user pokepoke" test "$?" = 0 -a -z "$(grep 'change: chuyển' "$EU/fresh.txt")" -a "$(dropins)" = 0 -a -z "$(grep -x pokepoke "$EU/users")"
+  check "D23 máy trắng: thư mục DB thuộc đúng user" test "$(eu_owner /var/lib/pokepoke/prod)" = pokepoke-prod
+fi
+unset R
+for pair in dev:8081 qa:8082 prod:8083; do
+  check "bootstrap: cổng $pair khớp file env mẫu" grep -qxF "ADDR=127.0.0.1:${pair#*:}" "$CONFIG/env/${pair%:*}.env.example"
+  check "bootstrap: có $pair trong ENV_PORTS" grep -q "^ENV_PORTS=.*$pair" "$SCRIPTS/bootstrap.sh"
+done
+check "unit: mỗi env một user" grep -qx 'User=pokepoke-%i' "$CONFIG/systemd/pokepoke-backend@.service"
+check "unit: mỗi env một group" grep -qx 'Group=pokepoke-%i' "$CONFIG/systemd/pokepoke-backend@.service"
 
 # ---------------------------------------------------------------- 3. restore.sh
 echo "== restore.sh (ssh giả + SQLite tạm)"
@@ -322,6 +528,19 @@ for mode in 1 2; do # 1 = start xong nhưng không active; 2 = systemctl start l
   check "backend không lên ($mode): có báo đặt lại" contains "$RS/out-startfail$mode.txt" "đặt lại DB cũ"
 done
 
+# không đặt RESTORE_OWNER: DB thuộc chủ thư mục dữ liệu (trên VPS là pokepoke-<env>)
+mkdir -p "$RS/ownbin"
+# shellcheck disable=SC2016 # biến mở rộng lúc script giả chạy
+printf '#!/bin/sh\necho "$*" >> "$FAKE_INSTALL_LOG"\nexec %s "$@"\n' "$(command -v install)" > "$RS/ownbin/install"
+chmod +x "$RS/ownbin/install"
+FAKE_INSTALL_LOG="$RS/install.txt" PATH="$RS/ownbin:$FB:$PATH" SSH="$FB/ssh" SCP="$FB/scp" SMOKE_SH="$FB/smoke" \
+  RESTORE_DATA_DIR="$RS/data" RESTORE_SYSTEMCTL="$FB/systemctl" RESTORE_SLEEP=0 \
+  "$SCRIPTS/restore.sh" fakehost dev "$RS/prod-2026-12-18.db.gz" > "$RS/out-owner.txt" 2>&1
+check "restore: thành công với owner mặc định" test "$?" = 0
+dirown=$(stat -c '%U' "$RS/data/dev" 2> /dev/null || stat -f '%Su' "$RS/data/dev")
+check "restore: DB thuộc chủ thư mục dữ liệu" grep -q -- "-m 600 -o $dirown -g " "$RS/install.txt"
+check "restore.sh không ghi cứng user" lacks "$SCRIPTS/restore.sh" "pokepoke:pokepoke"
+
 mkdir -p "$RS/data/prod"
 mkdb "$RS/data/prod/pokepoke.db" 3
 echo nope | renv fakehost prod "$RS/prod-2026-12-18.db.gz" > "$RS/out-prod-no.txt" 2>&1
@@ -358,6 +577,12 @@ rm -f "$st"
 bk "" > "$BK/o3.txt" 2>&1
 check "BACKUP_STATUS_FILE rỗng: không ghi trạng thái" test "$?" = 0 -a ! -e "$st"
 rm -f "$st"
+# shellcheck disable=SC2016 # biến mở rộng lúc script giả chạy
+printf '#!/bin/sh\necho "$2" >> "$RUNUSER_LOG"\nshift 3\nexec "$@"\n' > "$BK/runuser"
+chmod +x "$BK/runuser"
+RUNUSER_LOG="$BK/runuser.txt" PATH="$BK:$PATH" BACKUP_DB="$BK/db/pokepoke.db" BACKUP_DIR="$BK/out" BACKUP_GROUP='' \
+  BACKUP_STATUS_FILE='' bash "$SCRIPTS/backup-prod.sh" > "$BK/o-own.txt" 2>&1
+check "backup: mặc định chạy sqlite3 bằng chủ thư mục DB" test "$?" = 0 -a "$(sort -u "$BK/runuser.txt")" = "$(id -un)"
 printf 'not a database' > "$BK/db/pokepoke.db"
 bk "$st" > "$BK/o4.txt" 2>&1
 check "backup lỗi: thất bại" test "$?" != 0
