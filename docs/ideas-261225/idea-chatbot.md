@@ -66,7 +66,7 @@ Khung chat cho cảm giác như trợ lý AI, nhưng bên dưới là rule. Dùn
 
 Câu không khớp mẫu nào: "Mình chỉ nói về Pokémon thôi" kèm vài gợi ý.
 
-File [chat-rules.json](chat-rules.json) có bộ mẫu đầy đủ hơn, dùng làm điểm khởi đầu. Phần nhận diện phức tạp trong đó (gõ sai tên, viết tắt, hỏi nối tiếp) không bắt buộc cho bản demo.
+File [chat-rules.json](chat-rules.json) có bộ mẫu đầy đủ hơn, dùng làm điểm khởi đầu. Từ B30 file này chỉ để tham khảo; bản server dùng là [`internal/feature/chat/rules.json`](../../internal/feature/chat/rules.json). Phần nhận diện phức tạp trong đó (gõ sai tên, viết tắt, hỏi nối tiếp) không bắt buộc cho bản demo.
 
 ## Loại bubble
 

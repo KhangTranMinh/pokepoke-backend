@@ -703,6 +703,15 @@ Gọi khi mở màn chat.
 
 Hết credit **không phải lỗi HTTP**: `200` với `intent: "insufficient_credit"`, bubble chữ "Bạn đã hết credit" và `actions: ["open_quiz", "open_topup"]`. Các câu miễn phí vẫn dùng được.
 
+**Cách server trả lời (bộ máy mẫu câu, B30)**
+
+- Mẫu câu ở `internal/feature/chat/rules.json` (nhúng vào binary), chỉ đọc 200 ký tự đầu của `text`. Gõ có dấu hay không đều được (cả hai kiểu Unicode); tên Pokémon gõ sai được đoán khi từ đó dài ≥ 5 ký tự và không giống từ tiếng Việt.
+- `intent` là id mẫu câu trong file, hoặc `askPokemon`, `notUnderstood`, `outOfScope` (thêm `insufficient_credit` ở B31).
+- Miễn phí (`creditCost: 0`), ngoài bảng trên: ba loại "chưa có dữ liệu chiêu thức / khắc chế / nơi xuất hiện", tạm biệt, Pokémon chưa có chi tiết trong cache (chữ + `pokemon_card`), danh sách yêu thích trống. "Không tiến hóa" là một câu trả lời (tính credit), chỉ có bubble chữ.
+- Danh sách, xếp hạng và ngẫu nhiên không lấy dạng phụ (id ≥ 10000); xếp hạng và hỏi theo chỉ số chỉ gồm Pokémon đã có chi tiết. Gọi đích danh thì dạng phụ vẫn trả lời được.
+- `context` chỉ nhớ Pokémon nói tới sau cùng và câu đang chờ tên Pokémon.
+- Dữ liệu trong RAM được nạp lại chậm nhất 30 giây sau khi đổi (đồng bộ danh mục, chi tiết, ảnh).
+
 ### 17.3. Loại bubble
 
 Mọi bubble khác `text` có `fallbackText`. **Client gặp `type` lạ thì hiện `fallbackText`.** Bubble mang đủ dữ liệu, client không phải gọi thêm API.

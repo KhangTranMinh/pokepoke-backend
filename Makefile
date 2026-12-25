@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help run test lint sqlc sqlc-check vuln deploy-check ci build-linux
+.PHONY: help run test fuzz lint sqlc sqlc-check vuln deploy-check ci build-linux
 
 # Version stamped into the binary (-X main.version), logged at startup. Short git sha, same as deploy/scripts/deploy.sh
 # (docs/ops/deploy.md §5). Release builds pass VERSION=v<content of ./VERSION> (release.yml, deploy.md §9a.1).
@@ -9,7 +9,7 @@ VERSION ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
 # Dev tools are pinned by the `tool` directive in go.mod (run via `go tool`).
 
 help:
-	@echo "targets: run test lint sqlc sqlc-check vuln deploy-check ci build-linux"
+	@echo "targets: run test fuzz lint sqlc sqlc-check vuln deploy-check ci build-linux"
 
 run: ## Run locally; reads .env if present
 	@set -a; [ -f .env ] && . ./.env; set +a; \
@@ -17,6 +17,10 @@ run: ## Run locally; reads .env if present
 
 test:
 	go test -race -cover ./...
+
+# A short fuzz run on top of the seeds `go test` always runs.
+fuzz:
+	go test -run '^$$' -fuzz FuzzAnswer -fuzztime 10s ./internal/feature/chat
 
 lint:
 	go vet ./...
@@ -37,7 +41,7 @@ deploy-check:
 	deploy/test/run.sh
 
 # Everything CI runs.
-ci: lint sqlc-check test vuln deploy-check
+ci: lint sqlc-check test fuzz vuln deploy-check
 
 build-linux: ## Static linux/amd64 binary for the VPS -> dist/pokepoke-backend
 	CGO_ENABLED=0 GOOS=linux GOARCH=$(GOARCH) go build -trimpath -buildvcs=false \

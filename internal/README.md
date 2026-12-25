@@ -20,6 +20,7 @@ Giống module `feature/*` bên Android. Phần lớn có `handler` (nhận HTTP
 | `events` | Sự kiện sử dụng: nhận từ app, server tự ghi cùng transaction, giữ 90 ngày | `POST /v1/events` |
 | `credit` | Sổ credit: số dư, lịch sử, tặng lần đầu | `GET /v1/me/credit...` |
 | `quiz` | Đoán Pokémon qua bóng đen: tạo bóng đen, chấm điểm, cộng credit | `/v1/quizzes/...` |
+| `chat` | Chatbot theo mẫu câu (`rules.json`), chỉ mục Pokémon trong RAM | chưa có (B31: `/v1/chat`) |
 | `flags` | Bật / tắt tính năng theo nền tảng, phiên bản, user, tỉ lệ mở | `GET /v1/features` |
 
 ## `admin/`: trang web `/admin`
