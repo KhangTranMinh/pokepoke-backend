@@ -544,11 +544,11 @@ func TestManage_ListGetAndSwitch(t *testing.T) {
 	e.answer(t, "u1", id, right)
 	e.answer(t, "u2", id, wrong[0])
 	id2, _, _ := e.quiz(t, 2)
-	list, err := e.svc.Quizzes(t.Context(), 0, 10)
+	list, err := e.svc.Quizzes(t.Context(), 0, "", 10)
 	if err != nil || len(list) != 2 || list[0].ID != id2 || list[1].Answered != 2 || list[1].Correct != 1 || list[1].PokemonName != "bulbasaur" || !list[1].Enabled {
 		t.Fatalf("%+v %v", list, err)
 	}
-	if list, _ = e.svc.Quizzes(t.Context(), id2, 10); len(list) != 1 || list[0].ID != id {
+	if list, _ = e.svc.Quizzes(t.Context(), id2, "", 10); len(list) != 1 || list[0].ID != id {
 		t.Fatalf("%+v", list)
 	}
 	q, _, err := e.svc.Get(t.Context(), id)

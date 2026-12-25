@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
@@ -96,7 +97,8 @@ type Store interface {
 	NewQuizzes(ctx context.Context, userID string, limit int) ([]db.ListedQuiz, error)
 	QuizAnswersOnDay(ctx context.Context, userID, day string) (int, error)
 	SetQuizEnabled(ctx context.Context, id int64, enabled bool, nowMillis int64) (bool, error)
-	QuizzesWithStats(ctx context.Context, beforeID int64, limit int) ([]db.QuizStats, error)
+	QuizzesWithStats(ctx context.Context, beforeID int64, state string, limit int) ([]db.QuizStats, error)
+	QuizCandidates(ctx context.Context) ([]db.QuizCandidate, error)
 	QuizSilhouettes(ctx context.Context) ([]db.QuizSilhouette, error)
 }
 
@@ -117,6 +119,7 @@ type Service struct {
 	cfg      Config
 	clk      clock.Clock
 	log      *slog.Logger
+	bulk     sync.Mutex // one bulk creation at a time, so two cannot pick the same Pokémon
 }
 
 // NewService builds the service.

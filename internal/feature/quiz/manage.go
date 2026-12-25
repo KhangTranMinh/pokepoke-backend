@@ -113,9 +113,9 @@ func (s *Service) draw(pokemonID int64, name string) error {
 	return s.files.SaveSilhouette(name, out)
 }
 
-// shuffle orders the options at random: option ids are given in this order,
-// so neither the order nor the ids point at the answer.
-func shuffle(o []db.QuizOption) error {
+// shuffle orders o at random. Options are shuffled because their ids are given
+// in this order, so neither the order nor the ids point at the answer.
+func shuffle[T any](o []T) error {
 	for i := len(o) - 1; i > 0; i-- {
 		j, err := rand.Int(rand.Reader, big.NewInt(int64(i+1)))
 		if err != nil {
@@ -158,7 +158,7 @@ func (s *Service) SetEnabled(ctx context.Context, id int64, enabled bool) error 
 }
 
 // Quizzes returns up to limit quizzes with their answers counted, newest first,
-// older than beforeID (0 = from the newest).
-func (s *Service) Quizzes(ctx context.Context, beforeID int64, limit int) ([]db.QuizStats, error) {
-	return s.store.QuizzesWithStats(ctx, beforeID, limit)
+// older than beforeID (0 = from the newest). state is a db.Quiz* state, "" = all.
+func (s *Service) Quizzes(ctx context.Context, beforeID int64, state string, limit int) ([]db.QuizStats, error) {
+	return s.store.QuizzesWithStats(ctx, beforeID, state, limit)
 }

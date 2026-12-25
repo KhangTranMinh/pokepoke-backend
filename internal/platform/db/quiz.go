@@ -21,6 +21,34 @@ type Quiz struct {
 	Silhouette string // file name in IMAGE_DIR/quiz/
 	Enabled    bool
 	CreatedAt  int64 // epoch millis
+	UpdatedAt  int64 // epoch millis; CreatedAt until it is first switched
+}
+
+// States of a quiz for the operator.
+const (
+	QuizOn  = "on"
+	QuizOff = "off"
+	QuizNew = "new" // off and never switched: waiting for review
+)
+
+// State is QuizOn, QuizOff or QuizNew.
+func (q Quiz) State() string {
+	switch {
+	case q.Enabled:
+		return QuizOn
+	case q.UpdatedAt == q.CreatedAt:
+		return QuizNew
+	}
+	return QuizOff
+}
+
+// QuizCandidate is a listed Pokémon as the operator picks it for a quiz.
+type QuizCandidate struct {
+	ID          int64
+	Name        string
+	Types       string // JSON array text
+	ImageStatus string
+	Taken       bool // has a quiz that is on or waiting for review
 }
 
 // QuizOption is one of the names offered.
@@ -97,7 +125,7 @@ func quiz(ctx context.Context, q *sqlc.Queries, id int64) (Quiz, bool, error) {
 	case err != nil:
 		return Quiz{}, false, fmt.Errorf("get quiz: %w", err)
 	}
-	return Quiz{ID: r.ID, PokemonID: r.PokemonID, Silhouette: r.Silhouette, Enabled: r.Enabled != 0, CreatedAt: r.CreatedAt}, true, nil
+	return Quiz{ID: r.ID, PokemonID: r.PokemonID, Silhouette: r.Silhouette, Enabled: r.Enabled != 0, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}, true, nil
 }
 
 // Quiz reads one quiz; false when there is none.
@@ -148,19 +176,19 @@ func (d *DB) QuizAnswersOnDay(ctx context.Context, userID, day string) (int, err
 }
 
 // QuizzesWithStats returns up to limit quizzes, newest first, older than the
-// quiz beforeID (0 = from the newest).
-func (d *DB) QuizzesWithStats(ctx context.Context, beforeID int64, limit int) ([]QuizStats, error) {
+// quiz beforeID (0 = from the newest). state is a Quiz* state, "" = all.
+func (d *DB) QuizzesWithStats(ctx context.Context, beforeID int64, state string, limit int) ([]QuizStats, error) {
 	if beforeID <= 0 {
 		beforeID = math.MaxInt64
 	}
-	rows, err := d.ReadQ.ListQuizzesWithStats(ctx, sqlc.ListQuizzesWithStatsParams{BeforeID: beforeID, RowLimit: int64(limit)})
+	rows, err := d.ReadQ.ListQuizzesWithStats(ctx, sqlc.ListQuizzesWithStatsParams{BeforeID: beforeID, State: state, RowLimit: int64(limit)})
 	if err != nil {
 		return nil, fmt.Errorf("list quizzes: %w", err)
 	}
 	out := make([]QuizStats, len(rows))
 	for i, r := range rows {
 		out[i] = QuizStats{
-			Quiz:        Quiz{ID: r.ID, PokemonID: r.PokemonID, Silhouette: r.Silhouette, Enabled: r.Enabled != 0, CreatedAt: r.CreatedAt},
+			Quiz:        Quiz{ID: r.ID, PokemonID: r.PokemonID, Silhouette: r.Silhouette, Enabled: r.Enabled != 0, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt},
 			PokemonName: r.PokemonName, Answered: r.Answered, Correct: r.Correct,
 		}
 	}
@@ -193,6 +221,19 @@ func (d *DB) FindPokemonByName(ctx context.Context, name string) (PokemonRecord,
 		ListedPokemon: ListedPokemon{ID: r.ID, Name: r.Name, Types: r.Types, ImageStatus: r.ImageStatus},
 		Visible:       r.Position >= 0,
 	}, true, nil
+}
+
+// QuizCandidates lists every listed Pokémon in catalog order.
+func (d *DB) QuizCandidates(ctx context.Context) ([]QuizCandidate, error) {
+	rows, err := d.ReadQ.ListQuizCandidates(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list quiz candidates: %w", err)
+	}
+	out := make([]QuizCandidate, len(rows))
+	for i, r := range rows {
+		out[i] = QuizCandidate{ID: r.ID, Name: r.Name, Types: r.Types, ImageStatus: r.ImageStatus, Taken: r.Taken != 0}
+	}
+	return out, nil
 }
 
 // SetQuizEnabled switches a quiz on or off; false when there is none.

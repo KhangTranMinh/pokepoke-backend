@@ -124,6 +124,15 @@ var tableColumns = map[string][]column{
 		{"Session", "Start of the id of one use of the app (not a sign-in session); empty = unknown or tracking turned off."},
 		{"Seq", "Order of a client event within its session."},
 	},
+	"quizzes": {
+		{"Quiz", "Number of the quiz; click it for the larger preview. Tick the box to switch several at once."},
+		{"Silhouette", "The image the player sees."},
+		{"Answer", "The Pokémon of the silhouette, with its artwork."},
+		{"Options", "The four names offered, in the order the app shows them; the right one is marked."},
+		{"State", "on = players get it; waiting for review = never switched on or off; off = switched off."},
+		{"Correct", "Share of the players who answered and got it right, retries included; “-” = nobody answered yet."},
+		{"Created", "When it was made (UTC)."},
+	},
 	"logs": {
 		{"Time", "When the line was written."},
 		{"Level", "INFO = normal activity; WARN = something unusual that was handled; ERROR = something failed and may need attention."},

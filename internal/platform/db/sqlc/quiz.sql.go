@@ -256,6 +256,50 @@ func (q *Queries) ListOpenQuizzes(ctx context.Context, arg ListOpenQuizzesParams
 	return items, nil
 }
 
+const listQuizCandidates = `-- name: ListQuizCandidates :many
+SELECT id, name, types, image_status,
+  CAST(id IN (SELECT pokemon_id FROM quizzes WHERE enabled = 1 OR updated_at = created_at) AS INTEGER) AS taken
+FROM pokemon WHERE position >= 0 ORDER BY position
+`
+
+type ListQuizCandidatesRow struct {
+	ID          int64
+	Name        string
+	Types       string
+	ImageStatus string
+	Taken       int64
+}
+
+// Every listed pokemon; taken = it has a quiz that is on or still waits for review (never switched).
+func (q *Queries) ListQuizCandidates(ctx context.Context) ([]ListQuizCandidatesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listQuizCandidates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListQuizCandidatesRow
+	for rows.Next() {
+		var i ListQuizCandidatesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Types,
+			&i.ImageStatus,
+			&i.Taken,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listQuizOptions = `-- name: ListQuizOptions :many
 SELECT id, quiz_id, name, correct FROM quiz_options WHERE quiz_id = ? ORDER BY id
 `
@@ -329,16 +373,19 @@ func (q *Queries) ListQuizSilhouettes(ctx context.Context) ([]ListQuizSilhouette
 }
 
 const listQuizzesWithStats = `-- name: ListQuizzesWithStats :many
-SELECT q.id, q.pokemon_id, p.name AS pokemon_name, q.silhouette, q.enabled, q.created_at,
+SELECT q.id, q.pokemon_id, p.name AS pokemon_name, q.silhouette, q.enabled, q.created_at, q.updated_at,
   (SELECT COUNT(*) FROM quiz_answers a WHERE a.quiz_id = q.id) AS answered,
   (SELECT COUNT(*) FROM quiz_answers a WHERE a.quiz_id = q.id AND a.result = 'correct') AS correct
 FROM quizzes q JOIN pokemon p ON p.id = q.pokemon_id
 WHERE q.id < ?1
-ORDER BY q.id DESC LIMIT ?2
+  AND (CAST(?2 AS TEXT) = '' OR CAST(?2 AS TEXT) =
+    CASE WHEN q.enabled = 1 THEN 'on' WHEN q.updated_at = q.created_at THEN 'new' ELSE 'off' END)
+ORDER BY q.id DESC LIMIT ?3
 `
 
 type ListQuizzesWithStatsParams struct {
 	BeforeID int64
+	State    string
 	RowLimit int64
 }
 
@@ -349,12 +396,13 @@ type ListQuizzesWithStatsRow struct {
 	Silhouette  string
 	Enabled     int64
 	CreatedAt   int64
+	UpdatedAt   int64
 	Answered    int64
 	Correct     int64
 }
 
 func (q *Queries) ListQuizzesWithStats(ctx context.Context, arg ListQuizzesWithStatsParams) ([]ListQuizzesWithStatsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listQuizzesWithStats, arg.BeforeID, arg.RowLimit)
+	rows, err := q.db.QueryContext(ctx, listQuizzesWithStats, arg.BeforeID, arg.State, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -369,6 +417,7 @@ func (q *Queries) ListQuizzesWithStats(ctx context.Context, arg ListQuizzesWithS
 			&i.Silhouette,
 			&i.Enabled,
 			&i.CreatedAt,
+			&i.UpdatedAt,
 			&i.Answered,
 			&i.Correct,
 		); err != nil {

@@ -37,7 +37,7 @@ small { font-size:12px; }
 .brand { font-weight:700; font-size:16px; }
 .brand-sub { font-weight:400; color:var(--muted); }
 .env-badge { background:var(--env); color:var(--env-fg); border-radius:999px; padding:2px 10px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
-.bar nav { display:flex; gap:4px; flex:1; }
+.bar nav { display:flex; flex-wrap:wrap; gap:4px; flex:1; }
 .bar nav a { padding:6px 12px; border-radius:8px; color:var(--muted); text-decoration:none; font-weight:500; }
 .bar nav a:hover { background:var(--subtle); color:var(--fg); }
 .bar nav a.active { background:var(--neutral-bg); color:var(--fg); box-shadow:inset 0 -2px 0 var(--env); }
@@ -180,6 +180,23 @@ button.ghost, .button.ghost { background:var(--card); border-color:var(--line); 
 .bar-cell { width:60%; min-width:120px; }
 .hbar { display:block; height:10px; margin-top:5px; background:var(--link); border-radius:0 4px 4px 0; }
 .kpis + .charts, .kpis + .flush { margin-top:16px; }
+
+/* quizzes: the silhouette is dark, so it sits on a light box in both themes */
+.shot { display:block; object-fit:contain; border-radius:8px; border:1px solid var(--line); }
+.shot.silhouette { background:#e8eaee; }
+.shot.small { width:72px; height:72px; }
+.shot.large { width:min(256px,100%); height:auto; aspect-ratio:1; }
+.pair { display:flex; gap:16px; flex-wrap:wrap; margin:0 0 16px; }
+.pair figure { margin:0; }
+.back { margin-bottom:12px; }
+.options { margin:0; padding:0; list-style:none; }
+.options .right { font-weight:700; color:var(--ok); }
+.quizzes td:first-child label { display:flex; gap:8px; align-items:center; white-space:nowrap; }
+.quizzes input[type=checkbox] { min-height:0; width:18px; height:18px; }
+.toolbar { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin:0 0 12px; }
+.toolbar a.active { font-weight:700; }
+.toolbar.end { margin:12px 0 0; }
+.app-form textarea { font:inherit; width:100%; padding:6px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--fg); }
 
 /* app page: version gate forms */
 .app-forms { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(420px,100%), 1fr)); gap:16px; align-items:start; }
