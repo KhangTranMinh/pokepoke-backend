@@ -99,6 +99,23 @@ var tableColumns = map[string][]column{
 		{"Who", "Admin account that applied it."},
 		{"Change", "Old → new settings, or the user added to / removed from the list (email masked)."},
 	},
+	"cards": {
+		{"Number", "Card number. Only numbers starting with 9999 are accepted anywhere. Click it for the history."},
+		{"Holder", "Name to type on the payment page."},
+		{"Expiry", "Month and year to type, MM/YY."},
+		{"CVV", "Three digits to type. Made-up test data."},
+		{"Code", "One-time code the page asks for; empty = this card never asks."},
+		{"Balance", "Money on the card in this environment."},
+		{"Result", "What paying with this card does."},
+	},
+	"cardEntries": {
+		{"Time", "When the line was written (UTC)."},
+		{"What", "Initial balance, payment, renewal, refund, or a change made on this page, with the product paid for."},
+		{"User", "Account that paid, email masked. Empty for the operator's lines and deleted accounts."},
+		{"State", "succeeded, or why the payment was declined."},
+		{"Amount", "Money into (+) or out of (-) the card. A declined payment takes 0đ."},
+		{"Balance", "Balance right after this line."},
+	},
 	"creditEntries": {
 		{"Time", "When the entry was written (UTC)."},
 		{"Amount", "Credit added (+) or spent (-)."},

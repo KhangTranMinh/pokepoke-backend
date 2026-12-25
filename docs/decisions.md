@@ -310,3 +310,10 @@
 | 2026-12-25 | B33 | Response checkout xếp `items` theo `rewardId` | DB không lưu thứ tự gửi; để lần gửi lại giống hệt lần đầu |
 | 2026-12-25 | B33 | `cart_added` chỉ ghi khi món mới vào giỏ; `price` của cả hai sự kiện là giá sau giảm; `reward_redeemed` mỗi món một sự kiện | Thuộc tính của sự kiện là một món |
 | 2026-12-25 | B33 | `GET /v1/me/rewards` không mở tài khoản credit; `reward` trong đó là trạng thái hiện tại | Response không có `creditBalance`; api.md §18.4 trả model Reward |
+| 2026-12-25 | B34 | `Gateway` = `Verify` (chỉ đọc) + `Charge(tx)` + `Refund(tx, order)`; hai hàm sau chạy trong transaction của nơi gọi; bị từ chối là `Result`, không phải lỗi | Gộp thu tiền với credit / gói trong một transaction (plan §13.3); dòng bị từ chối phải được commit. Cổng thật sẽ phải đổi: chấp nhận |
+| 2026-12-25 | B34 | Hai mã chống trùng: `Key` (một lần thử, gửi lại trả kết quả cũ kể cả bị từ chối) và `Order` (thu thành công tối đa một lần, hoàn một lần), đều có chỉ mục duy nhất | Bị từ chối rồi thử thẻ khác cần mã mới; bấm hai lần với hai mã vẫn chỉ thu một lần |
+| 2026-12-25 | B34 | `otp_required` và `processing` không ghi gì; thẻ chậm tính từ `SubmittedAt` do nơi gọi giữ, chậm 10 giây; `Renewal` không hỏi OTP, không chậm | Cổng không cần trạng thái riêng hay job; lúc gia hạn không có người nhập mã |
+| 2026-12-25 | B34 | Thẻ 0509 có một mã OTP cố định `246810`; thẻ 0400 có hạn 01/2020, các thẻ khác 12/2040; tên chủ thẻ `TEST ...`, CVV trong migration `014` | Mã hiện trên dashboard (idea-payments); dữ liệu giả, công khai có chủ ý |
+| 2026-12-25 | B34 | `virtual_cards.balance` là cột (`CHECK >= 0`) đổi cùng transaction với dòng sổ; thẻ tạo bằng `INSERT OR IGNORE` trong migration, chạy lại không đụng thẻ đã có | Cùng kiểu với sổ credit |
+| 2026-12-25 | B34 | Nạp thêm 1..100.000.000đ, số dư tối đa 1.000.000.000đ; "đặt lại" là dòng `reset` bằng chênh lệch tại lúc Confirm, đã đúng số ban đầu thì không ghi | Tài liệu không nêu giới hạn |
+| 2026-12-25 | B34 | Trang `/admin/cards` không có "bấm để sao chép"; số tiền viết `99.000đ` | `/admin` không dùng JavaScript |

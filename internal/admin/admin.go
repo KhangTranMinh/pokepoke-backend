@@ -1,9 +1,9 @@
 // Package admin serves the monitoring dashboard at /admin (docs/plan.md §8b):
 // one account (ADMIN_USERNAME + a bcrypt ADMIN_PASSWORD_HASH), in-memory
-// sessions, and thirteen server-rendered pages (overview, devices, users, push,
-// traffic, log, app, features, credit, events, quizzes, chat, rewards). Only the app, features,
-// credit, quizzes and rewards pages change data (the version gate, the feature flags, credit
-// balances, quizzes and rewards).
+// sessions, and fourteen server-rendered pages (overview, devices, users, push,
+// traffic, log, app, features, credit, events, quizzes, chat, rewards, cards). Only the app, features,
+// credit, quizzes, rewards and cards pages change data (the version gate, the feature flags,
+// credit balances, quizzes, rewards and virtual card balances).
 // Without a password hash the dashboard is off: no /admin route is registered,
 // so every /admin* path answers the router's 404.
 package admin
@@ -129,6 +129,7 @@ type Config struct {
 	Credits Credits      // credit balances, edited on Credit
 	Quizzes Quizzes      // quizzes, made and switched on Quizzes
 	Rewards Rewards      // the card shop, managed on Rewards
+	Cards   Cards        // virtual cards of the simulated payment, managed on Cards
 	// Chat answers the sentences tried on Chat; ChatCost is what the app would pay.
 	Chat     Chat
 	ChatCost int64
@@ -153,6 +154,7 @@ type Handler struct {
 	quizRuns onceRuns // one run per submitted quiz creation form
 	// rewardRuns: one run per submitted add-reward or stock form.
 	rewardRuns onceRuns
+	cardRuns   onceRuns // one run per submitted card balance form
 }
 
 // Validate checks that hash is a usable bcrypt hash.
@@ -237,6 +239,9 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+rewardsPath+"/stock/apply", h.secured(h.authed(h.rewardStock)))
 	mux.HandleFunc("POST "+rewardsPath+"/switch", h.secured(h.authed(h.rewardSwitch(false))))
 	mux.HandleFunc("POST "+rewardsPath+"/switch/apply", h.secured(h.authed(h.rewardSwitch(true))))
+	mux.HandleFunc("GET "+cardsPath, h.secured(h.authed(h.cards)))
+	mux.HandleFunc("POST "+cardsPath, h.secured(h.authed(h.cardReview)))
+	mux.HandleFunc("POST "+cardsPath+"/apply", h.secured(h.authed(h.cardApply)))
 }
 
 // secured adds the security headers and the same-origin check for POST.

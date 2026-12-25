@@ -21,6 +21,7 @@ Giống module `feature/*` bên Android. Phần lớn có `handler` (nhận HTTP
 | `credit` | Sổ credit: số dư, lịch sử, tặng lần đầu | `GET /v1/me/credit...` |
 | `quiz` | Đoán Pokémon qua bóng đen: tạo bóng đen, chấm điểm, cộng credit | `/v1/quizzes/...` |
 | `rewards` | Kho quà: thẻ bài đổi bằng credit, ảnh thẻ (`rewards/tcgdex`: client TCGdex) | `GET /v1/rewards` |
+| `payment` | Thanh toán giả lập: interface `Gateway` và bản giả trừ tiền 8 thẻ ảo (không có tiền thật) | Chưa có endpoint (B35) |
 | `chat` | Chatbot theo mẫu câu (`rules.json`), chỉ mục Pokémon trong RAM | `GET /v1/chat/intro`, `POST /v1/chat` |
 | `flags` | Bật / tắt tính năng theo nền tảng, phiên bản, user, tỉ lệ mở | `GET /v1/features` |
 
