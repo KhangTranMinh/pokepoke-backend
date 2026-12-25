@@ -15,6 +15,7 @@ package auth
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -46,7 +47,7 @@ type Store interface {
 	GetUser(ctx context.Context, id string) (db.User, bool, error)
 	UpdateDisplayName(ctx context.Context, id, name string) (bool, error)
 	DeleteUser(ctx context.Context, id string) (bool, error)
-	CreateSession(ctx context.Context, s db.NewSession) error
+	CreateSession(ctx context.Context, s db.NewSession, then ...db.TxFunc) error
 	SessionByTokenHash(ctx context.Context, hash []byte) (db.SessionRecord, bool, error)
 	SessionByPrevTokenHash(ctx context.Context, hash []byte) (db.SessionRecord, bool, error)
 	RotateSession(ctx context.Context, r db.Rotation) (bool, error)
@@ -89,6 +90,29 @@ type SessionView struct {
 	Current    bool    `json:"current"`
 }
 
+// ActivityLog records the account events of api.md §15.4 in the transaction of
+// the change they describe (implemented by *events.Service). Which app
+// installation and usage session asked is in ctx (httpx.WithClient). It must use
+// only tx: see db.InTx.
+//
+// Khai báo ở đây (không import package events) vì events cần auth cho Bearer: import ngược lại sẽ thành vòng.
+type ActivityLog interface {
+	UserRegistered(ctx context.Context, tx *sql.Tx, userID string) error
+	LoggedIn(ctx context.Context, tx *sql.Tx, userID string) error
+}
+
+// EnableActivityLog records registrations and sign-ins in l.
+func (s *Service) EnableActivityLog(l ActivityLog) { s.activity = l }
+
+// inSameTx turns an ActivityLog method into what the store runs in its
+// transaction; nothing when there is no log.
+func (s *Service) inSameTx(ctx context.Context, userID string, record func(ActivityLog, context.Context, *sql.Tx, string) error) []db.TxFunc {
+	if s.activity == nil {
+		return nil
+	}
+	return []db.TxFunc{func(tx *sql.Tx) error { return record(s.activity, ctx, tx, userID) }}
+}
+
 // Service implements the session and account use cases.
 type Service struct {
 	store  Store
@@ -98,6 +122,8 @@ type Service struct {
 
 	google GoogleVerifier // nil: Google sign-in not configured
 	gstore GoogleStore
+
+	activity ActivityLog // nil: sign-ins are not recorded
 }
 
 // NewService builds the service.

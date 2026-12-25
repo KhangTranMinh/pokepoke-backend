@@ -420,6 +420,7 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 | `/admin/app` | **App** (B24, sửa dữ liệu): mỗi nền tảng hiện giá trị đang dùng, form sửa min / latest / update URL (`MAJOR.MINOR.PATCH`, min ≤ latest, URL `https://` ≤ 512 ký tự) và cảnh báo số thiết bị hoạt động 30 ngày thấp hơn mức tối thiểu. Lưu hai bước: `POST /admin/app` hiện tóm tắt (diff cũ → mới, số thiết bị sẽ bị chặn), `POST /admin/app/apply` mới ghi. Cả hai cần token CSRF của phiên (HMAC, so hằng thời gian) cộng kiểm `Origin` / `Sec-Fetch-Site` sẵn có → 403. Dưới form: 10 thay đổi gần nhất |
 | `/admin/features` | **Features** (B25): mọi cờ khai báo trong code (bật chung, Android / iOS + phiên bản tối thiểu, tỉ lệ mở, số user bật riêng); `?key=` để sửa một cờ, thêm user bằng email chính xác (gửi qua POST), gỡ user; 20 thay đổi gần nhất. Mọi lần ghi hai bước + CSRF, email hiện dạng che. Cờ giữ trong RAM (`flags.Service`, một process mỗi env nên không nạp lại định kỳ: sửa tay DB thì phải restart); bảng ở migration `008` |
 | `/admin/credit` | **Credit** (B26): tìm tài khoản bằng email chính xác (POST), số dư + lịch sử (50 dòng mỗi trang, `?user=&before=`), cộng / trừ 1–10.000 kèm ghi chú bắt buộc; lưu hai bước + CSRF, form xác nhận mang mã dùng một lần (`admin:<nonce>`) nên gửi hai lần chỉ ghi một lần. Xem trang không tạo tài khoản credit; bảng ở migration `009` |
+| `/admin/events` | **Events** (B27, chỉ đọc): số sự kiện theo tên + nguồn trong 24 giờ / 7 ngày (theo giờ xảy ra), 100 sự kiện mới nhất, lọc `?name=&source=` (chỉ nhận giá trị trong danh sách); user hiện email dạng che, ID bản cài / phiên rút còn 8 ký tự. Bảng ở migration `010` |
 | `/admin/logs` | **Log**: ring buffer mới nhất trước, lọc theo mức (`INFO` / `WARN` / `ERROR`), theo `requestId`, theo chuỗi con; xem JSON đầy đủ của một dòng |
 
 ## 9. Quy ước API chung
@@ -540,7 +541,7 @@ VPS: 1 vCPU, 1 GB RAM (954 MiB dùng được), 20 GB disk, swap 1 GB.
 |---|---|---|
 | `flags` | 0 | `feature_flags`, `feature_flag_users`, `feature_flag_history` |
 | `credit` | 0 | `credit_accounts` (`CHECK (balance >= 0)`), `credit_entries` (`amount <> 0`, duy nhất (user, `idempotency_key`)) |
-| `events` | 0 | `events`: id, user có thể NULL, bản cài, phiên, seq, tên, nguồn, thuộc tính JSON, giờ xảy ra, giờ nhận; index (tên, giờ), (user, giờ), (phiên) |
+| `events` | 0 | `events`: id, user có thể NULL, bản cài, phiên, seq, tên, nguồn, thuộc tính JSON, giờ xảy ra, giờ nhận; index (tên, giờ), (nguồn, giờ), (giờ), (user, giờ), (phiên, bản cài); `auth` ghi sự kiện qua interface `auth.ActivityLog` (nối ở `cmd/server`, `events` import `auth` nên chiều ngược lại sẽ vòng) |
 | `quiz` | 1 | `quizzes` (Pokémon, tên file bóng đen duy nhất, bật/tắt), `quiz_options`, `quiz_answers` (duy nhất (user, quiz): lựa chọn đã thử, số lượt được cấp, kết quả, credit, ngày VN của lần đầu) |
 | `chat` | 2 | `chat_replies` (duy nhất (user, `message_id`): response JSON, giữ 24 giờ; chỉ câu có tính credit) |
 | `rewards` | 3 | `rewards` (`CHECK (stock >= 0)`, mã thẻ TCGdex, tên file ảnh), `cart_items`, `reward_orders` (duy nhất (user, `checkout_id`)), `reward_order_items` (duy nhất (user, quà)) |

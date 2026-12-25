@@ -155,9 +155,20 @@ else
   fail=1
 fi
 
+# Events (B27): không cần đăng nhập (api.md §15.1) nên chỉ kiểm token rác -> 401. Không gửi sự kiện thật:
+# cờ đang bật thì nó sẽ nằm trong dữ liệu của môi trường.
+got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer not-a-real-token' -d '{"events":[]}' "$BASE/v1/events" 2>/dev/null || true)
+if [ "$got" = "401" ]; then
+  echo "ok   events rejects a garbage access token -> 401"
+else
+  echo "FAIL events with a garbage token -> ${got:-no response} (want 401)" >&2
+  fail=1
+fi
+
 # Dashboard (1c): không đăng nhập thì /admin* không bao giờ trả 200 (303 về trang đăng nhập khi đã bật,
 # 404 khi ADMIN_PASSWORD_HASH rỗng). Không gửi cookie nên không cần mật khẩu.
-for admin_path in /admin /admin/devices /admin/push /admin/logs /admin/features /admin/credit; do
+for admin_path in /admin /admin/devices /admin/push /admin/logs /admin/features /admin/credit /admin/events; do
   got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$BASE$admin_path" 2>/dev/null || true)
   case "$got" in
     303 | 404) echo "ok   $admin_path without login -> $got (not 200)" ;;

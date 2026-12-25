@@ -386,6 +386,10 @@ Giá trị nằm trong DB nên đi theo backup: restore DB của env này sang e
 
 `https://<tên miền của env>/admin` → tab **Features** → chọn cờ → bật **Switched on**, chọn nền tảng, phiên bản tối thiểu, tỉ lệ mở → **Review change** → **Confirm**. Có hiệu lực ngay, không restart. Cờ chưa lưu lần nào là tắt. Thử riêng cho mình: để tỉ lệ `0`, thêm đúng email tài khoản ở "Add a user by exact email" (cờ vẫn phải bật). Kiểm: `curl -H 'X-App-Platform: android' -H 'X-App-Version: 9.9.9' https://dev.pokepoke-khang.duckdns.org/v1/features` (khách không có `X-Installation-Id` chỉ thấy cờ mở 100 %).
 
+### 5.7. Sự kiện
+
+Bật cờ `event_tracking` ở tab **Features** (mục 5.6) thì app mới gửi được sự kiện; sự kiện server (đăng ký, đăng nhập) ghi kể cả khi cờ tắt. Xem ở tab **Events**: số lượng theo tên và 100 sự kiện mới nhất. Sự kiện cũ hơn 90 ngày tự xóa (job dọn hằng ngày).
+
 ---
 
 ## 6. CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI

@@ -1,0 +1,58 @@
+{{define "content"}}
+{{with .Data}}
+<div class="page-head">
+  <h1>Events</h1>
+  <p class="subtitle">What the apps and the server recorded in this environment. Events are kept for 90 days.</p>
+</div>
+
+<h2>Counts</h2>
+<p class="section-intro">By name, over the time the events happened.</p>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "eventCounts")}}
+      <tbody>
+      {{range .Counts}}
+      <tr><td><a href="/admin/events?name={{.Name}}">{{.Name}}</a></td><td>{{.Source}}</td><td>{{.Day}}</td><td>{{.Week}}</td></tr>
+      {{else}}
+      <tr><td colspan="4" class="empty">No events in the last 7 days.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "eventCounts")}}
+</div>
+
+<h2>Newest events</h2>
+<p class="section-intro">The {{.Limit}} newest by the time they happened.</p>
+<form method="get" action="/admin/events" class="filters">
+  <label title="Event name">Name
+    <select name="name"><option value="">any</option>{{$n := .Name}}{{range .Names}}<option{{if eq . $n}} selected{{end}}>{{.}}</option>{{end}}</select>
+  </label>
+  <label title="Sent by an app, or recorded by the server">Source
+    <select name="source"><option value="">any</option>{{$s := .Source}}{{range .Sources}}<option{{if eq . $s}} selected{{end}}>{{.}}</option>{{end}}</select>
+  </label>
+  <button type="submit">Filter</button>
+  {{if or .Name .Source}}<a class="button ghost" href="/admin/events">Clear</a>{{end}}
+</form>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "events")}}
+      <tbody>
+      {{range .Rows}}
+      <tr>
+        <td class="nowrap">{{abs .At}}</td><td class="nowrap">{{abs .Received}}</td><td>{{.Name}}</td><td>{{.Source}}</td>
+        <td class="mono">{{.Properties}}</td><td>{{.User}}</td><td class="mono">{{.Installation}}</td><td class="mono">{{.Visit}}</td>
+        <td>{{if .Seq}}{{.Seq}}{{end}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="9" class="empty">No events.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "events")}}
+</div>
+{{end}}
+{{end}}

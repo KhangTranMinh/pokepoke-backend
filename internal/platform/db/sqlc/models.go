@@ -64,6 +64,19 @@ type CreditEntry struct {
 	CreatedAt      int64
 }
 
+type Event struct {
+	ID             string
+	UserID         sql.NullString
+	InstallationID sql.NullString
+	SessionID      sql.NullString
+	Seq            sql.NullInt64
+	Name           string
+	Source         string
+	Properties     string
+	OccurredAt     int64
+	ReceivedAt     int64
+}
+
 type Favourite struct {
 	UserID    string
 	PokemonID int64

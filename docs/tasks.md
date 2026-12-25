@@ -146,7 +146,7 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
   - `GET /v1/me/credit`, `GET /v1/me/credit/entries`.
   - `/admin/credit`: tìm user, số dư, lịch sử, cộng / trừ 1–10.000 bắt buộc ghi chú; lưu hai lần chỉ ghi một lần.
   Test: 50 lần trừ song song khi chỉ đủ 10 → đúng 10 thành công, số dư 0; số dư bằng tổng các dòng; gọi lần đầu song song chỉ tặng một lần; user cũ cũng được tặng; phân trang không sót, không lặp; không xem được của user khác; email không vào log.
-- [ ] **B27: Nhận sự kiện.** Đọc api.md §15.
+- [x] **B27: Nhận sự kiện.** Xong 2026-12-25. Đọc api.md §15.
   - Migration `events`; danh sách sự kiện, thuộc tính, tên màn khai báo trong Go; `events.Record(ctx, tx, ...)`.
   - `POST /v1/events` với luật gắn user §15.1; ghi `user_registered`, `logged_in` (`CreateUserWithIdentity` và tạo phiên nhận thêm việc ghi sự kiện trong cùng transaction).
   - Dọn > 90 ngày. `/admin/events`: số lượng theo tên 24 giờ / 7 ngày, 100 sự kiện mới nhất, lọc theo tên và nguồn.

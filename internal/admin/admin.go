@@ -1,7 +1,7 @@
 // Package admin serves the monitoring dashboard at /admin (docs/plan.md §8b):
 // one account (ADMIN_USERNAME + a bcrypt ADMIN_PASSWORD_HASH), in-memory
-// sessions, and nine server-rendered pages (overview, devices, users, push,
-// traffic, log, app, features, credit). Only the app, features and credit pages
+// sessions, and ten server-rendered pages (overview, devices, users, push,
+// traffic, log, app, features, credit, events). Only the app, features and credit pages
 // change data (the version gate, the feature flags and credit balances).
 // Without a password hash the dashboard is off: no /admin route is registered,
 // so every /admin* path answers the router's 404.
@@ -78,6 +78,8 @@ type Source interface {
 	NewUsersPerDay(ctx context.Context, sinceMillis int64) (map[int64]int64, error)
 	NewInstallationsPerDay(ctx context.Context, sinceMillis int64) (map[int64]int64, error)
 	ListPushSends(ctx context.Context, topic, status string, limit, offset int) ([]db.PushSendRow, int64, error)
+	EventCounts(ctx context.Context, daySince, weekSince int64) ([]db.EventCount, error)
+	LatestEvents(ctx context.Context, name, source string, limit int) ([]db.EventRow, error)
 }
 
 // Traffic is the request statistics (implemented by *traffic.Recorder).
@@ -191,6 +193,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+featuresPath+"/users/apply", h.secured(h.authed(h.featureUserAddApply)))
 	mux.HandleFunc("POST "+featuresPath+"/users/remove", h.secured(h.authed(h.featureUserRemove)))
 	mux.HandleFunc("POST "+featuresPath+"/users/remove/apply", h.secured(h.authed(h.featureUserRemoveApply)))
+	mux.HandleFunc("GET "+eventsPath, h.secured(h.authed(h.events)))
 	mux.HandleFunc("GET "+creditPath, h.secured(h.authed(h.credit)))
 	mux.HandleFunc("POST "+creditPath, h.secured(h.authed(h.creditReview)))
 	mux.HandleFunc("POST "+creditPath+"/find", h.secured(h.authed(h.creditFind)))

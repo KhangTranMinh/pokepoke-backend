@@ -30,7 +30,7 @@ type LoginResult struct {
 type GoogleStore interface {
 	GetIdentity(ctx context.Context, provider, subject string) (db.Identity, bool, error)
 	GetUserByEmail(ctx context.Context, email string) (db.User, bool, error)
-	CreateUserWithIdentity(ctx context.Context, u db.NewUser, ident db.Identity) error
+	CreateUserWithIdentity(ctx context.Context, u db.NewUser, ident db.Identity, then ...db.TxFunc) error
 }
 
 // EnableGoogle turns on Google sign-in with the given verifier.
@@ -102,7 +102,8 @@ func (s *Service) googleUserID(ctx context.Context, c GoogleClaims) (string, err
 	// Bên thua tìm lại identity thay vì trả lỗi. App ít gặp kiểu race này, server thì phải tính tới.
 	err = s.gstore.CreateUserWithIdentity(ctx,
 		db.NewUser{ID: id.String(), Email: email, EmailVerified: true, DisplayName: truncate(name, maxDisplayName), CreatedAt: now},
-		db.Identity{Provider: providerGoogle, Subject: c.Subject, Email: email, CreatedAt: now})
+		db.Identity{Provider: providerGoogle, Subject: c.Subject, Email: email, CreatedAt: now},
+		s.inSameTx(ctx, id.String(), ActivityLog.UserRegistered)...)
 	if err != nil {
 		// A concurrent first login of the same account may have won the race.
 		if ident, ok, gerr := s.gstore.GetIdentity(ctx, providerGoogle, c.Subject); gerr == nil && ok {
