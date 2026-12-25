@@ -154,11 +154,11 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 ### Đợt 1: quiz
 
-- [ ] **B28: Quiz: dữ liệu, bóng đen, API.** Đọc api.md §16; [idea-quiz.md](ideas-261225/idea-quiz.md).
+- [x] **B28: Quiz: dữ liệu, bóng đen, API.** Xong 2026-12-25. Đọc api.md §16; [idea-quiz.md](ideas-261225/idea-quiz.md).
   - Migration `quizzes`, `quiz_options`, `quiz_answers`. Tạo bóng đen từ `artwork` bằng `image/png` (giữ alpha, tô một màu); ảnh không có nền trong suốt thì báo lỗi, không tạo quiz.
   - Hai endpoint §16. Số lượt thử lại lấy qua interface `Entitlements` (đợt này luôn trả 0, B38 nối thật).
   Test: response lấy quiz không chứa đáp án hay ID Pokémon; đủ 3 `result`; gửi lại cùng lựa chọn không cộng thêm; 20 request trả lời song song chỉ cộng một lần; hết lượt ngày; qua 0 giờ VN; quiz tắt giữa chừng; thiếu ảnh thì job tạo lại.
-- [ ] **B29: `/admin/quizzes`.** Tạo một quiz (Pokémon + 3 tên sai, có gợi ý: cùng hệ hoặc tên gần giống), tạo hàng loạt (tối đa 50 mỗi lần, ở trạng thái tắt để duyệt), xem trước, bật / tắt, tỉ lệ trả lời đúng. Quiz đã có người trả lời thì không sửa đáp án, chỉ tắt.
+- [ ] **B29: `/admin/quizzes`.** Tạo một quiz (Pokémon + 3 tên sai, có gợi ý: cùng hệ hoặc tên gần giống), tạo hàng loạt (tối đa 50 mỗi lần, ở trạng thái tắt để duyệt), xem trước, bật / tắt, tỉ lệ trả lời đúng. Quiz đã có người trả lời thì không sửa đáp án, chỉ tắt. Dùng sẵn `quiz.Service.Create / SetEnabled / Get / Quizzes` (B28). Tạo hàng loạt phải trộn thứ tự Pokémon (id quiz tăng dần, không được trùng thứ tự Pokédex).
   Test: 4 lựa chọn khác nhau và có đúng một đáp án; hàng loạt bỏ qua Pokémon đã có quiz đang bật; CSRF.
 
 ### Đợt 2: chatbot

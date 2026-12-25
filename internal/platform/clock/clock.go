@@ -17,3 +17,7 @@ type System struct{}
 
 // Now returns the current time.
 func (System) Now() time.Time { return time.Now() }
+
+// Vietnam is the time zone of the daily rules (docs/plan.md §13.3). A fixed
+// offset: the binary carries no time zone database.
+var Vietnam = time.FixedZone("ICT", 7*3600)

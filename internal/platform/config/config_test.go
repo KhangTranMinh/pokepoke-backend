@@ -371,3 +371,22 @@ func TestLoad_AccessTokenTTL(t *testing.T) {
 		}
 	}
 }
+
+func TestLoad_QuizNumbers(t *testing.T) {
+	m := adminBase()
+	cfg, err := Load(env(m))
+	if err != nil || cfg.QuizDailyLimit != 10 || cfg.QuizCredit != 10 || cfg.QuizRetryCredit != 5 {
+		t.Fatal(cfg.QuizDailyLimit, cfg.QuizCredit, cfg.QuizRetryCredit, err)
+	}
+	m["QUIZ_DAILY_LIMIT"], m["QUIZ_CREDIT"], m["QUIZ_RETRY_CREDIT"] = "3", "7", "0"
+	if cfg, err = Load(env(m)); err != nil || cfg.QuizDailyLimit != 3 || cfg.QuizCredit != 7 || cfg.QuizRetryCredit != 0 {
+		t.Fatal(cfg.QuizDailyLimit, cfg.QuizCredit, cfg.QuizRetryCredit, err)
+	}
+	for k, bad := range map[string]string{"QUIZ_DAILY_LIMIT": "1001", "QUIZ_CREDIT": "-1", "QUIZ_RETRY_CREDIT": "x"} {
+		m := adminBase()
+		m[k] = bad
+		if _, err := Load(env(m)); err == nil || !strings.Contains(err.Error(), k) {
+			t.Error(k, err)
+		}
+	}
+}

@@ -139,6 +139,34 @@ type PushSend struct {
 	UpdatedAt int64
 }
 
+type Quiz struct {
+	ID         int64
+	PokemonID  int64
+	Silhouette string
+	Enabled    int64
+	CreatedAt  int64
+	UpdatedAt  int64
+}
+
+type QuizAnswer struct {
+	UserID    string
+	QuizID    int64
+	Tried     string
+	Attempts  int64
+	Result    string
+	Credit    int64
+	Day       string
+	CreatedAt int64
+	UpdatedAt int64
+}
+
+type QuizOption struct {
+	ID      int64
+	QuizID  int64
+	Name    string
+	Correct int64
+}
+
 type Session struct {
 	ID            string
 	UserID        string

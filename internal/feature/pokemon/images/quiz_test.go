@@ -1,0 +1,54 @@
+package images
+
+import (
+	"bytes"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestStore_SilhouettesAndArtwork(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	if _, err := s.Artwork(7); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	if err := s.EnsurePlaceholder(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(7, []byte("art"), []byte("thumb")); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Artwork(7); err != nil || string(got) != "art" {
+		t.Fatal(got, err)
+	}
+	if err := s.Save(8, bytes.Repeat([]byte{1}, maxImageBytes+1), nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Artwork(8); err == nil {
+		t.Fatal("read an oversized file")
+	}
+
+	if s.HasSilhouette("a.png") {
+		t.Fatal("has")
+	}
+	if err := s.SaveSilhouette("a.png", []byte("x")); err != nil || !s.HasSilhouette("a.png") {
+		t.Fatal(err)
+	}
+	// A name never leaves the quiz directory.
+	if err := s.SaveSilhouette("../b.png", []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(s.Dir, "quiz", "b.png")); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // removing a missing file is fine
+		if err := s.RemoveSilhouette("a.png"); err != nil || s.HasSilhouette("a.png") {
+			t.Fatal(err)
+		}
+	}
+	if err := (Store{Dir: filepath.Join(s.Dir, "placeholder.png")}).SaveSilhouette("a.png", nil); err == nil {
+		t.Fatal("wrote under a file")
+	}
+}

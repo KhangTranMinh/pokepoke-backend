@@ -376,11 +376,13 @@ func TestHandler_ServesOnlyKnownFilesWithImmutableCache(t *testing.T) {
 	s := Store{Dir: dir}
 	_ = s.EnsurePlaceholder()
 	_ = s.Save(5, []byte("A"), []byte("T"))
+	_ = s.SaveSilhouette("0123456789abcdef.png", []byte("S"))
 	_ = os.WriteFile(filepath.Join(dir, "secret.txt"), []byte("x"), 0o644)
 	mux := http.NewServeMux()
 	Register(mux, dir)
 	for path, want := range map[string]int{
-		"/images/placeholder.png": 200, "/images/artwork/5.png": 200, "/images/thumb/5.png": 200,
+		"/images/placeholder.png": 200, "/images/artwork/5.png": 200, "/images/thumb/5.png": 200, "/images/quiz/0123456789abcdef.png": 200,
+		"/images/quiz/1.png": 404, "/images/quiz/": 404,
 		"/images/artwork/6.png": 404, "/images/secret.txt": 404, "/images/artwork/": 404,
 		"/images/artwork/../secret.txt": 404, "/images/": 404,
 	} {

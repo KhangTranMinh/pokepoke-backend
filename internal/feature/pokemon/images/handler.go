@@ -9,10 +9,10 @@ import (
 	"regexp"
 )
 
-var servable = regexp.MustCompile(`^(placeholder\.png|(artwork|thumb)/[0-9]+\.png)$`)
+var servable = regexp.MustCompile(`^(placeholder\.png|(artwork|thumb)/[0-9]+\.png|quiz/[0-9a-f]{16}\.png)$`)
 
 // Handler serves the image directory (SERVE_IMAGES=true, local development;
-// on the VPS Caddy serves /images directly). Only the three known file shapes
+// on the VPS Caddy serves /images directly). Only the known file shapes
 // are served: no directory listing, no path traversal.
 func Handler(dir string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

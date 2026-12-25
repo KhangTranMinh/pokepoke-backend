@@ -103,7 +103,7 @@ var tableColumns = map[string][]column{
 		{"Time", "When the entry was written (UTC)."},
 		{"Amount", "Credit added (+) or spent (-)."},
 		{"Balance", "Balance right after this entry."},
-		{"Reason", "welcome = the gift of a new account; admin_adjust = changed on this page."},
+		{"Reason", "welcome = the gift of a new account; admin_adjust = changed on this page; quiz_correct / quiz_retry_correct = a quiz answered right at the first / a later try."},
 		{"Who", "Admin account that made the change; empty for changes made by the app."},
 		{"Note", "Why an admin changed the balance. Never sent to the app."},
 	},
@@ -144,6 +144,8 @@ func jobHelp(name string) string {
 		return "Fetches Pokémon details that are still missing, after each sync or at startup. Single failures only appear in the log."
 	case "image cache":
 		return "Downloads pending artwork and makes thumbnails; checks again every minute, or 5 min after failures."
+	case "quiz silhouettes":
+		return "Draws quiz silhouettes whose file is missing (e.g. after a restore): at startup, then every 10 minutes. An error usually means the artwork is not downloaded again yet."
 	case "daily cleanup":
 		return "Deletes expired sign-in sessions, installations silent for 90 days and events older than 90 days: at startup, then every 24 h."
 	}

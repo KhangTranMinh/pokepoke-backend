@@ -37,6 +37,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/pokeapi"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/push"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/quiz"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/config"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
@@ -183,6 +184,16 @@ func run() error {
 	// Sổ credit: GET /v1/me/credit*, chỉnh tay ở /admin/credit.
 	credits := credit.NewService(database, cfg.CreditWelcome, clock.System{}, logger)
 	routes = append(routes, credit.NewHandler(credits, authSvc, logger).Register)
+	// Quiz: GET /v1/quizzes/random, POST .../answer. Không có IMAGE_DIR thì không tạo được quiz.
+	var quizFiles quiz.Files
+	if cfg.ImageDir != "" {
+		quizFiles = images.Store{Dir: cfg.ImageDir}
+	}
+	quizzes := quiz.NewService(database, credits, eventSvc, quiz.NoEntitlements{}, quizFiles, quiz.Config{
+		DailyLimit: cfg.QuizDailyLimit, Credit: cfg.QuizCredit, RetryCredit: cfg.QuizRetryCredit,
+		ImageBaseURL: cfg.PublicImageBaseURL,
+	}, clock.System{}, logger)
+	routes = append(routes, quiz.NewHandler(quizzes, authSvc, features, logger).Register)
 	// Job dọn dữ liệu hết hạn, mỗi ngày một lần: phiên đăng nhập cũ, thiết bị im lặng và sự kiện quá 90 ngày.
 	cleanupDone := make(chan struct{})
 	go func() {
@@ -218,6 +229,14 @@ func run() error {
 		defer func() {
 			stopJob()
 			<-imgDone
+		}()
+		// Vẽ lại bóng đen còn thiếu file (vd. sau khi restore DB: backup không gồm ảnh).
+		quizJob := &quiz.SilhouetteJob{Service: quizzes, Interval: quiz.DefaultJobInterval, Log: logger, Status: jobs}
+		quizDone := make(chan struct{})
+		go func() { defer close(quizDone); quizJob.Run(jobCtx) }()
+		defer func() {
+			stopJob()
+			<-quizDone
 		}()
 		if cfg.ServeImages {
 			routes = append(routes, func(mux *http.ServeMux) { images.Register(mux, cfg.ImageDir) })

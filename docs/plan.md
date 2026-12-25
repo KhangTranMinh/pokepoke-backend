@@ -454,6 +454,7 @@ Mỗi môi trường một env file (`/etc/pokepoke/<env>.env`, deploy.md §5). 
 | `JWT_SIGNING_KEYS` | `kid:base64(32 byte)`, nhiều khóa ngăn cách bằng dấu phẩy, khóa đầu dùng để ký (vd. `k2026a:3q2+7w…=`). **Bắt buộc**, **mỗi môi trường một khóa** (sinh: `openssl rand -base64 32`). Mỗi khóa ≥ 32 byte sau giải mã, `kid` `[A-Za-z0-9_-]{1,32}` không trùng | ✅ | 1e |
 | `ACCESS_TOKEN_TTL` | rỗng = `15m` (Go duration, 1m–60m) | | 1e |
 | `CREDIT_WELCOME` | rỗng = `20` (0–1000000): credit tặng ở lần dùng đầu (§13.4) | | 3 |
+| `QUIZ_DAILY_LIMIT` / `QUIZ_CREDIT` / `QUIZ_RETRY_CREDIT` | rỗng = `10` (0–1000) / `10` / `5` (0–1000000) (§13.4) | | 3 |
 | `FCM_PROJECT_ID` | dev, qa: `pokepoke2026`; prod: `pokepoke2026-prod` (bắt buộc khi `PUSH_TOPICS` khác rỗng) | | 1b |
 | `FCM_CREDENTIALS_FILE` | rỗng = `$CREDENTIALS_DIRECTORY/fcm.json` (systemd `LoadCredential`, deploy.md §6a); local / test: đường dẫn file JSON | (file là bí mật) | 1b |
 | `ADMIN_USERNAME` | `admin` (mặc định khi rỗng) | | 1c |
@@ -542,7 +543,7 @@ VPS: 1 vCPU, 1 GB RAM (954 MiB dùng được), 20 GB disk, swap 1 GB.
 | `flags` | 0 | `feature_flags`, `feature_flag_users`, `feature_flag_history` |
 | `credit` | 0 | `credit_accounts` (`CHECK (balance >= 0)`), `credit_entries` (`amount <> 0`, duy nhất (user, `idempotency_key`)) |
 | `events` | 0 | `events`: id, user có thể NULL, bản cài, phiên, seq, tên, nguồn, thuộc tính JSON, giờ xảy ra, giờ nhận; index (tên, giờ), (nguồn, giờ), (giờ), (user, giờ), (phiên, bản cài); `auth` ghi sự kiện qua interface `auth.ActivityLog` (nối ở `cmd/server`, `events` import `auth` nên chiều ngược lại sẽ vòng) |
-| `quiz` | 1 | `quizzes` (Pokémon, tên file bóng đen duy nhất, bật/tắt), `quiz_options`, `quiz_answers` (duy nhất (user, quiz): lựa chọn đã thử, số lượt được cấp, kết quả, credit, ngày VN của lần đầu) |
+| `quiz` | 1 | `quizzes` (Pokémon, tên file bóng đen duy nhất, bật/tắt), `quiz_options` (thêm theo thứ tự trộn ngẫu nhiên, đúng một đáp án), `quiz_answers` (duy nhất (user, quiz): lựa chọn đã thử, số lượt được cấp, kết quả, credit, ngày VN của lần đầu). Hàm cho người vận hành: `Create`, `SetEnabled`, `Get`, `Quizzes`. Job `quiz silhouettes` (lúc khởi động, rồi 10 phút) vẽ lại file thiếu; thiếu cả ảnh gốc thì đặt `image_status` về `pending` để tải lại. Lượt thử lại lấy qua `quiz.Entitlements` |
 | `chat` | 2 | `chat_replies` (duy nhất (user, `message_id`): response JSON, giữ 24 giờ; chỉ câu có tính credit) |
 | `rewards` | 3 | `rewards` (`CHECK (stock >= 0)`, mã thẻ TCGdex, tên file ảnh), `cart_items`, `reward_orders` (duy nhất (user, `checkout_id`)), `reward_order_items` (duy nhất (user, quà)) |
 | `payment` | 4 | `virtual_cards`, `virtual_card_entries`, `payments` (duy nhất (user, `request_id`)), `payment_transactions` |
@@ -578,6 +579,7 @@ Gói, gói nạp, quyền lợi, danh sách khung / giao diện / icon là **h�
 
 | Job | Chu kỳ | Đợt |
 |---|---|---|
+| Quiz: vẽ lại bóng đen thiếu file | 10 phút (và lúc khởi động) | 1 |
 | Dọn sự kiện > 90 ngày, `chat_replies` > 24 giờ | Gộp vào job dọn hằng ngày | 0, 2 |
 | Thanh toán: hoàn tất thẻ chậm, hết hạn sau 15 phút | 5 giây | 4 |
 | Gia hạn gói | 10 giây | 4 |

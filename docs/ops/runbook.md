@@ -166,7 +166,7 @@ Rồi làm [A.5](#a5-trình-duyệt--điện-thoại-kiểm-app) và [A.6](#a6-m
 
 ## 3. Kịch bản C: chỉ restore DB
 
-Dùng khi DB một env hỏng / mất, hoặc muốn nạp dữ liệu prod vào dev để thử. VPS đang chạy bình thường. Phạm vi: chỉ DB SQLite (Pokémon và ảnh tự sync lại).
+Dùng khi DB một env hỏng / mất, hoặc muốn nạp dữ liệu prod vào dev để thử. VPS đang chạy bình thường. Phạm vi: chỉ DB SQLite (Pokémon và ảnh tự sync lại). Bóng đen quiz cũng không nằm trong backup: job `quiz silhouettes` tự vẽ lại (bảng job ở `/admin`; thiếu ảnh gốc thì lượt sau mới vẽ được).
 
 ### C.1. [MAC] Chọn bản backup
 

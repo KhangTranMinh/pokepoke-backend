@@ -31,6 +31,8 @@ const (
 	CodeRateLimited           = "rate_limited"
 	CodeUpdateRequired        = "update_required"
 	CodeFeatureDisabled       = "feature_disabled"
+	CodeQuizAlreadyAnswered   = "quiz_already_answered"
+	CodeQuizDailyLimit        = "quiz_daily_limit"
 
 	CodePokemonNotFound     = "pokemon_not_found"
 	CodeUpstreamUnavailable = "upstream_unavailable"
@@ -54,6 +56,7 @@ type ErrorDetail struct {
 	MinVersion   string   `json:"minVersion,omitempty"`
 	UpdateURL    string   `json:"updateUrl,omitempty"`
 	Feature      string   `json:"feature,omitempty"`
+	ResetsAt     string   `json:"resetsAt,omitempty"`
 }
 
 // WriteJSON writes v as JSON with the given status.
