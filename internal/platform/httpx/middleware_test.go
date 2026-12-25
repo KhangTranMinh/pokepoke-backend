@@ -158,3 +158,18 @@ func TestLogging_QuietsSuccessfulAdminRequestsOnly(t *testing.T) {
 		})
 	}
 }
+
+func TestLogPath_MasksTheCodeOfPaymentLinks(t *testing.T) {
+	for in, want := range map[string]string{
+		"/pay/Secret":        "/pay/***",
+		"//pay/Secret":       "//pay/***",
+		"/a/../PAY/Secret/x": "/a/../pay/***",
+		"/pay/":              "/pay/***",
+		"/pay":               "/pay",
+		"/v1/payments/abc":   "/v1/payments/abc",
+	} {
+		if got := httpx.LogPath(in); got != want {
+			t.Errorf("LogPath(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

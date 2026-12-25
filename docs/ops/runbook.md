@@ -422,6 +422,19 @@ Báo "TCGdex could not be reached": chưa có gì được tạo, thử lại sa
 
 Không có tiền thật. `https://<tên miền của env>/admin/cards`: 8 thẻ có sẵn sau khi deploy (không phải làm gì thêm), kèm số thẻ, tên, hạn, CVV, mã OTP để nhập lúc thử thanh toán. Bấm số thẻ để xem lịch sử. Hết tiền: **Top up**; muốn về như ban đầu: **Set back to the initial balance** (thêm một dòng, lịch sử giữ nguyên). Restart / deploy không đổi số dư.
 
+**Thử nạp credit** (cần cờ `topup` bật cho tài khoản thử ở `/admin/features`): trong app bấm mua gói nạp → trang `/pay/...` mở trong trình duyệt → nhập một thẻ ở trên → đóng trang. Trang trả tiền không cần đăng nhập, link sống 15 phút. Job `payments` (trang Overview) hoàn tất thẻ chậm và đóng thanh toán quá hạn.
+
+**Một lần sau khi merge B35, trước khi bật `topup`**: cập nhật cấu hình Caddy (che mã trang trả tiền khỏi log; CI không deploy Caddy):
+
+```bash
+# [MAC] trong repo backend, main mới nhất; hỏi mật khẩu sudo của VPS
+git switch main && git pull --ff-only
+deploy/scripts/provision.sh pokepoke --from bootstrap --to bootstrap --dry-run   # chỉ xem: phải báo đổi "Caddy site pokepoke"
+deploy/scripts/provision.sh pokepoke --from bootstrap --to bootstrap
+```
+
+Kiểm: `curl -s -o /dev/null -w '%{http_code}\n' https://dev.pokepoke-khang.duckdns.org/pay/thu-log` → `404`; `ssh -t pokepoke 'sudo grep -c thu-log /var/log/caddy/pokepoke-dev.access.log'` → `0`.
+
 ---
 
 ## 6. CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI

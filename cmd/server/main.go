@@ -216,6 +216,19 @@ func run() error {
 	routes = append(routes, rewards.NewHandler(shop, authSvc, features, logger).Register)
 	// Cổng thanh toán giả lập (không có tiền thật): 8 thẻ ảo, xem và nạp ở /admin/cards.
 	gateway := payment.NewFake(database, clock.System{}, logger)
+	// Thanh toán: GET /v1/store, POST / GET /v1/payments và trang /pay/{mã}. Mã của trang suy ra từ khóa JWT đầu tiên.
+	payments := payment.NewService(database, gateway, credits, eventSvc,
+		payment.Config{BaseURL: cfg.PublicBaseURL, LinkSecret: cfg.JWTKeys[0].Secret}, clock.System{}, logger)
+	routes = append(routes, payment.NewHandler(payments, authSvc, features, logger).Register,
+		payment.NewPage(payments, cfg.TrustedProxy, clock.System{}, logger).Register)
+	// Job 5 giây: hoàn tất thẻ xử lý chậm, đóng thanh toán quá 15 phút.
+	payJob := &payment.Job{Service: payments, Interval: payment.DefaultJobInterval, Log: logger, Status: jobs}
+	payDone := make(chan struct{})
+	go func() { defer close(payDone); payJob.Run(jobCtx) }()
+	defer func() {
+		stopJob()
+		<-payDone
+	}()
 	// Job dọn dữ liệu hết hạn, mỗi ngày một lần: phiên đăng nhập cũ, thiết bị im lặng, sự kiện quá 90 ngày và câu trả lời chat quá 24 giờ.
 	cleanupDone := make(chan struct{})
 	go func() {

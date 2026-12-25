@@ -86,6 +86,12 @@ func (l *RateLimiter) Middleware(next http.Handler) http.Handler {
 	})
 }
 
+// Allow takes one request out of the budget of ip, for a handler with a tighter
+// limit of its own (use a separate RateLimiter for it). false = wait first.
+func (l *RateLimiter) Allow(ip string, perMinute int) (wait time.Duration, ok bool) {
+	return l.allow(ip, perMinute, false)
+}
+
 func (l *RateLimiter) allow(ip string, perMinute int, auth bool) (wait time.Duration, ok bool) {
 	now := l.Clock.Now()
 	l.mu.Lock()

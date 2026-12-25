@@ -32,6 +32,8 @@ const (
 	ReasonChatQuestion = "chat_question"
 	// ReasonRewardRedeem: rewards redeemed at checkout.
 	ReasonRewardRedeem = "reward_redeem"
+	// ReasonTopup: credit bought with a (simulated) payment.
+	ReasonTopup = "topup"
 )
 
 // Idempotency keys of phase 0 (plan.md §13.3).

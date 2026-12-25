@@ -211,12 +211,24 @@ import sites/*.caddy
 		reverse_proxy 127.0.0.1:{args[1]}
 	}
 
+	# /pay/<mã> là link trang trả tiền (api.md §19.5): ai có mã là trả được thanh toán đó, nên mã không được nằm
+	# trong log nào của Caddy. Log lỗi của Caddy (vd. 502) đi vào journald với URI đầy đủ, bộ lọc của `log` dưới
+	# đây không áp cho nó; khi có handle_errors thì Caddy không ghi log lỗi nữa. Status trả về giữ nguyên.
+	handle_errors {
+		respond "" {err.status_code}
+	}
+
 	log {
 		output file /var/log/caddy/pokepoke-{args[0]}.access.log {
 			roll_size 10MiB
 			roll_keep 5
 		}
-		format json
+		format filter {
+			wrap json
+			request>uri regexp (?i)/pay(/|%2f)[^?]* /pay/***
+			request>headers>Referer delete
+			resp_headers>Location regexp (?i)/pay(/|%2f)[^?]* /pay/***
+		}
 	}
 }
 
@@ -237,6 +249,7 @@ pokepoke-khang.duckdns.org {
 - `import sites/*.caddy` resolve theo thư mục của file đang import (`/etc/caddy`). Glob không khớp file nào chỉ cảnh báo (vẫn hợp lệ, nhưng khi đó Caddy không phục vụ site nào). Hai file khai báo **cùng tên snippet** là lỗi `redeclaration of previously declared snippet`, vì snippet là toàn cục giữa các file được import: do đó mỗi app đặt tên có tiền tố (`pokepoke_app`). Trên VPS chạy `sudo -u caddy caddy validate --config /etc/caddy/Caddyfile` trước khi `sudo systemctl reload caddy`.
 - Trước khi có backend: `reverse_proxy` trả `502`, nhưng cert vẫn được cấp → kiểm `curl -I https://dev.pokepoke-khang.duckdns.org` (cert hợp lệ, status 502 là đúng). Thêm tạm `respond /hello "ok"` nếu muốn thấy 200.
 - Log access của Caddy không ghi body, và mặc định che header `Authorization`; vẫn kiểm lại một dòng log thật để chắc chắn.
+- Mã trang trả tiền `/pay/<mã>` (B35): `format filter` che nó trong log truy cập; `handle_errors` làm Caddy không ghi log lỗi (có URI đầy đủ) vào journald khi backend không trả lời. Đã kiểm bằng Caddy v2.11.4 trên Mac (502, redirect HTTP → HTTPS, `//pay/...`).
 - `reload` (không phải `restart`): áp cấu hình mới không ngắt kết nối đang có; cấu hình lỗi thì Caddy giữ cấu hình cũ.
 - Xem log: `journalctl -u caddy -f`; lỗi cert thường do cổng 80 bị chặn (kiểm cả hai tường lửa) hoặc DNS chưa trỏ đúng (`dig +short <tên miền>`).
 

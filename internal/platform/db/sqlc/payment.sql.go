@@ -28,6 +28,153 @@ func (q *Queries) AddVirtualCardBalance(ctx context.Context, arg AddVirtualCardB
 	return balance, err
 }
 
+const duePayments = `-- name: DuePayments :many
+SELECT id FROM payments WHERE status = 'processing' AND ready_at <= ? ORDER BY ready_at, id LIMIT 100
+`
+
+func (q *Queries) DuePayments(ctx context.Context, readyAt int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, duePayments, readyAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const expirePayments = `-- name: ExpirePayments :execrows
+UPDATE payments SET status = 'expired', card_id = NULL, updated_at = ?1
+WHERE status = 'pending' AND expires_at <= ?1
+`
+
+func (q *Queries) ExpirePayments(ctx context.Context, now int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, expirePayments, now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const getPayment = `-- name: GetPayment :one
+SELECT id, user_id, request_id, kind, product_id, amount_vnd, credits, status, failure_code, notice, failures, token_hash, card_id, card_last4, submitted_at, ready_at, charge_key, installation_id, session_id, created_at, expires_at, updated_at FROM payments WHERE id = ?
+`
+
+func (q *Queries) GetPayment(ctx context.Context, id string) (Payment, error) {
+	row := q.db.QueryRowContext(ctx, getPayment, id)
+	var i Payment
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.RequestID,
+		&i.Kind,
+		&i.ProductID,
+		&i.AmountVnd,
+		&i.Credits,
+		&i.Status,
+		&i.FailureCode,
+		&i.Notice,
+		&i.Failures,
+		&i.TokenHash,
+		&i.CardID,
+		&i.CardLast4,
+		&i.SubmittedAt,
+		&i.ReadyAt,
+		&i.ChargeKey,
+		&i.InstallationID,
+		&i.SessionID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getPaymentByRequest = `-- name: GetPaymentByRequest :one
+SELECT id, user_id, request_id, kind, product_id, amount_vnd, credits, status, failure_code, notice, failures, token_hash, card_id, card_last4, submitted_at, ready_at, charge_key, installation_id, session_id, created_at, expires_at, updated_at FROM payments WHERE user_id = ? AND request_id = ?
+`
+
+type GetPaymentByRequestParams struct {
+	UserID    string
+	RequestID string
+}
+
+func (q *Queries) GetPaymentByRequest(ctx context.Context, arg GetPaymentByRequestParams) (Payment, error) {
+	row := q.db.QueryRowContext(ctx, getPaymentByRequest, arg.UserID, arg.RequestID)
+	var i Payment
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.RequestID,
+		&i.Kind,
+		&i.ProductID,
+		&i.AmountVnd,
+		&i.Credits,
+		&i.Status,
+		&i.FailureCode,
+		&i.Notice,
+		&i.Failures,
+		&i.TokenHash,
+		&i.CardID,
+		&i.CardLast4,
+		&i.SubmittedAt,
+		&i.ReadyAt,
+		&i.ChargeKey,
+		&i.InstallationID,
+		&i.SessionID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getPaymentByTokenHash = `-- name: GetPaymentByTokenHash :one
+SELECT id, user_id, request_id, kind, product_id, amount_vnd, credits, status, failure_code, notice, failures, token_hash, card_id, card_last4, submitted_at, ready_at, charge_key, installation_id, session_id, created_at, expires_at, updated_at FROM payments WHERE token_hash = ?
+`
+
+func (q *Queries) GetPaymentByTokenHash(ctx context.Context, tokenHash string) (Payment, error) {
+	row := q.db.QueryRowContext(ctx, getPaymentByTokenHash, tokenHash)
+	var i Payment
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.RequestID,
+		&i.Kind,
+		&i.ProductID,
+		&i.AmountVnd,
+		&i.Credits,
+		&i.Status,
+		&i.FailureCode,
+		&i.Notice,
+		&i.Failures,
+		&i.TokenHash,
+		&i.CardID,
+		&i.CardLast4,
+		&i.SubmittedAt,
+		&i.ReadyAt,
+		&i.ChargeKey,
+		&i.InstallationID,
+		&i.SessionID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getSucceededVirtualCardEntry = `-- name: GetSucceededVirtualCardEntry :one
 SELECT id, card_id, user_id, kind, status, failure_code, amount, requested, balance_after, order_ref, idempotency_key, product, renewal, actor, created_at FROM virtual_card_entries
 WHERE order_ref = ?1 AND kind = ?2 AND status = 'succeeded'
@@ -132,6 +279,94 @@ func (q *Queries) GetVirtualCardEntryByKey(ctx context.Context, idempotencyKey s
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const insertPayment = `-- name: InsertPayment :exec
+
+INSERT INTO payments (id, user_id, request_id, kind, product_id, amount_vnd, credits, status, token_hash,
+  installation_id, session_id, created_at, expires_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type InsertPaymentParams struct {
+	ID             string
+	UserID         string
+	RequestID      string
+	Kind           string
+	ProductID      string
+	AmountVnd      int64
+	Credits        int64
+	Status         string
+	TokenHash      string
+	InstallationID string
+	SessionID      string
+	CreatedAt      int64
+	ExpiresAt      int64
+	UpdatedAt      int64
+}
+
+// Payments (docs/api.md s.19.2).
+func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) error {
+	_, err := q.db.ExecContext(ctx, insertPayment,
+		arg.ID,
+		arg.UserID,
+		arg.RequestID,
+		arg.Kind,
+		arg.ProductID,
+		arg.AmountVnd,
+		arg.Credits,
+		arg.Status,
+		arg.TokenHash,
+		arg.InstallationID,
+		arg.SessionID,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
+const insertPaymentTransaction = `-- name: InsertPaymentTransaction :exec
+INSERT INTO payment_transactions (id, user_id, kind, product_id, amount_vnd, status, failure_code, card_id, card_last4,
+  credits, period_start, period_end, order_ref, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type InsertPaymentTransactionParams struct {
+	ID          string
+	UserID      sql.NullString
+	Kind        string
+	ProductID   string
+	AmountVnd   int64
+	Status      string
+	FailureCode string
+	CardID      int64
+	CardLast4   string
+	Credits     sql.NullInt64
+	PeriodStart sql.NullInt64
+	PeriodEnd   sql.NullInt64
+	OrderRef    string
+	CreatedAt   int64
+}
+
+func (q *Queries) InsertPaymentTransaction(ctx context.Context, arg InsertPaymentTransactionParams) error {
+	_, err := q.db.ExecContext(ctx, insertPaymentTransaction,
+		arg.ID,
+		arg.UserID,
+		arg.Kind,
+		arg.ProductID,
+		arg.AmountVnd,
+		arg.Status,
+		arg.FailureCode,
+		arg.CardID,
+		arg.CardLast4,
+		arg.Credits,
+		arg.PeriodStart,
+		arg.PeriodEnd,
+		arg.OrderRef,
+		arg.CreatedAt,
+	)
+	return err
 }
 
 const insertVirtualCardEntry = `-- name: InsertVirtualCardEntry :one
@@ -276,4 +511,44 @@ func (q *Queries) ListVirtualCards(ctx context.Context) ([]VirtualCard, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const updatePayment = `-- name: UpdatePayment :exec
+UPDATE payments SET status = ?, failure_code = ?, notice = ?, failures = ?, token_hash = ?, card_id = ?, card_last4 = ?,
+  submitted_at = ?, ready_at = ?, charge_key = ?, updated_at = ?
+WHERE id = ?
+`
+
+type UpdatePaymentParams struct {
+	Status      string
+	FailureCode string
+	Notice      string
+	Failures    int64
+	TokenHash   string
+	CardID      sql.NullInt64
+	CardLast4   string
+	SubmittedAt int64
+	ReadyAt     int64
+	ChargeKey   string
+	UpdatedAt   int64
+	ID          string
+}
+
+// Everything about a payment that changes; the caller read the row in the same transaction.
+func (q *Queries) UpdatePayment(ctx context.Context, arg UpdatePaymentParams) error {
+	_, err := q.db.ExecContext(ctx, updatePayment,
+		arg.Status,
+		arg.FailureCode,
+		arg.Notice,
+		arg.Failures,
+		arg.TokenHash,
+		arg.CardID,
+		arg.CardLast4,
+		arg.SubmittedAt,
+		arg.ReadyAt,
+		arg.ChargeKey,
+		arg.UpdatedAt,
+		arg.ID,
+	)
+	return err
 }

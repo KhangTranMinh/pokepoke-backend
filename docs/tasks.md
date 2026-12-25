@@ -188,7 +188,7 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 - [x] **B34: Thẻ ảo + cổng giả + `/admin/cards`.** Xong 2026-12-25. Đọc plan.md §13.6; [idea-payments.md](ideas-261225/idea-payments.md) (thẻ ảo, dashboard). Interface `Gateway`; 8 thẻ; chi tiết thẻ có lịch sử, nạp thêm, đặt lại số dư.
   Test: đủ 8 kiểu kết quả; sai thông tin thẻ; số dư bằng tổng các dòng; giao dịch lỗi hiện nhưng không trừ.
-- [ ] **B35: Thanh toán + trang `/pay` + nạp credit.** Đọc api.md §19.1, §19.2, §19.5. `GET /v1/store`, `POST` / `GET /v1/payments`, trang web, job thẻ chậm / hết hạn.
+- [x] **B35: Thanh toán + trang `/pay` + nạp credit.** Xong 2026-12-25. Đọc api.md §19.1, §19.2, §19.5. `GET /v1/store`, `POST` / `GET /v1/payments`, trang web, job thẻ chậm / hết hạn.
   Test: bấm trả tiền hai lần song song chỉ thu và cộng một lần; `requestId` gửi lại; hết hạn; mã sai → 404; trang không chứa scheme / deeplink của app; số thẻ không bắt đầu 9999 bị từ chối; restart giữa lúc `processing` vẫn xong; log không có số thẻ, CVV, mã.
 - [ ] **B36: Giao dịch + hoàn tiền.** Đọc api.md §19.4; plan.md §13.7. `GET /v1/me/transactions`; `/admin/transactions` lọc theo user / trạng thái, hoàn tiền hai bước.
   Test: hoàn hai lần chỉ một; không đủ credit thì không hoàn; hoàn tiền tạo dòng mới, không sửa dòng cũ; xóa user vẫn giữ dòng, số dư thẻ vẫn đúng.

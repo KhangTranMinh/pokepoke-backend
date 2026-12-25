@@ -30,3 +30,37 @@ SELECT sqlc.embed(e), COALESCE(u.email, '') AS email
 FROM virtual_card_entries e LEFT JOIN users u ON u.id = e.user_id
 WHERE e.card_id = sqlc.arg(card_id) AND e.id < sqlc.arg(before_id)
 ORDER BY e.id DESC LIMIT sqlc.arg(row_limit);
+
+-- Payments (docs/api.md s.19.2).
+
+-- name: InsertPayment :exec
+INSERT INTO payments (id, user_id, request_id, kind, product_id, amount_vnd, credits, status, token_hash,
+  installation_id, session_id, created_at, expires_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: GetPayment :one
+SELECT * FROM payments WHERE id = ?;
+
+-- name: GetPaymentByRequest :one
+SELECT * FROM payments WHERE user_id = ? AND request_id = ?;
+
+-- name: GetPaymentByTokenHash :one
+SELECT * FROM payments WHERE token_hash = ?;
+
+-- name: UpdatePayment :exec
+-- Everything about a payment that changes; the caller read the row in the same transaction.
+UPDATE payments SET status = ?, failure_code = ?, notice = ?, failures = ?, token_hash = ?, card_id = ?, card_last4 = ?,
+  submitted_at = ?, ready_at = ?, charge_key = ?, updated_at = ?
+WHERE id = ?;
+
+-- name: ExpirePayments :execrows
+UPDATE payments SET status = 'expired', card_id = NULL, updated_at = sqlc.arg(now)
+WHERE status = 'pending' AND expires_at <= sqlc.arg(now);
+
+-- name: DuePayments :many
+SELECT id FROM payments WHERE status = 'processing' AND ready_at <= ? ORDER BY ready_at, id LIMIT 100;
+
+-- name: InsertPaymentTransaction :exec
+INSERT INTO payment_transactions (id, user_id, kind, product_id, amount_vnd, status, failure_code, card_id, card_last4,
+  credits, period_start, period_end, order_ref, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);

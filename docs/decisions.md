@@ -317,3 +317,16 @@
 | 2026-12-25 | B34 | `virtual_cards.balance` là cột (`CHECK >= 0`) đổi cùng transaction với dòng sổ; thẻ tạo bằng `INSERT OR IGNORE` trong migration, chạy lại không đụng thẻ đã có | Cùng kiểu với sổ credit |
 | 2026-12-25 | B34 | Nạp thêm 1..100.000.000đ, số dư tối đa 1.000.000.000đ; "đặt lại" là dòng `reset` bằng chênh lệch tại lúc Confirm, đã đúng số ban đầu thì không ghi | Tài liệu không nêu giới hạn |
 | 2026-12-25 | B34 | Trang `/admin/cards` không có "bấm để sao chép"; số tiền viết `99.000đ` | `/admin` không dùng JavaScript |
+| 2026-12-25 | B35 | Gói trong `GET /v1/store` theo cờ `subscription` như hợp đồng (quyền lợi đi cùng gói); mua gói trước B37: cờ tắt → `403`, bật → `400 invalid_parameter` | Theo đúng api.md §13.4 để app làm màn cửa hàng được ngay; cờ đang tắt nên user chưa thấy gói chưa mua được |
+| 2026-12-25 | B35 | Chỉ `POST /v1/payments` bị cờ chặn; `GET /v1/payments/{id}` và trang `/pay` của thanh toán đã tạo thì không | api.md §13.4 "xem thanh toán không bao giờ bị chặn" |
+| 2026-12-25 | B35 | Mã trang = HMAC(khóa suy từ `JWT_SIGNING_KEYS[0]`, id thanh toán), DB lưu SHA-256 | Gửi lại `requestId` phải trả `checkoutUrl` mà không lưu mã; không thêm secret mới trên VPS |
+| 2026-12-25 | B35 | `failures` vừa đếm lần sai, vừa đánh số mã lần thử gửi cổng, vừa là "phiên bản" của form: form cũ bị bỏ qua | Bấm đúp thẻ bị từ chối chỉ tính một lần; không thêm bảng nonce |
+| 2026-12-25 | B35 | "Sai quá 10 lần": lần thứ 11 hủy. Số không bắt đầu 9999 cũng tính (chỉ tăng bộ đếm, không lưu gì của nó); mã OTP để trống không tính | api.md §19.2 |
+| 2026-12-25 | B35 | Trang không điền lại ô nào sau lần lỗi (cả tên, hạn); lỗi giữ ở cột `notice` để dùng Post / Redirect / Get | Đơn giản nhất và chắc chắn không lặp lại số thẻ, CVV |
+| 2026-12-25 | B35 | `POST /pay` trả `303 Location: ?` | Mã không xuất hiện trong header response mà proxy ghi log |
+| 2026-12-25 | B35 | `Origin: null` được chấp nhận khi `Sec-Fetch-Site` không nói là từ nơi khác; CSRF = HMAC(mã, ...) không cần lưu | `Referrer-Policy: no-referrer` làm trình duyệt gửi `Origin: null`; form mở sẵn vẫn dùng được sau restart |
+| 2026-12-25 | B35 | `creditBalance` của thanh toán là số dư lúc hỏi | Như quiz, chat, checkout: số dư lấy từ server |
+| 2026-12-25 | B35 | Link đọc được kết quả thêm 24 giờ sau `expiresAt` rồi `404`; `processing` không hết hạn | User còn xem được "đã hết hạn" / kết quả; đã bấm trả đúng hạn thì không mất |
+| 2026-12-25 | B35 | `payment_transactions` đủ cột cho B36 / B37 (`seq` làm cursor, `kind`, kỳ gói, `order_ref`); ghi từ B35 cả dòng thất bại | Migration chỉ thêm; B36 chỉ cần đọc và thêm dòng hoàn |
+| 2026-12-25 | B35 | Caddy: lọc `format filter` + `handle_errors` (body rỗng, giữ status) | Thử bằng Caddy 2.11.4: log lỗi 502 ghi URI đầy đủ vào journald, bộ lọc của site không áp |
+| 2026-12-25 | B35 | (Fix B34) `TestSecretsAreNotPrintedOrLogged` bỏ trường `time` trước khi tìm số bí mật | Test hỏng ngẫu nhiên khi micro giây chứa `567` |

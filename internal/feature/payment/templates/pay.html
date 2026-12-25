@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="{{.T.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+{{if eq .View "processing"}}<meta http-equiv="refresh" content="3">
+{{end}}<title>{{.T.Title}}</title>
+<style>{{.CSS}}</style>
+</head>
+<body>
+<main>
+<div class="test" role="note"><strong>{{.T.TestNotice}}</strong><span>{{.T.TestDetail}}</span></div>
+{{if eq .View "error"}}
+<p class="lead">{{.Reason}}</p>
+{{if .Reload}}<p><a href="?">{{.T.Reload}}</a></p>{{end}}
+{{else}}
+<dl class="order"><dt>{{.Product}}</dt><dd><span>{{.T.Amount}}</span> {{.Amount}}</dd></dl>
+{{if eq .View "card"}}
+<h1>{{.T.Title}}</h1>
+{{if .Message}}<p class="error" role="alert">{{.Message}}{{if .Tries}} <span>{{.Tries}}</span>{{end}}</p>{{end}}
+<form method="post" autocomplete="off">
+<input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="v" value="{{.Version}}"><input type="hidden" name="action" value="card">
+<label for="number">{{.T.Number}}</label>
+<input id="number" name="number" inputmode="numeric" autocomplete="off" required maxlength="19" pattern="9999([ \-]?[0-9]{4}){3}" title="{{.T.NumberHint}}" placeholder="9999 0000 0000 0000">
+<label for="holder">{{.T.Holder}}</label>
+<input id="holder" name="holder" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="60">
+<div class="row">
+<div><label for="expiry">{{.T.Expiry}}</label>
+<input id="expiry" name="expiry" autocomplete="off" required maxlength="9" pattern="\s*(0?[1-9]|1[0-2])\s*/\s*([0-9]{2}|[0-9]{4})\s*" placeholder="MM/YY"></div>
+<div><label for="cvv">{{.T.CVV}}</label>
+<input id="cvv" name="cvv" inputmode="numeric" autocomplete="off" required maxlength="3" pattern="[0-9]{3}"></div>
+</div>
+<button type="submit">{{.T.Pay}} {{.Amount}}</button>
+</form>
+{{else if eq .View "code"}}
+<h1>{{.T.CodeTitle}}</h1>
+<p>{{.T.CodeHint}}</p>
+{{if .Message}}<p class="error" role="alert">{{.Message}}{{if .Tries}} <span>{{.Tries}}</span>{{end}}</p>{{end}}
+<form method="post" autocomplete="off">
+<input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="v" value="{{.Version}}"><input type="hidden" name="action" value="code">
+<label for="code">{{.T.Code}}</label>
+<input id="code" name="code" inputmode="numeric" autocomplete="off" required maxlength="8">
+<button type="submit">{{.T.Confirm}}</button>
+</form>
+<form method="post">
+<input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="action" value="other">
+<button type="submit" class="link">{{.T.OtherCard}}</button>
+</form>
+{{else if eq .View "processing"}}
+<h1>{{.T.Processing}}</h1>
+<div class="spinner" aria-hidden="true"></div>
+<p>{{.T.Refreshes}}</p>
+{{else}}
+{{if eq .View "succeeded"}}<div class="mark ok" aria-hidden="true">✓</div>
+<h1>{{.T.Succeeded}}</h1>
+<p class="lead">{{.Added}}</p>
+{{else if eq .View "canceled"}}<div class="mark" aria-hidden="true">✕</div>
+<h1>{{.T.Canceled}}</h1>
+{{if .Reason}}<p>{{.Reason}}</p>{{end}}
+{{else}}<div class="mark" aria-hidden="true">!</div>
+<h1>{{.T.Expired}}</h1>
+{{end}}<p class="close">{{.T.Close}}</p>
+{{end}}
+{{if or (eq .View "card") (eq .View "code")}}
+<form method="post">
+<input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="action" value="cancel">
+<button type="submit" class="link">{{.T.Cancel}}</button>
+</form>
+{{end}}
+{{end}}
+</main>
+</body>
+</html>
