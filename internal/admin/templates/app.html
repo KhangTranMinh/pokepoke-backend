@@ -1,12 +1,12 @@
 {{define "content"}}
 {{with .Data}}
 <div class="page-head">
-  <h1>App</h1>
+  <h1>App versions</h1>
   <p class="subtitle">The app version gate of this environment, read by the apps at /v1/app-config. A change applies at once, without a restart; apps may keep the old answer for up to 5 minutes.</p>
 </div>
 
 {{with .Confirm}}
-<div class="card confirm">
+<div class="card confirm" data-dialog-content>
   <h2>Confirm the change for {{.Platform}}</h2>
   <div class="scroll">
     <table class="data">
@@ -28,17 +28,17 @@
       <input type="hidden" name="url" value="{{.Form.UpdateURL}}">
       <button type="submit">Confirm</button>
     </form>
-    <a class="button ghost" href="/admin/app">Cancel</a>
+    <a class="button ghost" href="/admin/app" data-cancel>Cancel</a>
   </div>
 </div>
 {{else}}
 
-{{if .Saved}}<p class="notice" role="status">Saved the {{.Saved}} version gate. It is in effect now.</p>{{end}}
+{{if .Saved}}<p class="notice" role="status" data-flash data-dialog-also>Saved the {{.Saved}} version gate. It is in effect now.</p>{{end}}
 
 <p class="section-intro">Recommended order: release the app to the store, then set the latest version, and raise the minimum later, once most devices have updated.</p>
 <div class="app-forms">
   {{range .Cards}}
-  <section class="card app-card" aria-labelledby="h-{{.Platform}}">
+  <section class="card app-card" aria-labelledby="h-{{.Platform}}"{{if or .Errors .Message}} data-dialog-content{{end}}>
     <h3 id="h-{{.Platform}}">{{.Platform}}</h3>
     <dl class="current">
       <dt>Minimum now</dt><dd>{{.Current.MinVersion}}</dd>
@@ -47,7 +47,7 @@
     </dl>
     {{if .Message}}<p class="banner" role="status">{{.Message}}</p>{{end}}
     {{if .BelowMin}}{{if .Below}}<p class="banner">{{.Below}} active device(s) (seen in the last 30 days) use a version older than {{.BelowMin}}.</p>{{end}}{{end}}
-    <form method="post" action="/admin/app" class="app-form">
+    <form method="post" action="/admin/app" class="app-form" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="platform" value="{{.Platform}}">
       <label>Minimum version
@@ -60,12 +60,12 @@
         {{with index .Errors "latest"}}<small class="field-error" role="alert">Latest version {{.}}</small>{{end}}
         <small>Newest version in the store, for the optional “update available” banner. Empty = not announced.</small>
       </label>
-      <label>Update URL
+      <label class="wide">Update URL
         <input name="url" type="url" value="{{.Form.UpdateURL}}" maxlength="512" autocomplete="off"{{if index .Errors "url"}} aria-invalid="true"{{end}}>
         {{with index .Errors "url"}}<small class="field-error" role="alert">Update URL {{.}}</small>{{end}}
         <small>Store page of the app (https only). Empty = none.</small>
       </label>
-      <button type="submit">Review change</button>
+      <div class="actions"><button type="submit">Review change</button></div>
     </form>
   </section>
   {{end}}

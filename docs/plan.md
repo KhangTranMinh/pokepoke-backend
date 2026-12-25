@@ -406,9 +406,30 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 - Rate limit `POST /admin/login`: 5 / phút / IP (cùng cách lấy IP §7.7) → `429`. Log mỗi lần đăng nhập thành công / thất bại (không log mật khẩu).
 - Mọi trang `/admin*` (trừ login): chưa đăng nhập → 303 về `/admin/login`. Header: `Cache-Control: no-store` (riêng `/admin/static/*`: `public, max-age=31536000, immutable`, trang liên kết bằng `?v=<version>`), `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'`, `Referrer-Policy: same-origin`. Form POST chỉ nhận khi `Origin` (nếu có) trùng `PUBLIC_BASE_URL`, hoặc `Origin: null` kèm `Sec-Fetch-Site: same-origin` (chống CSRF thêm cho `SameSite`).
 
-**Trang** (HTML render ở server bằng `html/template`, CSS nhúng, không JS framework; bảng có phân trang đơn giản bằng query `?page=`):
+**Trang** (HTML render ở server bằng `html/template`, CSS nhúng, một script nhỏ tự viết, không thư viện JS; bảng có phân trang đơn giản bằng query `?page=`):
 
-**Trình bày** (B18): chữ trên giao diện bằng tiếng Anh, không JavaScript (CSS thuần + `<details>` + `title`), hỗ trợ dark mode (`prefers-color-scheme`) và màn hình hẹp. **Mỗi chỉ số** có một dòng mô tả luôn hiện dưới giá trị (đo cái gì, cửa sổ thời gian, nguồn, khi nào là có vấn đề); mỗi mục có câu giới thiệu; **mỗi cột** của mọi bảng có giải thích (`title` trên `<th>` + khối "What do these columns mean?" dưới bảng, nguồn chung `internal/admin/help.go`). Thời gian hiện dạng tương đối ("3 min ago", "in 12 min", tính theo `Clock`) kèm UTC tuyệt đối. Màu nhấn theo env: dev xanh dương, qa hổ phách, prod đỏ.
+**Trình bày** (B18, B44): chữ trên giao diện bằng tiếng Anh, CSS thuần + `<details>` + `title`, một script nhỏ tự viết (`static/admin.js`, không thư viện), hỗ trợ dark mode (`prefers-color-scheme`). Làm cho **desktop trước** (1280–1920 px); cửa sổ hẹp chỉ cần không vỡ. **Mỗi chỉ số** có một dòng mô tả luôn hiện dưới giá trị (đo cái gì, cửa sổ thời gian, nguồn, khi nào là có vấn đề); mỗi mục có câu giới thiệu; **mỗi cột** của mọi bảng có giải thích (`title` trên `<th>` + khối "What do these columns mean?" dưới bảng, nguồn chung `internal/admin/help.go`). Thời gian hiện dạng tương đối ("3 min ago", "in 12 min", tính theo `Clock`) kèm UTC tuyệt đối. Màu nhấn theo env: dev xanh dương, qa hổ phách, prod đỏ.
+
+**Menu** (B44): sidebar trái cố định, năm nhóm, khai một chỗ ở `internal/admin/nav.go` (trang mới = một dòng); URL không đổi:
+
+| Nhóm | Trang |
+|---|---|
+| Monitor (chỉ backend) | Overview, Traffic, Log, Push |
+| Users | Users, Devices |
+| CRM | Events, Journeys, Segments (chiến dịch B41–B43 vào đây) |
+| Features | Feature flags, App versions, Quizzes, Chat, Rewards |
+| Money | Credit, Transactions, Subscriptions, Test cards |
+
+Header một hàng mảnh (tên, nhãn env, Log out) với dải màu env. Ba trang Credit / Transactions / Subscriptions có tab sang cùng tài khoản khi đã chọn một user (URL chỉ mang id).
+
+**Hộp thoại** (B44, `static/admin.js`): mở và sửa một mục ngay trên danh sách, không rời trang. Một cơ chế chung, không có code riêng cho trang nào:
+
+- `data-dialog` trên link / form: trang đích (URL vẫn như cũ) được `fetch`, phần `data-dialog-content` hiện trong `<dialog>`; lỗi và thông báo (`data-dialog-also`) hiện phía trên.
+- Trong hộp thoại mọi form gửi bằng `fetch`: lỗi nhập, bước xem lại và kết quả đều ở trong hộp. POST được server trả redirect = đã đổi xong: đóng hộp, đọc lại trang bên dưới tại chỗ (giữ vị trí cuộn, bộ lọc), giữ thông báo (`data-flash`) trên màn hình.
+- Hết phiên → chuyển hẳn sang trang đăng nhập; lỗi mạng / 5xx → báo trong hộp, không mất gì; khóa nút khi đang gửi; Esc và nút × đóng; bấm ra ngoài không đóng hộp đã gõ dở.
+- **Không có script thì mọi link và form chạy như trang thường** (server không đổi route). CSP không nới: script là file của chính dashboard. CSP của **trang bên dưới** quyết định ảnh trong hộp, nên trang danh sách phải cho phép nguồn ảnh của mục nó mở.
+- Không đặt hộp thoại trên trang tự tải lại (Overview).
+- Vẫn là trang: trình soạn nhóm (Count / Add / Remove / Review and save), sơ đồ Journeys, thử câu Chat, tìm tài khoản bằng email.
 
 | Path | Nội dung |
 |---|---|
@@ -570,7 +591,7 @@ Gói, gói nạp, quyền lợi, danh sách khung / giao diện / icon là **h�
 - **Ảnh** bóng đen ở `IMAGE_DIR/quiz/`, thẻ bài ở `IMAGE_DIR/cards/`, tên file ngẫu nhiên. Caddy phục vụ sẵn `/images/*`, không đổi cấu hình; cập nhật danh sách đường dẫn cho phép của `images.Register` (chạy local). Backup DB không gồm ảnh: job lúc khởi động tạo lại file còn thiếu từ DB.
 - **Giờ Việt Nam** dùng `time.FixedZone("ICT", 7*3600)`, không dùng `time.LoadLocation` (binary không kèm tzdata).
 - **Log** không chứa thuộc tính sự kiện, câu chat, số thẻ, CVV, OTP, mã `/pay/`, email. Câu chat không khớp mẫu **không** được lưu (khác bước 6 trong `chat-rules.json`): chỉ đếm theo `intent`.
-- **Trang `/admin`** theo B18 / B24: tiếng Anh, không JavaScript, có mô tả từng cột (`help.go`), sửa dữ liệu qua hai bước + CSRF. Trang mới được hiện tên và email **đã che** (`a***@example.com`); tìm user bằng email chính xác qua POST, không đưa email vào URL.
+- **Trang `/admin`** theo B18 / B24 / B44: tiếng Anh, có mô tả từng cột (`help.go`), sửa dữ liệu qua hai bước + CSRF, nằm trong một nhóm menu và dùng hộp thoại chung (§8b); không có script vẫn chạy. Trang mới được hiện tên và email **đã che** (`a***@example.com`); tìm user bằng email chính xác qua POST, không đưa email vào URL.
 
 ### 13.4. Cấu hình thêm
 

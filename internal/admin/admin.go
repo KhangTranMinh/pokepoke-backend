@@ -13,7 +13,8 @@ package admin
 // Dashboard web cho người vận hành, ở https://<env>/admin. App mobile KHÔNG dùng package này, nên đọc cuối cùng.
 //
 // Khác API cho app ở hai điểm:
-//   - Trả HTML dựng sẵn ở server (templates/*.html), không phải JSON, không có JavaScript.
+//   - Trả HTML dựng sẵn ở server (templates/*.html), không phải JSON. Chỉ có một script tự viết (static/admin.js, mở hộp
+//     thoại); không có nó thì mọi link và form vẫn chạy như trang thường.
 //   - Đăng nhập bằng cookie thay cho Bearer token. Trình duyệt TỰ gửi cookie kèm mọi request, kể cả request do
 //     trang web khác kích hoạt, nên cần chống CSRF (sameOrigin, csrfToken). App tự gắn header nên không gặp vấn đề này.
 
@@ -60,7 +61,7 @@ const (
 	contentPolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'"
 )
 
-//go:embed templates/*.html static/style.css
+//go:embed templates/*.html static/style.css static/admin.js
 var assets embed.FS
 
 // AppVersions is the app version gate (implemented by *appconfig.Service).
@@ -209,7 +210,8 @@ func New(cfg Config) (*Handler, error) {
 
 // Register adds the /admin routes to mux.
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /admin/static/style.css", h.secured(h.style))
+	mux.HandleFunc("GET /admin/static/style.css", h.secured(h.static("static/style.css", "text/css; charset=utf-8")))
+	mux.HandleFunc("GET /admin/static/admin.js", h.secured(h.static("static/admin.js", "text/javascript; charset=utf-8")))
 	mux.HandleFunc("GET "+loginPath, h.secured(h.loginForm))
 	mux.HandleFunc("POST "+loginPath, h.secured(h.login))
 	mux.HandleFunc("POST /admin/logout", h.secured(h.logout))
@@ -340,16 +342,19 @@ func (h *Handler) loggedIn(r *http.Request) bool {
 	return err == nil && h.sessions.valid(c.Value)
 }
 
-func (h *Handler) style(w http.ResponseWriter, _ *http.Request) {
-	b, err := assets.ReadFile("static/style.css")
-	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
-		return
+// static serves an embedded file.
+func (h *Handler) static(name, contentType string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		b, err := assets.ReadFile(name)
+		if err != nil {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", contentType)
+		// Pages link these files with ?v=<build version>, so a deploy changes the URL.
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		_, _ = w.Write(b) // a failed write means the client went away
 	}
-	w.Header().Set("Content-Type", "text/css; charset=utf-8")
-	// Pages link the stylesheet with ?v=<build version>, so a deploy changes the URL.
-	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-	_, _ = w.Write(b) // a failed write means the client went away
 }
 
 func (h *Handler) loginForm(w http.ResponseWriter, r *http.Request) {

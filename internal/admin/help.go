@@ -11,10 +11,10 @@ type column struct{ Name, Help string }
 // tableColumns explains every column of every table, by table id.
 var tableColumns = map[string][]column{
 	"segments": {
-		{"Name", "Open it to count, change or delete."},
+		{"Name", "Opens the editor: conditions, count and history."},
 		{"Conditions", "In words. AND = all of them, OR = any of them; brackets are groups."},
 		{"Changed", "When and by whom it was last saved."},
-		{"Copy", "A new segment that starts with the same conditions."},
+		{"Actions", "Edit opens the editor; Members shows who matches now; Duplicate starts a new segment with the same conditions; Delete asks before it removes."},
 	},
 	"segmentSample": {
 		{"Account", "The first matching accounts, in a fixed order, not a random pick. Opens their journey."},
@@ -135,6 +135,7 @@ var tableColumns = map[string][]column{
 		{"iOS", "Minimum iOS app version that gets it (0.0.0 = any); “no” = not on iOS."},
 		{"Rollout", "Share of users (installations when signed out) who get it, besides the listed users."},
 		{"Listed users", "Accounts switched on individually."},
+		{"Actions", "Edit the settings and the listed users."},
 	},
 	"featureUsers": {
 		{"Name", "Display name of the account."},
@@ -157,6 +158,7 @@ var tableColumns = map[string][]column{
 		{"Code", "One-time code the page asks for; empty = this card never asks."},
 		{"Balance", "Money on the card in this environment."},
 		{"Result", "What paying with this card does."},
+		{"Actions", "Open the card: history, top up and reset."},
 	},
 	"cardEntries": {
 		{"Time", "When the line was written (UTC)."},
@@ -175,6 +177,7 @@ var tableColumns = map[string][]column{
 		{"Amount", "VND charged; negative for a refund. A failed payment took nothing."},
 		{"Credit", "Credit added (+) or taken back (-) by this line."},
 		{"Card", "Last 4 digits of the virtual card."},
+		{"Actions", "Open the line: detail and refund."},
 	},
 	"subscriptions": {
 		{"Account", "Email masked. Click it for the plan, its periods and the test switch."},
@@ -184,6 +187,7 @@ var tableColumns = map[string][]column{
 		{"Card", "Last 4 digits of the virtual card the renewals are taken from."},
 		{"Periods", "test = the running period is a short one; test account = marked now."},
 		{"Started", "When this run of the plan began (UTC)."},
+		{"Actions", "Open the account: plan, periods and the test switch."},
 	},
 	"testAccounts": {
 		{"Account", "Email masked."},
@@ -230,6 +234,7 @@ var tableColumns = map[string][]column{
 		{"State", "on = players get it; waiting for review = never switched on or off; off = switched off."},
 		{"Correct", "Share of the players who answered and got it right, retries included; “-” = nobody answered yet."},
 		{"Created", "When it was made (UTC)."},
+		{"Actions", "Open the quiz: larger preview and switch."},
 	},
 	"rewards": {
 		{"Reward", "Number of the reward; click it to edit it, change its stock or switch it."},
@@ -239,6 +244,7 @@ var tableColumns = map[string][]column{
 		{"Stock", "Cards left. A checkout takes one away."},
 		{"Redeemed", "Users who redeemed this card."},
 		{"State", "on = in the shop, sold out included; off = not in the shop, still in collections."},
+		{"Actions", "Edit name, rarity, price, stock and switch it."},
 	},
 	"rewardOrders": {
 		{"Order", "Number of the checkout."},

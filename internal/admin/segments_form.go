@@ -1,6 +1,6 @@
 package admin
 
-// Form của /admin/segments không có JavaScript: cả cây điều kiện nằm trong các ô "n.<đường dẫn>.<trường>", nút
+// Form của /admin/segments chạy được không cần JavaScript: cả cây điều kiện nằm trong các ô "n.<đường dẫn>.<trường>", nút
 // thêm / bớt gửi lại form và server dựng lại. Giá trị giữ nguyên dạng chữ đã gõ để form bị từ chối không mất gì.
 
 import (

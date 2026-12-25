@@ -234,7 +234,7 @@ func TestNew_RejectsABadBaseURL(t *testing.T) {
 func TestDisabledDashboard_EveryAdminPathIs404(t *testing.T) {
 	// Without a hash main registers no admin route: the router's 404 answers.
 	h := server.NewHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), fakeCatalog{})
-	for _, p := range []string{"/admin", "/admin/", "/admin/login", "/admin/devices", "/admin/logs", "/admin/static/style.css"} {
+	for _, p := range []string{"/admin", "/admin/", "/admin/login", "/admin/devices", "/admin/logs", "/admin/static/style.css", "/admin/static/admin.js"} {
 		for _, m := range []string{http.MethodGet, http.MethodPost} {
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, httptest.NewRequest(m, p, nil))
@@ -306,7 +306,7 @@ func TestLoginForm_RendersWithSecurityHeaders(t *testing.T) {
 func TestSecurityHeadersAreOnEveryAdminPage(t *testing.T) {
 	e := newEnv(t)
 	c := e.login(t)
-	for _, p := range []string{"/admin", "/admin/devices", "/admin/push", "/admin/logs", "/admin/static/style.css"} {
+	for _, p := range []string{"/admin", "/admin/devices", "/admin/push", "/admin/logs", "/admin/static/style.css", "/admin/static/admin.js"} {
 		rec := e.do(http.MethodGet, p, nil, cookie(c))
 		for _, k := range []string{"Cache-Control", "X-Frame-Options", "Content-Security-Policy", "Referrer-Policy"} {
 			if rec.Header().Get(k) == "" {

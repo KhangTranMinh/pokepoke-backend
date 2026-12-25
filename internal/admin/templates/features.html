@@ -1,12 +1,12 @@
 {{define "content"}}
 {{with .Data}}
 <div class="page-head">
-  <h1>Features</h1>
+  <h1>Feature flags</h1>
   <p class="subtitle">Feature flags of this environment, read by the apps at /v1/features. A feature that was never saved here is off. A change applies at once, without a restart.</p>
 </div>
 
 {{with .Confirm}}
-<div class="card confirm">
+<div class="card confirm" data-dialog-content>
   <h2>{{.Title}}</h2>
   {{if .Changes}}
   <div class="scroll">
@@ -27,51 +27,56 @@
       {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
       <button type="submit">Confirm</button>
     </form>
-    <a class="button ghost" href="/admin/features?key={{.Key}}">Cancel</a>
+    <a class="button ghost" href="/admin/features?key={{.Key}}" data-cancel>Cancel</a>
   </div>
 </div>
 {{else}}
 
-{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{if .Notice}}<p class="notice" role="status" data-flash data-dialog-also>{{.Notice}}</p>{{end}}
 
 {{with .Detail}}
-<p class="section-intro"><a href="/admin/features">&larr; All features</a></p>
+<p class="back"><a href="/admin/features">&larr; All features</a></p>
+<div data-dialog-content>
 <div class="app-forms">
   <section class="card app-card" aria-labelledby="h-settings">
     <h3 id="h-settings">{{.Key}}</h3>
     <p class="section-intro">{{.Description}}</p>
     {{if .Unseen}}<p class="banner" role="status"><strong>{{.Unseen}}</strong></p>{{end}}
     {{if .Message}}<p class="banner" role="status">{{.Message}}</p>{{end}}
-    <form method="post" action="/admin/features" class="app-form">
+    <form method="post" action="/admin/features" class="app-form" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="key" value="{{.Key}}">
       <label class="check"><input type="checkbox" name="enabled"{{if .Form.Enabled}} checked{{end}}> Switched on
         <small>The master switch. Off: nobody gets the feature, listed users included.</small></label>
+      <div class="row platform">
       <label class="check"><input type="checkbox" name="android"{{if .Form.Android}} checked{{end}}> Android</label>
       <label>Android minimum version
         <input name="min_android" value="{{.Form.MinAndroid}}" inputmode="decimal" autocomplete="off"{{if index .Errors "min_android"}} aria-invalid="true"{{end}}>
         {{with index .Errors "min_android"}}<small class="field-error" role="alert">Android minimum version {{.}}</small>{{end}}
         <small>Older builds do not get the feature. 0.0.0 = any version.</small>
       </label>
+      </div>
+      <div class="row platform">
       <label class="check"><input type="checkbox" name="ios"{{if .Form.IOS}} checked{{end}}> iOS</label>
       <label>iOS minimum version
         <input name="min_ios" value="{{.Form.MinIOS}}" inputmode="decimal" autocomplete="off"{{if index .Errors "min_ios"}} aria-invalid="true"{{end}}>
         {{with index .Errors "min_ios"}}<small class="field-error" role="alert">iOS minimum version {{.}}</small>{{end}}
         <small>Older builds do not get the feature. 0.0.0 = any version.</small>
       </label>
+      </div>
       <label>Rollout percentage
         <input name="percent" value="{{.Percent}}" type="number" min="0" max="100" required{{if index .Errors "percent"}} aria-invalid="true"{{end}}>
         {{with index .Errors "percent"}}<small class="field-error" role="alert">Rollout percentage {{.}}</small>{{end}}
         <small>Share of users (or of installations when signed out) who get it. Raising it never takes it away from anyone. 0 = only the listed users.</small>
       </label>
-      <button type="submit">Review change</button>
+      <div class="actions"><button type="submit">Review change</button></div>
     </form>
   </section>
 
   <section class="card app-card" aria-labelledby="h-users">
     <h3 id="h-users">Users switched on individually</h3>
     <p class="section-intro">They get the feature whatever the rollout percentage is. The switch, platform and version rules still apply.</p>
-    <form method="post" action="/admin/features/users" class="app-form">
+    <form method="post" action="/admin/features/users" class="app-form inline" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="key" value="{{.Key}}">
       <label>Add a user by exact email
@@ -94,11 +99,11 @@
       <tr>
         <td>{{.Name}}</td><td>{{.Email}}</td><td class="nowrap">{{abs .AddedAt}}</td><td>{{.AddedBy}}</td>
         <td>
-          <form method="post" action="/admin/features/users/remove">
+          <form method="post" action="/admin/features/users/remove" data-dialog>
             <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
             <input type="hidden" name="key" value="{{$key}}">
             <input type="hidden" name="user_id" value="{{.ID}}">
-            <button type="submit" class="ghost">Remove</button>
+            <button type="submit" class="ghost small">Remove</button>
           </form>
         </td>
       </tr>
@@ -110,20 +115,22 @@
   </div>
   {{template "legend" (cols "featureUsers")}}
 </div>
+</div>
 {{else}}
 <div class="card flush">
   <div class="scroll">
-    <table class="data">
+    <table class="data flags">
       {{template "thead" (cols "features")}}
       <tbody>
       {{range .Rows}}
       <tr>
-        <td class="job"><a href="/admin/features?key={{.Key}}">{{.Key}}</a><small>{{.Description}}</small></td>
+        <td class="job"><a href="/admin/features?key={{.Key}}" data-dialog>{{.Key}}</a><small>{{.Description}}</small></td>
         <td>{{if .Unseen}}<span class="pill warn" title="{{.Unseen}}">on, nobody sees it</span>{{else if .Settings.Enabled}}<span class="pill ok">on</span>{{else}}<span class="pill neutral">off</span>{{end}}</td>
         <td class="nowrap">{{if .Settings.Android}}≥ {{.Settings.MinAndroid}}{{else}}<span class="muted">no</span>{{end}}</td>
         <td class="nowrap">{{if .Settings.IOS}}≥ {{.Settings.MinIOS}}{{else}}<span class="muted">no</span>{{end}}</td>
         <td>{{.Settings.Percent}}%</td>
         <td>{{.Users}}</td>
+        <td class="row-actions"><a class="button ghost small" href="/admin/features?key={{.Key}}" data-dialog>Edit<span class="sr-only"> {{.Key}}</span></a></td>
       </tr>
       {{end}}
       </tbody>

@@ -4,11 +4,11 @@
   <h1>Journeys</h1>
   <p class="subtitle">Where users go. Days and times on this page are Vietnam time (UTC+7). A visit is one usage session of one app installation. Deleted accounts and their events are gone from every number.</p>
 </div>
-{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{if .Notice}}<p class="notice" role="status" data-flash data-dialog-also>{{.Notice}}</p>{{end}}
 
 {{if .Confirm}}
 {{with .Confirm}}
-<div class="card confirm">
+<div class="card confirm" data-dialog-content>
   <h2>{{.Title}}</h2>
   <div class="scroll">
     <table class="data">
@@ -23,7 +23,7 @@
       {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
       <button type="submit">Confirm</button>
     </form>
-    <a class="button ghost" href="{{.Key}}">Cancel</a>
+    <a class="button ghost" href="{{.Key}}" data-cancel>Cancel</a>
   </div>
 </div>
 {{end}}
@@ -107,7 +107,7 @@
 <div class="app-forms">
   <section class="card app-card" aria-labelledby="h-find">
     <h3 id="h-find">Open an account</h3>
-    <form method="post" action="/admin/journeys/find" class="app-form">
+    <form method="post" action="/admin/journeys/find" class="app-form inline">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       {{range .Hidden}}{{if ne .Name "user"}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{end}}
       <input type="hidden" name="from" value="{{.View.Filter.From}}">
@@ -177,13 +177,13 @@
 <p class="section-intro">Only in local and dev. Invented accounts to try this page: they can not sign in, never get a push and are left out of the other pages’ counts. Now: {{.Demo.Users}} accounts, {{.Demo.Events}} events.</p>
 <div class="card confirm">
   {{if or .Demo.Users .Demo.Events}}
-  <form method="post" action="/admin/journeys/demo/remove" class="filters">
+  <form method="post" action="/admin/journeys/demo/remove" class="filters" data-dialog>
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     {{range .View.Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
     <button type="submit">Review removal</button>
   </form>
   {{else}}
-  <form method="post" action="/admin/journeys/demo" class="filters">
+  <form method="post" action="/admin/journeys/demo" class="filters" data-dialog>
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     {{range .View.Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
     <label>Accounts <select name="users">{{range .DemoSizes}}<option>{{.}}</option>{{end}}</select></label>

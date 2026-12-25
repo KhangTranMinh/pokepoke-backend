@@ -28,6 +28,9 @@ var pageNames = []string{"login", "overview", "devices", "users", "push", "traff
 
 // Hàm gọi được trong file .html, ví dụ {{bytes .DBSize}}.
 var funcs = template.FuncMap{
+	"menu":      func() []navGroup { return navigation },
+	"title":     pageTitle,
+	"money":     moneyTabs,
 	"abs":       absTime,
 	"inc":       func(i int) int { return i + 1 },
 	"when":      newMoment,

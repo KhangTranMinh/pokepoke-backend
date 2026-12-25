@@ -208,6 +208,9 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
   Test: từng loại điều kiện; lồng nhau; chuỗi có ký tự SQL.
   - B41 dùng sẵn: `segment.Service.Get` (`Err` = điều kiện không đọc được, đừng gửi), `Members(ctx, def, at, after, limit)` (chỉ tài khoản thật, thứ tự id, giữ nguyên `at` giữa các trang), `IsMember(ctx, def, userID)`, `Count`; `segment.WithUsage` để chặn xóa nhóm đang dùng (nối ở `cmd/server`). B42 bổ sung `pushReachable` (`internal/feature/segment/sql.go`).
 
+- [x] **B44: Làm lại giao diện `/admin`.** Xong 2026-12-26. Chỉ đổi website (plan.md §8b): sidebar năm nhóm, header một hàng, form gọn, hộp thoại (`static/admin.js`) thay cho đi sâu vào từng trang, tab cùng tài khoản giữa các trang Money. Không đổi `/v1`, DB, luật nghiệp vụ, CSP.
+  - B41–B43 dùng sẵn: trang mới là một dòng trong `internal/admin/nav.go` (nhóm **CRM**, cạnh Segments); danh sách mở / sửa mục bằng `data-dialog` + `data-dialog-content`, thông báo `data-flash data-dialog-also`, link Cancel của bước xem lại có `data-cancel`; có cột Actions.
+
 - [ ] **B41: Chiến dịch + in-app.** idea-crm.md §5, §6; api.md §21.1–21.3. Hai kiểu chiến dịch, trạng thái, xem trước, gửi thử, dừng khẩn cấp; job 30 giây; header `X-InApp-Pending`; chế độ test cho tài khoản test.
   Test: không trùng khi job chạy lại; đã đạt đích thì không gửi; `shown` hai lần; hết hạn; `promotions: false`; nhóm đối chứng ổn định; dừng khẩn cấp; biến thiếu giá trị dùng giá trị thay thế.
 - [ ] **B42: Push theo user (Android).** api.md §21.4. Đăng ký / gỡ token, FCM theo token (dùng lại `Sender` của B13), giới hạn tần suất, giờ yên lặng.
