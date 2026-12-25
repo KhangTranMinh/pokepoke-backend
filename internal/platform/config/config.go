@@ -96,6 +96,10 @@ type Config struct {
 
 	// AccessTokenTTL is ACCESS_TOKEN_TTL (optional, default 15m, 1m..60m).
 	AccessTokenTTL time.Duration
+
+	// CreditWelcome is CREDIT_WELCOME (optional, default 20, 0..1000000): the
+	// gift of a new credit account.
+	CreditWelcome int64
 }
 
 // JWTKey is one signing key of JWT_SIGNING_KEYS.
@@ -224,6 +228,12 @@ func parsePushTopics(raw string) ([]PushTopic, error) {
 // DefaultPokeAPIBaseURL is the production PokeAPI (plan.md §10 lists the same
 // value for every environment), so VPS env files need not set it.
 const DefaultPokeAPIBaseURL = "https://pokeapi.co/api/v2/"
+
+// Limits of CREDIT_WELCOME (docs/plan.md §13.4).
+const (
+	defaultCreditWelcome = 20
+	maxCreditWelcome     = 1_000_000
+)
 
 // Load reads the configuration through getenv (usually os.Getenv). Every
 // problem is collected, so one run reports all missing or invalid variables.
@@ -366,6 +376,15 @@ func Load(getenv func(string) string) (Config, error) {
 			fail("ACCESS_TOKEN_TTL=%q is invalid, expected a duration from 1m to 60m (e.g. 15m)", v)
 		}
 		cfg.AccessTokenTTL = d
+	}
+
+	cfg.CreditWelcome = defaultCreditWelcome
+	if v := get("CREDIT_WELCOME"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n < 0 || n > maxCreditWelcome {
+			fail("CREDIT_WELCOME=%q is invalid, expected a whole number from 0 to %d", v, maxCreditWelcome)
+		}
+		cfg.CreditWelcome = n
 	}
 
 	if len(errs) > 0 {

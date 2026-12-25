@@ -1,8 +1,8 @@
 // Package admin serves the monitoring dashboard at /admin (docs/plan.md §8b):
 // one account (ADMIN_USERNAME + a bcrypt ADMIN_PASSWORD_HASH), in-memory
-// sessions, and eight server-rendered pages (overview, devices, users, push,
-// traffic, log, app, features). Only the app and features pages change data
-// (the version gate and the feature flags).
+// sessions, and nine server-rendered pages (overview, devices, users, push,
+// traffic, log, app, features, credit). Only the app, features and credit pages
+// change data (the version gate, the feature flags and credit balances).
 // Without a password hash the dashboard is off: no /admin route is registered,
 // so every /admin* path answers the router's 404.
 package admin
@@ -112,6 +112,7 @@ type Config struct {
 
 	Apps    AppVersions  // app version gate: shown on Overview and Devices, edited on App
 	Flags   FeatureFlags // feature flags, edited on Features
+	Credits Credits      // credit balances, edited on Credit
 	Source  Source
 	Traffic Traffic
 	Machine Machine
@@ -190,6 +191,10 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+featuresPath+"/users/apply", h.secured(h.authed(h.featureUserAddApply)))
 	mux.HandleFunc("POST "+featuresPath+"/users/remove", h.secured(h.authed(h.featureUserRemove)))
 	mux.HandleFunc("POST "+featuresPath+"/users/remove/apply", h.secured(h.authed(h.featureUserRemoveApply)))
+	mux.HandleFunc("GET "+creditPath, h.secured(h.authed(h.credit)))
+	mux.HandleFunc("POST "+creditPath, h.secured(h.authed(h.creditReview)))
+	mux.HandleFunc("POST "+creditPath+"/find", h.secured(h.authed(h.creditFind)))
+	mux.HandleFunc("POST "+creditPath+"/apply", h.secured(h.authed(h.creditApply)))
 }
 
 // secured adds the security headers and the same-origin check for POST.

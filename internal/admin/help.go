@@ -99,6 +99,14 @@ var tableColumns = map[string][]column{
 		{"Who", "Admin account that applied it."},
 		{"Change", "Old → new settings, or the user added to / removed from the list (email masked)."},
 	},
+	"creditEntries": {
+		{"Time", "When the entry was written (UTC)."},
+		{"Amount", "Credit added (+) or spent (-)."},
+		{"Balance", "Balance right after this entry."},
+		{"Reason", "welcome = the gift of a new account; admin_adjust = changed on this page."},
+		{"Who", "Admin account that made the change; empty for changes made by the app."},
+		{"Note", "Why an admin changed the balance. Never sent to the app."},
+	},
 	"logs": {
 		{"Time", "When the line was written."},
 		{"Level", "INFO = normal activity; WARN = something unusual that was handled; ERROR = something failed and may need attention."},

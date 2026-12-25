@@ -28,6 +28,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/traffic"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/auth"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/favourite"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/heartbeat"
@@ -174,6 +175,9 @@ func run() error {
 		return err
 	}
 	routes = append(routes, flags.NewHandler(features, authSvc, logger).Register)
+	// Sổ credit: GET /v1/me/credit*, chỉnh tay ở /admin/credit.
+	credits := credit.NewService(database, cfg.CreditWelcome, clock.System{}, logger)
+	routes = append(routes, credit.NewHandler(credits, authSvc, logger).Register)
 	// Job dọn dữ liệu hết hạn, mỗi ngày một lần: phiên đăng nhập cũ và thiết bị im lặng quá 90 ngày.
 	cleanupDone := make(chan struct{})
 	go func() {
@@ -255,7 +259,7 @@ func run() error {
 		dash, err := admin.New(admin.Config{
 			Username: cfg.AdminUsername, PasswordHash: cfg.AdminPasswordHash,
 			Env: cfg.Env, Version: version, BaseURL: cfg.PublicBaseURL, DBPath: cfg.DBPath,
-			StartedAt: startedAt, PushTopics: adminTopics, Apps: apps, Flags: features, TrustProxy: cfg.TrustedProxy,
+			StartedAt: startedAt, PushTopics: adminTopics, Apps: apps, Flags: features, Credits: credits, TrustProxy: cfg.TrustedProxy,
 			Source: database, Jobs: jobs, Logs: logs, Traffic: requests,
 			Machine: machine.System{DBPath: cfg.DBPath, BackupStatusFile: cfg.BackupStatusFile}, Clock: clock.System{}, Log: logger,
 		})

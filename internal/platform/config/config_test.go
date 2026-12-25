@@ -338,6 +338,23 @@ func TestLoad_JWTSigningKeys(t *testing.T) {
 	}
 }
 
+func TestLoad_CreditWelcome(t *testing.T) {
+	for v, want := range map[string]int64{"": 20, "0": 0, "50": 50, "1000000": 1_000_000} {
+		m := adminBase()
+		m["CREDIT_WELCOME"] = v
+		if cfg, err := Load(env(m)); err != nil || cfg.CreditWelcome != want {
+			t.Errorf("%q: %v %v", v, cfg.CreditWelcome, err)
+		}
+	}
+	for _, bad := range []string{"-1", "1.5", "many", "1000001"} {
+		m := adminBase()
+		m["CREDIT_WELCOME"] = bad
+		if _, err := Load(env(m)); err == nil || !strings.Contains(err.Error(), "CREDIT_WELCOME") {
+			t.Errorf("%q: err = %v", bad, err)
+		}
+	}
+}
+
 func TestLoad_AccessTokenTTL(t *testing.T) {
 	for v, want := range map[string]time.Duration{"": 15 * time.Minute, "1m": time.Minute, "30m": 30 * time.Minute, "1h": time.Hour} {
 		m := adminBase()

@@ -26,11 +26,11 @@ Backend của app Poke Poke (Go + SQLite, chạy trên VPS). Tài liệu: [`docs
 
 - **Bắt đầu từ [`docs/tasks.md`](docs/tasks.md)**: làm task chưa tick **theo thứ tự ở bảng đầu file** (không theo số task), đủ DoD rồi mới sang task sau.
 - **Mỗi lần chỉ làm 1 task** (bắt buộc), mỗi task một branch + một PR:
-  1. Bắt đầu: `git switch main && git pull --ff-only`, rồi `git switch -c task/Bxx-<slug>` hoặc `task/Dxx-<slug>` (vd. `task/B01-skeleton`). Commit docs-only: branch `docs/<slug>`.
+  1. Bắt đầu: các task làm nối tiếp, không chờ merge. `git switch -c task/Bxx-<slug>` hoặc `task/Dxx-<slug>` (vd. `task/B01-skeleton`) từ branch của task trước nếu PR của nó chưa merge; đã merge thì từ `main` mới nhất (`git switch main && git pull --ff-only`). Commit docs-only: branch `docs/<slug>`.
   2. Implement → DoD xanh ở local (lệnh "Giống CI" bên dưới) → tick `[x]` trong `docs/tasks.md` → commit (quy tắc bên dưới).
-  3. `git push -u origin <branch>` → tạo PR vào `main` bằng `gh pr create` (token theo mục trên). Tiêu đề PR = dòng đầu commit; body: tóm tắt, kết quả DoD, quyết định đã ghi vào `docs/decisions.md`, việc user cần làm trên VPS (nếu có), cuối body có dòng attribution theo quy định của harness.
+  3. **Opus review** commit trước khi mở PR; sửa theo review (quy tắc fixup bên dưới). Sau đó `git push -u origin <branch>` → tạo PR vào `main` bằng `gh pr create` (token theo mục trên). Tiêu đề PR = dòng đầu commit; body: tóm tắt, kết quả DoD, quyết định đã ghi vào `docs/decisions.md`, việc user cần làm trên VPS (nếu có), cuối body có dòng attribution theo quy định của harness.
   4. Chờ CI (khi đã có `ci.yml`, từ B01): `gh pr checks <số PR> --watch`. ⏸ CI cho `main` đang **tạm tắt** (`CI_SKIP` trong `ci.yml`): check `ci` xanh ngay nên **bắt buộc** chạy `make ci` ở local trước khi push và ghi kết quả vào body PR. Nhánh `release` vẫn kiểm đầy đủ. CI đỏ → sửa trên branch đó (quy tắc fixup bên dưới), push lại, chờ tới khi xanh.
-  5. **Dừng lại**: báo user link PR + tóm tắt + kết quả DoD / CI + quyết định + việc user cần làm. **Không merge.** Chờ user merge và yêu cầu task tiếp theo.
+  5. Báo user link PR + tóm tắt + kết quả DoD / CI + quyết định + việc user cần làm, rồi làm task tiếp theo luôn. **Không merge: chỉ user merge**, theo đúng thứ tự task. Lỗi phát hiện sau khi PR đã merge → sửa bằng PR riêng.
 - Task `Dxx`: agent viết file trong `deploy/` + hướng dẫn, chạy thử được phần nào ở local (`caddy validate`, `shellcheck`, `systemd-analyze verify` nếu có công cụ); DoD trên VPS do user xác nhận. Ghi rõ trong PR các lệnh user cần chạy.
 - **Mỗi task = đúng 1 commit** (bắt buộc):
   - Chỉ commit khi DoD đã xanh; không commit dở dang, không gộp 2 task vào 1 commit, không tách 1 task thành nhiều commit.

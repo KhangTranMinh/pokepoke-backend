@@ -46,6 +46,24 @@ type ClientInstallation struct {
 	LastSeenAt     int64
 }
 
+type CreditAccount struct {
+	UserID    string
+	Balance   int64
+	UpdatedAt int64
+}
+
+type CreditEntry struct {
+	ID             int64
+	UserID         string
+	Amount         int64
+	BalanceAfter   int64
+	Reason         string
+	IdempotencyKey string
+	Note           string
+	Actor          string
+	CreatedAt      int64
+}
+
 type Favourite struct {
 	UserID    string
 	PokemonID int64

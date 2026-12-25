@@ -419,6 +419,7 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 | `/admin/traffic` | **Traffic** (B20): request 24 giờ gần nhất (giờ UTC hiện tại + 23 giờ trước), đếm trong RAM bởi `internal/admin/traffic` (middleware), gom theo **mẫu route** của `ServeMux` (không theo path thô; không khớp route → `(unmatched)`), bỏ `/admin*`, tính cả `/health/*`: tổng 24 giờ / 60 phút, tỉ lệ 4xx / 5xx, p95; biểu đồ cột theo giờ (CSS); bảng theo route (4xx, 5xx, % lỗi = 5xx / request, p50, p95 = cận trên của bucket histogram 5–5000 ms) |
 | `/admin/app` | **App** (B24, sửa dữ liệu): mỗi nền tảng hiện giá trị đang dùng, form sửa min / latest / update URL (`MAJOR.MINOR.PATCH`, min ≤ latest, URL `https://` ≤ 512 ký tự) và cảnh báo số thiết bị hoạt động 30 ngày thấp hơn mức tối thiểu. Lưu hai bước: `POST /admin/app` hiện tóm tắt (diff cũ → mới, số thiết bị sẽ bị chặn), `POST /admin/app/apply` mới ghi. Cả hai cần token CSRF của phiên (HMAC, so hằng thời gian) cộng kiểm `Origin` / `Sec-Fetch-Site` sẵn có → 403. Dưới form: 10 thay đổi gần nhất |
 | `/admin/features` | **Features** (B25): mọi cờ khai báo trong code (bật chung, Android / iOS + phiên bản tối thiểu, tỉ lệ mở, số user bật riêng); `?key=` để sửa một cờ, thêm user bằng email chính xác (gửi qua POST), gỡ user; 20 thay đổi gần nhất. Mọi lần ghi hai bước + CSRF, email hiện dạng che. Cờ giữ trong RAM (`flags.Service`, một process mỗi env nên không nạp lại định kỳ: sửa tay DB thì phải restart); bảng ở migration `008` |
+| `/admin/credit` | **Credit** (B26): tìm tài khoản bằng email chính xác (POST), số dư + lịch sử (50 dòng mỗi trang, `?user=&before=`), cộng / trừ 1–10.000 kèm ghi chú bắt buộc; lưu hai bước + CSRF, form xác nhận mang mã dùng một lần (`admin:<nonce>`) nên gửi hai lần chỉ ghi một lần. Xem trang không tạo tài khoản credit; bảng ở migration `009` |
 | `/admin/logs` | **Log**: ring buffer mới nhất trước, lọc theo mức (`INFO` / `WARN` / `ERROR`), theo `requestId`, theo chuỗi con; xem JSON đầy đủ của một dòng |
 
 ## 9. Quy ước API chung
@@ -451,6 +452,7 @@ Mỗi môi trường một env file (`/etc/pokepoke/<env>.env`, deploy.md §5). 
 | `CORS_ALLOWED_ORIGINS` | rỗng | | 1 |
 | `JWT_SIGNING_KEYS` | `kid:base64(32 byte)`, nhiều khóa ngăn cách bằng dấu phẩy, khóa đầu dùng để ký (vd. `k2026a:3q2+7w…=`). **Bắt buộc**, **mỗi môi trường một khóa** (sinh: `openssl rand -base64 32`). Mỗi khóa ≥ 32 byte sau giải mã, `kid` `[A-Za-z0-9_-]{1,32}` không trùng | ✅ | 1e |
 | `ACCESS_TOKEN_TTL` | rỗng = `15m` (Go duration, 1m–60m) | | 1e |
+| `CREDIT_WELCOME` | rỗng = `20` (0–1000000): credit tặng ở lần dùng đầu (§13.4) | | 3 |
 | `FCM_PROJECT_ID` | dev, qa: `pokepoke2026`; prod: `pokepoke2026-prod` (bắt buộc khi `PUSH_TOPICS` khác rỗng) | | 1b |
 | `FCM_CREDENTIALS_FILE` | rỗng = `$CREDENTIALS_DIRECTORY/fcm.json` (systemd `LoadCredential`, deploy.md §6a); local / test: đường dẫn file JSON | (file là bí mật) | 1b |
 | `ADMIN_USERNAME` | `admin` (mặc định khi rỗng) | | 1c |

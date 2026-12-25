@@ -141,7 +141,7 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
   - Đọc `X-Installation-Id`, `X-Session-Id` ở một chỗ (`httpx`), sai định dạng coi như không có.
   - `GET /v1/features`; `/admin/features` sửa hai bước, CSRF, lịch sử, thêm user bật riêng bằng email chính xác.
   Test: đủ thứ tự §13.2; tỉ lệ 0 và 100; tăng tỉ lệ thì user đã bật vẫn bật; cùng user cho cùng kết quả; vector SHA-256 cố định; thiếu header; Bearer hết hạn → 401; sửa có hiệu lực ngay; thiếu CSRF → 403.
-- [ ] **B26: Sổ credit.** Đọc api.md §14.
+- [x] **B26: Sổ credit.** Xong 2026-12-25. Đọc api.md §14.
   - Migration `credit_accounts`, `credit_entries`. `credit.Apply(ctx, tx, ...)`: trùng mã → trả kết quả cũ; thiếu → `insufficient_credit`, không ghi gì. Tặng lần đầu trong `EnsureAccount`.
   - `GET /v1/me/credit`, `GET /v1/me/credit/entries`.
   - `/admin/credit`: tìm user, số dư, lịch sử, cộng / trừ 1–10.000 bắt buộc ghi chú; lưu hai lần chỉ ghi một lần.
