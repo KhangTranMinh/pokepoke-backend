@@ -303,3 +303,10 @@
 | 2026-12-25 | B32 | Quà mới tạo ở trạng thái tắt; một thẻ TCGdex chỉ một quà; tên, độ hiếm, giá sửa được, thẻ / ảnh thì không | Xem ảnh trước khi bán (như quiz); "mỗi user 1 thẻ mỗi loại" |
 | 2026-12-25 | B32 | Kho chỉ cộng / bớt (1..10.000, tổng 0..100.000) bằng một câu `UPDATE` có điều kiện; mã dùng một lần giữ trong RAM | idea-rewards.md "không ghi đè"; restart thì phiên và CSRF cũng mất (như B29) |
 | 2026-12-25 | B32 | Giới hạn giá 1..100.000, tên 1..80 ký tự; không có lịch sử đổi kho trong DB, chỉ log | B32 không yêu cầu; log `/admin` + journald đủ truy vết |
+| 2026-12-25 | B33 | PUT giỏ: món đã có trong giỏ luôn `200`; chưa có thì quà tắt / lạ → `404`, đã sở hữu → `409 reward_owned`, đủ 20 → `409 cart_full`. Hết hàng vẫn thêm được | api.md §18.2 không có lỗi `reward_unavailable` / hết hàng cho PUT; giỏ không giữ chỗ |
+| 2026-12-25 | B33 | Giỏ xếp thêm sau đứng trước; PUT lại giữ `addedAt`; món bị tắt ở lại giỏ, không tính vào tổng | Như kho quà và bộ sưu tập (mới nhất trước); user tự bỏ món mờ |
+| 2026-12-25 | B33 | Checkout: `rewardId` lạ → `reward_unavailable`; dạng sai (0 / >20 / trùng món, thiếu field) → `400 invalid_body`; `rewardIds` theo thứ tự gửi; không bắt món phải ở trong giỏ | Bảng lỗi §18.3 không có 404 |
+| 2026-12-25 | B33 | Gửi lại `checkoutId`: đơn cũ, `creditBalance` hiện tại, `items` mới bị bỏ qua (không 409). `balance_after` vẫn ghi nhưng không trả | Như chat (B31), quiz và §14.3 "số dư lấy từ server"; cột giữ làm dấu vết |
+| 2026-12-25 | B33 | Response checkout xếp `items` theo `rewardId` | DB không lưu thứ tự gửi; để lần gửi lại giống hệt lần đầu |
+| 2026-12-25 | B33 | `cart_added` chỉ ghi khi món mới vào giỏ; `price` của cả hai sự kiện là giá sau giảm; `reward_redeemed` mỗi món một sự kiện | Thuộc tính của sự kiện là một món |
+| 2026-12-25 | B33 | `GET /v1/me/rewards` không mở tài khoản credit; `reward` trong đó là trạng thái hiện tại | Response không có `creditBalance`; api.md §18.4 trả model Reward |

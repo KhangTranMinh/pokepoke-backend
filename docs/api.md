@@ -247,7 +247,7 @@ Dạng `emailOtp` dành cho user không có mật khẩu: client gọi `otp/requ
 | 502 | `upstream_unavailable` |
 | 503 | `not_ready` |
 
-Field phụ tùy lỗi: `attemptsLeft` (`invalid_otp`, `invalid_mfa_code`), `fields` (`invalid_body`: danh sách field sai), `minVersion` + `updateUrl` (`update_required`); Phase 3: `feature` (`feature_disabled`), `requiredPlan` (`plan_required`), `balance` + `required` (`insufficient_credit`), `resetsAt` (`quiz_daily_limit`), `rewardIds` (các lỗi `reward_*`, `price_changed`).
+Field phụ tùy lỗi: `attemptsLeft` (`invalid_otp`, `invalid_mfa_code`), `fields` (`invalid_body`: danh sách field sai), `minVersion` + `updateUrl` (`update_required`); Phase 3: `feature` (`feature_disabled`), `requiredPlan` (`plan_required`), `balance` + `required` (`insufficient_credit`), `resetsAt` (`quiz_daily_limit`), `rewardIds` (các lỗi `reward_*` của §18.2 / §18.3, `price_changed`).
 
 ## 8. Ghi chú cho client
 
@@ -562,7 +562,7 @@ Ghi cùng transaction với hành động, lấy bản cài từ `X-Installation
 | 0 | `user_registered`, `logged_in` | – |
 | 1 | `quiz_answered` | `result`, `credit` |
 | 2 | `chat_asked` · `credit_depleted` (số dư vừa về 0) | `intent` · – |
-| 3 | `cart_added` · `reward_redeemed` | `rewardId`, `price` |
+| 3 | `cart_added` (chỉ khi món mới vào giỏ) · `reward_redeemed` (mỗi món một sự kiện) | `rewardId`, `price` (giá sau giảm) |
 | 4 | `payment_succeeded`, `payment_failed` · `subscription_started`, `subscription_renewed`, `subscription_expired` | `kind`, `productId`, `failureCode` · `planId` |
 | 5 | `inapp_shown`, `inapp_clicked`, `inapp_dismissed` | `messageId`, `campaignId` |
 
@@ -765,8 +765,13 @@ Mọi endpoint cần Bearer. §18.1–18.3 cần cờ `rewards`, §18.4 cần c�
 | Endpoint | Kết quả |
 |---|---|
 | `GET /v1/me/cart` | `200` Cart |
-| `PUT /v1/me/cart/items/{rewardId}` | `200` Cart. Có rồi vẫn `200`. Lỗi: `404 not_found`, `409 reward_owned`, `409 cart_full` (tối đa 20 món) |
+| `PUT /v1/me/cart/items/{rewardId}` | `200` Cart. Có rồi vẫn `200`. Lỗi: `404 not_found`, `409 reward_owned` (kèm `rewardIds`), `409 cart_full` (tối đa 20 món) |
 | `DELETE /v1/me/cart/items/{rewardId}` | `200` Cart. Không có vẫn `200` |
+
+- `rewardId` không phải số nguyên dương → `400 invalid_parameter`. PUT không cần body.
+- PUT xét theo thứ tự: **món đã ở trong giỏ → `200`** (kể cả giỏ đầy, quà đã tắt hay hết hàng; `addedAt` giữ nguyên) → quà không có hoặc đang tắt → `404` → đã sở hữu → `409 reward_owned` → giỏ đủ 20 món → `409 cart_full`. **Quà hết hàng thêm được.** 20 món tính mọi món trong giỏ, kể cả món đã tắt / hết hàng.
+- DELETE mã quà không tồn tại → `200`.
+- Giỏ xếp **thêm sau đứng trước**. Quà bị tắt sau khi vào giỏ vẫn nằm trong giỏ với `available: false`.
 
 ```json
 { "items": [ { "reward": { "id": 7, "...": "Reward" }, "addedAt": "2027-01-10T08:00:00Z" } ],
@@ -775,7 +780,8 @@ Mọi endpoint cần Bearer. §18.1–18.3 cần cờ `rewards`, §18.4 cần c�
 
 - **Giỏ không giữ chỗ.** Giá và `stock` luôn là mới nhất lúc gọi.
 - Tổng chỉ tính món đổi được (`available`, còn hàng, chưa sở hữu); món khác client làm mờ, user tự bỏ ra.
-- Giảm giá tính từng món, làm tròn xuống: `price * (100 - discountPercent) / 100`.
+- Giảm giá tính từng món, làm tròn xuống: `price * (100 - discountPercent) / 100`. `totalPrice` / `totalFinalPrice` là tổng `price` / `finalPrice` của các món đổi được.
+- `creditBalance` như §18.1. Response `Cache-Control: no-store`.
 
 ### 18.3. `POST /v1/me/checkout`
 
@@ -786,7 +792,11 @@ Mọi endpoint cần Bearer. §18.1–18.3 cần cờ `rewards`, §18.4 cần c�
 `200`: `{ "orderId": 31, "items": [ { "rewardId": 7, "finalPrice": 475 } ], "totalFinalPrice": 475, "creditBalance": 45 }`
 
 - `items`: các món user đang thấy và muốn đổi (1..20, không trùng), kèm giá đang hiện. **Tất cả hoặc không gì cả**: một món lỗi thì không trừ gì. Món đổi xong được bỏ khỏi giỏ.
-- `checkoutId`: UUID cho mỗi lần bấm. Gửi lại cùng mã sau khi thành công → trả đúng kết quả cũ. Sau khi lỗi, dùng lại mã cũ được.
+- `checkoutId`: UUID cho mỗi lần bấm (hoa / thường như nhau), riêng theo user. Gửi lại cùng mã sau khi thành công → trả đúng đơn cũ (`orderId`, `items`, `totalFinalPrice`), kể cả khi quà đã tắt, đổi giá, hết hàng hay gửi song song; `items` mới gửi kèm bị **bỏ qua** (vẫn phải đúng dạng). `creditBalance` là số dư **hiện tại** (§14.3). Sau khi lỗi, dùng lại mã cũ được.
+- `items` trong response xếp theo `rewardId` tăng dần (không theo thứ tự gửi).
+- `checkoutId` không phải UUID, `items` rỗng / hơn 20 / trùng `rewardId` / thiếu `rewardId` hay `finalPrice` / `rewardId` < 1 / `finalPrice` < 0 → `400 invalid_body` kèm `fields` (`checkoutId`, `items`). Sai kiểu JSON → `400 invalid_body` không có `fields`.
+- `rewardId` không tồn tại → `reward_unavailable`. Đổi quà không cần món nằm sẵn trong giỏ.
+- Giảm 100% thì tổng là 0: vẫn thành công, sổ credit không có dòng nào.
 
 | Lỗi | Field phụ | Client |
 |---|---|---|
@@ -796,11 +806,14 @@ Mọi endpoint cần Bearer. §18.1–18.3 cần cờ `rewards`, §18.4 cần c�
 | `409 price_changed` | `rewardIds` | Tải lại giỏ, hỏi user xác nhận giá mới |
 | `409 insufficient_credit` | `balance`, `required` | Hiện nút nạp credit |
 
-Nhiều lỗi cùng lúc thì trả lỗi đứng trước trong bảng.
+Nhiều lỗi cùng lúc thì trả lỗi đứng trước trong bảng; `rewardIds` gồm **mọi** món mắc đúng lỗi đó, theo thứ tự gửi (một món mắc nhiều lỗi có thể xuất hiện lại ở lần gọi sau). Quà vừa tắt vừa hết hàng tính là `reward_out_of_stock`. `price_changed` cả khi giá rẻ đi. `required` là tổng cả đơn (không phải phần thiếu). Lỗi khác như mọi endpoint: `401 unauthorized`, `403 feature_disabled`.
 
 ### 18.4. `GET /v1/me/rewards`
 
-`200 { "items": [ { "reward": { /* Reward */ }, "redeemedAt": "2027-01-10T08:05:00Z" } ] }`, mới nhất trước. Thẻ đã đổi vẫn còn dù quà bị tắt.
+`200 { "items": [ { "reward": { /* Reward */ }, "redeemedAt": "2027-01-10T08:05:00Z" } ] }`, mới nhất trước (cùng một đơn thì `rewardId` lớn đứng trước). Thẻ đã đổi vẫn còn dù quà bị tắt. Không phân trang, không có `creditBalance`; chưa đổi gì: `items: []`.
+
+- `reward` là trạng thái **hiện tại** của quà (tên, giá, `stock`, `available`), `owned: true`, `inCart: false`. Không trả giá đã mua.
+- Response `Cache-Control: no-store`. Lỗi: `401 unauthorized`, `403 feature_disabled` (`feature: "collection"`).
 
 ## 19. Thanh toán và gói (Phase 3, đợt 4)
 

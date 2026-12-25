@@ -20,6 +20,7 @@ import (
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/auth"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards/tcgdex"
@@ -90,7 +91,7 @@ func newEnv(t *testing.T, users ...string) *testEnv {
 	dir := t.TempDir()
 	e := &testEnv{db: d, cards: &fakeCards{art: art.Bytes()}, files: images.Store{Dir: dir}, dir: dir}
 	log := slog.New(slog.DiscardHandler)
-	e.svc = NewService(d, credit.NewService(d, 20, clock.System{}, log), NoEntitlements{}, e.cards, e.files, "https://x.test/images/", clock.System{}, log)
+	e.svc = NewService(d, credit.NewService(d, 20, clock.System{}, log), events.NewService(d, clock.System{}), NoEntitlements{}, e.cards, e.files, "https://x.test/images/", clock.System{}, log)
 	return e
 }
 

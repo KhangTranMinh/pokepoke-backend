@@ -34,6 +34,31 @@ func (q *Queries) AddRewardStock(ctx context.Context, arg AddRewardStockParams) 
 	return stock, err
 }
 
+const countCartItems = `-- name: CountCartItems :one
+SELECT COUNT(*) FROM cart_items WHERE user_id = ?
+`
+
+func (q *Queries) CountCartItems(ctx context.Context, userID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countCartItems, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const deleteCartItem = `-- name: DeleteCartItem :exec
+DELETE FROM cart_items WHERE user_id = ? AND reward_id = ?
+`
+
+type DeleteCartItemParams struct {
+	UserID   string
+	RewardID int64
+}
+
+func (q *Queries) DeleteCartItem(ctx context.Context, arg DeleteCartItemParams) error {
+	_, err := q.db.ExecContext(ctx, deleteCartItem, arg.UserID, arg.RewardID)
+	return err
+}
+
 const getReward = `-- name: GetReward :one
 SELECT r.id, r.card_id, r.card_set, r.card_image, r.image_file, r.name, r.rarity, r.price, r.stock, r.enabled, r.created_at, r.updated_at,
   (SELECT COUNT(*) FROM reward_order_items o WHERE o.reward_id = r.id) AS redeemed
@@ -64,6 +89,83 @@ func (q *Queries) GetReward(ctx context.Context, id int64) (GetRewardRow, error)
 		&i.Redeemed,
 	)
 	return i, err
+}
+
+const getRewardForUser = `-- name: GetRewardForUser :one
+SELECT r.id, r.card_id, r.card_set, r.card_image, r.image_file, r.name, r.rarity, r.price, r.stock, r.enabled, r.created_at, r.updated_at,
+  EXISTS (SELECT 1 FROM reward_order_items o WHERE o.user_id = ?1 AND o.reward_id = r.id) AS owned,
+  EXISTS (SELECT 1 FROM cart_items c WHERE c.user_id = ?1 AND c.reward_id = r.id) AS in_cart
+FROM rewards r WHERE r.id = ?2
+`
+
+type GetRewardForUserParams struct {
+	UserID string
+	ID     int64
+}
+
+type GetRewardForUserRow struct {
+	Reward Reward
+	Owned  bool
+	InCart bool
+}
+
+func (q *Queries) GetRewardForUser(ctx context.Context, arg GetRewardForUserParams) (GetRewardForUserRow, error) {
+	row := q.db.QueryRowContext(ctx, getRewardForUser, arg.UserID, arg.ID)
+	var i GetRewardForUserRow
+	err := row.Scan(
+		&i.Reward.ID,
+		&i.Reward.CardID,
+		&i.Reward.CardSet,
+		&i.Reward.CardImage,
+		&i.Reward.ImageFile,
+		&i.Reward.Name,
+		&i.Reward.Rarity,
+		&i.Reward.Price,
+		&i.Reward.Stock,
+		&i.Reward.Enabled,
+		&i.Reward.CreatedAt,
+		&i.Reward.UpdatedAt,
+		&i.Owned,
+		&i.InCart,
+	)
+	return i, err
+}
+
+const getRewardOrderByCheckout = `-- name: GetRewardOrderByCheckout :one
+SELECT id, total FROM reward_orders WHERE user_id = ? AND checkout_id = ?
+`
+
+type GetRewardOrderByCheckoutParams struct {
+	UserID     string
+	CheckoutID string
+}
+
+type GetRewardOrderByCheckoutRow struct {
+	ID    int64
+	Total int64
+}
+
+func (q *Queries) GetRewardOrderByCheckout(ctx context.Context, arg GetRewardOrderByCheckoutParams) (GetRewardOrderByCheckoutRow, error) {
+	row := q.db.QueryRowContext(ctx, getRewardOrderByCheckout, arg.UserID, arg.CheckoutID)
+	var i GetRewardOrderByCheckoutRow
+	err := row.Scan(&i.ID, &i.Total)
+	return i, err
+}
+
+const insertCartItem = `-- name: InsertCartItem :exec
+INSERT INTO cart_items (user_id, reward_id, added_at) VALUES (?, ?, ?)
+ON CONFLICT (user_id, reward_id) DO NOTHING
+`
+
+type InsertCartItemParams struct {
+	UserID   string
+	RewardID int64
+	AddedAt  int64
+}
+
+func (q *Queries) InsertCartItem(ctx context.Context, arg InsertCartItemParams) error {
+	_, err := q.db.ExecContext(ctx, insertCartItem, arg.UserID, arg.RewardID, arg.AddedAt)
+	return err
 }
 
 const insertReward = `-- name: InsertReward :one
@@ -102,6 +204,156 @@ func (q *Queries) InsertReward(ctx context.Context, arg InsertRewardParams) (int
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const insertRewardOrder = `-- name: InsertRewardOrder :one
+INSERT INTO reward_orders (user_id, checkout_id, total, balance_after, created_at)
+VALUES (?, ?, ?, ?, ?) RETURNING id
+`
+
+type InsertRewardOrderParams struct {
+	UserID       string
+	CheckoutID   string
+	Total        int64
+	BalanceAfter int64
+	CreatedAt    int64
+}
+
+func (q *Queries) InsertRewardOrder(ctx context.Context, arg InsertRewardOrderParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, insertRewardOrder,
+		arg.UserID,
+		arg.CheckoutID,
+		arg.Total,
+		arg.BalanceAfter,
+		arg.CreatedAt,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const insertRewardOrderItem = `-- name: InsertRewardOrderItem :exec
+INSERT INTO reward_order_items (order_id, user_id, reward_id, price) VALUES (?, ?, ?, ?)
+`
+
+type InsertRewardOrderItemParams struct {
+	OrderID  int64
+	UserID   string
+	RewardID int64
+	Price    int64
+}
+
+func (q *Queries) InsertRewardOrderItem(ctx context.Context, arg InsertRewardOrderItemParams) error {
+	_, err := q.db.ExecContext(ctx, insertRewardOrderItem,
+		arg.OrderID,
+		arg.UserID,
+		arg.RewardID,
+		arg.Price,
+	)
+	return err
+}
+
+const listCartItems = `-- name: ListCartItems :many
+SELECT r.id, r.card_id, r.card_set, r.card_image, r.image_file, r.name, r.rarity, r.price, r.stock, r.enabled, r.created_at, r.updated_at, c.added_at,
+  EXISTS (SELECT 1 FROM reward_order_items o WHERE o.user_id = c.user_id AND o.reward_id = r.id) AS owned
+FROM cart_items c JOIN rewards r ON r.id = c.reward_id
+WHERE c.user_id = ?
+ORDER BY c.added_at DESC, r.id DESC
+`
+
+type ListCartItemsRow struct {
+	Reward  Reward
+	AddedAt int64
+	Owned   bool
+}
+
+func (q *Queries) ListCartItems(ctx context.Context, userID string) ([]ListCartItemsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCartItems, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCartItemsRow
+	for rows.Next() {
+		var i ListCartItemsRow
+		if err := rows.Scan(
+			&i.Reward.ID,
+			&i.Reward.CardID,
+			&i.Reward.CardSet,
+			&i.Reward.CardImage,
+			&i.Reward.ImageFile,
+			&i.Reward.Name,
+			&i.Reward.Rarity,
+			&i.Reward.Price,
+			&i.Reward.Stock,
+			&i.Reward.Enabled,
+			&i.Reward.CreatedAt,
+			&i.Reward.UpdatedAt,
+			&i.AddedAt,
+			&i.Owned,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCollection = `-- name: ListCollection :many
+SELECT r.id, r.card_id, r.card_set, r.card_image, r.image_file, r.name, r.rarity, r.price, r.stock, r.enabled, r.created_at, r.updated_at, o.created_at AS redeemed_at
+FROM reward_order_items i
+JOIN reward_orders o ON o.id = i.order_id
+JOIN rewards r ON r.id = i.reward_id
+WHERE i.user_id = ?
+ORDER BY o.created_at DESC, o.id DESC, r.id DESC
+`
+
+type ListCollectionRow struct {
+	Reward     Reward
+	RedeemedAt int64
+}
+
+func (q *Queries) ListCollection(ctx context.Context, userID string) ([]ListCollectionRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCollection, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCollectionRow
+	for rows.Next() {
+		var i ListCollectionRow
+		if err := rows.Scan(
+			&i.Reward.ID,
+			&i.Reward.CardID,
+			&i.Reward.CardSet,
+			&i.Reward.CardImage,
+			&i.Reward.ImageFile,
+			&i.Reward.Name,
+			&i.Reward.Rarity,
+			&i.Reward.Price,
+			&i.Reward.Stock,
+			&i.Reward.Enabled,
+			&i.Reward.CreatedAt,
+			&i.Reward.UpdatedAt,
+			&i.RedeemedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listRewardCards = `-- name: ListRewardCards :many
@@ -212,6 +464,38 @@ func (q *Queries) ListRewardOrderLines(ctx context.Context, arg ListRewardOrderL
 			&i.Price,
 			&i.Name,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRewardOrderPrices = `-- name: ListRewardOrderPrices :many
+SELECT reward_id, price FROM reward_order_items WHERE order_id = ? ORDER BY reward_id
+`
+
+type ListRewardOrderPricesRow struct {
+	RewardID int64
+	Price    int64
+}
+
+func (q *Queries) ListRewardOrderPrices(ctx context.Context, orderID int64) ([]ListRewardOrderPricesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRewardOrderPrices, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRewardOrderPricesRow
+	for rows.Next() {
+		var i ListRewardOrderPricesRow
+		if err := rows.Scan(&i.RewardID, &i.Price); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -344,6 +628,23 @@ type SetRewardEnabledParams struct {
 
 func (q *Queries) SetRewardEnabled(ctx context.Context, arg SetRewardEnabledParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setRewardEnabled, arg.Enabled, arg.UpdatedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const takeRewardStock = `-- name: TakeRewardStock :execrows
+UPDATE rewards SET stock = stock - 1, updated_at = ? WHERE id = ? AND stock > 0 AND enabled = 1
+`
+
+type TakeRewardStockParams struct {
+	UpdatedAt int64
+	ID        int64
+}
+
+func (q *Queries) TakeRewardStock(ctx context.Context, arg TakeRewardStockParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, takeRewardStock, arg.UpdatedAt, arg.ID)
 	if err != nil {
 		return 0, err
 	}

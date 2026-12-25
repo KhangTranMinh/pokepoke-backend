@@ -117,6 +117,18 @@ fi
 
 # Kho quà (B32): không token -> 401 (trước cả cờ tính năng).
 check "rewards without token" /v1/rewards 401
+# Giỏ, checkout, bộ sưu tập (B33): cũng 401.
+check "cart without token" /v1/me/cart 401
+check "collection without token" /v1/me/rewards 401
+for req in "PUT /v1/me/cart/items/1" "DELETE /v1/me/cart/items/1" "POST /v1/me/checkout"; do
+  got=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X "${req% *}" "$BASE${req#* }" 2>/dev/null || true)
+  if [ "$got" = "401" ]; then
+    echo "ok   $req without token -> 401"
+  else
+    echo "FAIL $req without token -> ${got:-no response} (want 401)" >&2
+    fail=1
+  fi
+done
 
 # Google login: ID token rác -> 401 (không cần mạng ra ngoài; 503 nghĩa là thiếu GOOGLE_CLIENT_IDS).
 got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \

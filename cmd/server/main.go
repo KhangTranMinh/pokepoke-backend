@@ -205,12 +205,12 @@ func run() error {
 	}
 	chatSvc := chat.NewService(chatEngine, database, credits, eventSvc, cfg.ChatCreditCost, clock.System{})
 	routes = append(routes, chat.NewHandler(chatSvc, authSvc, features, logger).Register)
-	// Kho quà: GET /v1/rewards, tạo và chỉnh quà ở /admin/rewards. Thẻ và ảnh lấy từ TCGdex.
+	// Kho quà: GET /v1/rewards, giỏ, checkout, bộ sưu tập; tạo và chỉnh quà ở /admin/rewards. Thẻ và ảnh lấy từ TCGdex.
 	var cardFiles rewards.Files
 	if cfg.ImageDir != "" {
 		cardFiles = images.Store{Dir: cfg.ImageDir}
 	}
-	shop := rewards.NewService(database, credits, rewards.NoEntitlements{}, tcgdex.New("pokepoke-backend/"+version),
+	shop := rewards.NewService(database, credits, eventSvc, rewards.NoEntitlements{}, tcgdex.New("pokepoke-backend/"+version),
 		cardFiles, cfg.PublicImageBaseURL, clock.System{}, logger)
 	routes = append(routes, rewards.NewHandler(shop, authSvc, features, logger).Register)
 	// Job dọn dữ liệu hết hạn, mỗi ngày một lần: phiên đăng nhập cũ, thiết bị im lặng, sự kiện quá 90 ngày và câu trả lời chat quá 24 giờ.
