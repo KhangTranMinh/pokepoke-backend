@@ -1,0 +1,862 @@
+{
+  "version": 3,
+  "engine": {
+    "normalize": [
+      "chữ thường",
+      "bỏ dấu tiếng Việt, đ thành d",
+      "ký tự ngoài a-z 0-9 thành khoảng trắng",
+      "gộp khoảng trắng",
+      "thay từng từ theo shortcuts"
+    ],
+    "steps": [
+      "1. Normalize câu hỏi.",
+      "2. Tìm Pokémon khớp chính xác (cụm dài trước), số thứ tự sau pokemonNumberPrefixes, rồi tên gõ sai theo fuzzy.",
+      "3. Tìm type, stat, superlative. Cụm đã khớp thì xóa khỏi câu để không khớp hai lần; superlative tìm trước stat.",
+      "4. Duyệt intents từ trên xuống, chọn intent đầu tiên thỏa when, needs và có ít nhất một pattern khớp. patterns rỗng nghĩa là chỉ cần thỏa when và needs.",
+      "5. pattern đã khớp mà thiếu đúng một Pokémon: dùng Pokémon gần nhất trong hội thoại; chưa có thì trả askPokemon và nhớ intent đó cho tin nhắn sau.",
+      "6. Không intent nào khớp: có từ trong scopeWords thì trả notUnderstood, còn lại trả outOfScope. Ghi câu này vào log để bổ sung pattern."
+    ],
+    "matching": "Pattern đã bỏ dấu, khớp nguyên từ, liền nhau, ở bất kỳ vị trí nào trong câu.",
+    "maxWords": "Nếu có, chỉ xét intent khi câu không dài quá số từ này.",
+    "when": "Số lượng phải bằng đúng giá trị ghi. needs là số lượng tối thiểu.",
+    "fuzzy": {
+      "minLength": 5,
+      "maxDistance": {
+        "5-6": 1,
+        "7+": 2
+      },
+      "sameFirstLetter": true,
+      "transpositionCountsAs": 1,
+      "note": "Chỉ áp dụng cho từ không nằm trong ignoreWords, chưa thuộc pattern nào."
+    }
+  },
+  "shortcuts": {
+    "ko": "khong",
+    "k": "khong",
+    "hok": "khong",
+    "j": "gi",
+    "bn": "bao nhieu",
+    "dc": "duoc",
+    "ntn": "nhu the nao",
+    "pkm": "pokemon",
+    "ss": "so sanh",
+    "fav": "favourite"
+  },
+  "pokemonNumberPrefixes": [
+    "pokemon so",
+    "con so",
+    "so thu tu",
+    "pokemon"
+  ],
+  "ignoreWords": [
+    "pokemon",
+    "nhung",
+    "khong",
+    "trong",
+    "thich",
+    "chieu",
+    "nhanh",
+    "manh",
+    "nhieu",
+    "duoc",
+    "thanh",
+    "cung",
+    "giong",
+    "nghia",
+    "thong",
+    "chinh"
+  ],
+  "typePrefixes": [
+    "he",
+    "loai"
+  ],
+  "types": {
+    "normal": [
+      "thuong"
+    ],
+    "fire": [
+      "lua"
+    ],
+    "water": [
+      "nuoc"
+    ],
+    "electric": [
+      "dien"
+    ],
+    "grass": [
+      "co",
+      "la"
+    ],
+    "ice": [
+      "bang"
+    ],
+    "fighting": [
+      "giac dau",
+      "dau si"
+    ],
+    "poison": [
+      "doc"
+    ],
+    "ground": [
+      "dat"
+    ],
+    "flying": [
+      "bay"
+    ],
+    "psychic": [
+      "sieu linh",
+      "tam linh"
+    ],
+    "bug": [
+      "bo",
+      "con trung"
+    ],
+    "rock": [
+      "da"
+    ],
+    "ghost": [
+      "ma"
+    ],
+    "dragon": [
+      "rong"
+    ],
+    "dark": [
+      "bong toi"
+    ],
+    "steel": [
+      "thep"
+    ],
+    "fairy": [
+      "tien"
+    ]
+  },
+  "typeNote": "Tên tiếng Việt chỉ khớp khi có typePrefixes đứng trước (vì 'có' và 'cỏ' bỏ dấu giống nhau). Key tiếng Anh khớp trực tiếp hoặc sau typePrefixes.",
+  "stats": {
+    "special-attack": [
+      "tan cong dac biet",
+      "special attack",
+      "sp atk"
+    ],
+    "special-defense": [
+      "phong thu dac biet",
+      "special defense",
+      "sp def"
+    ],
+    "attack": [
+      "tan cong",
+      "attack",
+      "atk"
+    ],
+    "defense": [
+      "phong thu",
+      "defense",
+      "def"
+    ],
+    "speed": [
+      "toc do",
+      "speed"
+    ],
+    "hp": [
+      "hp",
+      "mau"
+    ]
+  },
+  "superlatives": {
+    "total": [
+      "manh nhat",
+      "khoe nhat",
+      "chi so cao nhat"
+    ],
+    "special-attack": [
+      "tan cong dac biet cao nhat"
+    ],
+    "special-defense": [
+      "phong thu dac biet cao nhat"
+    ],
+    "attack": [
+      "tan cong cao nhat"
+    ],
+    "defense": [
+      "phong thu cao nhat",
+      "trau nhat"
+    ],
+    "speed": [
+      "nhanh nhat",
+      "toc do cao nhat"
+    ],
+    "hp": [
+      "hp cao nhat",
+      "mau nhieu nhat",
+      "nhieu mau nhat"
+    ],
+    "height": [
+      "cao nhat",
+      "to nhat",
+      "lon nhat"
+    ],
+    "weight": [
+      "nang nhat"
+    ],
+    "-total": [
+      "yeu nhat"
+    ],
+    "-speed": [
+      "cham nhat"
+    ],
+    "-height": [
+      "thap nhat",
+      "nho nhat",
+      "be nhat"
+    ],
+    "-weight": [
+      "nhe nhat"
+    ]
+  },
+  "scopeWords": [
+    "pokemon",
+    "pokedex"
+  ],
+  "replies": {
+    "askPokemon": "Bạn muốn hỏi về Pokémon nào?",
+    "notUnderstood": "Mình chưa hiểu câu này. Bạn thử một trong các gợi ý dưới đây nhé.",
+    "outOfScope": "Mình chỉ nói về Pokémon thôi. Bạn thử hỏi về một Pokémon nhé!",
+    "loginRequired": "Bạn cần đăng nhập để dùng phần này."
+  },
+  "fallbackSuggest": [
+    "Pikachu hệ gì?",
+    "So sánh Pikachu và Raichu",
+    "Pokémon hệ lửa",
+    "Pokémon ngẫu nhiên"
+  ],
+  "bubbleTypes": {
+    "text": "Đoạn chữ",
+    "image": "Một ảnh lớn",
+    "pokemon_card": "Ảnh, tên, hệ; bấm mở màn chi tiết",
+    "pokemon_list": "Danh sách ngang tối đa 10 Pokémon",
+    "stats": "Thanh chỉ số",
+    "evolution_chain": "Chuỗi ảnh kèm điều kiện tiến hóa",
+    "compare": "Hai Pokémon cạnh nhau"
+  },
+  "intents": [
+    {
+      "id": "unsupported_matchup",
+      "needs": {},
+      "patterns": [
+        "khac che",
+        "khac he",
+        "bi khac",
+        "yeu he",
+        "so he",
+        "ky he",
+        "yeu diem",
+        "diem yeu",
+        "counter"
+      ],
+      "reply": "Mình chưa có dữ liệu khắc chế hệ. Bạn xem thử chỉ số hoặc hệ của Pokémon nhé.",
+      "bubbles": [
+        "text"
+      ],
+      "suggest": [
+        "Pikachu hệ gì?",
+        "Pokémon hệ lửa"
+      ],
+      "examples": [
+        "Charizard sợ hệ gì",
+        "hệ nước khắc chế hệ nào"
+      ],
+      "unsupported": true
+    },
+    {
+      "id": "unsupported_moves",
+      "needs": {},
+      "patterns": [
+        "chieu thuc",
+        "tuyet chieu",
+        "hoc chieu",
+        "chieu gi",
+        "chieu nao",
+        "don danh",
+        "moveset"
+      ],
+      "reply": "Mình chưa có dữ liệu chiêu thức, nhưng có kỹ năng và chỉ số.",
+      "bubbles": [
+        "text"
+      ],
+      "suggest": [
+        "Kỹ năng của {pokemon}",
+        "Chỉ số {pokemon}"
+      ],
+      "examples": [
+        "Pikachu có chiêu gì",
+        "tuyệt chiêu của Mewtwo"
+      ],
+      "unsupported": true
+    },
+    {
+      "id": "unsupported_location",
+      "needs": {},
+      "patterns": [
+        "o dau",
+        "cho nao"
+      ],
+      "reply": "Mình chưa có dữ liệu nơi xuất hiện của Pokémon.",
+      "bubbles": [
+        "text"
+      ],
+      "suggest": [
+        "Thông tin {pokemon}",
+        "Pokémon ngẫu nhiên"
+      ],
+      "examples": [
+        "bắt Eevee ở đâu"
+      ],
+      "unsupported": true
+    },
+    {
+      "id": "compare",
+      "needs": {
+        "pokemon": 2
+      },
+      "patterns": [],
+      "reply": "So sánh {pokemon1} và {pokemon2}:",
+      "bubbles": [
+        "text",
+        "compare"
+      ],
+      "suggest": [
+        "Tiến hóa của {pokemon1}",
+        "Tiến hóa của {pokemon2}"
+      ],
+      "examples": [
+        "so sánh Pikachu với Raichu",
+        "charizard vs blastoise",
+        "Mewtwo hay Mew mạnh hơn"
+      ]
+    },
+    {
+      "id": "type_check",
+      "needs": {
+        "pokemon": 1,
+        "type": 1
+      },
+      "patterns": [],
+      "reply": "{pokemon} {có/không phải} hệ {type}. Hệ của {pokemon}: {types}.",
+      "bubbles": [
+        "text",
+        "pokemon_card"
+      ],
+      "suggest": [
+        "Pokémon hệ {type}",
+        "Chỉ số {pokemon}"
+      ],
+      "examples": [
+        "Charizard có phải hệ lửa không",
+        "pikachu hệ điện đúng không"
+      ]
+    },
+    {
+      "id": "top_by_stat",
+      "needs": {
+        "superlative": 1
+      },
+      "patterns": [],
+      "reply": "Các Pokémon {superlative}{typeSuffix}:",
+      "bubbles": [
+        "text",
+        "pokemon_list"
+      ],
+      "suggest": [
+        "Chỉ số {result1}",
+        "So sánh {result1} và {result2}"
+      ],
+      "examples": [
+        "con nào nhanh nhất",
+        "Pokémon hệ nước mạnh nhất",
+        "con nào nặng nhất"
+      ],
+      "when": {
+        "pokemon": 0
+      }
+    },
+    {
+      "id": "list_by_type",
+      "needs": {
+        "type": 1
+      },
+      "patterns": [],
+      "reply": "Một số Pokémon hệ {type}:",
+      "bubbles": [
+        "text",
+        "pokemon_list"
+      ],
+      "suggest": [
+        "Pokémon hệ {type} mạnh nhất",
+        "Pokémon ngẫu nhiên"
+      ],
+      "examples": [
+        "Pokémon hệ lửa",
+        "có con nào hệ băng",
+        "hệ rồng có những con nào"
+      ],
+      "when": {
+        "pokemon": 0
+      }
+    },
+    {
+      "id": "evolution",
+      "needs": {
+        "pokemon": 1
+      },
+      "patterns": [
+        "tien hoa",
+        "evolve",
+        "evolution",
+        "len doi",
+        "dang cuoi",
+        "dang truoc",
+        "cap may",
+        "level may",
+        "len cap"
+      ],
+      "reply": "Chuỗi tiến hóa của {pokemon}:",
+      "bubbles": [
+        "text",
+        "evolution_chain"
+      ],
+      "suggest": [
+        "Chỉ số {pokemon}",
+        "So sánh {pokemon} và {nextEvolution}"
+      ],
+      "examples": [
+        "Pikachu tiến hóa thành gì",
+        "eevee tien hoa",
+        "Charmander cấp mấy thì tiến hóa",
+        "bulbasaur lên đời"
+      ],
+      "emptyReply": "{pokemon} không tiến hóa."
+    },
+    {
+      "id": "body",
+      "needs": {
+        "pokemon": 1
+      },
+      "patterns": [
+        "chieu cao",
+        "can nang",
+        "cao bao nhieu",
+        "nang bao nhieu",
+        "cao may",
+        "nang may",
+        "cao khong",
+        "nang khong",
+        "kich thuoc",
+        "bao nhieu kg",
+        "bao nhieu met"
+      ],
+      "reply": "{pokemon} cao {heightM} m, nặng {weightKg} kg.",
+      "bubbles": [
+        "text"
+      ],
+      "suggest": [
+        "So sánh với Pokémon khác",
+        "Chỉ số {pokemon}"
+      ],
+      "examples": [
+        "Snorlax nặng bao nhiêu",
+        "chiều cao của Onix"
+      ]
+    },
+    {
+      "id": "single_stat",
+      "needs": {
+        "pokemon": 1,
+        "stat": 1
+      },
+      "patterns": [],
+      "reply": "{statLabel} của {pokemon}: {statValue}.",
+      "bubbles": [
+        "text"
+      ],
+      "suggest": [
+        "Chỉ số {pokemon}",
+        "Pokémon có {statLabel} cao nhất"
+      ],
+      "examples": [
+        "tốc độ của Pikachu",
+        "Blissey bao nhiêu hp",
+        "tấn công đặc biệt của Alakazam"
+      ]
+    },
+    {
+      "id": "stats",
+      "needs": {
+        "pokemon": 1
+      },
+      "patterns": [
+        "chi so",
+        "stat",
+        "stats",
+        "suc manh",
+        "manh khong",
+        "manh co nao",
+        "co manh",
+        "luc chien",
+        "manh the nao"
+      ],
+      "reply": "Chỉ số cơ bản của {pokemon} (tổng {statTotal}):",
+      "bubbles": [
+        "text",
+        "stats"
+      ],
+      "suggest": [
+        "Tiến hóa của {pokemon}",
+        "So sánh với Pokémon khác"
+      ],
+      "examples": [
+        "chỉ số Gengar",
+        "Dragonite có mạnh không"
+      ]
+    },
+    {
+      "id": "abilities",
+      "needs": {
+        "pokemon": 1
+      },
+      "patterns": [
+        "ky nang",
+        "ability",
+        "abilities",
+        "dac tinh",
+        "kha nang",
+        "skill",
+        "skills"
+      ],
+      "reply": "Kỹ năng của {pokemon}: {abilities}.",
+      "bubbles": [
+        "text"
+      ],
+      "suggest": [
+        "Chỉ số {pokemon}",
+        "Tiến hóa của {pokemon}"
+      ],
+      "examples": [
+        "kỹ năng của Lucario",
+        "Gyarados có skill gì"
+      ]
+    },
+    {
+      "id": "type_of",
+      "needs": {
+        "pokemon": 1
+      },
+      "patterns": [
+        "he gi",
+        "he nao",
+        "thuoc he",
+        "may he",
+        "type",
+        "types",
+        "loai gi"
+      ],
+      "reply": "{pokemon} thuộc hệ {types}.",
+      "bubbles": [
+        "text",
+        "pokemon_card"
+      ],
+      "suggest": [
+        "Pokémon hệ {type1}",
+        "Chỉ số {pokemon}"
+      ],
+      "examples": [
+        "Pikachu hệ gì",
+        "gengar thuộc hệ nào"
+      ]
+    },
+    {
+      "id": "image",
+      "needs": {
+        "pokemon": 1
+      },
+      "patterns": [
+        "xem hinh",
+        "hinh cua",
+        "cho hinh",
+        "xem anh",
+        "hinh anh",
+        "anh cua",
+        "buc anh",
+        "tam anh",
+        "trong nhu the nao",
+        "trong ra sao",
+        "nhin nhu the nao",
+        "xem mat"
+      ],
+      "reply": "{pokemon} đây:",
+      "bubbles": [
+        "text",
+        "image"
+      ],
+      "suggest": [
+        "Thông tin {pokemon}",
+        "Tiến hóa của {pokemon}"
+      ],
+      "examples": [
+        "cho xem hình Mew",
+        "ảnh của Squirtle"
+      ]
+    },
+    {
+      "id": "favourites",
+      "needs": {},
+      "patterns": [
+        "yeu thich",
+        "favourite",
+        "favorite",
+        "da thich",
+        "da luu"
+      ],
+      "reply": "Pokémon bạn yêu thích:",
+      "bubbles": [
+        "text",
+        "pokemon_list"
+      ],
+      "suggest": [
+        "Pokémon ngẫu nhiên"
+      ],
+      "examples": [
+        "danh sách yêu thích của tôi"
+      ],
+      "when": {
+        "pokemon": 0
+      },
+      "login": true,
+      "emptyReply": "Bạn chưa thích Pokémon nào."
+    },
+    {
+      "id": "random",
+      "needs": {},
+      "patterns": [
+        "ngau nhien",
+        "random",
+        "bat ky",
+        "con nao cung duoc",
+        "goi y pokemon",
+        "goi y con",
+        "goi y mot con",
+        "goi y cho toi",
+        "hom nay xem con nao",
+        "nen xem con nao"
+      ],
+      "reply": "Thử xem {pokemon} nhé:",
+      "bubbles": [
+        "text",
+        "pokemon_card"
+      ],
+      "suggest": [
+        "Con khác",
+        "Tiến hóa của {pokemon}"
+      ],
+      "examples": [
+        "cho một con ngẫu nhiên",
+        "hôm nay xem con nào"
+      ],
+      "when": {
+        "pokemon": 0
+      }
+    },
+    {
+      "id": "info",
+      "needs": {
+        "pokemon": 1
+      },
+      "patterns": [],
+      "reply": "{pokemon} (#{id}), hệ {types}:",
+      "bubbles": [
+        "text",
+        "pokemon_card"
+      ],
+      "suggest": [
+        "Tiến hóa của {pokemon}",
+        "Chỉ số {pokemon}",
+        "Kỹ năng của {pokemon}"
+      ],
+      "examples": [
+        "Pikachu",
+        "kể về Bulbasaur",
+        "pikahcu là con gì",
+        "pokemon số 25"
+      ]
+    },
+    {
+      "id": "help",
+      "needs": {},
+      "patterns": [
+        "giup gi",
+        "giup duoc gi",
+        "huong dan",
+        "help",
+        "lam duoc gi",
+        "biet gi",
+        "hoi gi"
+      ],
+      "reply": "Mình trả lời được về hệ, chỉ số, kỹ năng, tiến hóa, chiều cao, cân nặng và so sánh Pokémon.",
+      "bubbles": [
+        "text"
+      ],
+      "suggest": [
+        "Tìm Pokémon",
+        "So sánh",
+        "Pokémon hệ lửa"
+      ],
+      "examples": [
+        "bạn làm được gì"
+      ]
+    },
+    {
+      "id": "thanks",
+      "needs": {},
+      "patterns": [
+        "cam on",
+        "thanks",
+        "thank you",
+        "tks"
+      ],
+      "reply": "Không có gì! Bạn muốn xem thêm con nào không?",
+      "bubbles": [
+        "text"
+      ],
+      "suggest": [
+        "Pokémon ngẫu nhiên"
+      ],
+      "examples": [
+        "cảm ơn nha"
+      ]
+    },
+    {
+      "id": "bye",
+      "needs": {},
+      "patterns": [
+        "tam biet",
+        "bye",
+        "hen gap lai"
+      ],
+      "reply": "Hẹn gặp lại bạn!",
+      "bubbles": [
+        "text"
+      ],
+      "suggest": [],
+      "examples": [
+        "bye nhé"
+      ]
+    },
+    {
+      "id": "greeting",
+      "needs": {},
+      "patterns": [
+        "xin chao",
+        "chao ban",
+        "chao",
+        "hello",
+        "hi",
+        "alo",
+        "hey"
+      ],
+      "reply": "Chào bạn! Bạn muốn hỏi về Pokémon nào?",
+      "bubbles": [
+        "text"
+      ],
+      "suggest": [
+        "Pokémon ngẫu nhiên",
+        "Pokémon hệ lửa"
+      ],
+      "examples": [
+        "xin chào",
+        "hi"
+      ],
+      "maxWords": 4
+    }
+  ],
+  "negativeExamples": [
+    {
+      "text": "thời tiết hôm nay thế nào",
+      "expect": "outOfScope"
+    },
+    {
+      "text": "giá vàng bao nhiêu",
+      "expect": "outOfScope"
+    },
+    {
+      "text": "ai là tổng thống Mỹ",
+      "expect": "outOfScope"
+    },
+    {
+      "text": "viết code python giúp tôi",
+      "expect": "outOfScope"
+    },
+    {
+      "text": "chỉ đường về nhà giúp tôi",
+      "expect": "outOfScope"
+    },
+    {
+      "text": "hình như hôm nay trời mưa",
+      "expect": "outOfScope"
+    },
+    {
+      "text": "gợi ý phim hay",
+      "expect": "outOfScope"
+    },
+    {
+      "text": "cách nấu cháo gà ngon tại nhà",
+      "expect": "outOfScope"
+    },
+    {
+      "text": "pokemon có từ năm nào",
+      "expect": "notUnderstood"
+    },
+    {
+      "text": "chơi đố vui",
+      "expect": "outOfScope"
+    },
+    {
+      "text": "tôi có bao nhiêu credit",
+      "expect": "outOfScope"
+    },
+    {
+      "text": "có quà gì để đổi",
+      "expect": "outOfScope"
+    }
+  ],
+  "conversationExamples": [
+    {
+      "turns": [
+        {
+          "text": "Pikachu hệ gì",
+          "expect": "type_of"
+        },
+        {
+          "text": "tiến hóa thành gì",
+          "expect": "evolution",
+          "pokemon": "pikachu"
+        },
+        {
+          "text": "còn chỉ số",
+          "expect": "stats",
+          "pokemon": "pikachu"
+        }
+      ]
+    },
+    {
+      "turns": [
+        {
+          "text": "nặng bao nhiêu",
+          "expect": "askPokemon"
+        },
+        {
+          "text": "Snorlax",
+          "expect": "body",
+          "pokemon": "snorlax"
+        }
+      ]
+    }
+  ]
+}

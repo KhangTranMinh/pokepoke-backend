@@ -20,7 +20,7 @@
 | 6 | B10 ✅ | Favourite trên server |
 | 7 | D05 ✅ | Backup prod + đã thử restore → **xong Phase 1** (2026-12-09) |
 
-Sau Phase 1 / 1b / 1c / 1d (đã xong): **Phase 1e (B11 → D06) làm trước Phase 2** (xong 2026-12-22). Tiếp theo: **Phase 1f (D16 → D21) làm trước Phase 2** (user ưu tiên 2026-12-23). Ngày 2026-12-22 các task chưa làm được đánh số lại để task JWT lấy số sớm: Phase 2 cũ B11 / B12 → **B16 / B17**, D06–D10 → **D15–D19**.
+Sau Phase 1 / 1b / 1c / 1d (đã xong): **Phase 1e (B11 → D06) làm trước Phase 2** (xong 2026-12-22). Tiếp theo: **Phase 1f (D16 → D21) làm trước Phase 2** (user ưu tiên 2026-12-23). Từ 2026-12-25: **Phase 3 (B25 → B43) làm trước Phase 2**. Ngày 2026-12-22 các task chưa làm được đánh số lại để task JWT lấy số sớm: Phase 2 cũ B11 / B12 → **B16 / B17**, D06–D10 → **D15–D19**.
 
 ### Deploy
 
@@ -124,7 +124,94 @@ Thứ tự: **D16 → D21**. Thiết kế: [deploy.md §9a](ops/deploy.md#9a-pha
 - [x] **B23: Kiểm phiên bản app tối thiểu.** Xong 2026-12-23: `GET /v1/app-config`, header `X-App-Platform` / `X-App-Version`, `426 update_required` cho bản thấp hơn `APP_MIN_VERSION_*` (api.md §12), dashboard hiện mức cấu hình và đánh dấu bản cài cũ. Không cần làm gì trên VPS; khi phát hành thay đổi không tương thích mới đặt biến (runbook). Repo app tích hợp theo api.md §8 / §12.
 - [x] **B24: Sửa cổng phiên bản app trên `/admin`.** Xong 2026-12-24: tab **App** sửa min / latest / update URL từng nền tảng (xác nhận hai bước, số thiết bị sẽ bị chặn, CSRF, lịch sử thay đổi), lưu trong bảng `app_config` + `app_config_history` (migration 007), hiệu lực ngay không cần restart; bỏ 6 biến `APP_*`. Hợp đồng API không đổi (api.md §12, plan.md §8b, runbook §5.5). Không cần làm gì trên VPS.
 
+## Phase 3: quiz, credit, chatbot, kho quà, thanh toán, CRM
+
+Đọc trước mọi task: [plan.md §13](plan.md#13-phase-3-quiz-credit-chatbot-kho-quà-thanh-toán-crm) (nhất là **§13.3 luật chung**) và mục api.md ghi trong task. Lý do, bối cảnh: [ideas-261225/](ideas-261225/ideas-overview.md). Thứ tự: B25 → B43; user ưu tiên phase này trước Phase 2. D15 làm xen lúc nào cũng được, **nên xong trước đợt 4** (từ đó DB có giao dịch).
+
+Song song với Android (`../pokepoke-android/docs/tasks.md` giai đoạn 12–17) và iOS (`../pokepoke-ios/docs/tasks.md` I22–I35, mỗi task chờ API của nó lên dev). Merge xong là dev tự deploy; cờ mặc định tắt, user bật ở `/admin/features`.
+
+DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có trong test (so đúng tên field); `smoke.sh` thêm endpoint mới (không token → 401).
+
+### Đợt 0: nền
+
+- [ ] **B25: Bật/tắt tính năng.** Đọc api.md §13, §12; plan.md §8b (cách làm trang App của B24).
+  - Migration `feature_flags` (key, bật chung, android, ios, phiên bản tối thiểu từng nền tảng, tỉ lệ 0–100, cập nhật lúc nào, bởi ai), `feature_flag_users`, `feature_flag_history`.
+  - Key khai báo trong Go. Chưa có dòng trong DB là tắt; dòng có key không còn trong code thì bỏ qua.
+  - `internal/feature/flags`: `Enabled(ctx, key, subject)` và middleware `Require(key)` trả `403 feature_disabled`.
+  - Đọc `X-Installation-Id`, `X-Session-Id` ở một chỗ (`httpx`), sai định dạng coi như không có.
+  - `GET /v1/features`; `/admin/features` sửa hai bước, CSRF, lịch sử, thêm user bật riêng bằng email chính xác.
+  Test: đủ thứ tự §13.2; tỉ lệ 0 và 100; tăng tỉ lệ thì user đã bật vẫn bật; cùng user cho cùng kết quả; vector SHA-256 cố định; thiếu header; Bearer hết hạn → 401; sửa có hiệu lực ngay; thiếu CSRF → 403.
+- [ ] **B26: Sổ credit.** Đọc api.md §14.
+  - Migration `credit_accounts`, `credit_entries`. `credit.Apply(ctx, tx, ...)`: trùng mã → trả kết quả cũ; thiếu → `insufficient_credit`, không ghi gì. Tặng lần đầu trong `EnsureAccount`.
+  - `GET /v1/me/credit`, `GET /v1/me/credit/entries`.
+  - `/admin/credit`: tìm user, số dư, lịch sử, cộng / trừ 1–10.000 bắt buộc ghi chú; lưu hai lần chỉ ghi một lần.
+  Test: 50 lần trừ song song khi chỉ đủ 10 → đúng 10 thành công, số dư 0; số dư bằng tổng các dòng; gọi lần đầu song song chỉ tặng một lần; user cũ cũng được tặng; phân trang không sót, không lặp; không xem được của user khác; email không vào log.
+- [ ] **B27: Nhận sự kiện.** Đọc api.md §15.
+  - Migration `events`; danh sách sự kiện, thuộc tính, tên màn khai báo trong Go; `events.Record(ctx, tx, ...)`.
+  - `POST /v1/events` với luật gắn user §15.1; ghi `user_registered`, `logged_in` (`CreateUserWithIdentity` và tạo phiên nhận thêm việc ghi sự kiện trong cùng transaction).
+  - Dọn > 90 ngày. `/admin/events`: số lượng theo tên 24 giờ / 7 ngày, 100 sự kiện mới nhất, lọc theo tên và nguồn.
+  Test: trùng id; tên lạ; thuộc tính lạ / sai kiểu; quá cũ; giờ tương lai; 31 sự kiện → 400; cờ tắt → 403; Bearer hết hạn → 401 và không ghi gì; nối user đúng phiên, không đụng phiên khác, không đổi user đã gắn; sự kiện gửi muộn không Bearer được gắn theo phiên; đăng ký lỗi thì không có sự kiện.
+
+### Đợt 1: quiz
+
+- [ ] **B28: Quiz: dữ liệu, bóng đen, API.** Đọc api.md §16; [idea-quiz.md](ideas-261225/idea-quiz.md).
+  - Migration `quizzes`, `quiz_options`, `quiz_answers`. Tạo bóng đen từ `artwork` bằng `image/png` (giữ alpha, tô một màu); ảnh không có nền trong suốt thì báo lỗi, không tạo quiz.
+  - Hai endpoint §16. Số lượt thử lại lấy qua interface `Entitlements` (đợt này luôn trả 0, B38 nối thật).
+  Test: response lấy quiz không chứa đáp án hay ID Pokémon; đủ 3 `result`; gửi lại cùng lựa chọn không cộng thêm; 20 request trả lời song song chỉ cộng một lần; hết lượt ngày; qua 0 giờ VN; quiz tắt giữa chừng; thiếu ảnh thì job tạo lại.
+- [ ] **B29: `/admin/quizzes`.** Tạo một quiz (Pokémon + 3 tên sai, có gợi ý: cùng hệ hoặc tên gần giống), tạo hàng loạt (tối đa 50 mỗi lần, ở trạng thái tắt để duyệt), xem trước, bật / tắt, tỉ lệ trả lời đúng. Quiz đã có người trả lời thì không sửa đáp án, chỉ tắt.
+  Test: 4 lựa chọn khác nhau và có đúng một đáp án; hàng loạt bỏ qua Pokémon đã có quiz đang bật; CSRF.
+
+### Đợt 2: chatbot
+
+- [ ] **B30: Bộ máy mẫu câu.** Đọc [chat-rules.json](ideas-261225/chat-rules.json), api.md §17.3. Chưa có endpoint.
+  - Chép rule vào `internal/feature/chat/rules.json` (`embed`; bản ở `ideas-261225` thành tài liệu tham khảo). Rule sai cấu trúc → test đỏ và không khởi động.
+  - Normalize, tìm Pokémon / hệ / chỉ số / so sánh nhất, `when`, `needs`, `maxWords`, gõ sai tên, câu nối tiếp qua `context`. Chỉ mục chỉ số trong RAM từ `pokemon_detail`, nạp lại khi dữ liệu đổi.
+  - Dựng đủ 7 loại bubble, mỗi intent 3–4 cách trả lời, gợi ý.
+  Test: **mọi** `examples`, `negativeExamples`, `conversationExamples` trong file; mọi gợi ý sinh ra đều khớp một intent; tên có ký tự đặc biệt (`mr-mime`, `nidoran-f`, `farfetchd`); 1.000 câu < 1 giây; fuzz không panic.
+- [ ] **B31: API chat + credit + `/admin/chat`.** Đọc api.md §17. Cần B26, B27, B30.
+  - Trừ credit + lưu `chat_replies` + sự kiện `chat_asked`, `credit_depleted` trong một transaction.
+  - `/admin/chat`: danh sách mẫu câu từ file rule; ô thử câu chạy cùng đoạn code, không trừ credit; đếm theo intent 7 ngày.
+  Test: gửi song song cùng `messageId` chỉ trừ 1; gửi lại trả nguyên câu cũ; câu miễn phí không trừ; hết credit → 200 đúng §17.2; lỗi khi dựng câu trả lời không trừ; `context` hỏng bị bỏ qua; log và DB không có nội dung câu hỏi.
+
+### Đợt 3: kho quà
+
+- [ ] **B32: Quà + ảnh thẻ + `/admin/rewards`.** Đọc api.md §18 (Reward, §18.1); [idea-rewards.md](ideas-261225/idea-rewards.md).
+  - Client TCGdex (đọc tài liệu API lúc làm; timeout, retry, giới hạn kích thước ảnh, chỉ tải từ host của TCGdex); JSON mẫu thật vào `testdata/`.
+  - Trang admin: tìm thẻ, thêm quà, giá, bật / tắt, **cộng / bớt** kho (không ghi đè), đơn đã đổi.
+  Test: TCGdex lỗi không tạo quà dở; bớt kho không âm; quà tắt vẫn có trong bộ sưu tập.
+- [ ] **B33: Giỏ, checkout, bộ sưu tập.** Đọc api.md §18.2–18.4. Cần B26, B27, B32.
+  - Checkout trong một transaction: trừ kho có điều kiện → credit → đơn → sự kiện `reward_redeemed`. Giảm giá qua `Entitlements`.
+  Test: **100 user tranh 1 quà → đúng 1 thành công, kho 0, 99 người còn lại không mất credit và không có dòng sổ**; hai món mà một món hết → không trừ gì; `checkoutId` gửi lại; đủ 5 lỗi theo thứ tự; giá đổi; làm tròn xuống.
+
+### Đợt 4: thanh toán và gói
+
+- [ ] **B34: Thẻ ảo + cổng giả + `/admin/cards`.** Đọc plan.md §13.6; [idea-payments.md](ideas-261225/idea-payments.md) (thẻ ảo, dashboard). Interface `Gateway`; 8 thẻ; chi tiết thẻ có lịch sử, nạp thêm, đặt lại số dư.
+  Test: đủ 8 kiểu kết quả; sai thông tin thẻ; số dư bằng tổng các dòng; giao dịch lỗi hiện nhưng không trừ.
+- [ ] **B35: Thanh toán + trang `/pay` + nạp credit.** Đọc api.md §19.1, §19.2, §19.5. `GET /v1/store`, `POST` / `GET /v1/payments`, trang web, job thẻ chậm / hết hạn.
+  Test: bấm trả tiền hai lần song song chỉ thu và cộng một lần; `requestId` gửi lại; hết hạn; mã sai → 404; trang không chứa scheme / deeplink của app; số thẻ không bắt đầu 9999 bị từ chối; restart giữa lúc `processing` vẫn xong; log không có số thẻ, CVV, mã.
+- [ ] **B36: Giao dịch + hoàn tiền.** Đọc api.md §19.4; plan.md §13.7. `GET /v1/me/transactions`; `/admin/transactions` lọc theo user / trạng thái, hoàn tiền hai bước.
+  Test: hoàn hai lần chỉ một; không đủ credit thì không hoàn; hoàn tiền tạo dòng mới, không sửa dòng cũ; xóa user vẫn giữ dòng, số dư thẻ vẫn đúng.
+- [ ] **B37: Gói subscription + gia hạn + tài khoản test.** Đọc api.md §19.2 (bảng mua gói), §19.3; plan.md §13.7. `/admin/subscriptions` (gói, đánh dấu tài khoản test).
+  Test (`Clock` giả): **chế độ test: 6 lần gia hạn rồi tự hủy, mỗi kỳ đúng một lần thu**; chạy job song song / restart giữa kỳ không thu trùng; thẻ hết tiền → `past_due` → `expired`; đổi thẻ khi `past_due`; tháng → năm, năm → tháng; hủy / nối lại; ngày neo 31; server nghỉ 3 tháng.
+- [ ] **B38: Quyền lợi + avatar, khung, giao diện, icon.** Đọc api.md §16 (`attemptsLeft`), §18 (`finalPrice`), §20. Nối `Entitlements` thật vào quiz và kho quà; `GET` / `PUT /v1/me/appearance`.
+  Test: thử lại 1 / 2 lần, +5 credit, chốt lượt theo gói lúc trả lời đầu; giảm 5% / 10%; hết gói giữa lúc mở giỏ → `price_changed`; `effective` về `null` khi hết gói và trở lại khi mua lại; `plan_required`.
+
+### Đợt 5: CRM mini
+
+- [ ] **B39: Hành trình user.** Đọc [idea-crm.md](ideas-261225/idea-crm.md) §1–§3; plan.md §13.8. `/admin/journeys`: dòng thời gian một user, sơ đồ luồng SVG (5 bước, 5 nhánh, chiều ngược), phễu 2–6 bước + 3 phễu có sẵn, hồ sơ user. Nút tạo dữ liệu giả, chỉ khi `ENV` là `local` hoặc `dev`; user giả có cờ riêng, không bao giờ nhận push.
+  Test: gộp màn lặp; "Thoát app"; phễu đúng thứ tự và thời hạn; 50.000 sự kiện trả trang < 2 giây; prod không có nút.
+- [ ] **B40: Nhóm user.** idea-crm.md §4. Điều kiện VÀ / HOẶC, đếm ngay số user khớp và số nhận được push. SQL dựng từ danh sách điều kiện cố định, giá trị luôn là tham số.
+  Test: từng loại điều kiện; lồng nhau; chuỗi có ký tự SQL.
+- [ ] **B41: Chiến dịch + in-app.** idea-crm.md §5, §6; api.md §21.1–21.3. Hai kiểu chiến dịch, trạng thái, xem trước, gửi thử, dừng khẩn cấp; job 30 giây; header `X-InApp-Pending`; chế độ test cho tài khoản test.
+  Test: không trùng khi job chạy lại; đã đạt đích thì không gửi; `shown` hai lần; hết hạn; `promotions: false`; nhóm đối chứng ổn định; dừng khẩn cấp; biến thiếu giá trị dùng giá trị thay thế.
+- [ ] **B42: Push theo user (Android).** api.md §21.4. Đăng ký / gỡ token, FCM theo token (dùng lại `Sender` của B13), giới hạn tần suất, giờ yên lặng.
+  Test: đổi user trên cùng máy; token hỏng bị gỡ; xóa phiên thì gỡ token; giờ yên lặng qua nửa đêm; giới hạn 2 / ngày, 5 / tuần; tin quá hạn bị bỏ.
+- [ ] **B43: Báo cáo chiến dịch.** idea-crm.md §7. Đủ điều kiện → bị chặn (lý do) → đã gửi → mở → chuyển đổi 24 giờ, so với nhóm đối chứng, cảnh báo mẫu nhỏ (< 100 mỗi nhóm).
+  Test: số liệu với dữ liệu dựng sẵn; chia cho 0; chuyển đổi đúng mốc 24 giờ.
+
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
+
+Hoãn lại sau Phase 3 (2026-12-25), trừ D15.
 
 Thứ tự: D18 → B16 → B17; D15 xen kẽ bất kỳ lúc nào.
 
@@ -132,8 +219,8 @@ Thứ tự: D18 → B16 → B17; D15 xen kẽ bất kỳ lúc nào.
 - D16: chuyển lên Phase 1f.
 - D17: chuyển lên Phase 1f.
 - [ ] **D18: Gmail SMTP** (deploy.md §10.4). DoD: email thử từ VPS tới Gmail / Outlook không vào spam.
-- [ ] **B16: Email + mật khẩu + OTP.** Migration `007_email_otp.sql` (004 push, 005 heartbeat, 006 session rotation); Argon2id; `Mailer` (`log` + SMTP) với template en / vi; `register`, `email/verify`, `login`, `otp/request`, `otp/verify`, `password/reset`, `PUT /v1/me/password`; `reauth` dạng `password` / `emailOtp`; Google login nhánh 3 / 4 (liên kết với tài khoản email, plan.md §7.3) thay cho `409 account_conflict`; email thông báo sự kiện bảo mật; job dọn OTP.
+- [ ] **B16: Email + mật khẩu + OTP.** Migration email + OTP (số kế tiếp lúc làm); Argon2id; `Mailer` (`log` + SMTP) với template en / vi; `register`, `email/verify`, `login`, `otp/request`, `otp/verify`, `password/reset`, `PUT /v1/me/password`; `reauth` dạng `password` / `emailOtp`; Google login nhánh 3 / 4 (liên kết với tài khoản email, plan.md §7.3) thay cho `409 account_conflict`; email thông báo sự kiện bảo mật; job dọn OTP.
   Test: validate email / mật khẩu / displayName; email trùng → vẫn 202 + email "đã có tài khoản"; OTP đúng / sai (`attemptsLeft`) / hết hạn / quá 5 lần / mã cũ bị hủy khi có mã mới / cooldown 60 s / giới hạn theo giờ; login sai email và sai mật khẩu trả cùng lỗi; `email_not_verified` tự gửi OTP; reset mật khẩu xóa mọi session; đổi mật khẩu giữ phiên hiện tại; `reauth` đủ dạng; liên kết Google đủ 5 nhánh; log không chứa mật khẩu / OTP.
-- [ ] **B17: 2FA TOTP.** Migration `008_mfa.sql`; mã hóa secret AES-GCM (`DATA_KEY`), `mfa_challenges`, `recovery_codes`, `setup` / `enable` / `DELETE` / `recovery-codes`, `POST /v1/auth/mfa`; mọi luồng đăng nhập (kể cả Google) trả `mfa_required` khi đã bật; `reauth` dạng `totpCode`.
+- [ ] **B17: 2FA TOTP.** Migration MFA (số kế tiếp lúc làm); mã hóa secret AES-GCM (`DATA_KEY`), `mfa_challenges`, `recovery_codes`, `setup` / `enable` / `DELETE` / `recovery-codes`, `POST /v1/auth/mfa`; mọi luồng đăng nhập (kể cả Google) trả `mfa_required` khi đã bật; `reauth` dạng `totpCode`.
   Test (`Clock` giả): mã đúng / lệch ±1 bước / lệch 2 bước bị từ chối / dùng lại cùng mã bị từ chối; `mfaToken` hết hạn / quá 5 lần; mã khôi phục dùng một lần, `recoveryCodesLeft` giảm; bật 2FA xóa session khác; setup lại khi đã bật → 409; secret trong DB không phải plaintext.
 - [ ] **D19 (tùy chọn): Docker** (deploy.md §10.5).
