@@ -244,7 +244,9 @@ func (h *Handler) google(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteErrorDetail(w, r, http.StatusBadRequest, httpx.ErrorDetail{Code: httpx.CodeInvalidBody, Message: "idToken is required", Fields: []string{"idToken"}})
 		return
 	}
-	res, err := h.svc.LoginWithGoogle(r.Context(), body.IDToken, r.Header.Get("X-Device-Name"))
+	// The registration and sign-in events carry the app's installation and usage session (api.md §15.4).
+	ctx := httpx.WithClient(r.Context(), httpx.ClientOf(r))
+	res, err := h.svc.LoginWithGoogle(ctx, body.IDToken, r.Header.Get("X-Device-Name"))
 	switch {
 	case errors.Is(err, ErrNotConfigured):
 		httpx.WriteError(w, r, http.StatusServiceUnavailable, httpx.CodeNotReady, "Google sign-in is not configured")

@@ -147,14 +147,26 @@ func (d *DB) DeleteUser(ctx context.Context, id string) (bool, error) {
 	return n > 0, nil
 }
 
-// CreateSession inserts a session.
-func (d *DB) CreateSession(ctx context.Context, s NewSession) error {
+// CreateSession inserts a session. then runs in the same transaction (e.g. to
+// record the sign-in); if it fails, no session is stored.
+func (d *DB) CreateSession(ctx context.Context, s NewSession, then ...TxFunc) error {
 	dev := sql.NullString{String: s.DeviceName, Valid: s.DeviceName != ""}
-	if err := d.WriteQ.InsertSession(ctx, sqlc.InsertSessionParams{
-		ID: s.ID, UserID: s.UserID, TokenHash: s.TokenHash, DeviceName: dev,
-		CreatedAt: s.Now, LastUsedAt: s.Now, ExpiresAt: s.ExpiresAt,
-	}); err != nil {
-		return fmt.Errorf("insert session: %w", err)
+	return d.InTx(ctx, func(tx *sql.Tx) error {
+		if err := d.WriteQ.WithTx(tx).InsertSession(ctx, sqlc.InsertSessionParams{
+			ID: s.ID, UserID: s.UserID, TokenHash: s.TokenHash, DeviceName: dev,
+			CreatedAt: s.Now, LastUsedAt: s.Now, ExpiresAt: s.ExpiresAt,
+		}); err != nil {
+			return fmt.Errorf("insert session: %w", err)
+		}
+		return runAll(tx, then)
+	})
+}
+
+func runAll(tx *sql.Tx, fns []TxFunc) error {
+	for _, fn := range fns {
+		if err := fn(tx); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -259,30 +271,21 @@ func (d *DB) GetIdentity(ctx context.Context, provider, subject string) (id Iden
 }
 
 // CreateUserWithIdentity creates a user and its external identity in ONE
-// transaction, so a user never exists half-linked.
-func (d *DB) CreateUserWithIdentity(ctx context.Context, u NewUser, ident Identity) (err error) {
-	tx, err := d.Write.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin user tx: %w", err)
-	}
-	defer func() {
-		if err != nil {
-			_ = tx.Rollback() // the original error is what matters
-		}
-	}()
-	q := d.WriteQ.WithTx(tx)
+// transaction, so a user never exists half-linked. then runs in the same
+// transaction (e.g. to record the registration); if it fails, nothing is stored.
+func (d *DB) CreateUserWithIdentity(ctx context.Context, u NewUser, ident Identity, then ...TxFunc) error {
 	verified := sql.NullInt64{}
 	if u.EmailVerified {
 		verified = sql.NullInt64{Int64: u.CreatedAt, Valid: true}
 	}
-	if err = q.InsertUser(ctx, sqlc.InsertUserParams{ID: u.ID, Email: u.Email, EmailVerifiedAt: verified, DisplayName: u.DisplayName, CreatedAt: u.CreatedAt}); err != nil {
-		return fmt.Errorf("insert user: %w", err)
-	}
-	if err = q.InsertIdentity(ctx, sqlc.InsertIdentityParams{Provider: ident.Provider, Subject: ident.Subject, UserID: u.ID, Email: ident.Email, CreatedAt: ident.CreatedAt}); err != nil {
-		return fmt.Errorf("insert identity: %w", err)
-	}
-	if err = tx.Commit(); err != nil {
-		return fmt.Errorf("commit user tx: %w", err)
-	}
-	return nil
+	return d.InTx(ctx, func(tx *sql.Tx) error {
+		q := d.WriteQ.WithTx(tx)
+		if err := q.InsertUser(ctx, sqlc.InsertUserParams{ID: u.ID, Email: u.Email, EmailVerifiedAt: verified, DisplayName: u.DisplayName, CreatedAt: u.CreatedAt}); err != nil {
+			return fmt.Errorf("insert user: %w", err)
+		}
+		if err := q.InsertIdentity(ctx, sqlc.InsertIdentityParams{Provider: ident.Provider, Subject: ident.Subject, UserID: u.ID, Email: ident.Email, CreatedAt: ident.CreatedAt}); err != nil {
+			return fmt.Errorf("insert identity: %w", err)
+		}
+		return runAll(tx, then)
+	})
 }

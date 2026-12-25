@@ -29,6 +29,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/auth"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/favourite"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/heartbeat"
@@ -153,6 +154,9 @@ func run() error {
 		return err
 	}
 	authSvc := auth.NewService(database, tokens, clock.System{}, logger)
+	// Sự kiện: POST /v1/events, và sự kiện server ghi cùng transaction (đăng ký, đăng nhập).
+	eventSvc := events.NewService(database, clock.System{})
+	authSvc.EnableActivityLog(eventSvc)
 	if len(cfg.GoogleClientIDs) > 0 {
 		authSvc.EnableGoogle(&auth.IDTokenVerifier{ClientIDs: cfg.GoogleClientIDs}, database)
 	} else {
@@ -175,16 +179,17 @@ func run() error {
 		return err
 	}
 	routes = append(routes, flags.NewHandler(features, authSvc, logger).Register)
+	routes = append(routes, events.NewHandler(eventSvc, authSvc, features, logger).Register)
 	// Sổ credit: GET /v1/me/credit*, chỉnh tay ở /admin/credit.
 	credits := credit.NewService(database, cfg.CreditWelcome, clock.System{}, logger)
 	routes = append(routes, credit.NewHandler(credits, authSvc, logger).Register)
-	// Job dọn dữ liệu hết hạn, mỗi ngày một lần: phiên đăng nhập cũ và thiết bị im lặng quá 90 ngày.
+	// Job dọn dữ liệu hết hạn, mỗi ngày một lần: phiên đăng nhập cũ, thiết bị im lặng và sự kiện quá 90 ngày.
 	cleanupDone := make(chan struct{})
 	go func() {
 		defer close(cleanupDone)
 		(&auth.CleanupJob{
 			Cleaner:  authSvc,
-			Extra:    []auth.ExtraCleanup{{Name: "heartbeat", Cleaner: hbSvc}},
+			Extra:    []auth.ExtraCleanup{{Name: "heartbeat", Cleaner: hbSvc}, {Name: "events", Cleaner: eventSvc}},
 			Interval: auth.DefaultCleanupInterval,
 			Log:      logger,
 			Status:   jobs,

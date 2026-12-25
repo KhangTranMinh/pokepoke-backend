@@ -525,11 +525,13 @@ Response `200` cho ví dụ trên: `{ "accepted": 2, "duplicates": 0, "rejected"
 ```
 
 - Bắt buộc có `X-Installation-Id` hợp lệ, thiếu → `400 invalid_parameter`.
-- 1 đến 30 sự kiện mỗi lần, body tối đa 16 KB. Sai cấu trúc chung → `400 invalid_body`.
-- Một sự kiện sai không làm hỏng cả nhóm: nó nằm trong `rejected`. `reason`: `unknown_event`, `invalid_properties` (thiếu, lạ hoặc sai kiểu), `too_old` (quá 7 ngày).
+- 1 đến 30 sự kiện mỗi lần, body tối đa 16 KB (quá → `413 payload_too_large` như mọi endpoint). Sai cấu trúc chung → `400 invalid_body`, không ghi sự kiện nào. "Cấu trúc chung" gồm cả vỏ của **từng** sự kiện: `id`, `sessionId` là UUID dạng 36 ký tự; `name` là chuỗi không rỗng; `seq` là số nguyên ≥ 1; `occurredAt` là ISO-8601 có múi giờ; `fields` chỉ chỗ sai đầu tiên (vd. `events[1].seq`).
+- `properties`: object; bỏ được khi sự kiện không có thuộc tính. `screen`: chuỗi trong danh sách §15.3; `pokemonId`: số nguyên ≥ 1, tùy chọn. `push_opened`: đúng một trong `topic` (tên topic FCM, `[A-Za-z0-9_.~%-]`, tối đa 64 ký tự) hoặc `messageId` (UUID).
+- Thứ tự kiểm: Bearer (`401`) → cờ (`403`) → `X-Installation-Id` (`400`) → body.
+- Một sự kiện sai không làm hỏng cả nhóm: nó nằm trong `rejected` (`id` đúng như client gửi). `reason`: `unknown_event`, `invalid_properties` (thiếu, lạ hoặc sai kiểu), `too_old` (quá 7 ngày).
 - Trùng `id`: tính vào `duplicates`, không ghi lại.
 - `occurredAt` ở tương lai quá 5 phút so với giờ server: server thay bằng giờ nhận.
-- **Gắn user:** có Bearer → gắn user đó vào sự kiện và vào các sự kiện chưa có user của **cùng phiên, cùng bản cài**. Không có Bearer nhưng phiên + bản cài đó đã thuộc một user → gắn user đó. Không bao giờ đổi user đã gắn.
+- **Gắn user:** có Bearer → gắn user đó vào sự kiện và vào các sự kiện chưa có user của **cùng phiên, cùng bản cài**. Không có Bearer nhưng phiên + bản cài đó đã thuộc một user → gắn user đó. Không bao giờ đổi user đã gắn. Phiên + bản cài đã có sự kiện của **hai** user (client sai §15.2) thì sự kiện không Bearer để trống user.
 - Bearer sai / hết hạn → `401` như API khác (khác heartbeat): client refresh rồi gửi lại, sự kiện vẫn còn trong hàng chờ.
 - Cờ `event_tracking` tắt: `403 feature_disabled`. Client xóa hàng chờ và ngừng ghi cho đến khi cờ bật lại.
 
@@ -553,7 +555,7 @@ Tên và danh sách màn khai báo ở server. Thêm mới phải sửa bảng n
 
 ### 15.4. Sự kiện server tự ghi
 
-Ghi cùng transaction với hành động, lấy phiên từ `X-Session-Id` nếu có. Client không gửi được các tên này (`unknown_event`).
+Ghi cùng transaction với hành động, lấy bản cài từ `X-Installation-Id` và phiên từ `X-Session-Id` nếu có. Sự kiện server của một user cũng gắn user đó vào các sự kiện chưa có user của cùng phiên, cùng bản cài (như Bearer ở §15.1): vì vậy **`POST /v1/auth/google` phải gửi hai header này** để sự kiện trước khi đăng nhập được nối vào tài khoản. `logged_in` ghi khi tạo phiên đăng nhập (refresh không ghi); `user_registered` khi tạo tài khoản. Cờ `event_tracking` không áp cho sự kiện server. Client không gửi được các tên này (`unknown_event`).
 
 | Đợt | Sự kiện | Thuộc tính |
 |---|---|---|
@@ -568,8 +570,8 @@ Ghi cùng transaction với hành động, lấy phiên từ `X-Session-Id` nế
 
 - Lưu hàng chờ trên máy, tối đa 500 sự kiện, đầy thì bỏ cái cũ nhất.
 - Gửi khi đủ 20 sự kiện, mỗi 30 giây khi đang mở app, và khi xuống nền. Chỉ một lần gửi tại một thời điểm.
-- Xóa khỏi hàng chờ khi nhận `200` (kể cả sự kiện bị từ chối) hoặc `400` (gửi lại cũng vẫn sai). Lỗi mạng, `401`, `429`, `5xx`: giữ lại, thử ở lần sau.
-- Mỗi sự kiện nhớ user lúc xảy ra. Chỉ gửi kèm Bearer những sự kiện của user đang đăng nhập và sự kiện chưa có user của phiên hiện tại; sự kiện của user khác gửi riêng, **không kèm Bearer**.
+- Xóa khỏi hàng chờ khi nhận `200` (kể cả sự kiện bị từ chối), `400` hoặc `413` (gửi lại cũng vẫn sai). Lỗi mạng, `401`, `429`, `5xx`: giữ lại, thử ở lần sau.
+- Mỗi sự kiện nhớ user lúc xảy ra. Chỉ gửi kèm Bearer những sự kiện của user đang đăng nhập và sự kiện chưa có user của phiên hiện tại; sự kiện của user khác, **và sự kiện chưa có user của phiên cũ**, gửi riêng, **không kèm Bearer** (kèm thì server gắn chúng cho user đang đăng nhập).
 - User tắt theo dõi trong màn Me: xóa hàng chờ, ngừng ghi, bỏ header `X-Session-Id`. Sự kiện server (§15.4) vẫn ghi vì cần cho vận hành.
 - **Không gửi:** email, tên, từ khóa tìm kiếm, nội dung user nhập.
 

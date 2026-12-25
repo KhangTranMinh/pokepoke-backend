@@ -88,7 +88,7 @@ func (s *Service) NewSession(ctx context.Context, userID, deviceName string) (Se
 	if err := s.store.CreateSession(ctx, db.NewSession{
 		ID: id.String(), UserID: userID, TokenHash: HashToken(refresh),
 		DeviceName: truncate(strings.TrimSpace(deviceName), 100), Now: now.UnixMilli(), ExpiresAt: expires.UnixMilli(),
-	}); err != nil {
+	}, s.inSameTx(ctx, userID, ActivityLog.LoggedIn)...); err != nil {
 		return Session{}, err
 	}
 	return pair, nil

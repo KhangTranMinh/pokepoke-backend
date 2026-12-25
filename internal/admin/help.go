@@ -107,6 +107,23 @@ var tableColumns = map[string][]column{
 		{"Who", "Admin account that made the change; empty for changes made by the app."},
 		{"Note", "Why an admin changed the balance. Never sent to the app."},
 	},
+	"eventCounts": {
+		{"Name", "Event name (docs/api.md §15). Click it to see its newest events."},
+		{"Source", "client = sent by an app; server = recorded by the server together with the action."},
+		{"24 hours", "Events that happened in the last 24 hours."},
+		{"7 days", "Same, over the last 7 days (includes the 24-hour ones)."},
+	},
+	"events": {
+		{"Happened", "When it happened (UTC): the app's clock for client events."},
+		{"Received", "When the server stored it (UTC). Much later than Happened = the app was offline."},
+		{"Name", "Event name."},
+		{"Source", "client = sent by an app; server = recorded by the server."},
+		{"Properties", "Details of the event. Never emails, tokens or anything a user typed."},
+		{"User", "Masked email of the account; empty = not signed in (yet)."},
+		{"Installation", "Start of the random id of one app install."},
+		{"Session", "Start of the id of one use of the app (not a sign-in session); empty = unknown or tracking turned off."},
+		{"Seq", "Order of a client event within its session."},
+	},
 	"logs": {
 		{"Time", "When the line was written."},
 		{"Level", "INFO = normal activity; WARN = something unusual that was handled; ERROR = something failed and may need attention."},
@@ -128,7 +145,7 @@ func jobHelp(name string) string {
 	case "image cache":
 		return "Downloads pending artwork and makes thumbnails; checks again every minute, or 5 min after failures."
 	case "daily cleanup":
-		return "Deletes expired sign-in sessions and installations silent for 90 days: at startup, then every 24 h."
+		return "Deletes expired sign-in sessions, installations silent for 90 days and events older than 90 days: at startup, then every 24 h."
 	}
 	if topic, ok := strings.CutPrefix(name, "push "); ok {
 		return "Sends a random Pokémon to the topic " + topic + " at every slot. An error means the latest handled slot failed."
