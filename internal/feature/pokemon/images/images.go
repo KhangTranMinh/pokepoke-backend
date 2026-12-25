@@ -13,6 +13,7 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -124,13 +125,14 @@ func Thumbnail(src []byte) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// Store writes files under Dir: artwork/{id}.png, thumb/{id}.png, placeholder.png.
+// Store writes files under Dir: artwork/{id}.png, thumb/{id}.png, placeholder.png
+// and quiz/{random}.png (quiz silhouettes).
 // Files are 0644 and directories 0755 so the web server (Caddy) can read them.
 type Store struct{ Dir string }
 
 // EnsurePlaceholder creates the directories and writes placeholder.png if absent.
 func (s Store) EnsurePlaceholder() error {
-	for _, d := range []string{s.Dir, filepath.Join(s.Dir, "artwork"), filepath.Join(s.Dir, "thumb")} {
+	for _, d := range []string{s.Dir, filepath.Join(s.Dir, "artwork"), filepath.Join(s.Dir, "thumb"), filepath.Join(s.Dir, quizDir)} {
 		err := os.MkdirAll(d, 0o755) //nolint:gosec // Caddy must be able to traverse these directories
 		if err != nil {
 			return fmt.Errorf("create %s: %w", d, err)
@@ -151,6 +153,53 @@ func (s Store) Save(id int64, artwork, thumb []byte) error {
 		return err
 	}
 	return writeAtomic(filepath.Join(s.Dir, "artwork", name), artwork)
+}
+
+// quizDir holds the quiz silhouettes. Their names are random, so a URL says
+// nothing about the Pokémon.
+const quizDir = "quiz"
+
+// Artwork reads the cached artwork of a Pokémon; the error is fs.ErrNotExist
+// when the file is not there. A file over the download limit is an error.
+func (s Store) Artwork(id int64) ([]byte, error) {
+	f, err := os.Open(filepath.Join(s.Dir, "artwork", strconv.FormatInt(id, 10)+".png"))
+	if err != nil {
+		return nil, fmt.Errorf("open artwork %d: %w", id, err)
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, maxImageBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read artwork %d: %w", id, err)
+	}
+	if len(data) > maxImageBytes {
+		return nil, fmt.Errorf("artwork %d is larger than %d bytes", id, maxImageBytes)
+	}
+	return data, nil
+}
+
+// SaveSilhouette writes quiz/{name}; name is a plain file name.
+func (s Store) SaveSilhouette(name string, data []byte) error {
+	dir := filepath.Join(s.Dir, quizDir)
+	err := os.MkdirAll(dir, 0o755) //nolint:gosec // Caddy must be able to traverse it
+	if err != nil {
+		return fmt.Errorf("create %s: %w", dir, err)
+	}
+	return writeAtomic(filepath.Join(dir, filepath.Base(name)), data)
+}
+
+// HasSilhouette reports whether quiz/{name} exists.
+func (s Store) HasSilhouette(name string) bool {
+	st, err := os.Stat(filepath.Join(s.Dir, quizDir, filepath.Base(name)))
+	return err == nil && st.Mode().IsRegular()
+}
+
+// RemoveSilhouette deletes quiz/{name}, if it is there.
+func (s Store) RemoveSilhouette(name string) error {
+	err := os.Remove(filepath.Join(s.Dir, quizDir, filepath.Base(name)))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove silhouette: %w", err)
+	}
+	return nil
 }
 
 // writeAtomic writes to a temp file in the same directory, then renames it.

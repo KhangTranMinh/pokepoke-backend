@@ -93,6 +93,17 @@ check "favourites without token" /v1/me/favourites 401
 check "credit without token" /v1/me/credit 401
 check "credit entries without token" /v1/me/credit/entries 401
 
+# Quiz (B28): không token -> 401 (trước cả cờ tính năng).
+check "quizzes without token" "/v1/quizzes/random" 401
+got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
+  -d '{"optionId":1}' "$BASE/v1/quizzes/1/answer" 2>/dev/null || true)
+if [ "$got" = "401" ]; then
+  echo "ok   quiz answer without token -> 401"
+else
+  echo "FAIL quiz answer without token -> ${got:-no response} (want 401)" >&2
+  fail=1
+fi
+
 # Google login: ID token rác -> 401 (không cần mạng ra ngoài; 503 nghĩa là thiếu GOOGLE_CLIENT_IDS).
 got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
   -d '{"idToken":"not-a-real-token"}' "$BASE/v1/auth/google" 2>/dev/null || true)

@@ -24,6 +24,10 @@ import (
 const (
 	ReasonWelcome     = "welcome"
 	ReasonAdminAdjust = "admin_adjust"
+	// ReasonQuizCorrect and ReasonQuizRetryCorrect: a quiz answered right, at
+	// the first try or a later one.
+	ReasonQuizCorrect      = "quiz_correct"
+	ReasonQuizRetryCorrect = "quiz_retry_correct"
 )
 
 // Idempotency keys of phase 0 (plan.md §13.3).

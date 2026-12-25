@@ -100,6 +100,15 @@ type Config struct {
 	// CreditWelcome is CREDIT_WELCOME (optional, default 20, 0..1000000): the
 	// gift of a new credit account.
 	CreditWelcome int64
+
+	// QuizDailyLimit is QUIZ_DAILY_LIMIT (optional, default 10, 0..1000): new
+	// quizzes per user and Vietnam day.
+	QuizDailyLimit int
+
+	// QuizCredit / QuizRetryCredit are QUIZ_CREDIT and QUIZ_RETRY_CREDIT
+	// (optional, default 10 and 5, 0..1000000): earned by a correct answer at
+	// the first try / a later one.
+	QuizCredit, QuizRetryCredit int64
 }
 
 // JWTKey is one signing key of JWT_SIGNING_KEYS.
@@ -233,6 +242,15 @@ const DefaultPokeAPIBaseURL = "https://pokeapi.co/api/v2/"
 const (
 	defaultCreditWelcome = 20
 	maxCreditWelcome     = 1_000_000
+)
+
+// Defaults and limits of the quiz settings (docs/plan.md §13.4).
+const (
+	defaultQuizDailyLimit  = 10
+	maxQuizDailyLimit      = 1000
+	defaultQuizCredit      = 10
+	defaultQuizRetryCredit = 5
+	maxQuizCredit          = 1_000_000
 )
 
 // Load reads the configuration through getenv (usually os.Getenv). Every
@@ -378,14 +396,22 @@ func Load(getenv func(string) string) (Config, error) {
 		cfg.AccessTokenTTL = d
 	}
 
-	cfg.CreditWelcome = defaultCreditWelcome
-	if v := get("CREDIT_WELCOME"); v != "" {
-		n, err := strconv.ParseInt(v, 10, 64)
-		if err != nil || n < 0 || n > maxCreditWelcome {
-			fail("CREDIT_WELCOME=%q is invalid, expected a whole number from 0 to %d", v, maxCreditWelcome)
+	// wholeNumber reads an optional number from 0 to limit.
+	wholeNumber := func(k string, def, limit int64) int64 {
+		v := get(k)
+		if v == "" {
+			return def
 		}
-		cfg.CreditWelcome = n
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n < 0 || n > limit {
+			fail("%s=%q is invalid, expected a whole number from 0 to %d", k, v, limit)
+		}
+		return n
 	}
+	cfg.CreditWelcome = wholeNumber("CREDIT_WELCOME", defaultCreditWelcome, maxCreditWelcome)
+	cfg.QuizDailyLimit = int(wholeNumber("QUIZ_DAILY_LIMIT", defaultQuizDailyLimit, maxQuizDailyLimit))
+	cfg.QuizCredit = wholeNumber("QUIZ_CREDIT", defaultQuizCredit, maxQuizCredit)
+	cfg.QuizRetryCredit = wholeNumber("QUIZ_RETRY_CREDIT", defaultQuizRetryCredit, maxQuizCredit)
 
 	if len(errs) > 0 {
 		return Config{}, fmt.Errorf("invalid configuration: %w", errors.Join(errs...))

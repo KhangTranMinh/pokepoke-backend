@@ -581,7 +581,7 @@ Mọi endpoint cần Bearer và cờ `quiz`.
 
 ### 16.1. `GET /v1/quizzes/random?limit=10`
 
-`limit` 1..10, mặc định 10. Quiz đang làm dở (đã sai, còn lượt) đứng trước, sau đó là quiz chưa trả lời, ngẫu nhiên. Số quiz mới trả về không vượt lượt còn lại trong ngày.
+`limit` 1..10, mặc định 10; giá trị khác → `400 invalid_parameter`. Quiz đang làm dở (đã sai, còn lượt) đứng trước, sau đó là quiz chưa trả lời, ngẫu nhiên. Số quiz mới trả về không vượt lượt còn lại trong ngày.
 
 ```json
 {
@@ -604,6 +604,8 @@ Mọi endpoint cần Bearer và cờ `quiz`.
 
 - `items` rỗng thì `emptyReason` là `daily_limit` (hết lượt hôm nay, hiện đếm ngược tới `resetsAt`) hoặc `no_quiz` (đã làm hết quiz đang có).
 - `attemptsLeft`: số lần được chọn còn lại, đã gồm lượt thử lại của gói (§19.3).
+- `wrongOptionIds`: các lựa chọn đã thử và sai (luôn là mảng), client khóa chúng. `options` và `items` không bao giờ `null`.
+- `daily.used`: số quiz đã trả lời lần đầu trong ngày; `limit`, `used` do server quyết, client không tự tính (`used` có thể lớn hơn `limit` nếu giới hạn vừa hạ).
 - `name` là key tiếng Anh như `PokemonItem.name`; client tự định dạng.
 - Response không chứa đáp án; tên file bóng đen là chuỗi ngẫu nhiên.
 - Ngày tính theo giờ Việt Nam (UTC+7).
@@ -631,9 +633,14 @@ Mọi endpoint cần Bearer và cờ `quiz`.
 | `wrong_retry` | Sai, còn lượt. Khóa lựa chọn này, chưa lộ đáp án | `null` |
 | `wrong` | Sai, hết lượt | có |
 
-- **Gửi lại cùng `optionId`** của một quiz (mạng lỗi, bấm hai lần) → trả đúng kết quả lần trước, không tính thêm lượt hay credit. Vì vậy không cần mã chống trùng.
+- **Gửi lại cùng `optionId`** của một quiz (mạng lỗi, bấm hai lần) không tính thêm lượt hay credit, không cần mã chống trùng:
+  - quiz còn lượt: `optionId` đã thử → `wrong_retry` với `attemptsLeft` hiện tại;
+  - quiz đã xong: chỉ `optionId` **cuối cùng** được trả lại kết quả (`result`, `creditEarned` như lần đó); mọi lựa chọn khác, kể cả cái đã thử trước đó → `409 quiz_already_answered`.
+  - `creditBalance` và `daily` luôn là giá trị **hiện tại**. Client không tự cộng `creditEarned` vào số dư.
+- `result` luôn kèm `creditEarned` (0 nếu không được), `creditBalance`, `daily`; `correctOptionId`, `pokemon` là `null` khi `wrong_retry`. `pokemon` cùng hình dạng item của §3.1.
 - Lần trả lời đầu tiên của một quiz trừ 1 lượt trong ngày, đúng hay sai. Lượt thử lại không trừ lượt ngày, và chốt theo gói tại lần trả lời đầu.
-- Lỗi: `404 not_found` (không có / đã tắt), `400 invalid_parameter` (`optionId` không thuộc quiz), `409 quiz_already_answered` (đã xong, gửi lựa chọn khác), `409 quiz_daily_limit` (kèm `resetsAt`).
+- Lỗi: `404 not_found` (không có / đã tắt), `400 invalid_parameter` (`id` không phải số dương, `optionId` không thuộc quiz), `400 invalid_body` (thiếu `optionId`, kèm `fields`), `409 quiz_already_answered` (đã xong, gửi lựa chọn khác), `409 quiz_daily_limit` (kèm `resetsAt`).
+- **Quiz bị tắt giữa chừng**: không còn trong danh sách; mọi lựa chọn → `404`, kể cả quiz đang làm dở. Riêng gửi lại lựa chọn cuối của quiz **đã xong** vẫn trả kết quả (credit đã cộng rồi). Client gặp `404` thì bỏ quiz đó.
 
 ## 17. Chatbot (Phase 3, đợt 2)
 
