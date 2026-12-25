@@ -21,6 +21,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/machine"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/traffic"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
@@ -70,6 +71,8 @@ func hashOf(t *testing.T, pass string) string {
 	return string(h)
 }
 
+const testWelcome = 20
+
 func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "t.db")
@@ -98,6 +101,7 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 		Username: "admin", PasswordHash: hashOf(t, testPass), Env: "dev", Version: "abc1234",
 		BaseURL: baseURL + "/", DBPath: path, StartedAt: clk.Now().Add(-90 * time.Minute),
 		PushTopics: []Topic{{Name: "random-pokemon-dev", Interval: 12 * time.Hour}},
+		Credits:    credit.NewService(d, testWelcome, clk, logger),
 		Source:     d, Apps: apps, Flags: features, Jobs: e.jobs, Logs: e.logs, Traffic: e.reqs, Machine: e.host, Clock: clk, Log: logger,
 	}
 	for _, m := range mutate {

@@ -90,6 +90,8 @@ check "pokemon search empty q" "/v1/pokemon/search?q=" 400
 # Auth: /v1/me không token -> 401 (rào bảo vệ hoạt động).
 check "me without token" /v1/me 401
 check "favourites without token" /v1/me/favourites 401
+check "credit without token" /v1/me/credit 401
+check "credit entries without token" /v1/me/credit/entries 401
 
 # Google login: ID token rác -> 401 (không cần mạng ra ngoài; 503 nghĩa là thiếu GOOGLE_CLIENT_IDS).
 got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
@@ -155,7 +157,7 @@ fi
 
 # Dashboard (1c): không đăng nhập thì /admin* không bao giờ trả 200 (303 về trang đăng nhập khi đã bật,
 # 404 khi ADMIN_PASSWORD_HASH rỗng). Không gửi cookie nên không cần mật khẩu.
-for admin_path in /admin /admin/devices /admin/push /admin/logs /admin/features; do
+for admin_path in /admin /admin/devices /admin/push /admin/logs /admin/features /admin/credit; do
   got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$BASE$admin_path" 2>/dev/null || true)
   case "$got" in
     303 | 404) echo "ok   $admin_path without login -> $got (not 200)" ;;
