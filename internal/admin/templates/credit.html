@@ -6,7 +6,7 @@
 </div>
 
 {{with .Confirm}}
-<div class="card confirm">
+<div class="card confirm" data-dialog-content>
   <h2>{{.Title}}</h2>
   <div class="scroll">
     <table class="data">
@@ -23,17 +23,19 @@
       {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
       <button type="submit">Confirm</button>
     </form>
-    <a class="button ghost" href="/admin/credit?user={{.Key}}">Cancel</a>
+    <a class="button ghost" href="/admin/credit?user={{.Key}}" data-cancel>Cancel</a>
   </div>
 </div>
 {{else}}
 
-{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{if .Notice}}<p class="notice" role="status" data-flash data-dialog-also>{{.Notice}}</p>{{end}}
+
+{{with .Detail}}{{template "moneytabs" (money "credit" .UserID)}}{{end}}
 
 <div class="app-forms">
   <section class="card app-card" aria-labelledby="h-find">
     <h3 id="h-find">Find an account</h3>
-    <form method="post" action="/admin/credit/find" class="app-form">
+    <form method="post" action="/admin/credit/find" class="app-form inline">
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <label>Exact email
         <input name="email" type="email" maxlength="254" autocomplete="off" required{{if .EmailError}} aria-invalid="true"{{end}}>
@@ -44,12 +46,10 @@
   </section>
 
   {{with .Detail}}
-  <section class="card app-card" aria-labelledby="h-account">
+  <section class="card app-card wide" aria-labelledby="h-account" data-dialog-content>
     <h3 id="h-account">{{.Name}}</h3>
-    <p class="section-intro">{{.Email}}</p>
-    {{if .HasAccount}}<p>Balance: <strong>{{.Balance}}</strong></p>
-    {{else}}<p>No credit account yet: the welcome gift ({{.Welcome}}) is added at the first use.</p>{{end}}
-    <form method="post" action="/admin/credit" class="app-form">
+    <p>{{.Email}} · {{if .HasAccount}}Balance: <strong>{{.Balance}}</strong>{{else}}No credit account yet: the welcome gift ({{.Welcome}}) is added at the first use.{{end}}</p>
+    <form method="post" action="/admin/credit" class="app-form" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="user_id" value="{{.UserID}}">
       <label>Operation
@@ -62,12 +62,12 @@
         <input name="amount" value="{{.Form.Amount}}" type="number" min="1" max="10000" required{{if .AmountError}} aria-invalid="true"{{end}}>
         {{if .AmountError}}<small class="field-error" role="alert">{{.AmountError}}</small>{{end}}
       </label>
-      <label>Note
+      <label class="grow">Note
         <input name="note" value="{{.Form.Note}}" maxlength="200" autocomplete="off" required{{if .NoteError}} aria-invalid="true"{{end}}>
         {{if .NoteError}}<small class="field-error" role="alert">{{.NoteError}}</small>{{end}}
         <small>Shown only here, never sent to the app.</small>
       </label>
-      <button type="submit">Review change</button>
+      <div class="actions"><button type="submit">Review change</button></div>
     </form>
   </section>
   {{end}}

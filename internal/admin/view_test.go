@@ -170,8 +170,8 @@ func TestPages_DescribeEveryColumnAndMetric(t *testing.T) {
 		if k, h := strings.Count(body, `class="value`), strings.Count(body, `class="help"`); k != h {
 			t.Errorf("%s: %d metric values but %d descriptions", path, k, h)
 		}
-		if strings.Contains(body, "<script") {
-			t.Errorf("%s: the dashboard uses no JavaScript", path)
+		if foreignScript(body) {
+			t.Errorf("%s: the only script is the dashboard's own file", path)
 		}
 	}
 }
@@ -180,6 +180,6 @@ func TestLogs_DetailCanBeClosedAndRequestIDsAreLinks(t *testing.T) {
 	e := newEnv(t)
 	slog.New(logbuf.NewHandler(slog.NewJSONHandler(io.Discard, nil), e.logs)).Info("hello", "requestId", "req-1")
 	c := e.login(t)
-	mustContain(t, e.get(t, c, "/admin/logs?id=1"), `href="/admin/logs">Close</a>`, `href="/admin/logs?requestId=req-1"`, "selected")
-	mustContain(t, e.get(t, c, "/admin/logs?id=1&q=hello"), `href="/admin/logs?q=hello">Close</a>`)
+	mustContain(t, e.get(t, c, "/admin/logs?id=1"), `href="/admin/logs" data-close>Close</a>`, `href="/admin/logs?requestId=req-1"`, "selected")
+	mustContain(t, e.get(t, c, "/admin/logs?id=1&q=hello"), `href="/admin/logs?q=hello" data-close>Close</a>`)
 }

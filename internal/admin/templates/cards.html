@@ -1,15 +1,15 @@
 {{define "content"}}
 {{with .Data}}
 <div class="page-head">
-  <h1>Cards</h1>
+  <h1>Test cards</h1>
   <p class="subtitle">Virtual cards of the simulated payment gateway in this environment. This is made-up test data: no real card, bank or money exists. Balance = sum of the history lines; a declined payment is listed and takes nothing.</p>
 </div>
-{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
-{{if .Error}}<p class="banner" role="alert">{{.Error}}</p>{{end}}
+{{if .Notice}}<p class="notice" role="status" data-flash data-dialog-also>{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="banner" role="alert" data-dialog-also>{{.Error}}</p>{{end}}
 
 {{if .Confirm}}
 {{with .Confirm}}
-<div class="card confirm">
+<div class="card confirm" data-dialog-content>
   <h2>{{.Title}}</h2>
   <div class="scroll">
     <table class="data">
@@ -26,13 +26,14 @@
       {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
       <button type="submit">Confirm</button>
     </form>
-    <a class="button ghost" href="/admin/cards?id={{.Key}}">Cancel</a>
+    <a class="button ghost" href="/admin/cards?id={{.Key}}" data-cancel>Cancel</a>
   </div>
 </div>
 {{end}}
 
 {{else if .Detail}}
 <p class="back"><a href="/admin/cards">&larr; All cards</a></p>
+<div data-dialog-content>
 {{with .Detail}}
 <div class="app-forms">
   <section class="card app-card" aria-labelledby="h-card">
@@ -43,7 +44,7 @@
   </section>
   <section class="card app-card" aria-labelledby="h-money">
     <h3 id="h-money">Change the balance</h3>
-    <form method="post" action="/admin/cards" class="app-form">
+    <form method="post" action="/admin/cards" class="app-form inline" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="id" value="{{.ID}}">
       <input type="hidden" name="operation" value="topup">
@@ -52,10 +53,10 @@
       </label>
       <button type="submit">Review top up</button>
     </form>
-    <form method="post" action="/admin/cards" class="app-form">
+    <form method="post" action="/admin/cards" class="app-form" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="id" value="{{.ID}}">
-      <button type="submit" name="operation" value="reset" class="ghost">Set back to the initial balance</button>
+      <div class="actions"><button type="submit" name="operation" value="reset" class="ghost">Set back to the initial balance</button></div>
     </form>
   </section>
 </div>
@@ -81,7 +82,8 @@
   </div>
   {{template "legend" (cols "cardEntries")}}
 </div>
-{{if or .Paged .Older}}<p>{{if .Paged}}<a href="/admin/cards?id={{.Detail.ID}}">&larr; Newest lines</a> {{end}}{{if .Older}}<a href="/admin/cards?id={{.Detail.ID}}&amp;before={{.Older}}">Older lines &rarr;</a>{{end}}</p>{{end}}
+{{if or .Paged .Older}}<p>{{if .Paged}}<a href="/admin/cards?id={{.Detail.ID}}" data-dialog>&larr; Newest lines</a> {{end}}{{if .Older}}<a href="/admin/cards?id={{.Detail.ID}}&amp;before={{.Older}}" data-dialog>Older lines &rarr;</a>{{end}}</p>{{end}}
+</div>
 
 {{else}}
 <div class="card flush">
@@ -91,11 +93,12 @@
       <tbody>
       {{range .Rows}}
       <tr>
-        <td class="nowrap"><a href="/admin/cards?id={{.ID}}">{{.Number}}</a></td><td>{{.Holder}}</td><td>{{.Expiry}}</td>
+        <td class="nowrap"><a href="/admin/cards?id={{.ID}}" data-dialog>{{.Number}}</a></td><td>{{.Holder}}</td><td>{{.Expiry}}</td>
         <td>{{.CVV}}</td><td>{{.OTP}}</td><td class="nowrap">{{vnd .Balance}}</td><td>{{.Result}}</td>
+        <td class="row-actions"><a class="button ghost small" href="/admin/cards?id={{.ID}}" data-dialog>Open<span class="sr-only"> card {{.ID}}</span></a></td>
       </tr>
       {{else}}
-      <tr><td colspan="7" class="empty">No cards.</td></tr>
+      <tr><td colspan="8" class="empty">No cards.</td></tr>
       {{end}}
       </tbody>
     </table>

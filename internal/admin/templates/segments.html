@@ -4,10 +4,10 @@
   <h1>Segments</h1>
   <p class="subtitle">Groups of accounts chosen by conditions. A segment is a rule, not a list: who is in it is worked out each time. Dates of conditions are Vietnam days (UTC+7).</p>
 </div>
-{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{if .Notice}}<p class="notice" role="status" data-flash data-dialog-also>{{.Notice}}</p>{{end}}
 
 {{if .Confirm}}
-<div class="card confirm">
+<div class="card confirm" data-dialog-content>
   <h2>{{.Confirm.Title}}</h2>
   <div class="scroll">
     <table class="data">
@@ -28,16 +28,16 @@
       {{range .Back}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
       <button type="submit" class="ghost">Back to editing</button>
     </form>
-    {{else}}<a class="button ghost" href="{{.Confirm.Key}}">Cancel</a>{{end}}
+    {{else}}<a class="button ghost" href="{{.Confirm.Key}}" data-cancel>Cancel</a>{{end}}
   </div>
 </div>
 
 {{else if .Unreadable}}
 <p class="back"><a href="/admin/segments">&larr; All segments</a></p>
-<div class="card confirm">
+<div class="card confirm" data-dialog-content>
   <h2>{{.Unreadable.Name}}</h2>
   <p class="banner" role="alert">The saved conditions of this segment can not be read by this version of the server, so nothing is counted and it can not be edited. Delete it, or deploy the version that made it.</p>
-  <form method="post" action="/admin/segments/delete">
+  <form method="post" action="/admin/segments/delete" data-dialog>
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <input type="hidden" name="id" value="{{.ID}}">
     <button type="submit" class="ghost">Review deletion</button>
@@ -47,7 +47,7 @@
 {{else if .Form}}
 <p class="back"><a href="/admin/segments">&larr; All segments</a></p>
 <h2 class="first">{{if .Form.ID}}Edit segment{{else}}New segment{{end}}</h2>
-{{if .Form.Message}}<p class="banner" role="status">{{.Form.Message}}</p>{{end}}
+{{if .Form.Message}}<p class="banner" role="status" data-dialog-also>{{.Form.Message}}</p>{{end}}
 <form method="post" action="/admin/segments" class="card confirm segment-form" novalidate>
   <input type="hidden" name="csrf" value="{{.CSRF}}">
   <input type="hidden" name="id" value="{{.Form.ID}}">
@@ -66,7 +66,8 @@
 <p class="section-intro segment-note">Device conditions (platform, app version, language) look at the device the account used last. Events are kept {{.MaxEventDays}} days. People who switched usage tracking off send no app events, so “has not done” includes them.</p>
 
 {{with .Count}}
-<h2>Who matches now</h2>
+<div data-dialog-content>
+<h2>Who matches {{if $.Data.Form.ID}}“{{$.Data.Form.Name}}” {{end}}now</h2>
 {{if .Error}}<p class="banner" role="alert">{{.Error}}</p>{{else}}
 <p class="section-intro">{{.Words}}</p>
 <dl class="kpis">
@@ -86,12 +87,13 @@
 </div>
 {{else}}<div class="card confirm"><p>No account matches.</p></div>{{end}}
 {{end}}
+</div>
 {{end}}
 
 {{if .Form.ID}}
 <div class="toolbar end">
   <a class="button ghost" href="{{.Form.CopyURL}}">Duplicate</a>
-  <form method="post" action="/admin/segments/delete">
+  <form method="post" action="/admin/segments/delete" data-dialog>
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <input type="hidden" name="id" value="{{.Form.ID}}">
     <button type="submit" class="ghost">Review deletion</button>
@@ -107,7 +109,8 @@
     <table class="data">
       {{template "thead" (cols "segments")}}
       <tbody>
-      {{range .Rows}}<tr><td><a href="{{.EditURL}}">{{.Name}}</a></td><td class="change{{if .Broken}} bad{{end}}">{{.Words}}</td><td class="nowrap">{{template "when" (when $.Now .Updated)}}<small class="abs">by {{.By}}</small></td><td><a href="{{.CopyURL}}">Duplicate</a></td></tr>
+      {{range .Rows}}<tr><td><a href="{{.EditURL}}">{{.Name}}</a></td><td class="change{{if .Broken}} bad{{end}}">{{.Words}}</td><td class="nowrap">{{template "when" (when $.Now .Updated)}}<small class="abs">by {{.By}}</small></td><td class="row-actions"><a class="button ghost small" href="{{.EditURL}}">Edit</a> <a class="button ghost small" href="{{.EditURL}}" data-dialog>Members</a> <a class="button ghost small" href="{{.CopyURL}}">Duplicate</a>
+        <form method="post" action="/admin/segments/delete" data-dialog><input type="hidden" name="csrf" value="{{$.Data.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="ghost small">Delete</button></form></td></tr>
       {{else}}<tr><td colspan="4" class="empty">No segment yet.</td></tr>{{end}}
       </tbody>
     </table>

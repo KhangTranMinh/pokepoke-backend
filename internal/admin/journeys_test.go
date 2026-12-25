@@ -67,8 +67,8 @@ func TestJourneys_Flow(t *testing.T) {
 	body := e.get(t, c, "/admin/journeys")
 	mustContain(t, body, `aria-current="page">Journeys</a>`, "<svg class=\"flow\"", "Left the app", "screen rewards · 1",
 		"The diagram as a table", `<td>screen rewards</td><td>cart_added</td>`, `value="2026-12-09"`, `value="2026-12-15"`)
-	if strings.Contains(body, "<script") || strings.Contains(body, "walker@") {
-		t.Fatal("no scripts, no email")
+	if foreignScript(body) || strings.Contains(body, "walker@") {
+		t.Fatal("no other scripts, no email")
 	}
 	back := e.get(t, c, "/admin/journeys?start=cart_added&dir=back&platform=android")
 	mustContain(t, back, "Visit started", "1 before", `<td>screen rewards</td><td>cart_added</td>`)

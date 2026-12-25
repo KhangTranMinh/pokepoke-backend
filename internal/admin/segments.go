@@ -41,6 +41,7 @@ type Segments interface {
 
 type segmentRow struct {
 	Name, Words, By, EditURL, CopyURL string
+	ID                                int64
 	Broken                            bool
 	Updated                           time.Time
 }
@@ -145,7 +146,7 @@ func (h *Handler) segments(w http.ResponseWriter, r *http.Request) {
 		h.loadErr(r, "segments", err, &errs)
 	}
 	for _, s := range list {
-		row := segmentRow{Name: s.Name, Updated: msTime(s.UpdatedAt), By: s.UpdatedBy, Words: "(can not be read)", Broken: s.Err != nil,
+		row := segmentRow{ID: s.ID, Name: s.Name, Updated: msTime(s.UpdatedAt), By: s.UpdatedBy, Words: "(can not be read)", Broken: s.Err != nil,
 			EditURL: segmentURL(segmentsPath+"/edit", s.ID, "id"), CopyURL: segmentURL(segmentsPath+"/new", s.ID, "from")}
 		if s.Err == nil {
 			row.Words = segment.Describe(s.Definition.Root)

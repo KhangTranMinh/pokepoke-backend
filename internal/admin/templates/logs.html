@@ -5,10 +5,10 @@
   <p class="subtitle">Recent server log lines, newest first. {{.Held}} of at most {{.Capacity}} lines are kept in memory; they are lost on restart (journalctl on the server has the full history).</p>
 </div>
 {{if .Detail}}
-<section class="card detail">
+<section class="card detail" data-dialog-content>
   <div class="detail-head">
     <h2>Line {{.Detail.ID}}</h2>
-    <a class="button ghost" href="{{.Detail.CloseURL}}">Close</a>
+    <a class="button ghost" href="{{.Detail.CloseURL}}" data-close>Close</a>
   </div>
   <p class="section-intro">Every field of this line, as formatted JSON.</p>
   <pre>{{.Detail.Pretty}}</pre>
@@ -35,7 +35,7 @@
       <tr class="lvl-{{.Level}}{{if .Selected}} selected{{end}}">
         <td class="nowrap">{{template "when" (when $.Now .Time)}}</td><td>{{template "pill" (level .Level)}}</td><td class="mono message">{{.Message}}</td>
         <td class="mono rid">{{if .RequestURL}}<a href="{{.RequestURL}}">{{.RequestID}}</a>{{end}}</td>
-        <td><a href="{{.URL}}">JSON</a></td>
+        <td><a href="{{.URL}}" data-dialog>JSON</a></td>
       </tr>
       {{else}}
       <tr><td colspan="5" class="empty">No lines.</td></tr>

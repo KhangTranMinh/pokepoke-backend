@@ -4,12 +4,12 @@
   <h1>Transactions</h1>
   <p class="subtitle">Every charge and refund of the simulated payment in this environment, failed ones included. No real money exists. A refund adds a new line; no line is ever changed.</p>
 </div>
-{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
-{{if .Error}}<p class="banner" role="alert">{{.Error}}</p>{{end}}
+{{if .Notice}}<p class="notice" role="status" data-flash data-dialog-also>{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="banner" role="alert" data-dialog-also>{{.Error}}</p>{{end}}
 
 {{if .Confirm}}
 {{with .Confirm}}
-<div class="card confirm">
+<div class="card confirm" data-dialog-content>
   <h2>{{.Title}}</h2>
   <div class="scroll">
     <table class="data">
@@ -26,7 +26,7 @@
       {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
       <button type="submit">Confirm refund</button>
     </form>
-    <a class="button ghost" href="{{.Key}}">Cancel</a>
+    <a class="button ghost" href="{{.Key}}" data-cancel>Cancel</a>
   </div>
 </div>
 {{end}}
@@ -34,30 +34,30 @@
 {{else if .Detail}}
 <p class="back"><a href="{{.BackURL}}">&larr; Back to the list</a></p>
 {{with .Detail}}
-<div class="app-forms">
+<div class="app-forms" data-dialog-content>
   <section class="card app-card" aria-labelledby="h-tx">
     <h3 id="h-tx">{{.Row.Kind}} {{.Row.ProductID}} {{template "pill" .Row.State}}</h3>
     <p>Amount: <strong>{{vnd .Row.AmountVND}}</strong>{{if .Row.Credits}}, credit <strong>{{if gt .Row.Credits 0}}+{{end}}{{.Row.Credits}}</strong>{{end}}</p>
     <p>{{abs .Row.At}}</p>
     <p>Account: {{if .UserURL}}<a href="{{.UserURL}}">{{.Row.User}}</a>{{if .Balance}} (credit {{.Balance}}){{end}}{{else}}{{.Row.User}}{{end}}</p>
-    <p>Card: <a href="{{.CardURL}}">ending {{.Row.CardLast4}}</a></p>
+    <p>Card: <a href="{{.CardURL}}" data-dialog>ending {{.Row.CardLast4}}</a></p>
     {{if not .PeriodStart.IsZero}}<p>Period: {{abs .PeriodStart}} to {{abs .PeriodEnd}}</p>{{end}}
     <p class="muted mono">id {{.Row.ID}}<br>order {{.Row.OrderRef}}</p>
   </section>
   <section class="card app-card" aria-labelledby="h-refund">
     <h3 id="h-refund">Refund</h3>
-    {{if .Refund}}<p>Refunded on {{abs .Refund.At}}: <a href="{{.Refund.URL}}">see the refund line</a>.</p>
-    {{else if .Charge}}<p>This line is the refund of <a href="{{.Charge.URL}}">this payment</a>.</p>
+    {{if .Refund}}<p>Refunded on {{abs .Refund.At}}: <a href="{{.Refund.URL}}" data-dialog>see the refund line</a>.</p>
+    {{else if .Charge}}<p>This line is the refund of <a href="{{.Charge.URL}}" data-dialog>this payment</a>.</p>
     {{else if .Why}}<p>{{.Why}}</p>
     {{else if .CanRefund}}
     <p class="section-intro">Gives {{vnd .Row.AmountVND}} back to the card{{if .Row.Credits}} and takes {{.Row.Credits}} credit away{{end}}.{{if .EndsPlan}} This paid the running period: the plan ends now.{{else if not .PeriodStart.IsZero}} This is not the running period: the plan stays as it is.{{end}}</p>
-    <form method="post" action="/admin/transactions" class="app-form">
+    <form method="post" action="/admin/transactions" class="app-form" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="id" value="{{.Row.ID}}">
       <input type="hidden" name="user" value="{{$.Data.View.UserID}}">
       <input type="hidden" name="status" value="{{$.Data.View.Status}}">
       <input type="hidden" name="before" value="{{if $.Data.View.Before}}{{$.Data.View.Before}}{{end}}">
-      <button type="submit">Review refund</button>
+      <div class="actions"><button type="submit">Review refund</button></div>
     </form>
     {{end}}
   </section>
@@ -65,10 +65,11 @@
 {{end}}
 
 {{else}}
+{{if .View.UserID}}{{template "moneytabs" (money "transactions" .View.UserID)}}{{end}}
 <div class="app-forms">
   <section class="card app-card" aria-labelledby="h-find">
     <h3 id="h-find">Filter by account</h3>
-    <form method="post" action="/admin/transactions/find" class="app-form">
+    <form method="post" action="/admin/transactions/find" class="app-form inline">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       <input type="hidden" name="status" value="{{.View.Status}}">
       <label>Exact email
@@ -88,12 +89,13 @@
       <tbody>
       {{range .Rows}}
       <tr>
-        <td class="nowrap"><a href="{{.URL}}">{{abs .At}}</a></td><td>{{.Kind}}</td><td>{{.ProductID}}</td><td>{{.User}}</td>
+        <td class="nowrap"><a href="{{.URL}}" data-dialog>{{abs .At}}</a></td><td>{{.Kind}}</td><td>{{.ProductID}}</td><td>{{.User}}</td>
         <td>{{template "pill" .State}}</td><td class="nowrap">{{vnd .AmountVND}}</td>
         <td>{{if .Credits}}{{if gt .Credits 0}}+{{end}}{{.Credits}}{{end}}</td><td>{{.CardLast4}}</td>
+        <td class="row-actions"><a class="button ghost small" href="{{.URL}}" data-dialog>Open<span class="sr-only"> {{.ProductID}}</span></a></td>
       </tr>
       {{else}}
-      <tr><td colspan="8" class="empty">No transactions.</td></tr>
+      <tr><td colspan="9" class="empty">No transactions.</td></tr>
       {{end}}
       </tbody>
     </table>

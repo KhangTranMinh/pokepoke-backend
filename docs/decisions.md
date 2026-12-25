@@ -377,3 +377,10 @@
 | 2026-12-25 | B40 | Từ phễu chỉ điền sẵn điều kiện "đã làm / chưa làm", không chụp danh sách người, không xét thứ tự, thời hạn, nền tảng | Đúng bộ điều kiện của idea-crm.md §4; form ghi rõ khác phễu |
 | 2026-12-25 | B40 | Index mới `events(user_id, name, occurred_at)` | Điều kiện sự kiện là một lần seek, dùng được cả cho kiểm một user |
 | 2026-12-25 | B40 | Chưa lọc `/admin/journeys` theo nhóm (idea-crm.md §2) | Ngoài phạm vi B40 trong tasks.md; làm sau nếu cần |
+| 2026-12-26 | B44 | Thay luật "không JavaScript" (B18): một script nhỏ tự viết `static/admin.js`, không thư viện; mọi link / form vẫn chạy khi không có script; CSP giữ nguyên | User thấy phải đi vào ra quá nhiều; `default-src 'self'` đã cho phép file của chính mình |
+| 2026-12-26 | B44 | Menu năm nhóm Monitor (chỉ backend) / Users / CRM / Features / Money, khai ở `nav.go`; đổi nhãn App → App versions, Features → Feature flags, Cards → Test cards; URL không đổi | User quyết định; trang mới là một dòng |
+| 2026-12-26 | B44 | Hộp thoại đọc trang đầy đủ rồi lấy phần `data-dialog-content`, không thêm endpoint trả mảnh HTML | Không đổi route / handler; một đường render cho cả hai cách dùng |
+| 2026-12-26 | B44 | POST trong hộp thoại mà server trả redirect = xong: đóng hộp và đọc lại trang (kể cả thêm / gỡ user của cờ) | Một quy tắc chung, đúng với mọi trang PRG hiện có |
+| 2026-12-26 | B44 | Vẫn là trang: trình soạn nhóm (đếm, thêm / bớt điều kiện, Review and save), sơ đồ Journeys, thử câu Chat, tìm tài khoản bằng email (Credit / Transactions / Subscriptions) | Là chỗ làm việc, hoặc kết quả tìm cần tab của Money trên trang |
+| 2026-12-26 | B44 | Credit và App versions giữ form ngay trên trang, chỉ bước xem lại mở hộp thoại | Bớt một lần bấm; không cần URL mới |
+| 2026-12-26 | B44 | Danh sách Segments thêm Members (phần "Who matches now" của trang sửa) và Delete (hai bước như cũ); các bảng khác thêm cột Actions, giải thích ở `help.go` | Dùng route sẵn có; nhìn là biết làm được gì |

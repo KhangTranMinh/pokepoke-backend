@@ -62,7 +62,7 @@ func TestSegments_CountSaveEditDuplicateDelete(t *testing.T) {
 	body, _ := e.send(t, c, "/admin/segments", segForm(c, "count"), http.StatusOK)
 	mustContain(t, body, "Who matches now", `<dt>Real accounts</dt><dd class="value">1</dd>`, `<dt>Can receive a push</dt><dd class="value">1</dd>`,
 		"w***@example.com", "platform is Android AND (did cart_added at least 1× in 7 days OR credit at most 0)", `value="Cart people"`)
-	if strings.Contains(body, "walker@") || strings.Contains(body, "<script") {
+	if strings.Contains(body, "walker@") || foreignScript(body) {
 		t.Fatal("email in full or a script")
 	}
 

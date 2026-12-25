@@ -12,12 +12,12 @@
     <form method="post" action="/admin/chat" class="app-form">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       <input type="hidden" name="context" value="{{.Context}}">
-      <label>Sentence
+      <label class="wide">Sentence
         <input name="text" value="{{.Text}}" maxlength="{{.MaxText}}" autocomplete="off" required{{if .Error}} aria-invalid="true"{{end}}>
         {{if .Error}}<small class="field-error" role="alert">{{.Error}}</small>{{end}}
         <small>The next sentence continues this conversation. <a href="/admin/chat">Start a new one</a>.</small>
       </label>
-      <button type="submit">Try</button>
+      <div class="actions"><button type="submit">Try</button></div>
     </form>
   </section>
 

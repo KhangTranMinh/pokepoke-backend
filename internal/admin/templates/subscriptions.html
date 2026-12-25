@@ -4,11 +4,11 @@
   <h1>Subscriptions</h1>
   <p class="subtitle">Plans of the simulated payment in this environment. No real money exists. A test account has short periods: a month is 3 minutes, a year 10, and it cancels itself after 6 renewals.</p>
 </div>
-{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{if .Notice}}<p class="notice" role="status" data-flash data-dialog-also>{{.Notice}}</p>{{end}}
 
 {{if .Confirm}}
 {{with .Confirm}}
-<div class="card confirm">
+<div class="card confirm" data-dialog-content>
   <h2>{{.Title}}</h2>
   <div class="scroll">
     <table class="data">
@@ -25,7 +25,7 @@
       {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
       <button type="submit">Confirm</button>
     </form>
-    <a class="button ghost" href="{{.Key}}">Cancel</a>
+    <a class="button ghost" href="{{.Key}}" data-cancel>Cancel</a>
   </div>
 </div>
 {{end}}
@@ -33,6 +33,8 @@
 {{else if .Detail}}
 <p class="back"><a href="{{.BackURL}}">&larr; Back to the list</a></p>
 {{with .Detail}}
+<div data-dialog-content>
+{{template "moneytabs" (money "subscriptions" .UserID)}}
 <div class="app-forms">
   <section class="card app-card" aria-labelledby="h-plan">
     <h3 id="h-plan">{{.User}}{{if .Plan}} {{.Plan.PlanID}} {{template "pill" .State}}{{end}}</h3>
@@ -41,14 +43,13 @@
     {{if not .GraceEnds.IsZero}}<p>The renewal was declined; the card is asked once more at {{abs .GraceEnds}}.</p>{{end}}
     {{if .Plan.NextPlanID}}<p>Changes to <strong>{{.Plan.NextPlanID}}</strong> at the next renewal.</p>{{end}}
     <p>Renewals: {{.Renewals}}</p>
-    <p>Card: <a href="{{.CardURL}}">ending {{.Plan.CardLast4}}</a></p>
+    <p>Card: <a href="{{.CardURL}}" data-dialog>ending {{.Plan.CardLast4}}</a></p>
     {{else}}<p>This account never had a plan.</p>{{end}}
-    <p><a href="{{.TransactionsURL}}">Transactions</a> · <a href="{{.CreditURL}}">Credit</a></p>
   </section>
   <section class="card app-card" aria-labelledby="h-test">
     <h3 id="h-test">Test account</h3>
     <p class="section-intro">{{.TestAccountStatus}}</p>
-    <form method="post" action="/admin/subscriptions" class="app-form">
+    <form method="post" action="/admin/subscriptions" class="app-form" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="value" value="{{.TestOn}}">
       <input type="hidden" name="user" value="{{.UserID}}">
@@ -56,7 +57,7 @@
       <input type="hidden" name="plan" value="{{$.Data.View.Plan}}">
       <input type="hidden" name="test" value="{{$.Data.View.Test}}">
       <input type="hidden" name="page" value="{{$.Data.View.Page}}">
-      <button type="submit">{{.TestButton}}</button>
+      <div class="actions"><button type="submit">{{.TestButton}}</button></div>
     </form>
   </section>
 </div>
@@ -76,6 +77,7 @@
   </div>
   {{template "legend" (cols "subscriptionPeriods")}}
 </div>
+</div>
 {{end}}
 
 {{else}}
@@ -83,7 +85,7 @@
   <section class="card app-card" aria-labelledby="h-find">
     <h3 id="h-find">Open an account</h3>
     <p class="section-intro">Also for an account without a plan, to mark it as test before it buys one.</p>
-    <form method="post" action="/admin/subscriptions/find" class="app-form">
+    <form method="post" action="/admin/subscriptions/find" class="app-form inline">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       <input type="hidden" name="status" value="{{.View.Status}}">
       <input type="hidden" name="plan" value="{{.View.Plan}}">
@@ -101,7 +103,7 @@
     <div class="scroll">
       <table class="data">
         {{template "thead" (cols "testAccounts")}}
-        <tbody>{{range .Testers}}<tr><td><a href="{{.URL}}">{{.User}}</a></td><td class="nowrap">{{abs .At}}</td><td>{{.By}}</td></tr>{{end}}</tbody>
+        <tbody>{{range .Testers}}<tr><td><a href="{{.URL}}" data-dialog>{{.User}}</a></td><td class="nowrap">{{abs .At}}</td><td>{{.By}}</td></tr>{{end}}</tbody>
       </table>
     </div>
     {{else}}<p>No test accounts.</p>{{end}}
@@ -116,12 +118,13 @@
       <tbody>
       {{range .Rows}}
       <tr>
-        <td><a href="{{.URL}}">{{.User}}</a></td><td class="nowrap">{{.PlanID}}{{if .NextPlan}} &rarr; {{.NextPlan}}{{end}}</td>
+        <td><a href="{{.URL}}" data-dialog>{{.User}}</a></td><td class="nowrap">{{.PlanID}}{{if .NextPlan}} &rarr; {{.NextPlan}}{{end}}</td>
         <td>{{template "pill" .State}}</td><td class="nowrap">{{abs .Ends}}</td><td>{{.CardLast4}}</td>
         <td class="nowrap">{{if .TestMode}}test{{else}}real{{end}}{{if .TestAccount}} · test account{{end}}</td><td class="nowrap">{{abs .Since}}</td>
+        <td class="row-actions"><a class="button ghost small" href="{{.URL}}" data-dialog>Open<span class="sr-only"> {{.User}}</span></a></td>
       </tr>
       {{else}}
-      <tr><td colspan="7" class="empty">No subscriptions.</td></tr>
+      <tr><td colspan="8" class="empty">No subscriptions.</td></tr>
       {{end}}
       </tbody>
     </table>

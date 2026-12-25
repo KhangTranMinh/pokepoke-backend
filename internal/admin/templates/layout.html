@@ -5,41 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 {{if .Refresh}}<meta http-equiv="refresh" content="30">{{end}}
-<title>{{if .Title}}{{.Title}} · {{end}}Poke Poke admin ({{.Env}})</title>
+<title>{{with title .Active}}{{.}} · {{end}}Poke Poke admin ({{.Env}})</title>
 <link rel="stylesheet" href="/admin/static/style.css?v={{.Version}}">
+{{if .LoggedIn}}<script src="/admin/static/admin.js?v={{.Version}}" defer></script>{{end}}
 </head>
-<body class="env-{{.Env}}">
+<body class="env-{{.Env}}{{if .LoggedIn}} has-nav{{end}}">
 <header class="top">
-  <div class="bar">
-    <span class="brand">Poke Poke <span class="brand-sub">admin</span></span>
-    <span class="env-badge" title="Environment this dashboard shows">{{.Env}}</span>
-    {{if .LoggedIn}}
-    <nav aria-label="Pages">
-      <a href="/admin"{{if eq .Active "overview"}} class="active" aria-current="page"{{end}}>Overview</a>
-      <a href="/admin/devices"{{if eq .Active "devices"}} class="active" aria-current="page"{{end}}>Devices</a>
-      <a href="/admin/users"{{if eq .Active "users"}} class="active" aria-current="page"{{end}}>Users</a>
-      <a href="/admin/push"{{if eq .Active "push"}} class="active" aria-current="page"{{end}}>Push</a>
-      <a href="/admin/traffic"{{if eq .Active "traffic"}} class="active" aria-current="page"{{end}}>Traffic</a>
-      <a href="/admin/logs"{{if eq .Active "logs"}} class="active" aria-current="page"{{end}}>Log</a>
-      <a href="/admin/app"{{if eq .Active "app"}} class="active" aria-current="page"{{end}}>App</a>
-      <a href="/admin/features"{{if eq .Active "features"}} class="active" aria-current="page"{{end}}>Features</a>
-      <a href="/admin/credit"{{if eq .Active "credit"}} class="active" aria-current="page"{{end}}>Credit</a>
-      <a href="/admin/events"{{if eq .Active "events"}} class="active" aria-current="page"{{end}}>Events</a>
-      <a href="/admin/journeys"{{if eq .Active "journeys"}} class="active" aria-current="page"{{end}}>Journeys</a>
-      <a href="/admin/segments"{{if eq .Active "segments"}} class="active" aria-current="page"{{end}}>Segments</a>
-      <a href="/admin/quizzes"{{if eq .Active "quizzes"}} class="active" aria-current="page"{{end}}>Quizzes</a>
-      <a href="/admin/chat"{{if eq .Active "chat"}} class="active" aria-current="page"{{end}}>Chat</a>
-      <a href="/admin/rewards"{{if eq .Active "rewards"}} class="active" aria-current="page"{{end}}>Rewards</a>
-      <a href="/admin/cards"{{if eq .Active "cards"}} class="active" aria-current="page"{{end}}>Cards</a>
-      <a href="/admin/transactions"{{if eq .Active "transactions"}} class="active" aria-current="page"{{end}}>Transactions</a>
-      <a href="/admin/subscriptions"{{if eq .Active "subscriptions"}} class="active" aria-current="page"{{end}}>Subscriptions</a>
-    </nav>
-    <form method="post" action="/admin/logout" class="logout"><button type="submit" class="ghost">Log out</button></form>
-    {{end}}
-  </div>
+  <span class="brand">Poke Poke <span class="brand-sub">admin</span></span>
+  <span class="env-badge" title="Environment this dashboard shows">{{.Env}}</span>
+  {{if .LoggedIn}}<form method="post" action="/admin/logout" class="logout"><button type="submit" class="ghost small">Log out</button></form>{{end}}
 </header>
+{{if .LoggedIn}}
+<nav class="side" aria-label="Pages">
+  {{$active := .Active}}
+  {{range menu}}
+  <div class="side-group">
+    <p class="side-title">{{.Title}}</p>
+    <ul>{{range .Items}}<li><a href="{{.Path}}"{{if eq .Key $active}} class="active" aria-current="page"{{end}}>{{.Label}}</a></li>{{end}}</ul>
+  </div>
+  {{end}}
+</nav>
+{{end}}
 <main>
-{{if .Error}}<p class="banner" role="alert">{{.Error}}</p>{{end}}
+{{if .Error}}<p class="banner" role="alert" data-dialog-also>{{.Error}}</p>{{end}}
 {{template "content" .}}
 </main>
 {{if .LoggedIn}}<footer>Version {{.Version}} · {{if eq .Active "journeys"}}times on this page are Vietnam time (UTC+7){{else}}times are UTC (hover or read the small print){{end}} · page rendered {{abs .Now}}</footer>{{end}}
@@ -59,6 +47,13 @@
   <summary>What do these columns mean?</summary>
   <dl>{{range .}}<div><dt>{{.Name}}</dt><dd>{{.Help}}</dd></div>{{end}}</dl>
 </details>
+{{end}}
+
+{{define "moneytabs"}}
+<nav class="tabs" aria-label="Same account">
+  <span class="muted">This account:</span>
+  {{range .}}<a href="{{.URL}}"{{if .Active}} class="active" aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+</nav>
 {{end}}
 
 {{define "pager"}}
