@@ -31,6 +31,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/quiz"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/server"
@@ -132,6 +133,7 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 		Credits:    credits,
 		Quizzes:    quizzes,
 		Journeys:   journey.NewService(d, clk),
+		Segments:   segment.NewService(d, clk),
 		Source:     d, Apps: apps, Flags: features, Jobs: e.jobs, Logs: e.logs, Traffic: e.reqs, Machine: e.host, Clock: clk, Log: logger,
 	}
 	for _, m := range mutate {

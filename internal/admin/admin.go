@@ -1,11 +1,11 @@
 // Package admin serves the monitoring dashboard at /admin (docs/plan.md §8b):
 // one account (ADMIN_USERNAME + a bcrypt ADMIN_PASSWORD_HASH), in-memory
-// sessions, and seventeen server-rendered pages (overview, devices, users, push,
+// sessions, and eighteen server-rendered pages (overview, devices, users, push,
 // traffic, log, app, features, credit, events, quizzes, chat, rewards, cards,
-// transactions, subscriptions, journeys). Only the app, features, credit, quizzes,
-// rewards, cards, transactions and subscriptions pages change data (the version
+// transactions, subscriptions, journeys, segments). Only the app, features, credit, quizzes,
+// rewards, cards, transactions, subscriptions and segments pages change data (the version
 // gate, the feature flags, credit balances, quizzes, rewards, virtual card
-// balances, refunds and test accounts).
+// balances, refunds, test accounts and segments).
 // Without a password hash the dashboard is off: no /admin route is registered,
 // so every /admin* path answers the router's 404.
 package admin
@@ -141,6 +141,8 @@ type Config struct {
 	ChatCost int64
 	// Journeys are the analyses of the Journeys page.
 	Journeys Journeys
+	// Segments are the user groups of the Segments page.
+	Segments Segments
 	Source   Source
 	Traffic  Traffic
 	Machine  Machine
@@ -166,6 +168,8 @@ type Handler struct {
 	refundRuns onceRuns // one run per submitted refund form
 	testRuns   onceRuns // one run per submitted test account form
 	demoRuns   onceRuns // one run per confirmed demo data form
+	// segmentRuns: one run per confirmed save or delete of a segment.
+	segmentRuns onceRuns
 }
 
 // Validate checks that hash is a usable bcrypt hash.
@@ -236,6 +240,13 @@ func (h *Handler) Register(mux *http.ServeMux) {
 		mux.HandleFunc("POST "+journeysPath+"/demo/remove", h.secured(h.authed(h.demoReview(true))))
 		mux.HandleFunc("POST "+journeysPath+"/demo/remove/apply", h.secured(h.authed(h.demoApply(true))))
 	}
+	mux.HandleFunc("GET "+segmentsPath, h.secured(h.authed(h.segments)))
+	mux.HandleFunc("GET "+segmentsPath+"/new", h.secured(h.authed(h.segmentNew)))
+	mux.HandleFunc("GET "+segmentsPath+"/edit", h.secured(h.authed(h.segmentEdit)))
+	mux.HandleFunc("POST "+segmentsPath, h.secured(h.authed(h.segmentPost)))
+	mux.HandleFunc("POST "+segmentsPath+"/apply", h.secured(h.authed(h.segmentApply)))
+	mux.HandleFunc("POST "+segmentsPath+"/delete", h.secured(h.authed(h.segmentDelete)))
+	mux.HandleFunc("POST "+segmentsPath+"/delete/apply", h.secured(h.authed(h.segmentDeleteApply)))
 	mux.HandleFunc("GET "+chatPath, h.secured(h.authed(h.chat)))
 	mux.HandleFunc("POST "+chatPath, h.secured(h.authed(h.chatTry)))
 	mux.HandleFunc("GET "+creditPath, h.secured(h.authed(h.credit)))

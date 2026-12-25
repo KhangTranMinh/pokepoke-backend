@@ -113,3 +113,15 @@ func ReadyFunnels() []ReadyFunnel {
 		{"newuser", "New user", []string{events.AppOpened, events.LoggedIn, events.QuizAnswered, events.ChatAsked}},
 	}
 }
+
+// StepEvent says which events a step is: their name and, when only some of
+// them count, the property key ("screen" or "kind") and its value.
+func StepEvent(step string) (name, key, value string) {
+	if screen, ok := strings.CutPrefix(step, screenPrefix); ok {
+		return events.ScreenViewed, "screen", screen
+	}
+	if name, kind, ok := strings.Cut(step, ":"); ok {
+		return name, "kind", kind
+	}
+	return step, "", ""
+}

@@ -26,6 +26,7 @@
       <a href="/admin/credit"{{if eq .Active "credit"}} class="active" aria-current="page"{{end}}>Credit</a>
       <a href="/admin/events"{{if eq .Active "events"}} class="active" aria-current="page"{{end}}>Events</a>
       <a href="/admin/journeys"{{if eq .Active "journeys"}} class="active" aria-current="page"{{end}}>Journeys</a>
+      <a href="/admin/segments"{{if eq .Active "segments"}} class="active" aria-current="page"{{end}}>Segments</a>
       <a href="/admin/quizzes"{{if eq .Active "quizzes"}} class="active" aria-current="page"{{end}}>Quizzes</a>
       <a href="/admin/chat"{{if eq .Active "chat"}} class="active" aria-current="page"{{end}}>Chat</a>
       <a href="/admin/rewards"{{if eq .Active "rewards"}} class="active" aria-current="page"{{end}}>Rewards</a>
@@ -44,6 +45,8 @@
 {{if .LoggedIn}}<footer>Version {{.Version}} · {{if eq .Active "journeys"}}times on this page are Vietnam time (UTC+7){{else}}times are UTC (hover or read the small print){{end}} · page rendered {{abs .Now}}</footer>{{end}}
 </body>
 </html>{{end}}
+
+{{define "options"}}{{range .}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}{{end}}
 
 {{define "when"}}{{if .Zero}}<span class="muted">-</span>{{else}}<time datetime="{{.ISO}}" title="{{.Abs}}">{{.Rel}}</time><small class="abs">{{.Abs}}</small>{{end}}{{end}}
 

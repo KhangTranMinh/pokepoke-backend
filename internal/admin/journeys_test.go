@@ -2,6 +2,7 @@ package admin
 
 import (
 	"database/sql"
+	"html"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -54,7 +55,7 @@ func formOf(t *testing.T, body, action string) url.Values {
 	rest, _, _ = strings.Cut(rest, "</form>")
 	v := url.Values{}
 	for _, m := range inputs.FindAllStringSubmatch(rest, -1) {
-		v.Add(m[1], m[2])
+		v.Add(m[1], html.UnescapeString(m[2]))
 	}
 	return v
 }

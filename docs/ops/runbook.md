@@ -464,6 +464,12 @@ Không có trang admin riêng và không phải làm gì trên VPS (migration t�
 
 Thử bằng dữ liệu giả (chỉ **local / dev**): cuối trang **Demo data** → chọn số tài khoản → **Review demo data** → **Confirm** (1.000 tài khoản ≈ 55.000 sự kiện, vài giây). Xóa: **Review removal** → **Confirm**. Tài khoản giả không đăng nhập được, không nhận push, không tính ở trang khác. Đừng `restore.sh` một DB dev vào qa / prod (ở đó không có nút xóa).
 
+### 5.16. Nhóm user
+
+`https://<tên miền của env>/admin/segments`: **New segment** → đặt tên, chọn loại ở ô **Add** → **Add condition** (hoặc **Add group** để lồng VÀ / HOẶC) → **Count** (đếm, chưa lưu) → **Review and save** → **Confirm**. Mở một nhóm để sửa, **Duplicate**, **Review deletion**. Cũng tạo được từ `/admin/journeys` → Funnel → **make segment**. Không phải làm gì trên VPS (migration `019` tự chạy khi deploy).
+
+"Can receive a push" hiện là: tài khoản thật có máy Android đang bật thông báo (chưa gửi push riêng từng user; B42 mới đăng ký token). Thử bằng dữ liệu giả (5.15): số giả hiện ở ô **Demo accounts** riêng.
+
 ---
 
 ## 6. CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI

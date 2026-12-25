@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -179,6 +180,7 @@ type funnelRow struct {
 	Actors, Left      int
 	OfFirst, OfBefore int // percent
 	FromBefore        string
+	SegmentURL        string // those who left, as a new segment; "" = none
 }
 
 type funnelView struct {
@@ -343,6 +345,9 @@ func (h *Handler) funnelView(r *http.Request, v journeyView, errs *[]string) *fu
 		row.OfFirst = percent(s.Actors, res.Steps[0].Actors)
 		if i > 0 {
 			row.OfBefore, row.Left = percent(s.Actors, before), before-s.Actors
+			if row.Left > 0 {
+				row.SegmentURL = droppedURL(v, i, h.cfg.Clock.Now())
+			}
 			if s.Actors > 0 {
 				row.FromBefore = humanDuration(s.Median)
 			}
@@ -351,6 +356,24 @@ func (h *Handler) funnelView(r *http.Request, v journeyView, errs *[]string) *fu
 		out.Rows = append(out.Rows, row)
 	}
 	return out
+}
+
+// droppedURL prefills a segment with those who did the steps before steps[i]
+// and not steps[i], looking back as far as the first day of the funnel. "" when
+// the same step comes earlier too: the two conditions would contradict.
+func droppedURL(v journeyView, i int, now time.Time) string {
+	if slices.Contains(v.Steps[:i], v.Steps[i]) {
+		return ""
+	}
+	since, _ := v.Filter.Bounds()
+	days := int((now.UnixMilli() - since + (24 * time.Hour).Milliseconds() - 1) / (24 * time.Hour).Milliseconds())
+	q := url.Values{"not": {v.Steps[i]}, "days": {strconv.Itoa(max(1, min(days, segment.MaxEventDays)))}}
+	for _, s := range v.Steps[:i] {
+		if !slices.Contains(q["did"], s) {
+			q.Add("did", s)
+		}
+	}
+	return segmentsPath + "/new?" + q.Encode()
 }
 
 // userView loads the profile and one page of the timeline of v.UserID. A nil
