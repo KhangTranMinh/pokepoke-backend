@@ -78,6 +78,27 @@ var tableColumns = map[string][]column{
 		{"Latest version", "Old → new. Announced for the optional “update available” banner."},
 		{"Update URL", "Old → new. Store page the app sends users to."},
 	},
+	"features": {
+		{"Feature", "Key the apps receive from /v1/features, and what switching it off does. Click it to change it."},
+		{"Switched", "Master switch. off = nobody gets the feature."},
+		{"Android", "Minimum Android app version that gets it (0.0.0 = any); “no” = not on Android."},
+		{"iOS", "Minimum iOS app version that gets it (0.0.0 = any); “no” = not on iOS."},
+		{"Rollout", "Share of users (installations when signed out) who get it, besides the listed users."},
+		{"Listed users", "Accounts switched on individually."},
+	},
+	"featureUsers": {
+		{"Name", "Display name of the account."},
+		{"Email", "Email of the account, masked."},
+		{"Added", "When the user was listed (UTC)."},
+		{"Who", "Admin account that added them."},
+		{"Remove", "Takes the user off the list, after a confirmation."},
+	},
+	"featureHistory": {
+		{"Time", "When the change was applied (UTC)."},
+		{"Feature", "Flag key."},
+		{"Who", "Admin account that applied it."},
+		{"Change", "Old → new settings, or the user added to / removed from the list (email masked)."},
+	},
 	"logs": {
 		{"Time", "When the line was written."},
 		{"Level", "INFO = normal activity; WARN = something unusual that was handled; ERROR = something failed and may need attention."},

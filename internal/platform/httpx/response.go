@@ -30,6 +30,7 @@ const (
 	CodeInvalidDisplayName    = "invalid_display_name"
 	CodeRateLimited           = "rate_limited"
 	CodeUpdateRequired        = "update_required"
+	CodeFeatureDisabled       = "feature_disabled"
 
 	CodePokemonNotFound     = "pokemon_not_found"
 	CodeUpstreamUnavailable = "upstream_unavailable"
@@ -52,6 +53,7 @@ type ErrorDetail struct {
 	Fields       []string `json:"fields,omitempty"`
 	MinVersion   string   `json:"minVersion,omitempty"`
 	UpdateURL    string   `json:"updateUrl,omitempty"`
+	Feature      string   `json:"feature,omitempty"`
 }
 
 // WriteJSON writes v as JSON with the given status.

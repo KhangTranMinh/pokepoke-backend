@@ -136,9 +136,26 @@ else
   fail=1
 fi
 
+# Features (B25): không cần đăng nhập (api.md §13.1) nên không token -> 200 đủ key; token rác -> 401.
+# Không kiểm giá trị bật / tắt: user đổi ở /admin/features.
+features_body=$(curl -sS --max-time 5 "$BASE/v1/features" 2>/dev/null || true)
+if [[ "$features_body" == '{"features":{'* && "$features_body" == *'"quiz":'* && "$features_body" == *'"credit_balance":'* ]]; then
+  echo "ok   features without token lists the flags"
+else
+  echo "FAIL features without token: ${features_body:0:200}" >&2
+  fail=1
+fi
+got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -H 'Authorization: Bearer not-a-real-token' "$BASE/v1/features" 2>/dev/null || true)
+if [ "$got" = "401" ]; then
+  echo "ok   features rejects a garbage access token -> 401"
+else
+  echo "FAIL features with a garbage token -> ${got:-no response} (want 401)" >&2
+  fail=1
+fi
+
 # Dashboard (1c): không đăng nhập thì /admin* không bao giờ trả 200 (303 về trang đăng nhập khi đã bật,
 # 404 khi ADMIN_PASSWORD_HASH rỗng). Không gửi cookie nên không cần mật khẩu.
-for admin_path in /admin /admin/devices /admin/push /admin/logs; do
+for admin_path in /admin /admin/devices /admin/push /admin/logs /admin/features; do
   got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$BASE$admin_path" 2>/dev/null || true)
   case "$got" in
     303 | 404) echo "ok   $admin_path without login -> $got (not 200)" ;;

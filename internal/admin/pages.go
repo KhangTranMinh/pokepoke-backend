@@ -23,7 +23,7 @@ import (
 
 // ---- templates ----
 
-var pageNames = []string{"login", "overview", "devices", "users", "push", "traffic", "logs", "app"}
+var pageNames = []string{"login", "overview", "devices", "users", "push", "traffic", "logs", "app", "features"}
 
 // Hàm gọi được trong file .html, ví dụ {{bytes .DBSize}}.
 var funcs = template.FuncMap{

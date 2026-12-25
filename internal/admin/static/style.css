@@ -191,6 +191,9 @@ button.ghost, .button.ghost { background:var(--card); border-color:var(--line); 
 .app-form { display:flex; flex-direction:column; gap:12px; }
 .app-form label { display:flex; flex-direction:column; gap:4px; font-weight:600; }
 .app-form input { width:100%; font-weight:400; }
+.app-form label.check { flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px; }
+.app-form label.check input { width:auto; min-height:0; }
+.app-form label.check small { flex-basis:100%; }
 .app-form input[aria-invalid] { border-color:var(--bad); }
 .app-form small { display:block; font-weight:400; color:var(--muted); }
 .app-form .field-error { color:var(--bad); }

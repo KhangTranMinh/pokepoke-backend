@@ -52,6 +52,37 @@ type Favourite struct {
 	AddedAt   int64
 }
 
+type FeatureFlag struct {
+	Key               string
+	Enabled           int64
+	Android           int64
+	Ios               int64
+	MinAndroidVersion string
+	MinIosVersion     string
+	Percent           int64
+	UpdatedAt         int64
+	UpdatedBy         string
+}
+
+type FeatureFlagHistory struct {
+	ID        int64
+	Key       string
+	Action    string
+	OldValue  string
+	NewValue  string
+	UserID    sql.NullString
+	ChangedAt int64
+	ChangedBy string
+	RequestID string
+}
+
+type FeatureFlagUser struct {
+	Key     string
+	UserID  string
+	AddedAt int64
+	AddedBy string
+}
+
 type Pokemon struct {
 	ID          int64
 	Name        string

@@ -29,6 +29,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/auth"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/favourite"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/heartbeat"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
@@ -167,6 +168,12 @@ func run() error {
 	// gate có hai vai: endpoint GET /v1/app-config và middleware chặn bản app quá cũ (trả 426).
 	gate := appconfig.NewHandler(apps, logger)
 	routes = append(routes, gate.Register)
+	// Cờ bật/tắt tính năng: GET /v1/features, sửa ở /admin/features.
+	features, err := flags.NewService(ctx, database, clock.System{}, logger)
+	if err != nil {
+		return err
+	}
+	routes = append(routes, flags.NewHandler(features, authSvc, logger).Register)
 	// Job dọn dữ liệu hết hạn, mỗi ngày một lần: phiên đăng nhập cũ và thiết bị im lặng quá 90 ngày.
 	cleanupDone := make(chan struct{})
 	go func() {
@@ -248,7 +255,7 @@ func run() error {
 		dash, err := admin.New(admin.Config{
 			Username: cfg.AdminUsername, PasswordHash: cfg.AdminPasswordHash,
 			Env: cfg.Env, Version: version, BaseURL: cfg.PublicBaseURL, DBPath: cfg.DBPath,
-			StartedAt: startedAt, PushTopics: adminTopics, Apps: apps, TrustProxy: cfg.TrustedProxy,
+			StartedAt: startedAt, PushTopics: adminTopics, Apps: apps, Flags: features, TrustProxy: cfg.TrustedProxy,
 			Source: database, Jobs: jobs, Logs: logs, Traffic: requests,
 			Machine: machine.System{DBPath: cfg.DBPath, BackupStatusFile: cfg.BackupStatusFile}, Clock: clock.System{}, Log: logger,
 		})

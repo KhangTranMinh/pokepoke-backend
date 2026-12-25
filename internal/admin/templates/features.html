@@ -1,0 +1,156 @@
+{{define "content"}}
+{{with .Data}}
+<div class="page-head">
+  <h1>Features</h1>
+  <p class="subtitle">Feature flags of this environment, read by the apps at /v1/features. A feature that was never saved here is off. A change applies at once, without a restart.</p>
+</div>
+
+{{with .Confirm}}
+<div class="card confirm">
+  <h2>{{.Title}}</h2>
+  {{if .Changes}}
+  <div class="scroll">
+    <table class="data">
+      <thead><tr><th scope="col">Setting</th><th scope="col">Now</th><th scope="col">New</th></tr></thead>
+      <tbody>
+      {{range .Changes}}<tr><td>{{.Name}}</td><td class="change">{{.Old}}</td><td class="change"><strong>{{.New}}</strong></td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  {{end}}
+  <p class="banner" role="alert">{{.Note}}</p>
+  <div class="actions">
+    <form method="post" action="{{.Action}}">
+      <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+      <input type="hidden" name="key" value="{{.Key}}">
+      {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+      <button type="submit">Confirm</button>
+    </form>
+    <a class="button ghost" href="/admin/features?key={{.Key}}">Cancel</a>
+  </div>
+</div>
+{{else}}
+
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+
+{{with .Detail}}
+<p class="section-intro"><a href="/admin/features">&larr; All features</a></p>
+<div class="app-forms">
+  <section class="card app-card" aria-labelledby="h-settings">
+    <h3 id="h-settings">{{.Key}}</h3>
+    <p class="section-intro">{{.Description}}</p>
+    {{if .Message}}<p class="banner" role="status">{{.Message}}</p>{{end}}
+    <form method="post" action="/admin/features" class="app-form">
+      <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+      <input type="hidden" name="key" value="{{.Key}}">
+      <label class="check"><input type="checkbox" name="enabled"{{if .Form.Enabled}} checked{{end}}> Switched on
+        <small>The master switch. Off: nobody gets the feature, listed users included.</small></label>
+      <label class="check"><input type="checkbox" name="android"{{if .Form.Android}} checked{{end}}> Android</label>
+      <label>Android minimum version
+        <input name="min_android" value="{{.Form.MinAndroid}}" inputmode="decimal" autocomplete="off"{{if index .Errors "min_android"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "min_android"}}<small class="field-error" role="alert">Android minimum version {{.}}</small>{{end}}
+        <small>Older builds do not get the feature. 0.0.0 = any version.</small>
+      </label>
+      <label class="check"><input type="checkbox" name="ios"{{if .Form.IOS}} checked{{end}}> iOS</label>
+      <label>iOS minimum version
+        <input name="min_ios" value="{{.Form.MinIOS}}" inputmode="decimal" autocomplete="off"{{if index .Errors "min_ios"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "min_ios"}}<small class="field-error" role="alert">iOS minimum version {{.}}</small>{{end}}
+        <small>Older builds do not get the feature. 0.0.0 = any version.</small>
+      </label>
+      <label>Rollout percentage
+        <input name="percent" value="{{.Percent}}" type="number" min="0" max="100" required{{if index .Errors "percent"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "percent"}}<small class="field-error" role="alert">Rollout percentage {{.}}</small>{{end}}
+        <small>Share of users (or of installations when signed out) who get it. Raising it never takes it away from anyone. 0 = only the listed users.</small>
+      </label>
+      <button type="submit">Review change</button>
+    </form>
+  </section>
+
+  <section class="card app-card" aria-labelledby="h-users">
+    <h3 id="h-users">Users switched on individually</h3>
+    <p class="section-intro">They get the feature whatever the rollout percentage is. The switch, platform and version rules still apply.</p>
+    <form method="post" action="/admin/features/users" class="app-form">
+      <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+      <input type="hidden" name="key" value="{{.Key}}">
+      <label>Add a user by exact email
+        <input name="email" type="email" maxlength="254" autocomplete="off" required{{if .EmailError}} aria-invalid="true"{{end}}>
+        {{if .EmailError}}<small class="field-error" role="alert">{{.EmailError}}</small>{{end}}
+      </label>
+      <button type="submit">Find user</button>
+    </form>
+  </section>
+</div>
+
+<h2>Listed users</h2>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "featureUsers")}}
+      <tbody>
+      {{$key := .Key}}
+      {{range .Users}}
+      <tr>
+        <td>{{.Name}}</td><td>{{.Email}}</td><td class="nowrap">{{abs .AddedAt}}</td><td>{{.AddedBy}}</td>
+        <td>
+          <form method="post" action="/admin/features/users/remove">
+            <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+            <input type="hidden" name="key" value="{{$key}}">
+            <input type="hidden" name="user_id" value="{{.ID}}">
+            <button type="submit" class="ghost">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {{else}}
+      <tr><td colspan="5" class="empty">No users listed.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "featureUsers")}}
+</div>
+{{else}}
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "features")}}
+      <tbody>
+      {{range .Rows}}
+      <tr>
+        <td class="job"><a href="/admin/features?key={{.Key}}">{{.Key}}</a><small>{{.Description}}</small></td>
+        <td>{{if .Settings.Enabled}}<span class="pill ok">on</span>{{else}}<span class="pill neutral">off</span>{{end}}</td>
+        <td class="nowrap">{{if .Settings.Android}}≥ {{.Settings.MinAndroid}}{{else}}<span class="muted">no</span>{{end}}</td>
+        <td class="nowrap">{{if .Settings.IOS}}≥ {{.Settings.MinIOS}}{{else}}<span class="muted">no</span>{{end}}</td>
+        <td>{{.Settings.Percent}}%</td>
+        <td>{{.Users}}</td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "features")}}
+</div>
+{{end}}
+
+<h2>Recent changes</h2>
+<p class="section-intro">The last 20 changes, newest first.</p>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "featureHistory")}}
+      <tbody>
+      {{range .History}}
+      <tr>
+        <td class="nowrap">{{abs .At}}</td><td>{{.Key}}</td><td>{{.Who}}</td>
+        <td class="change">{{if .UserAction}}{{.UserAction}} user {{if .User}}{{.User}}{{else}}<span class="muted">(deleted account)</span>{{end}}{{else}}{{.Old}} → {{.New}}{{end}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="4" class="empty">No changes yet.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "featureHistory")}}
+</div>
+{{end}}
+{{end}}
+{{end}}

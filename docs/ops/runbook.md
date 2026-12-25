@@ -382,6 +382,10 @@ Kiểm: `curl 'https://dev.pokepoke-khang.duckdns.org/v1/app-config?platform=and
 
 Giá trị nằm trong DB nên đi theo backup: restore DB của env này sang env khác ([Kịch bản C](#3-kịch-bản-c-chỉ-restore-db)) mang theo cả cổng phiên bản, restore xong nên mở tab App kiểm lại.
 
+### 5.6. Bật / tắt tính năng
+
+`https://<tên miền của env>/admin` → tab **Features** → chọn cờ → bật **Switched on**, chọn nền tảng, phiên bản tối thiểu, tỉ lệ mở → **Review change** → **Confirm**. Có hiệu lực ngay, không restart. Cờ chưa lưu lần nào là tắt. Thử riêng cho mình: để tỉ lệ `0`, thêm đúng email tài khoản ở "Add a user by exact email" (cờ vẫn phải bật). Kiểm: `curl -H 'X-App-Platform: android' -H 'X-App-Version: 9.9.9' https://dev.pokepoke-khang.duckdns.org/v1/features` (khách không có `X-Installation-Id` chỉ thấy cờ mở 100 %).
+
 ---
 
 ## 6. CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI

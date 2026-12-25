@@ -17,6 +17,7 @@ Giống module `feature/*` bên Android. Phần lớn có `handler` (nhận HTTP
 | `push` | Gửi Pokémon ngẫu nhiên theo lịch | Thông báo FCM |
 | `heartbeat` | App báo đang hoạt động | `POST /v1/heartbeat` |
 | `appconfig` | Phiên bản app tối thiểu; app quá cũ nhận 426 | `GET /v1/app-config` |
+| `flags` | Bật / tắt tính năng theo nền tảng, phiên bản, user, tỉ lệ mở | `GET /v1/features` |
 
 ## `admin/`: trang web `/admin`
 
