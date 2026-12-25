@@ -44,6 +44,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/quiz"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards/tcgdex"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/config"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
@@ -340,7 +341,7 @@ func run() error {
 			Username: cfg.AdminUsername, PasswordHash: cfg.AdminPasswordHash,
 			Env: cfg.Env, Version: version, BaseURL: cfg.PublicBaseURL, DBPath: cfg.DBPath,
 			StartedAt: startedAt, PushTopics: adminTopics, Apps: apps, Flags: features, Credits: credits, Quizzes: quizzes, Rewards: shop, Cards: gateway, Transactions: payments, Subscriptions: payments, Chat: chatEngine, ChatCost: cfg.ChatCreditCost, TrustProxy: cfg.TrustedProxy,
-			Source: database, Journeys: journey.NewService(database, clock.System{}), Jobs: jobs, Logs: logs, Traffic: requests,
+			Source: database, Journeys: journey.NewService(database, clock.System{}), Segments: segment.NewService(database, clock.System{}), Jobs: jobs, Logs: logs, Traffic: requests,
 			Machine: machine.System{DBPath: cfg.DBPath, BackupStatusFile: cfg.BackupStatusFile}, Clock: clock.System{}, Log: logger,
 		})
 		if err != nil {

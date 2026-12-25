@@ -1,0 +1,175 @@
+{{define "content"}}
+{{with .Data}}
+<div class="page-head">
+  <h1>Segments</h1>
+  <p class="subtitle">Groups of accounts chosen by conditions. A segment is a rule, not a list: who is in it is worked out each time. Dates of conditions are Vietnam days (UTC+7).</p>
+</div>
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+
+{{if .Confirm}}
+<div class="card confirm">
+  <h2>{{.Confirm.Title}}</h2>
+  <div class="scroll">
+    <table class="data">
+      <thead><tr><th scope="col">What</th><th scope="col">Now</th><th scope="col">New</th></tr></thead>
+      <tbody>{{range .Confirm.Changes}}<tr><td>{{.Name}}</td><td class="change">{{.Old}}</td><td class="change"><strong>{{.New}}</strong></td></tr>{{end}}</tbody>
+    </table>
+  </div>
+  <p class="banner" role="alert">{{.Confirm.Note}}</p>
+  <div class="actions">
+    <form method="post" action="{{.Confirm.Action}}">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      {{range .Confirm.Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+      <button type="submit">Confirm</button>
+    </form>
+    {{if .Back}}
+    <form method="post" action="/admin/segments">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      {{range .Back}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+      <button type="submit" class="ghost">Back to editing</button>
+    </form>
+    {{else}}<a class="button ghost" href="{{.Confirm.Key}}">Cancel</a>{{end}}
+  </div>
+</div>
+
+{{else if .Unreadable}}
+<p class="back"><a href="/admin/segments">&larr; All segments</a></p>
+<div class="card confirm">
+  <h2>{{.Unreadable.Name}}</h2>
+  <p class="banner" role="alert">The saved conditions of this segment can not be read by this version of the server, so nothing is counted and it can not be edited. Delete it, or deploy the version that made it.</p>
+  <form method="post" action="/admin/segments/delete">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="id" value="{{.ID}}">
+    <button type="submit" class="ghost">Review deletion</button>
+  </form>
+</div>
+
+{{else if .Form}}
+<p class="back"><a href="/admin/segments">&larr; All segments</a></p>
+<h2 class="first">{{if .Form.ID}}Edit segment{{else}}New segment{{end}}</h2>
+{{if .Form.Message}}<p class="banner" role="status">{{.Form.Message}}</p>{{end}}
+<form method="post" action="/admin/segments" class="card confirm segment-form" novalidate>
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <input type="hidden" name="id" value="{{.Form.ID}}">
+  <input type="hidden" name="revision" value="{{.Form.Revision}}">
+  <button type="submit" name="do" value="count" class="sr-only" tabindex="-1" aria-hidden="true">Count</button>
+  <div class="filters">
+    <label class="grow">Name <input name="name" maxlength="80" autocomplete="off" value="{{.Form.Name}}"{{if .Form.NameError}} aria-invalid="true"{{end}}></label>
+  </div>
+  {{if .Form.NameError}}<p class="field-error" role="alert">{{.Form.NameError}}</p>{{end}}
+  {{template "segnode" .Form.Root}}
+  <div class="actions">
+    <button type="submit" name="do" value="count">Count</button>
+    <button type="submit" name="do" value="review" class="ghost">Review and save</button>
+  </div>
+</form>
+<p class="section-intro segment-note">Device conditions (platform, app version, language) look at the device the account used last. Events are kept {{.MaxEventDays}} days. People who switched usage tracking off send no app events, so “has not done” includes them.</p>
+
+{{with .Count}}
+<h2>Who matches now</h2>
+{{if .Error}}<p class="banner" role="alert">{{.Error}}</p>{{else}}
+<p class="section-intro">{{.Words}}</p>
+<dl class="kpis">
+  <div class="kpi"><dt>Real accounts</dt><dd class="value">{{.Real}}</dd><dd class="help">Accounts that match right now.</dd></div>
+  <div class="kpi"><dt>Can receive a push</dt><dd class="value">{{.Push}}</dd><dd class="help">Of the real ones: {{$.Data.PushMeaning}}</dd></div>
+  <div class="kpi"><dt>Demo accounts</dt><dd class="value">{{.Demo}}</dd><dd class="help">Invented (local / dev). Counted apart, never pushed, not members for campaigns.</dd></div>
+</dl>
+{{if .Sample}}
+<div class="card flush segment-sample">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "segmentSample")}}
+      <tbody>{{range .Sample}}<tr><td><a href="{{.URL}}">{{.Name}}</a>{{if .Demo}} <span class="pill info">demo</span>{{end}}</td><td>{{.Email}}</td><td>{{template "pill" (yesno .Push)}}</td></tr>{{end}}</tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "segmentSample")}}
+</div>
+{{else}}<div class="card confirm"><p>No account matches.</p></div>{{end}}
+{{end}}
+{{end}}
+
+{{if .Form.ID}}
+<div class="toolbar end">
+  <a class="button ghost" href="{{.Form.CopyURL}}">Duplicate</a>
+  <form method="post" action="/admin/segments/delete">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="id" value="{{.Form.ID}}">
+    <button type="submit" class="ghost">Review deletion</button>
+  </form>
+</div>
+{{template "segmenthistory" .}}
+{{end}}
+
+{{else}}
+<div class="toolbar"><a class="button" href="/admin/segments/new">New segment</a></div>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "segments")}}
+      <tbody>
+      {{range .Rows}}<tr><td><a href="{{.EditURL}}">{{.Name}}</a></td><td class="change{{if .Broken}} bad{{end}}">{{.Words}}</td><td class="nowrap">{{template "when" (when $.Now .Updated)}}<small class="abs">by {{.By}}</small></td><td><a href="{{.CopyURL}}">Duplicate</a></td></tr>
+      {{else}}<tr><td colspan="4" class="empty">No segment yet.</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "segments")}}
+</div>
+{{template "segmenthistory" .}}
+{{end}}
+{{end}}
+{{end}}
+
+{{define "segmenthistory"}}
+{{if .History}}
+<h2>Change history</h2>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "segmentHistory")}}
+      <tbody>
+      {{range .History}}<tr><td class="nowrap">{{abs .At}}</td><td>{{.Who}}</td><td>{{.What}} “{{.Name}}”{{if .OldName}} (was “{{.OldName}}”){{end}}</td><td class="change">{{.Old}}</td><td class="change">{{.New}}</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "segmentHistory")}}
+</div>
+{{end}}
+{{end}}
+
+{{define "segnode"}}
+{{if .IsGroup}}
+<fieldset class="seg-group">
+  <legend class="sr-only">Group of conditions</legend>
+  <input type="hidden" name="n.{{.Path}}.type" value="group">
+  <div class="filters">
+    <label>Match <select name="n.{{.Path}}.match">{{template "options" .Matches}}</select></label>
+    {{if not .Root}}<button type="submit" name="do" value="remove:{{.Path}}" class="ghost">Remove group</button>{{end}}
+  </div>
+  {{range .Errors}}<p class="field-error" role="alert">{{.}}</p>{{end}}
+  {{range .Items}}{{template "segnode" .}}{{end}}
+  <div class="filters seg-add">
+    <label>Add <select name="n.{{.Path}}.new">{{template "options" .Ad}}</select></label>
+    <button type="submit" name="do" value="add:{{.Path}}" class="ghost">Add condition</button>
+    {{if .CanGroup}}<button type="submit" name="do" value="group:{{.Path}}" class="ghost">Add group</button>{{end}}
+  </div>
+</fieldset>
+{{else}}
+<div class="seg-cond">
+  <input type="hidden" name="n.{{.Path}}.type" value="{{.Type}}">
+  <div class="filters">
+    <strong class="seg-label">{{.Label}}</strong>
+    {{if .Events}}<label>Event or screen <select name="n.{{.Path}}.event">{{template "options" .Events}}</select></label>{{end}}
+    {{if .Ops}}<label>Comparison <select name="n.{{.Path}}.op">{{template "options" .Ops}}</select></label>{{end}}
+    {{if .Values}}<label>Value <select name="n.{{.Path}}.value">{{template "options" .Values}}</select></label>{{end}}
+    {{if eq .Type "credit"}}<label>Credit <input name="n.{{.Path}}.number" inputmode="numeric" maxlength="12" value="{{.Number}}"></label>{{end}}
+    {{if eq .Type "app_version"}}<label>Version <input name="n.{{.Path}}.value" maxlength="32" placeholder="1.4.0" value="{{.Value}}"></label>{{end}}
+    {{if eq .Type "registered"}}<label>N days <input name="n.{{.Path}}.number" inputmode="numeric" maxlength="6" value="{{.Number}}"></label>
+    <label>or date <input type="date" name="n.{{.Path}}.value" value="{{.Value}}"></label>{{end}}
+    {{if eq .Type "did"}}<label>At least (times) <input name="n.{{.Path}}.times" inputmode="numeric" maxlength="6" value="{{.Times}}"></label>{{end}}
+    {{if .Events}}<label>In the last (days) <input name="n.{{.Path}}.days" inputmode="numeric" maxlength="6" value="{{.Days}}"></label>{{end}}
+    <button type="submit" name="do" value="remove:{{.Path}}" class="ghost" aria-label="Remove condition {{.Label}}">Remove</button>
+  </div>
+  {{range .Errors}}<p class="field-error" role="alert">{{.}}</p>{{end}}
+</div>
+{{end}}
+{{end}}

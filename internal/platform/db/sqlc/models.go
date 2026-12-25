@@ -256,6 +256,30 @@ type RewardOrderItem struct {
 	Price    int64
 }
 
+type Segment struct {
+	ID         int64
+	Name       string
+	Definition string
+	Revision   int64
+	CreatedAt  int64
+	CreatedBy  string
+	UpdatedAt  int64
+	UpdatedBy  string
+}
+
+type SegmentHistory struct {
+	ID        int64
+	SegmentID int64
+	Action    string
+	OldName   string
+	OldValue  string
+	NewName   string
+	NewValue  string
+	ChangedAt int64
+	ChangedBy string
+	RequestID string
+}
+
 type Session struct {
 	ID            string
 	UserID        string

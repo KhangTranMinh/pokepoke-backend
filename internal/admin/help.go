@@ -10,6 +10,24 @@ type column struct{ Name, Help string }
 
 // tableColumns explains every column of every table, by table id.
 var tableColumns = map[string][]column{
+	"segments": {
+		{"Name", "Open it to count, change or delete."},
+		{"Conditions", "In words. AND = all of them, OR = any of them; brackets are groups."},
+		{"Changed", "When and by whom it was last saved."},
+		{"Copy", "A new segment that starts with the same conditions."},
+	},
+	"segmentSample": {
+		{"Account", "The first matching accounts, in a fixed order, not a random pick. Opens their journey."},
+		{"Email", "Masked."},
+		{"Push", "Whether this account can receive a push today."},
+	},
+	"segmentHistory": {
+		{"Time", "UTC."},
+		{"By", "Admin account."},
+		{"What", "Created, changed or deleted."},
+		{"Before", "Conditions before the change."},
+		{"After", "Conditions after the change."},
+	},
 	"journeyLinks": {
 		{"Step", "Which move of the diagram: how far after (or before) the chosen step the later (or earlier) box is."},
 		{"From", "What happened first. “Visit started” = nothing before it."},
@@ -22,7 +40,7 @@ var tableColumns = map[string][]column{
 		{"People", "Accounts that got this far; a signed-out installation counts as one person."},
 		{"Of step 1", "Share of those who did step 1."},
 		{"Of previous", "Share of those who did the step before."},
-		{"Left", "Did the step before but not this one within the time limit."},
+		{"Left", "Did the step before but not this one within the time limit. “make segment” starts a segment of accounts like them."},
 		{"Median time", "Half of those who got here took less than this from the step before."},
 	},
 	"journeyDevices": {

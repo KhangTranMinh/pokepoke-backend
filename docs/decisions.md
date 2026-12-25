@@ -367,3 +367,13 @@
 | 2026-12-25 | B39 | Route dữ liệu giả chỉ đăng ký khi `ENV` là `local` / `dev` | qa / prod trả 404 thật, không chỉ ẩn nút |
 | 2026-12-25 | B39 | Dữ liệu giả có credit, không có gói / giao dịch / thẻ | Gói cần thẻ ảo và sổ tiền thật của thanh toán giả lập; B40 cần điều kiện gói thì tạo bằng tài khoản test |
 | 2026-12-25 | B39 | Test tốc độ chạy không `-race`, `make test` và `ci.yml` chạy thêm một lệnh | `-race` làm SQLite thuần Go chậm ~30 lần nên ngưỡng 2 giây vô nghĩa và test mất 15 giây |
+| 2026-12-25 | B40 | Nhóm là luật JSON có `version`, kiểm khi lưu và khi đọc; 3 tầng, 8 nhóm, 20 điều kiện; không cho nhóm rỗng | idea-crm.md §4 không nêu giới hạn; nhóm rỗng dễ thành "gửi cho tất cả" ngoài ý muốn |
+| 2026-12-25 | B40 | SQL của nhóm ghép trong Go từ mảnh cố định (ngoại lệ của quy tắc sqlc); CRUD vẫn qua sqlc | Số và loại điều kiện thay đổi, sqlc không sinh được câu động |
+| 2026-12-25 | B40 | Nền tảng, phiên bản, ngôn ngữ xét bản cài dùng gần nhất; `is not` gồm cả tài khoản chưa có máy nào | Một quy tắc, khớp §13.8 (ngôn ngữ của bản cài gần nhất); "is not" là phủ định đúng của "is" |
+| 2026-12-25 | B40 | Phiên bản app: lấy các chuỗi đang có, so bằng `appconfig.ParseVersion`, đưa danh sách vào một tham số JSON | Chuỗi phiên bản không sắp đúng theo chữ (1.10 < 1.9) |
+| 2026-12-25 | B40 | "Trong D ngày" = D × 24 giờ lùi từ lúc hỏi, D ≤ 90; ngày đăng ký theo ngày giờ VN; chưa có sổ credit thì không khớp điều kiện credit | Sự kiện chỉ giữ 90 ngày; không bịa số dư 0 cho người chưa dùng credit |
+| 2026-12-25 | B40 | Nhận được push = tài khoản thật có Android đang bật thông báo (`pushReachable`) | Chưa có token theo user; B42 thêm vào đúng hàm đó |
+| 2026-12-25 | B40 | Tài khoản giả đếm và hiện riêng trong mẫu, không là thành viên (`Members`, `IsMember`) | Chiến dịch không được gửi cho tài khoản giả |
+| 2026-12-25 | B40 | Từ phễu chỉ điền sẵn điều kiện "đã làm / chưa làm", không chụp danh sách người, không xét thứ tự, thời hạn, nền tảng | Đúng bộ điều kiện của idea-crm.md §4; form ghi rõ khác phễu |
+| 2026-12-25 | B40 | Index mới `events(user_id, name, occurred_at)` | Điều kiện sự kiện là một lần seek, dùng được cả cho kiểm một user |
+| 2026-12-25 | B40 | Chưa lọc `/admin/journeys` theo nhóm (idea-crm.md §2) | Ngoài phạm vi B40 trong tasks.md; làm sau nếu cần |

@@ -93,7 +93,7 @@
       <tbody>
       {{range .Rows}}
       <tr><td>{{.N}}. {{.Step}}</td><td>{{.Actors}}</td><td class="bar-cell"><span class="hbar" style="width:{{.OfFirst}}%"></span>{{.OfFirst}}%</td>
-        <td>{{if gt .N 1}}{{.OfBefore}}%{{else}}-{{end}}</td><td>{{if gt .N 1}}{{.Left}}{{else}}-{{end}}</td><td class="nowrap">{{.FromBefore}}</td></tr>
+        <td>{{if gt .N 1}}{{.OfBefore}}%{{else}}-{{end}}</td><td class="nowrap">{{if gt .N 1}}{{.Left}}{{if .SegmentURL}} · <a href="{{.SegmentURL}}">make segment</a>{{end}}{{else}}-{{end}}</td><td class="nowrap">{{.FromBefore}}</td></tr>
       {{end}}
       </tbody>
     </table>
@@ -195,7 +195,5 @@
 {{end}}
 {{end}}
 {{end}}
-
-{{define "options"}}{{range .}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}{{end}}
 
 {{define "computed"}}<span>{{.Events}} events read at {{vnclock .At}}, reused for up to 5 minutes.</span>{{if .Truncated}} <strong class="bad">Only the newest {{.Events}} events of the range were analysed: choose a shorter range.</strong>{{end}}{{end}}
