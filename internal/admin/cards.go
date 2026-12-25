@@ -82,6 +82,7 @@ func newCardLine(e db.VirtualCardEntry) cardLine {
 		l.What = "Balance set back by " + e.Actor
 	case payment.KindRefund:
 		l.What = "Refund " + e.Product
+		l.State = pill{Tone: "info", Text: "refund"}
 	case payment.KindCharge:
 		l.What = "Payment " + e.Product
 		if e.Renewal {

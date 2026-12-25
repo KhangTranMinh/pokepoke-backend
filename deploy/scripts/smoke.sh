@@ -133,6 +133,7 @@ done
 # Thanh toán giả lập (B35): API không token -> 401; trang /pay/ với mã sai -> 404 (Caddy chuyển tới backend).
 check "store without token" /v1/store 401
 check "payment without token" /v1/payments/00000000-0000-4000-8000-000000000001 401
+check "transactions without token" /v1/me/transactions 401
 check "payment page with an unknown code" /pay/smoke 404
 got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
   -d '{"requestId":"00000000-0000-4000-8000-000000000001","productId":"credit_100"}' "$BASE/v1/payments" 2>/dev/null || true)
@@ -218,7 +219,7 @@ fi
 
 # Dashboard (1c): không đăng nhập thì /admin* không bao giờ trả 200 (303 về trang đăng nhập khi đã bật,
 # 404 khi ADMIN_PASSWORD_HASH rỗng). Không gửi cookie nên không cần mật khẩu.
-for admin_path in /admin /admin/devices /admin/push /admin/logs /admin/features /admin/credit /admin/events /admin/quizzes /admin/chat /admin/rewards /admin/cards; do
+for admin_path in /admin /admin/devices /admin/push /admin/logs /admin/features /admin/credit /admin/events /admin/quizzes /admin/chat /admin/rewards /admin/cards /admin/transactions; do
   got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$BASE$admin_path" 2>/dev/null || true)
   case "$got" in
     303 | 404) echo "ok   $admin_path without login -> $got (not 200)" ;;

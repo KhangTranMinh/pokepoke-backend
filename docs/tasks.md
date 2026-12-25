@@ -190,8 +190,9 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
   Test: đủ 8 kiểu kết quả; sai thông tin thẻ; số dư bằng tổng các dòng; giao dịch lỗi hiện nhưng không trừ.
 - [x] **B35: Thanh toán + trang `/pay` + nạp credit.** Xong 2026-12-25. Đọc api.md §19.1, §19.2, §19.5. `GET /v1/store`, `POST` / `GET /v1/payments`, trang web, job thẻ chậm / hết hạn.
   Test: bấm trả tiền hai lần song song chỉ thu và cộng một lần; `requestId` gửi lại; hết hạn; mã sai → 404; trang không chứa scheme / deeplink của app; số thẻ không bắt đầu 9999 bị từ chối; restart giữa lúc `processing` vẫn xong; log không có số thẻ, CVV, mã.
-- [ ] **B36: Giao dịch + hoàn tiền.** Đọc api.md §19.4; plan.md §13.7. `GET /v1/me/transactions`; `/admin/transactions` lọc theo user / trạng thái, hoàn tiền hai bước.
+- [x] **B36: Giao dịch + hoàn tiền.** Xong 2026-12-25. Đọc api.md §19.4; plan.md §13.7. `GET /v1/me/transactions`; `/admin/transactions` lọc theo user / trạng thái, hoàn tiền hai bước.
   Test: hoàn hai lần chỉ một; không đủ credit thì không hoàn; hoàn tiền tạo dòng mới, không sửa dòng cũ; xóa user vẫn giữ dòng, số dư thẻ vẫn đúng.
+  - B37 dùng sẵn: `db.InsertPaymentTransactionTx` (kỳ gói, `order_ref` riêng mỗi kỳ), `GET /v1/me/transactions` và `/admin/transactions` hiện mọi `kind`; hoàn tiền gói = thêm loại vào `payment.RefundBlock` và `Service.takeBack` (cho gói hết hạn ngay).
 - [ ] **B37: Gói subscription + gia hạn + tài khoản test.** Đọc api.md §19.2 (bảng mua gói), §19.3; plan.md §13.7. `/admin/subscriptions` (gói, đánh dấu tài khoản test).
   Test (`Clock` giả): **chế độ test: 6 lần gia hạn rồi tự hủy, mỗi kỳ đúng một lần thu**; chạy job song song / restart giữa kỳ không thu trùng; thẻ hết tiền → `past_due` → `expired`; đổi thẻ khi `past_due`; tháng → năm, năm → tháng; hủy / nối lại; ngày neo 31; server nghỉ 3 tháng.
 - [ ] **B38: Quyền lợi + avatar, khung, giao diện, icon.** Đọc api.md §16 (`attemptsLeft`), §18 (`finalPrice`), §20. Nối `Entitlements` thật vào quiz và kho quà; `GET` / `PUT /v1/me/appearance`.

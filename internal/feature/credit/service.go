@@ -34,6 +34,8 @@ const (
 	ReasonRewardRedeem = "reward_redeem"
 	// ReasonTopup: credit bought with a (simulated) payment.
 	ReasonTopup = "topup"
+	// ReasonRefund: the credit of a top up taken back, its money returned.
+	ReasonRefund = "refund"
 )
 
 // Idempotency keys of phase 0 (plan.md §13.3).

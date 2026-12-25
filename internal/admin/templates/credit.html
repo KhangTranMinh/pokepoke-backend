@@ -84,7 +84,7 @@
       {{range .Rows}}
       <tr>
         <td class="nowrap">{{abs .At}}</td><td>{{if gt .Amount 0}}+{{end}}{{.Amount}}</td><td>{{.BalanceAfter}}</td>
-        <td>{{.Reason}}</td><td>{{.Actor}}</td><td>{{.Note}}</td>
+        <td>{{if eq .Reason "refund"}}<span class="pill info">refund</span>{{else}}{{.Reason}}{{end}}</td><td>{{.Actor}}</td><td>{{.Note}}</td>
       </tr>
       {{else}}
       <tr><td colspan="6" class="empty">No entries.</td></tr>
