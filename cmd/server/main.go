@@ -35,6 +35,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/favourite"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/heartbeat"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
@@ -339,7 +340,7 @@ func run() error {
 			Username: cfg.AdminUsername, PasswordHash: cfg.AdminPasswordHash,
 			Env: cfg.Env, Version: version, BaseURL: cfg.PublicBaseURL, DBPath: cfg.DBPath,
 			StartedAt: startedAt, PushTopics: adminTopics, Apps: apps, Flags: features, Credits: credits, Quizzes: quizzes, Rewards: shop, Cards: gateway, Transactions: payments, Subscriptions: payments, Chat: chatEngine, ChatCost: cfg.ChatCreditCost, TrustProxy: cfg.TrustedProxy,
-			Source: database, Jobs: jobs, Logs: logs, Traffic: requests,
+			Source: database, Journeys: journey.NewService(database, clock.System{}), Jobs: jobs, Logs: logs, Traffic: requests,
 			Machine: machine.System{DBPath: cfg.DBPath, BackupStatusFile: cfg.BackupStatusFile}, Clock: clock.System{}, Log: logger,
 		})
 		if err != nil {

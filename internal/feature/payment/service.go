@@ -254,7 +254,13 @@ func (s *Service) Create(ctx context.Context, userID, requestID, productID strin
 			CreatedAt: now.UnixMilli(), ExpiresAt: now.Add(PaymentTTL).UnixMilli(), UpdatedAt: now.UnixMilli(),
 		}
 		isNew = true
-		return db.InsertPaymentTx(ctx, tx, p)
+		if err := db.InsertPaymentTx(ctx, tx, p); err != nil {
+			return err
+		}
+		return s.events.Record(ctx, tx, events.Event{
+			Name: events.PaymentCreated, UserID: userID, InstallationID: client.InstallationID, SessionID: client.SessionID,
+			Properties: map[string]any{"kind": kind, "productId": productID},
+		})
 	})
 	if err != nil {
 		return Created{}, false, fmt.Errorf("create payment: %w", err)

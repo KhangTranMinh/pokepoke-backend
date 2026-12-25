@@ -230,3 +230,19 @@ button.ghost, .button.ghost { background:var(--card); border-color:var(--line); 
 .card-grid .button { text-align:center; }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .app-card + .app-forms { margin-top:16px; }
+
+/* journeys: the diagram keeps its size and scrolls sideways on a phone */
+.flow-scroll { padding:12px 16px; }
+svg.flow { display:block; font-size:12px; }
+.flow text { fill:var(--fg); paint-order:stroke; stroke:var(--card); stroke-width:3px; stroke-linejoin:round; }
+.flow text.head { fill:var(--muted); font-weight:600; }
+.flow .node { fill:var(--link); }
+.flow .node.other { fill:var(--muted); }
+.flow .node.end { fill:var(--bad); }
+.flow .link { fill:none; stroke:var(--link); stroke-opacity:.28; }
+.flow .link.end { stroke:var(--bad); }
+.flow .link:hover { stroke-opacity:.6; }
+.flow-table { margin-top:16px; }
+.flow-table > summary { padding:4px 0; }
+.visit { margin-bottom:12px; }
+.visit-head { padding:10px 12px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }

@@ -458,6 +458,12 @@ Xong thì **Review: make a normal account**. Gói đang chạy giữ hạn hiệ
 
 Không có trang admin riêng và không phải làm gì trên VPS (migration tự chạy khi deploy). Bật cờ `appearance` ở `/admin/features` để app đổi được khung / giao diện / icon (đọc thì không cần cờ). Quyền lợi (giảm giá kho quà, lượt thử lại quiz) theo gói, không theo cờ: thử bằng tài khoản test (5.13), mua gói rồi xem `GET /v1/me/appearance`, `GET /v1/rewards`, quiz mới; gói hết thì tất cả về như không có gói.
 
+### 5.15. Hành trình user
+
+`https://<tên miền của env>/admin/journeys`: **Flow** (user đi đâu sau / trước một bước), **Funnel** (3 phễu có sẵn hoặc tự chọn 2–6 bước), **One user** (nhập đúng email: hồ sơ + dòng thời gian). Ngày tính theo giờ VN. Không phải làm gì trên VPS (migration `018` tự chạy khi deploy).
+
+Thử bằng dữ liệu giả (chỉ **local / dev**): cuối trang **Demo data** → chọn số tài khoản → **Review demo data** → **Confirm** (1.000 tài khoản ≈ 55.000 sự kiện, vài giây). Xóa: **Review removal** → **Confirm**. Tài khoản giả không đăng nhập được, không nhận push, không tính ở trang khác. Đừng `restore.sh` một DB dev vào qa / prod (ở đó không có nút xóa).
+
 ---
 
 ## 6. CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI

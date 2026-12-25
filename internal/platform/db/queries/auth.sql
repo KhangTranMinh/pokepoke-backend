@@ -2,10 +2,10 @@
 INSERT INTO users (id, email, email_verified_at, password_hash, display_name, created_at) VALUES (?, ?, ?, ?, ?, ?);
 
 -- name: GetUser :one
-SELECT id, email, email_verified_at, password_hash, display_name, created_at FROM users WHERE id = ?;
+SELECT id, email, email_verified_at, password_hash, display_name, created_at, demo FROM users WHERE id = ?;
 
 -- name: GetUserByEmail :one
-SELECT id, email, email_verified_at, password_hash, display_name, created_at FROM users WHERE email = ?;
+SELECT id, email, email_verified_at, password_hash, display_name, created_at, demo FROM users WHERE email = ?;
 
 -- name: UpdateDisplayName :execrows
 UPDATE users SET display_name = ? WHERE id = ?;

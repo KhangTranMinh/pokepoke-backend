@@ -201,8 +201,9 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 ### Đợt 5: CRM mini
 
-- [ ] **B39: Hành trình user.** Đọc [idea-crm.md](ideas-261225/idea-crm.md) §1–§3; plan.md §13.8. `/admin/journeys`: dòng thời gian một user, sơ đồ luồng SVG (5 bước, 5 nhánh, chiều ngược), phễu 2–6 bước + 3 phễu có sẵn, hồ sơ user. Nút tạo dữ liệu giả, chỉ khi `ENV` là `local` hoặc `dev`; user giả có cờ riêng, không bao giờ nhận push.
+- [x] **B39: Hành trình user.** Xong 2026-12-25. Đọc [idea-crm.md](ideas-261225/idea-crm.md) §1–§3; plan.md §13.8. `/admin/journeys`: dòng thời gian một user, sơ đồ luồng SVG (5 bước, 5 nhánh, chiều ngược), phễu 2–6 bước + 3 phễu có sẵn, hồ sơ user. Nút tạo dữ liệu giả, chỉ khi `ENV` là `local` hoặc `dev`; user giả có cờ riêng, không bao giờ nhận push.
   Test: gộp màn lặp; "Thoát app"; phễu đúng thứ tự và thời hạn; 50.000 sự kiện trả trang < 2 giây; prod không có nút.
+  - B40 dùng sẵn: cột `users.demo` / `events.demo`, index `client_installations(user_id)`, từ vựng bước `journey.Steps()` / `Label`, khoảng ngày giờ VN `journey.Filter`, `journey.Zone`, `events.Screens()`.
 - [ ] **B40: Nhóm user.** idea-crm.md §4. Điều kiện VÀ / HOẶC, đếm ngay số user khớp và số nhận được push. SQL dựng từ danh sách điều kiện cố định, giá trị luôn là tham số.
   Test: từng loại điều kiện; lồng nhau; chuỗi có ký tự SQL.
 - [ ] **B41: Chiến dịch + in-app.** idea-crm.md §5, §6; api.md §21.1–21.3. Hai kiểu chiến dịch, trạng thái, xem trước, gửi thử, dừng khẩn cấp; job 30 giây; header `X-InApp-Pending`; chế độ test cho tài khoản test.

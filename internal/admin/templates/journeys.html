@@ -1,0 +1,201 @@
+{{define "content"}}
+{{with .Data}}
+<div class="page-head">
+  <h1>Journeys</h1>
+  <p class="subtitle">Where users go. Days and times on this page are Vietnam time (UTC+7). A visit is one usage session of one app installation. Deleted accounts and their events are gone from every number.</p>
+</div>
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+
+{{if .Confirm}}
+{{with .Confirm}}
+<div class="card confirm">
+  <h2>{{.Title}}</h2>
+  <div class="scroll">
+    <table class="data">
+      <thead><tr><th scope="col">What</th><th scope="col">Now</th><th scope="col">New</th></tr></thead>
+      <tbody>{{range .Changes}}<tr><td>{{.Name}}</td><td class="change nowrap">{{.Old}}</td><td class="change nowrap"><strong>{{.New}}</strong></td></tr>{{end}}</tbody>
+    </table>
+  </div>
+  <p class="banner" role="alert">{{.Note}}</p>
+  <div class="actions">
+    <form method="post" action="{{.Action}}">
+      <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+      {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+      <button type="submit">Confirm</button>
+    </form>
+    <a class="button ghost" href="{{.Key}}">Cancel</a>
+  </div>
+</div>
+{{end}}
+{{else}}
+
+{{if and .Demo.Users (ne .View.Filter.Data "real")}}<p class="banner" role="status">Demo data exists here ({{.Demo.Users}} demo accounts). {{if eq .View.Filter.Data "demo"}}Only demo data is shown.{{else}}The numbers below include it; choose “real only” to leave it out.{{end}}</p>{{end}}
+
+<nav class="toolbar" aria-label="Views">
+  {{range .Tabs}}<a class="button{{if not .Active}} ghost{{end}}" href="{{.URL}}"{{if .Active}} aria-current="page"{{end}}>{{.Name}}</a>{{end}}
+</nav>
+
+<form method="get" action="/admin/journeys" class="filters">
+  {{range .Hidden}}{{if not (or (eq .Name "start") (eq .Name "dir") (eq .Name "s") (eq .Name "window"))}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{end}}
+  <label>From <input type="date" name="from" value="{{.View.Filter.From}}"></label>
+  <label>To <input type="date" name="to" value="{{.View.Filter.To}}"></label>
+  <label>Platform <select name="platform">{{template "options" .Platforms}}</select></label>
+  {{if ne .View.View "user"}}<label>Data <select name="data">{{template "options" .Datas}}</select></label>{{end}}
+  {{if eq .View.View "flow"}}
+  <label>Step <select name="start">{{template "options" .Starts}}</select></label>
+  <label>Direction <select name="dir">{{template "options" .Directions}}</select></label>
+  {{end}}
+  {{if eq .View.View "funnel"}}
+  {{range $i, $o := .Funnel.Picks}}<label>Step {{inc $i}} <select name="s">{{template "options" $o}}</select></label>{{end}}
+  <label>Finish within <select name="window">{{template "options" .Windows}}</select></label>
+  {{end}}
+  <button type="submit">Show</button>
+</form>
+{{if .View.Filter.Clamped}}<p class="section-intro" role="status">The range was changed to {{.View.Filter.From}} – {{.View.Filter.To}}: at most 30 days, start before end.</p>{{end}}
+
+{{if eq .View.View "flow"}}
+{{with .Flow}}
+<p class="section-intro">{{.Visits}} visits contain the step. Each visit is followed from the first time it has it{{if .Reverse}}, backwards{{end}}; the same step twice in a row counts once. The 5 biggest of each column are shown, the rest is “Other”. {{template "computed" .Computed}}</p>
+{{if .Visits}}
+{{with .Diagram}}
+<div class="card flush">
+  <div class="scroll flow-scroll" tabindex="0" role="region" aria-label="Flow diagram, scrolls sideways">
+    <svg class="flow" width="{{.Width}}" height="{{.Height}}" viewBox="0 0 {{.Width}} {{.Height}}" role="img" aria-label="{{.Summary}}">
+      {{range .Links}}<path class="{{.Class}}" d="{{.D}}" stroke-width="{{.Width}}"><title>{{.Title}}</title></path>{{end}}
+      {{range .Heads}}<text class="head" x="{{.X}}" y="14">{{.Text}}</text>{{end}}
+      {{range .Nodes}}<g><title>{{.Title}}</title><rect class="{{.Class}}" x="{{.X}}" y="{{.Y}}" width="12" height="{{.H}}" rx="2"></rect><text x="{{.TextX}}" y="{{.TextY}}">{{.Label}}</text></g>{{end}}
+    </svg>
+  </div>
+</div>
+<details class="card flush legend flow-table">
+  <summary>The diagram as a table</summary>
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "journeyLinks")}}
+      <tbody>{{range .Table}}<tr><td class="nowrap">{{.Step}}</td><td>{{.From}}</td><td>{{.To}}</td><td>{{.Visits}}</td><td>{{.Share}}%</td></tr>{{end}}</tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "journeyLinks")}}
+</details>
+{{end}}
+{{else}}<div class="card confirm"><p>No visit in this range contains this step.</p></div>{{end}}
+{{end}}
+
+{{else if eq .View.View "funnel"}}
+<p class="section-intro">Ready-made: {{range .Funnel.Ready}}{{if .Active}}<strong aria-current="true">{{.Name}}</strong> {{else}}<a href="{{.URL}}">{{.Name}}</a> {{end}}{{end}}</p>
+{{with .Funnel}}
+{{if .Funnel}}
+<p class="section-intro">People, not visits, who did the steps in this order (other things may happen in between), step 1 inside the range and the last one within the time limit of step 1. Signed-out visitors among step 1: {{.Anonymous}}. Demo among them: {{.Demo}}. {{template "computed" .Computed}}</p>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "journeyFunnel")}}
+      <tbody>
+      {{range .Rows}}
+      <tr><td>{{.N}}. {{.Step}}</td><td>{{.Actors}}</td><td class="bar-cell"><span class="hbar" style="width:{{.OfFirst}}%"></span>{{.OfFirst}}%</td>
+        <td>{{if gt .N 1}}{{.OfBefore}}%{{else}}-{{end}}</td><td>{{if gt .N 1}}{{.Left}}{{else}}-{{end}}</td><td class="nowrap">{{.FromBefore}}</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "journeyFunnel")}}
+</div>
+{{end}}
+{{end}}
+
+{{else}}
+<div class="app-forms">
+  <section class="card app-card" aria-labelledby="h-find">
+    <h3 id="h-find">Open an account</h3>
+    <form method="post" action="/admin/journeys/find" class="app-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      {{range .Hidden}}{{if ne .Name "user"}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{end}}
+      <input type="hidden" name="from" value="{{.View.Filter.From}}">
+      <input type="hidden" name="to" value="{{.View.Filter.To}}">
+      <input type="hidden" name="platform" value="{{.View.Filter.Platform}}">
+      <input type="hidden" name="data" value="{{.View.Filter.Data}}">
+      <label>Exact email
+        <input name="email" type="email" maxlength="254" autocomplete="off" required{{if .EmailError}} aria-invalid="true"{{end}}>
+        {{if .EmailError}}<small class="field-error" role="alert">{{.EmailError}}</small>{{end}}
+      </label>
+      <button type="submit">Show journey</button>
+    </form>
+  </section>
+  {{with .User.Profile}}
+  <section class="card app-card" aria-labelledby="h-profile">
+    <h3 id="h-profile">{{.User.DisplayName}} {{if .User.Demo}}<span class="pill info">demo</span>{{end}}{{if .TestAccount}} <span class="pill warn">test account</span>{{end}}</h3>
+    <dl class="current">
+      <dt>Email</dt><dd>{{.Email}}</dd>
+      <dt>Registered</dt><dd>{{vntime .Created}}</dd>
+      <dt>Last app open</dt><dd>{{if .LastOpen.IsZero}}none kept{{else}}{{vntime .LastOpen}}{{end}}</dd>
+      <dt>Plan</dt><dd>{{.Plan}}{{if .PlanState}} ({{.PlanState}}){{end}}</dd>
+      <dt>Credit</dt><dd>{{.Balance}}</dd>
+      <dt>Push</dt><dd>{{.CanPush}}</dd>
+    </dl>
+    <p><a href="{{.CreditURL}}">Credit</a> · <a href="{{.TransactionsURL}}">Transactions</a> · <a href="{{.SubscriptionsURL}}">Subscription</a></p>
+  </section>
+  {{end}}
+</div>
+{{with .User.Profile}}
+<h2>Devices</h2>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "journeyDevices")}}
+      <tbody>
+      {{range .Devices}}<tr><td>{{.Platform}}</td><td>{{.DeviceModel}}</td><td>{{.OSVersion}}</td><td>{{.AppVersion}}</td><td>{{.Locale}}</td><td>{{.Push}}</td><td class="nowrap">{{vntime .Seen}}</td><td class="mono">{{.ShortID}}</td></tr>
+      {{else}}<tr><td colspan="8" class="empty">No device reported as this account in the last 90 days.</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "journeyDevices")}}
+</div>
+<h2>Timeline</h2>
+<p class="section-intro">Visits, the latest first; inside a visit the oldest first. “On screen” is the time until the next screen of the visit, background time included; the last screen of a visit has none.</p>
+{{range $.Data.User.Visits}}
+<div class="card flush visit">
+  <p class="visit-head">{{if .SessionID}}<strong>Visit</strong> {{vntime .From}} · {{.Platform}}{{if not .Platform}}platform unknown{{end}} · <span class="mono">{{short .SessionID}}</span>{{else}}<strong>Recorded by the server outside a visit</strong> {{vntime .From}}{{end}}</p>
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "journeyTimeline")}}
+      <tbody>
+      {{range .Moments}}<tr><td class="nowrap">{{vnclock .At}}</td><td>{{steplabel .Step}}{{if gt .Times 1}} ×{{.Times}}{{end}}</td><td class="nowrap">{{if .OnScreen}}{{dur .OnScreen}}{{end}}</td><td>{{.Source}}</td><td class="mono">{{if ne .Properties "{}"}}{{.Properties}}{{end}}</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{else}}<div class="card confirm"><p>No events of this account in the range.</p></div>{{end}}
+<nav class="pager" aria-label="Timeline pages">
+  {{if $.Data.User.Newest}}<a class="button ghost" href="{{$.Data.User.Newest}}">&larr; Newest</a>{{end}}
+  {{if $.Data.User.Older}}<a class="button ghost" href="{{$.Data.User.Older}}">Older &rarr;</a>{{end}}
+</nav>
+{{end}}
+{{end}}
+
+{{if .DemoAllowed}}
+<h2>Demo data</h2>
+<p class="section-intro">Only in local and dev. Invented accounts to try this page: they can not sign in, never get a push and are left out of the other pages’ counts. Now: {{.Demo.Users}} accounts, {{.Demo.Events}} events.</p>
+<div class="card confirm">
+  {{if or .Demo.Users .Demo.Events}}
+  <form method="post" action="/admin/journeys/demo/remove" class="filters">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{range .View.Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+    <button type="submit">Review removal</button>
+  </form>
+  {{else}}
+  <form method="post" action="/admin/journeys/demo" class="filters">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{range .View.Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+    <label>Accounts <select name="users">{{range .DemoSizes}}<option>{{.}}</option>{{end}}</select></label>
+    <button type="submit">Review demo data</button>
+  </form>
+  {{end}}
+</div>
+{{end}}
+{{end}}
+{{end}}
+{{end}}
+
+{{define "options"}}{{range .}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}{{end}}
+
+{{define "computed"}}<span>{{.Events}} events read at {{vnclock .At}}, reused for up to 5 minutes.</span>{{if .Truncated}} <strong class="bad">Only the newest {{.Events}} events of the range were analysed: choose a shorter range.</strong>{{end}}{{end}}
