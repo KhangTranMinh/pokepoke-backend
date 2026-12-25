@@ -27,6 +27,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/machine"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/traffic"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appearance"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/auth"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/chat"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
@@ -188,12 +189,17 @@ func run() error {
 	// Sổ credit: GET /v1/me/credit*, chỉnh tay ở /admin/credit.
 	credits := credit.NewService(database, cfg.CreditWelcome, clock.System{}, logger)
 	routes = append(routes, credit.NewHandler(credits, authSvc, logger).Register)
+	// Cổng thanh toán giả lập (không có tiền thật): 8 thẻ ảo, xem và nạp ở /admin/cards.
+	gateway := payment.NewFake(database, clock.System{}, logger)
+	// Thanh toán và gói (tạo trước quiz, kho quà và appearance vì chúng hỏi nó quyền lợi của gói): GET /v1/store, POST / GET /v1/payments, /v1/me/subscription* và trang /pay/{mã}. Mã của trang suy ra từ khóa JWT đầu tiên.
+	payments := payment.NewService(database, gateway, credits, eventSvc,
+		payment.Config{BaseURL: cfg.PublicBaseURL, LinkSecret: cfg.JWTKeys[0].Secret}, clock.System{}, logger)
 	// Quiz: GET /v1/quizzes/random, POST .../answer. Không có IMAGE_DIR thì không tạo được quiz.
 	var quizFiles quiz.Files
 	if cfg.ImageDir != "" {
 		quizFiles = images.Store{Dir: cfg.ImageDir}
 	}
-	quizzes := quiz.NewService(database, credits, eventSvc, quiz.NoEntitlements{}, quizFiles, quiz.Config{
+	quizzes := quiz.NewService(database, credits, eventSvc, payments, quizFiles, quiz.Config{
 		DailyLimit: cfg.QuizDailyLimit, Credit: cfg.QuizCredit, RetryCredit: cfg.QuizRetryCredit,
 		ImageBaseURL: cfg.PublicImageBaseURL,
 	}, clock.System{}, logger)
@@ -211,14 +217,12 @@ func run() error {
 	if cfg.ImageDir != "" {
 		cardFiles = images.Store{Dir: cfg.ImageDir}
 	}
-	shop := rewards.NewService(database, credits, eventSvc, rewards.NoEntitlements{}, tcgdex.New("pokepoke-backend/"+version),
+	shop := rewards.NewService(database, credits, eventSvc, payments, tcgdex.New("pokepoke-backend/"+version),
 		cardFiles, cfg.PublicImageBaseURL, clock.System{}, logger)
 	routes = append(routes, rewards.NewHandler(shop, authSvc, features, logger).Register)
-	// Cổng thanh toán giả lập (không có tiền thật): 8 thẻ ảo, xem và nạp ở /admin/cards.
-	gateway := payment.NewFake(database, clock.System{}, logger)
-	// Thanh toán và gói: GET /v1/store, POST / GET /v1/payments, /v1/me/subscription* và trang /pay/{mã}. Mã của trang suy ra từ khóa JWT đầu tiên.
-	payments := payment.NewService(database, gateway, credits, eventSvc,
-		payment.Config{BaseURL: cfg.PublicBaseURL, LinkSecret: cfg.JWTKeys[0].Secret}, clock.System{}, logger)
+	// Avatar, khung, giao diện, icon: GET / PUT /v1/me/appearance.
+	looks := appearance.NewService(database, payments, cfg.PublicImageBaseURL, clock.System{})
+	routes = append(routes, appearance.NewHandler(looks, authSvc, features, logger).Register)
 	routes = append(routes, payment.NewHandler(payments, authSvc, features, logger).Register,
 		payment.NewPage(payments, cfg.TrustedProxy, clock.System{}, logger).Register)
 	// Job 5 giây: hoàn tất thẻ xử lý chậm, đóng thanh toán quá 15 phút.

@@ -155,6 +155,17 @@ else
   fail=1
 fi
 
+# Avatar, khung, giao diện, icon (B38): không token -> 401.
+check "appearance without token" /v1/me/appearance 401
+got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X PUT -H 'Content-Type: application/json' \
+  -d '{"avatarPokemonId":null,"frameId":null,"themeId":null,"iconId":null}' "$BASE/v1/me/appearance" 2>/dev/null || true)
+if [ "$got" = "401" ]; then
+  echo "ok   change appearance without token -> 401"
+else
+  echo "FAIL change appearance without token -> ${got:-no response} (want 401)" >&2
+  fail=1
+fi
+
 # Google login: ID token rác -> 401 (không cần mạng ra ngoài; 503 nghĩa là thiếu GOOGLE_CLIENT_IDS).
 got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
   -d '{"idToken":"not-a-real-token"}' "$BASE/v1/auth/google" 2>/dev/null || true)

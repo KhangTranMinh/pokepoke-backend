@@ -603,7 +603,7 @@ Mọi endpoint cần Bearer và cờ `quiz`.
 ```
 
 - `items` rỗng thì `emptyReason` là `daily_limit` (hết lượt hôm nay, hiện đếm ngược tới `resetsAt`) hoặc `no_quiz` (đã làm hết quiz đang có).
-- `attemptsLeft`: số lần được chọn còn lại, đã gồm lượt thử lại của gói (§19.3).
+- `attemptsLeft`: số lần được chọn còn lại, đã gồm lượt thử lại của gói (§19.3). Quiz chưa trả lời: theo gói **lúc lấy danh sách** (1, 2 hoặc 3); số thật chốt ở lần trả lời đầu, client lấy `attemptsLeft` của câu trả lời làm chuẩn.
 - `wrongOptionIds`: các lựa chọn đã thử và sai (luôn là mảng), client khóa chúng. `options` và `items` không bao giờ `null`.
 - `daily.used`: số quiz đã trả lời lần đầu trong ngày; `limit`, `used` do server quyết, client không tự tính (`used` có thể lớn hơn `limit` nếu giới hạn vừa hạ).
 - `name` là key tiếng Anh như `PokemonItem.name`; client tự định dạng.
@@ -638,7 +638,7 @@ Mọi endpoint cần Bearer và cờ `quiz`.
   - quiz đã xong: chỉ `optionId` **cuối cùng** được trả lại kết quả (`result`, `creditEarned` như lần đó); mọi lựa chọn khác, kể cả cái đã thử trước đó → `409 quiz_already_answered`.
   - `creditBalance` và `daily` luôn là giá trị **hiện tại**. Client không tự cộng `creditEarned` vào số dư.
 - `result` luôn kèm `creditEarned` (0 nếu không được), `creditBalance`, `daily`; `correctOptionId`, `pokemon` là `null` khi `wrong_retry`. `pokemon` cùng hình dạng item của §3.1.
-- Lần trả lời đầu tiên của một quiz trừ 1 lượt trong ngày, đúng hay sai. Lượt thử lại không trừ lượt ngày, và chốt theo gói tại lần trả lời đầu.
+- Lần trả lời đầu tiên của một quiz trừ 1 lượt trong ngày, đúng hay sai. Lượt thử lại không trừ lượt ngày, và chốt theo gói tại lần trả lời đầu: mua gói sau đó không mở lại quiz đã xong, hết gói không lấy lại lượt của quiz đang làm dở. Gói tính như §19.3 (gồm `canceled` chưa hết kỳ và `past_due`).
 - Lỗi: `404 not_found` (không có / đã tắt), `400 invalid_parameter` (`id` không phải số dương, `optionId` không thuộc quiz), `400 invalid_body` (thiếu `optionId`, kèm `fields`), `409 quiz_already_answered` (đã xong, gửi lựa chọn khác), `409 quiz_daily_limit` (kèm `resetsAt`).
 - **Quiz bị tắt giữa chừng**: không còn trong danh sách; mọi lựa chọn → `404`, kể cả quiz đang làm dở. Riêng gửi lại lựa chọn cuối của quiz **đã xong** vẫn trả kết quả (credit đã cộng rồi). Client gặp `404` thì bỏ quiz đó.
 
@@ -754,7 +754,7 @@ Mọi endpoint cần Bearer. §18.1–18.3 cần cờ `rewards`, §18.4 cần c�
 
 - **Chỉ trả quà đang bật** (`available` luôn `true` ở đây; `false` chỉ gặp trong giỏ §18.2 và bộ sưu tập §18.4). Quà đã đổi mà bị tắt không còn trong danh sách này.
 - Thứ tự: quà tạo sau đứng trước (`id` giảm dần). Chưa có quà: `items: []`.
-- `discountPercent` là số nguyên 0..100, `0` khi không có gói (tới B38 luôn `0`). `finalPrice = price * (100 - discountPercent) / 100`, chia lấy phần nguyên.
+- `discountPercent` là số nguyên 0..100, `0` khi không có gói, `5` gói tháng, `10` gói năm (gồm `canceled` chưa hết kỳ và `past_due`, §19.3). `finalPrice = price * (100 - discountPercent) / 100`, chia lấy phần nguyên.
 - `creditBalance` là số dư hiện tại; lần gọi đầu tiên mở tài khoản credit và tặng quà chào mừng như §14.
 - `name` là chữ người vận hành đặt (1..80 ký tự, thường là tên thẻ tiếng Anh), không theo `Accept-Language`.
 - `imageUrl`: PNG 600 × 825, nền trong suốt ở góc bo. Ảnh chưa sẵn sàng (vd. vừa restore) thì là `…/images/placeholder.png` (vuông), khi có lại thì về đúng URL cũ. Client đặt khung theo tỉ lệ thẻ 600:825 và co ảnh vừa khung.
@@ -779,6 +779,7 @@ Mọi endpoint cần Bearer. §18.1–18.3 cần cờ `rewards`, §18.4 cần c�
 ```
 
 - **Giỏ không giữ chỗ.** Giá và `stock` luôn là mới nhất lúc gọi.
+- Gói đổi (mua, đổi tháng → năm, hết hạn, hoàn tiền) giữa lúc user xem và bấm đổi thì `finalPrice` gửi lên không còn khớp → `409 price_changed`. Giá quá thấp và quá cao đều bị từ chối; làm tròn có thể giữ nguyên giá (vd. giá 9: 5% và 10% đều ra 8), khi đó không lỗi.
 - Tổng chỉ tính món đổi được (`available`, còn hàng, chưa sở hữu); món khác client làm mờ, user tự bỏ ra.
 - Giảm giá tính từng món, làm tròn xuống: `price * (100 - discountPercent) / 100`. `totalPrice` / `totalFinalPrice` là tổng `price` / `finalPrice` của các món đổi được.
 - `creditBalance` như §18.1. Response `Cache-Control: no-store`.
@@ -1003,12 +1004,23 @@ HTML responsive, không thuộc hợp đồng JSON của client: nhập thẻ, O
 
 - `selected` là lựa chọn đã lưu; `effective` là phần đang được hưởng (hết gói thì khung / giao diện / icon về `null`). **Client vẽ theo `effective`.** Mua lại gói thì lựa chọn cũ có hiệu lực lại.
 - `null` = mặc định (avatar: chữ cái đầu của tên). `requiredPlan: "monthly"` thì gói năm cũng dùng được.
+- Avatar Pokémon miễn phí: `effective.avatarPokemonId` luôn bằng `selected`. `avatarImageUrl` là ảnh nhỏ (thumb) của nó, `…/images/placeholder.png` khi ảnh chưa sẵn sàng, `null` khi không chọn.
+- Gói năm xuống gói tháng: mục của gói năm về `null` trong `effective`, mục của gói tháng vẫn còn. "Có gói" như §19.3 (gồm `canceled` chưa hết kỳ và `past_due`).
+- `options` giống nhau cho mọi user và nền tảng, thứ tự cố định như mẫu, không theo cờ.
+- **Icon chỉ có trên iOS** (§19.1 `app_icons`). Server không xét nền tảng: Android bỏ qua `iconId`, nhưng khi `PUT` phải **gửi lại đúng `selected.iconId`** đã nhận, không thì lựa chọn của iOS bị đổi.
 - Màu, khung, icon đóng gói sẵn trong app. App không có `id` đó → coi như mặc định và không liệt kê.
 - Lưu bản gần nhất để vẽ ngay khi mở app; xóa khi đăng xuất.
+- `Cache-Control: no-store`. `GET` không bị cờ `appearance` chặn (§13.4). Lỗi: `401 unauthorized` (cả tài khoản đã xóa mà token còn hạn).
 
 ### 20.2. `PUT /v1/me/appearance`
 
 Body là cả bốn field của `selected`, `200` như GET. Lỗi: `400 invalid_body` (id lạ, thiếu field), `404 pokemon_not_found`, `403 plan_required` (kèm `requiredPlan`) khi **đổi sang** một mục cao hơn gói hiện tại; giữ nguyên lựa chọn cũ thì không lỗi.
+
+- Field nào cũng phải có mặt, `null` là mặc định. Thiếu, sai kiểu, `avatarPokemonId` < 1, chuỗi rỗng hay id không có trong `options` (phân biệt hoa thường) → `400 invalid_body` kèm `fields` (mọi field sai). Body không phải object JSON → `400 invalid_body` (không chắc có `fields`). Field thừa bị bỏ qua.
+- `avatarPokemonId` phải là Pokémon đang có trong danh sách (§3.1); Pokémon đã chọn mà sau này rời danh sách thì giữ được.
+- `403 plan_required`: `requiredPlan` là gói nhỏ nhất dùng được **toàn bộ** phần đổi (`monthly` hoặc `yearly`). Một mục bị từ chối thì không lưu gì, kể cả avatar.
+- "Giữ nguyên" là bằng giá trị đang lưu ở `selected`. Đã đổi về mặc định thì chọn lại phải có gói.
+- Thứ tự xét: `401` → cờ (`403 feature_disabled`) → body (`400`) → Pokémon (`404`) → gói (`403`). Nhiều `PUT` song song: cái sau cùng thắng, không trộn field.
 
 ## 21. Tin CRM: in-app và push theo user (Phase 3, đợt 5)
 

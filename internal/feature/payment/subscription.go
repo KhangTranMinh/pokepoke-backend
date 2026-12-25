@@ -224,19 +224,6 @@ func (s *Service) expireWithEvent(ctx context.Context, tx *sql.Tx, sub db.Subscr
 	})
 }
 
-// CurrentPlan is the plan whose benefits userID has now, "" when they have
-// none: active, canceled until the period ends, or past_due (grace).
-func (s *Service) CurrentPlan(ctx context.Context, userID string) (string, error) {
-	sub, found, err := s.store.Subscription(ctx, userID)
-	if err != nil {
-		return "", fmt.Errorf("current plan: %w", err)
-	}
-	if !found || statusAt(sub, s.clk.Now()) == SubscriptionExpired {
-		return "", nil
-	}
-	return sub.PlanID, nil
-}
-
 // SubscriptionView is a subscription as the app sees it (api.md §19.3).
 type SubscriptionView struct {
 	PlanID             string  `json:"planId"`

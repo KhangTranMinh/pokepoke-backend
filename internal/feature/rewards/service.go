@@ -72,11 +72,13 @@ type Recorder interface {
 	Record(ctx context.Context, tx *sql.Tx, e events.Event) error
 }
 
-// Entitlements says what the user's plan takes off a price. B38 plugs the real
-// one in.
+// Entitlements says what the user's plan takes off a price (implemented by
+// *payment.Service).
 type Entitlements interface {
-	// RewardDiscountPercent is 0..100.
+	// RewardDiscountPercent is 0..100; for showing prices.
 	RewardDiscountPercent(ctx context.Context, userID string) (int, error)
+	// RewardDiscountPercentTx is the discount of what is paid or recorded in tx.
+	RewardDiscountPercentTx(ctx context.Context, tx *sql.Tx, userID string) (int, error)
 }
 
 // NoEntitlements gives no discount.
@@ -84,6 +86,11 @@ type NoEntitlements struct{}
 
 // RewardDiscountPercent returns 0.
 func (NoEntitlements) RewardDiscountPercent(context.Context, string) (int, error) { return 0, nil }
+
+// RewardDiscountPercentTx returns 0.
+func (NoEntitlements) RewardDiscountPercentTx(context.Context, *sql.Tx, string) (int, error) {
+	return 0, nil
+}
 
 // Store is the persistence the service needs (implemented by *db.DB).
 type Store interface {

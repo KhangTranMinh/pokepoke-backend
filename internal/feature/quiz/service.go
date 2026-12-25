@@ -62,10 +62,14 @@ type DailyLimitError struct{ ResetsAt time.Time }
 
 func (e *DailyLimitError) Error() string { return "quiz: daily limit reached" }
 
-// Entitlements says what the user's plan adds. B38 plugs the real one in.
+// Entitlements says what the user's plan adds (implemented by
+// *payment.Service).
 type Entitlements interface {
-	// QuizRetries is the number of extra choices of a quiz the user starts now.
+	// QuizRetries is the number of extra choices of a quiz the user would
+	// start now; only for showing it.
 	QuizRetries(ctx context.Context, userID string) (int, error)
+	// QuizRetriesTx is what a quiz started in tx gets.
+	QuizRetriesTx(ctx context.Context, tx *sql.Tx, userID string) (int, error)
 }
 
 // NoEntitlements gives nothing extra.
@@ -73,6 +77,9 @@ type NoEntitlements struct{}
 
 // QuizRetries returns 0.
 func (NoEntitlements) QuizRetries(context.Context, string) (int, error) { return 0, nil }
+
+// QuizRetriesTx returns 0.
+func (NoEntitlements) QuizRetriesTx(context.Context, *sql.Tx, string) (int, error) { return 0, nil }
 
 // Credits is the ledger (implemented by *credit.Service).
 type Credits interface {
@@ -243,11 +250,6 @@ func (s *Service) Random(ctx context.Context, userID string, limit int) (List, e
 // is written and nothing is paid. The client of ctx (httpx.WithClient) goes
 // into the event.
 func (s *Service) Answer(ctx context.Context, userID string, quizID, optionID int64) (Outcome, error) {
-	// Read before the transaction: inside it only tx may touch the database.
-	retries, err := s.plans.QuizRetries(ctx, userID)
-	if err != nil {
-		return Outcome{}, fmt.Errorf("quiz retries: %w", err)
-	}
 	now := s.clk.Now()
 	day, resetsAt := today(now)
 	var (
@@ -255,7 +257,7 @@ func (s *Service) Answer(ctx context.Context, userID string, quizID, optionID in
 		pokemonID int64
 		correctID int64
 	)
-	err = s.store.InTx(ctx, func(tx *sql.Tx) error {
+	err := s.store.InTx(ctx, func(tx *sql.Tx) error {
 		q, ok, err := db.QuizTx(ctx, tx, quizID)
 		if err != nil {
 			return err
@@ -314,6 +316,11 @@ func (s *Service) Answer(ctx context.Context, userID string, quizID, optionID in
 				}
 				if used >= s.cfg.DailyLimit {
 					return &DailyLimitError{ResetsAt: resetsAt}
+				}
+				// The plan of this moment fixes the choices of this quiz.
+				retries, err := s.plans.QuizRetriesTx(ctx, tx, userID)
+				if err != nil {
+					return fmt.Errorf("quiz retries: %w", err)
 				}
 				a = db.QuizAnswer{Attempts: 1 + max(0, retries), Day: day}
 			}

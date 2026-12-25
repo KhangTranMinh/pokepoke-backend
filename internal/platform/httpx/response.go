@@ -41,6 +41,7 @@ const (
 	CodePaymentRequired       = "payment_required"
 
 	CodePokemonNotFound     = "pokemon_not_found"
+	CodePlanRequired        = "plan_required"
 	CodeUpstreamUnavailable = "upstream_unavailable"
 )
 
@@ -66,6 +67,7 @@ type ErrorDetail struct {
 	RewardIDs    []int64  `json:"rewardIds,omitempty"`
 	Balance      *int64   `json:"balance,omitempty"`
 	Required     *int64   `json:"required,omitempty"`
+	RequiredPlan string   `json:"requiredPlan,omitempty"`
 }
 
 // WriteJSON writes v as JSON with the given status.

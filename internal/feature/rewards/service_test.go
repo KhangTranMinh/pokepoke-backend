@@ -3,6 +3,7 @@ package rewards
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"image"
@@ -60,6 +61,10 @@ func (f *fakeCards) Image(_ context.Context, base string) ([]byte, error) {
 type discount int
 
 func (d discount) RewardDiscountPercent(context.Context, string) (int, error) { return int(d), nil }
+
+func (d discount) RewardDiscountPercentTx(context.Context, *sql.Tx, string) (int, error) {
+	return int(d), nil
+}
 
 type testEnv struct {
 	db    *db.DB

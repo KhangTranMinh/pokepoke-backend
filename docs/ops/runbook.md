@@ -454,6 +454,10 @@ Hoàn tiền (trên **[TRÌNH DUYỆT]**): bấm thời điểm của giao dịc
 
 Xong thì **Review: make a normal account**. Gói đang chạy giữ hạn hiện tại.
 
+### 5.14. Quyền lợi gói và giao diện
+
+Không có trang admin riêng và không phải làm gì trên VPS (migration tự chạy khi deploy). Bật cờ `appearance` ở `/admin/features` để app đổi được khung / giao diện / icon (đọc thì không cần cờ). Quyền lợi (giảm giá kho quà, lượt thử lại quiz) theo gói, không theo cờ: thử bằng tài khoản test (5.13), mua gói rồi xem `GET /v1/me/appearance`, `GET /v1/rewards`, quiz mới; gói hết thì tất cả về như không có gói.
+
 ---
 
 ## 6. CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI
