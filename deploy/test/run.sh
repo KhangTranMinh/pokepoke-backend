@@ -1739,6 +1739,8 @@ check "github-setup: thành công" test "$?" = 0
 check "github-setup: tạo nhánh release từ main" grep -qF '{"ref":"refs/heads/release","sha":"abc123"}' "$GS/bodies"
 check "github-setup: prod cần user duyệt" grep -qF '"reviewers":[{"type":"User","id":42}]' "$GS/bodies"
 check "github-setup: release chỉ merge commit" grep -qF '"allowed_merge_methods":["merge"]' "$GS/bodies"
+check "github-setup: main cũng bắt buộc PR, cấm force push" test "$(grep '"name":"pokepoke-main"' "$GS/bodies" | grep '"type":"pull_request"' | grep -c '"type":"non_fast_forward"')" = 1
+check "github-setup: tắt squash / rebase" grep -qF '"allow_squash_merge":false,"allow_rebase_merge":false' "$GS/bodies"
 check "github-setup: release cần check release-plan" grep -qF '"context":"release-plan"' "$GS/bodies"
 json_ok() {
   command -v python3 > /dev/null || return 0

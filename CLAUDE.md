@@ -5,6 +5,7 @@ Backend của app Poke Poke (Go + SQLite, chạy trên VPS). Tài liệu: [`docs
 ## Git / GitHub authentication (BẮT BUỘC)
 
 - Remote: `https://github.com/KhangTranMinh/pokepoke-backend.git` (branch chính: `main`). Repo **public**: không bao giờ commit bí mật.
+- **`main` và `release` được bảo vệ (ruleset, không có bypass):** chỉ merge qua PR khi check xanh, chỉ **Create a merge commit**, cấm push thẳng / force push / xoá. **Chỉ user merge PR.** Ruleset, workflow, cách merge: `docs/ops/deploy.md` §9a.1, không cần mở GitHub.
 - **Không bao giờ xoá branch `release` (và `release/*` nếu có)**, ở local lẫn remote, kể cả khi đã merge, đã phát hành, hoặc khi được nhờ dọn branch cũ / branch đã merge (khi dọn thì bỏ qua các branch này).
 - **Chỉ được dùng token trong `configs/credentials/.env` (biến `GITHUB_TOKEN`)** cho mọi thao tác với GitHub của project này. KHÔNG dùng token/credential global (osxkeychain, `gh auth`, `GITHUB_TOKEN`/`GH_TOKEN` có sẵn trong shell, ...).
 - `git push/pull/fetch`: repo đã được cấu hình credential helper local (`git config --local credential.helper`) đọc token từ `configs/credentials/.env` và đã tắt helper global. Không sửa / không thêm helper khác; không nhúng token vào remote URL.
@@ -71,7 +72,7 @@ Có từ B01 (`Makefile`); cập nhật bảng này khi thêm lệnh.
 | Deploy tay (user) | `deploy/scripts/deploy.sh <dev\|qa\|prod> [<version>]` (từ D03); rollback: `deploy/scripts/deploy.sh <env> --rollback` |
 | Deploy tự động (từ D16) | merge `main` → dev; release: PR bump `VERSION` vào `release` (`docs/ops/runbook.md` §6.2); deploy lại / rollback: workflow `redeploy` |
 | Khóa SSH của CI (user, D16) | `deploy/scripts/ci-keys.sh <host> [--github] [--rotate] [--dry-run]` |
-| Nhánh `release`, Environment, ruleset (user, một lần, D16) | `deploy/scripts/github-setup.sh [--dry-run]` |
+| Nhánh `release`, Environment, ruleset, cách merge (user, một lần, D16) | `deploy/scripts/github-setup.sh [--dry-run]` |
 | Kiểm script `deploy/` (D14; cần `shellcheck`, `sqlite3`) | `make deploy-check` (= `deploy/test/run.sh`; nằm trong `make ci`) |
 | Dựng / đồng bộ VPS một lệnh (user, D21) | `deploy/scripts/provision.sh <ip\|alias> [--restore <file>] [--from <bước>] [--to <bước>] [--dry-run]`; trang chính: `docs/ops/runbook.md` |
 | Secret: file trên Mac → VPS (user, D21) | `deploy/scripts/secrets.sh <init\|gen-jwt\|gen-admin\|check\|install\|pull\|migrate> ...`; nguồn gốc `configs/credentials/pokepoke/` (`<env>/backend.env`, `<env>/fcm.json`); hướng dẫn: `docs/ops/runbook.md` §5 |

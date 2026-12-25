@@ -392,7 +392,27 @@ PR bump (chỉ sửa VERSION) → release → merge
 - **Tên bản trên VPS** (`/opt/pokepoke/<env>/releases/<tên>`, `-X main.version`): build từ `main` = `<sha>` (như hiện nay); release = `v1.4.0`. Dashboard hiện đúng chuỗi này.
 - **Build một lần**: release build một binary từ commit merge của PR bump, đưa lên qa, prod dùng **lại đúng file đó** (artifact của workflow), không build lại.
 - **Release đầu tiên**: `VERSION` trong repo bắt đầu là `0.0.0` (chưa có tag). Nhánh `release` tạo từ `main` nên cũng là `0.0.0`; PR bump đầu tiên đặt `1.0.0` (một PR không đổi gì thì không thể là PR bump). Trên `main` file này đứng yên ở `0.0.0` (`version-guard` chỉ cho phép đúng lần tạo file).
-- Nhánh `release`, Environment và bảo vệ nhánh (ruleset) do `deploy/scripts/github-setup.sh` tạo (user chạy một lần).
+- Nhánh `release`, Environment, bảo vệ nhánh (ruleset) và cách merge do `deploy/scripts/github-setup.sh` tạo (user chạy một lần; chạy lại an toàn).
+
+**Cấu hình GitHub hiện tại** (đủ ở đây, không cần mở GitHub; đổi thì sửa script và bảng này cùng lúc):
+
+| Nơi | Nội dung |
+|---|---|
+| Ruleset `pokepoke-main` (`main`) | Bắt buộc PR (0 approval), check `ci` + `version-guard`; cấm push thẳng, force push, xoá; không có bypass |
+| Ruleset `pokepoke-release` (`release`) | Như trên, check `release-plan` + `ci` |
+| Ruleset `protect-main` | Bản cũ, đang tắt, không dùng |
+| Cách merge | Chỉ **Create a merge commit**; tự xoá branch của PR sau khi merge (`main`, `release` không bị vì ruleset cấm xoá) |
+
+| Workflow | Chạy khi | Làm gì |
+|---|---|---|
+| `ci.yml` | PR, push `main`, được workflow khác gọi | Bộ kiểm giống `make ci`. ⏸ Đang bỏ qua cho `main` (`CI_SKIP`), vẫn đủ cho `release` |
+| `pr-checks.yml` | PR | `version-guard` (vào `main`), `release-plan` (vào `release`) |
+| `deploy-dev.yml` | Push `main` | Build → deploy dev → smoke, lỗi thì rollback |
+| `release.yml` | Push `release` | Chỉ PR bump: tag → qa → chờ Approve → prod |
+| `redeploy.yml` | Chạy tay | Kích hoạt lại bản cũ hoặc rollback một env |
+
+Khác Android / iOS một điểm: PR không bắt buộc cập nhật theo `main` trước khi merge (strict tắt), vì `main` được deploy dev và smoke lại sau mỗi lần merge.
+
 - Chạy lại một lần release đã tạo tag (vd. qa lỗi mạng): **Re-run** trên Actions vẫn release (tag trỏ đúng commit đó được bỏ qua khi so). Muốn đổi code thì bump version mới.
 - **Chạy tay** (`workflow_dispatch`): deploy lại một bản **đã có trên VPS** lên một env, hoặc rollback một env. prod vẫn phải Approve.
 - Concurrency: mỗi env một hàng đợi, không hai deploy cùng env chạy song song.
