@@ -86,8 +86,21 @@ func quietRequest(path string, status int) bool {
 	return status < http.StatusBadRequest && (path == quietPath || strings.HasPrefix(path, quietPath+"/"))
 }
 
+// secretSegment is the path prefix followed by a secret: the code of a payment
+// page link (docs/api.md §19.5), which alone allows paying that payment.
+const secretSegment = "/pay/"
+
+// LogPath is path as it may be written to a log: whatever follows /pay/ is
+// masked, however the path was written (//pay/x, /a/../pay/x, /PAY/x).
+func LogPath(path string) string {
+	if i := strings.Index(strings.ToLower(path), secretSegment); i >= 0 {
+		return path[:i] + secretSegment + "***"
+	}
+	return path
+}
+
 // Logging logs one JSON line per request. It deliberately logs only method,
-// path (no query string), status and duration: never headers or bodies.
+// path (no query string, through LogPath), status and duration: never headers or bodies.
 // Successful (< 400) requests under /admin are not logged.
 func Logging(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -101,7 +114,7 @@ func Logging(logger *slog.Logger) func(http.Handler) http.Handler {
 			logger.LogAttrs(r.Context(), slog.LevelInfo, "request",
 				slog.String("requestId", RequestIDFrom(r.Context())),
 				slog.String("method", r.Method),
-				slog.String("path", r.URL.Path),
+				slog.String("path", LogPath(r.URL.Path)),
 				slog.Int("status", rec.status),
 				slog.Int64("durationMs", time.Since(start).Milliseconds()),
 			)

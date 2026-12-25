@@ -1296,6 +1296,16 @@ for e in dev qa prod; do
   check "mẫu $e.env: URL ảnh khớp env-url" grep -qxF "PUBLIC_IMAGE_BASE_URL=https://$h/images" "$CONFIG/env/$e.env.example"
 done
 
+# Mã của trang trả tiền /pay/<mã> (B35) không được vào log nào của Caddy.
+SITE="$CONFIG/caddy/sites/pokepoke.caddy"
+check "Caddy: log truy cập che mã /pay/ trong URI" grep -qF 'request>uri regexp (?i)/pay(/|%2f)[^?]* /pay/***' "$SITE"
+check "Caddy: log truy cập che mã /pay/ trong Location" grep -qF 'resp_headers>Location regexp (?i)/pay(/|%2f)[^?]* /pay/***' "$SITE"
+check "Caddy: log truy cập bỏ Referer" grep -qF 'request>headers>Referer delete' "$SITE"
+check "Caddy: handle_errors (không ghi URI vào journald)" grep -qF 'handle_errors {' "$SITE"
+if command -v caddy > /dev/null; then
+  check "Caddy: cú pháp (caddy adapt)" caddy adapt --adapter caddyfile --config "$CONFIG/caddy/sites/pokepoke.caddy" > /dev/null 2>&1
+fi
+
 # ---------------------------------------------------------------- 8. D16: cấu hình CI
 echo "== D16: authorized_keys.template + sudoers"
 T="$CONFIG/ci/authorized_keys.template"

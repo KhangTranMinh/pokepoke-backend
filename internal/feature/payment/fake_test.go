@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -497,9 +498,11 @@ func TestSecretsAreNotPrintedOrLogged(t *testing.T) {
 		slog.New(slog.NewJSONHandler(out, nil)).Info("x", "value", v)
 	}
 	out.Write(e.logs.Bytes())
+	// The time of a log line has digits of its own, which may spell a secret by chance.
+	printed := regexp.MustCompile(`"time":"[^"]*",`).ReplaceAllString(out.String(), "")
 	for _, secret := range []string{card.Number, "567", "246810"} {
-		if strings.Contains(out.String(), secret) {
-			t.Errorf("a secret is printed: %s", out)
+		if strings.Contains(printed, secret) {
+			t.Errorf("a secret is printed: %s", printed)
 		}
 	}
 }

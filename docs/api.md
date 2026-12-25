@@ -844,6 +844,7 @@ Nhiều lỗi cùng lúc thì trả lỗi đứng trước trong bảng; `reward
 
 - `values`: `0` = không có, `-1` = tất cả. `platforms` không có nền tảng của app → làm mờ dòng đó, ghi "Not available". `key` lạ → bỏ qua dòng.
 - Tên gói và quyền lợi do client dịch theo `id` / `key`.
+- Loại đang tắt cờ trả danh sách rỗng: `topup` → `creditPacks: []`; `subscription` → `plans: []` **và** `benefits: []`. Endpoint này không trả `403`.
 
 ### 19.2. Thanh toán
 
@@ -858,6 +859,10 @@ Nhiều lỗi cùng lúc thì trả lỗi đứng trước trong bảng; `reward
 - App gửi mã sản phẩm, **không gửi giá**.
 - `checkoutUrl` chứa mã ngẫu nhiên, hết hạn sau 15 phút, không chứa token đăng nhập. Mở bằng Custom Tab / SFSafariViewController, **không dùng webview**.
 - Lỗi: `400 invalid_parameter` (sản phẩm lạ), `403 feature_disabled`, `409 subscription_exists` (bảng dưới).
+- Cho tới B37 chưa bán gói: `monthly` / `yearly` → `403 feature_disabled` khi cờ `subscription` tắt, `400 invalid_parameter` khi bật.
+- `requestId` là UUID, mỗi lần user bấm "mua" sinh một cái, **gửi lại khi thử lại cùng lần bấm đó** (mất mạng...). Không phân biệt hoa thường, theo từng user. Đã có thanh toán của `requestId` đó thì trả lại nó (`200`, kể cả đã `succeeded` / `expired`; `productId` mới bị bỏ qua), muốn mua tiếp thì sinh `requestId` mới. Thiếu / sai dạng → `400 invalid_body` (`fields`).
+- Thứ tự kiểm: Bearer (`401`) → body (`400`) → sản phẩm (`400`) → cờ (`403`). Cờ tắt thì gửi lại `requestId` cũ cũng `403`; thanh toán đã tạo vẫn xem và trả được.
+- `checkoutUrl` của cùng một thanh toán không đổi (trừ khi server đổi khóa ký: khi đó link cũ chết, gửi lại `requestId` để lấy link mới).
 
 **`GET /v1/payments/{id}`** → `200 { "payment": { ... } }`; của user khác → `404 not_found`.
 
@@ -870,6 +875,12 @@ Nhiều lỗi cùng lúc thì trả lỗi đứng trước trong bảng; `reward
 | `expired` | Quá 15 phút |
 
 `lastFailureCode`, `failureCode`: `card_declined`, `insufficient_funds`, `card_expired`, `otp_failed`. Lạ → "Thanh toán không thành công".
+
+- `lastFailureCode` là lý do của **lần thu tiền** bị từ chối gần nhất, `null` khi chưa có và khi `succeeded`. Gõ sai thông tin thẻ không đổi nó (chỉ trang báo).
+- `creditBalance` chỉ có khi `succeeded` và là thanh toán nạp; đó là số dư **lúc hỏi**.
+- `pending` quá `expiresAt` trả `expired` ngay. `processing` **không** hết hạn: đã bấm trả trước hạn thì vẫn hoàn tất, kể cả sau `expiresAt`. Thẻ chậm mất khoảng 10–15 giây; bị từ chối thì quay về `pending` (hoặc `expired` nếu đã quá hạn) kèm `lastFailureCode`.
+- Client dừng hỏi khi `succeeded`, `canceled`, `expired`; `pending` kèm `lastFailureCode` chưa phải kết quả cuối (user còn thử thẻ khác trên trang).
+- Thanh toán mất theo tài khoản.
 
 **Quay lại app:** trang thanh toán **không biết gì về app** (không deeplink, không scheme). Chỉ app biết `checkoutUrl`. Trang hiện kết quả và "Bạn có thể đóng trang này để quay lại ứng dụng". App nhớ `payment.id` đang chờ và tự gọi `GET /v1/payments/{id}`:
 - khi user đóng trang: app có nhận sự kiện (Android `ON_RESUME`, iOS `onDismiss` của sheet) nhưng sự kiện không cho biết kết quả;
@@ -937,7 +948,12 @@ Không có gói phù hợp để thao tác → `409 no_active_subscription`.
 
 ### 19.5. Trang web `/pay/{mã}`
 
-HTML responsive, không thuộc hợp đồng JSON của client: nhập thẻ, OTP, kết quả. Ghi rõ "Mô phỏng, không nhập thẻ thật". Mô tả: plan.md §13.6.
+HTML responsive, không thuộc hợp đồng JSON của client: nhập thẻ, OTP, kết quả. Ghi rõ "Mô phỏng, không nhập thẻ thật". Mô tả: plan.md §13.6. Client chỉ mở URL, không đọc nội dung trang.
+
+- Không cần đăng nhập: ai có link thì trả được. Mã sai → trang `404`. Link còn đọc được kết quả thêm 24 giờ sau `expiresAt`, sau đó `404`.
+- Tiếng Việt / Anh theo `Accept-Language` (mặc định tiếng Anh). Không có JavaScript.
+- Sai quá 10 lần → `canceled`: lần thử thứ 11 hủy. Tính mọi lần gõ sai thông tin thẻ (kể cả số không bắt đầu 9999), thẻ bị từ chối, mã OTP sai.
+- Bấm hai lần, hai tab: chỉ thu một lần; form cũ (trước một lần thử sai) bị bỏ qua, trang hiện trạng thái hiện tại.
 
 ## 20. Avatar, khung, giao diện, icon (Phase 3, đợt 4)
 

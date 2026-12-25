@@ -127,6 +127,49 @@ type FeatureFlagUser struct {
 	AddedBy string
 }
 
+type Payment struct {
+	ID             string
+	UserID         string
+	RequestID      string
+	Kind           string
+	ProductID      string
+	AmountVnd      int64
+	Credits        int64
+	Status         string
+	FailureCode    string
+	Notice         string
+	Failures       int64
+	TokenHash      string
+	CardID         sql.NullInt64
+	CardLast4      string
+	SubmittedAt    int64
+	ReadyAt        int64
+	ChargeKey      string
+	InstallationID string
+	SessionID      string
+	CreatedAt      int64
+	ExpiresAt      int64
+	UpdatedAt      int64
+}
+
+type PaymentTransaction struct {
+	Seq         int64
+	ID          string
+	UserID      sql.NullString
+	Kind        string
+	ProductID   string
+	AmountVnd   int64
+	Status      string
+	FailureCode string
+	CardID      int64
+	CardLast4   string
+	Credits     sql.NullInt64
+	PeriodStart sql.NullInt64
+	PeriodEnd   sql.NullInt64
+	OrderRef    string
+	CreatedAt   int64
+}
+
 type Pokemon struct {
 	ID          int64
 	Name        string

@@ -1,0 +1,35 @@
+:root { --bg: #f4f5f7; --card: #fff; --text: #17191c; --soft: #5b616b; --line: #c9ced6; --accent: #1d5fd1; --on-accent: #fff;
+  --warn-bg: #fff3cd; --warn-text: #5c4400; --bad: #b3261e; --ok: #146c2e; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111315; --card: #1b1e22; --text: #eceef1; --soft: #a7aeb8; --line: #424852; --accent: #8ab4ff; --on-accent: #0b1a33;
+    --warn-bg: #3a2f0b; --warn-text: #ffe08a; --bad: #ffb4ab; --ok: #7ddb94; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 26rem; margin: 0 auto; padding: 1.25rem 1.25rem 2rem; background: var(--card); min-height: 100vh; }
+@media (min-width: 32rem) { main { margin: 2rem auto; min-height: 0; border: 1px solid var(--line); border-radius: 1rem; padding: 1.5rem; } }
+h1 { font-size: 1.25rem; margin: 1rem 0 .5rem; }
+.test { background: var(--warn-bg); color: var(--warn-text); border-radius: .5rem; padding: .625rem .75rem; }
+.test strong, .test span { display: block; }
+.test span { font-size: .875rem; }
+.order { display: flex; justify-content: space-between; gap: 1rem; margin: 1rem 0; padding: 0 0 .75rem; border-bottom: 1px solid var(--line); }
+.order dt { font-weight: 600; }
+.order dd { margin: 0; font-weight: 600; white-space: nowrap; }
+.order dd span { color: var(--soft); font-weight: 400; }
+label { display: block; margin: .75rem 0 .25rem; font-size: .875rem; color: var(--soft); }
+input { width: 100%; padding: .7rem .75rem; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: .5rem; }
+input:user-invalid { border-color: var(--bad); }
+.row { display: grid; grid-template-columns: 3fr 2fr; gap: .75rem; align-items: end; }
+button { width: 100%; margin-top: 1.25rem; padding: .8rem; font: inherit; font-weight: 600; border: 0; border-radius: .5rem; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+button.link { margin-top: .75rem; background: none; color: var(--accent); font-weight: 400; }
+a { color: var(--accent); }
+.error { color: var(--bad); font-weight: 600; margin: .5rem 0 0; }
+.error span { display: block; font-weight: 400; font-size: .875rem; }
+.lead { font-size: 1.1rem; }
+.mark { width: 3.5rem; height: 3.5rem; margin: 1.5rem auto 0; border: 3px solid currentColor; border-radius: 50%; font-size: 1.75rem; line-height: 3.1rem; text-align: center; color: var(--soft); }
+.mark.ok { color: var(--ok); }
+.mark ~ h1, .mark ~ p, h1:has(+ .spinner), .spinner ~ p { text-align: center; }
+.close { color: var(--soft); margin-top: 1.5rem; }
+.spinner { width: 2.5rem; height: 2.5rem; margin: 1.5rem auto; border: 4px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }

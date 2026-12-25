@@ -85,7 +85,7 @@ func (h *Handler) Middleware(next http.Handler) http.Handler {
 			slog.String("platform", platform),
 			slog.String("appVersion", version),
 			slog.String("minVersion", info.MinVersion),
-			slog.String("path", r.URL.Path),
+			slog.String("path", httpx.LogPath(r.URL.Path)),
 		)
 		detail := httpx.ErrorDetail{Code: httpx.CodeUpdateRequired, Message: "This app version is no longer supported", MinVersion: info.MinVersion}
 		if info.UpdateURL != nil {

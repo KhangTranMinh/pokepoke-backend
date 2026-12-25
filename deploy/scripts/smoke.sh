@@ -130,6 +130,19 @@ for req in "PUT /v1/me/cart/items/1" "DELETE /v1/me/cart/items/1" "POST /v1/me/c
   fi
 done
 
+# Thanh toán giả lập (B35): API không token -> 401; trang /pay/ với mã sai -> 404 (Caddy chuyển tới backend).
+check "store without token" /v1/store 401
+check "payment without token" /v1/payments/00000000-0000-4000-8000-000000000001 401
+check "payment page with an unknown code" /pay/smoke 404
+got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
+  -d '{"requestId":"00000000-0000-4000-8000-000000000001","productId":"credit_100"}' "$BASE/v1/payments" 2>/dev/null || true)
+if [ "$got" = "401" ]; then
+  echo "ok   create payment without token -> 401"
+else
+  echo "FAIL create payment without token -> ${got:-no response} (want 401)" >&2
+  fail=1
+fi
+
 # Google login: ID token rác -> 401 (không cần mạng ra ngoài; 503 nghĩa là thiếu GOOGLE_CLIENT_IDS).
 got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
   -d '{"idToken":"not-a-real-token"}' "$BASE/v1/auth/google" 2>/dev/null || true)
@@ -205,7 +218,7 @@ fi
 
 # Dashboard (1c): không đăng nhập thì /admin* không bao giờ trả 200 (303 về trang đăng nhập khi đã bật,
 # 404 khi ADMIN_PASSWORD_HASH rỗng). Không gửi cookie nên không cần mật khẩu.
-for admin_path in /admin /admin/devices /admin/push /admin/logs /admin/features /admin/credit /admin/events /admin/quizzes /admin/chat /admin/rewards; do
+for admin_path in /admin /admin/devices /admin/push /admin/logs /admin/features /admin/credit /admin/events /admin/quizzes /admin/chat /admin/rewards /admin/cards; do
   got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$BASE$admin_path" 2>/dev/null || true)
   case "$got" in
     303 | 404) echo "ok   $admin_path without login -> $got (not 200)" ;;

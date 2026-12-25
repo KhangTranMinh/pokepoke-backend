@@ -21,12 +21,24 @@
 		reverse_proxy 127.0.0.1:{args[1]}
 	}
 
+	# /pay/<mã> là link trang trả tiền (api.md §19.5): ai có mã là trả được thanh toán đó, nên mã không được nằm
+	# trong log nào của Caddy. Log lỗi của Caddy (vd. 502) đi vào journald với URI đầy đủ, bộ lọc của `log` dưới
+	# đây không áp cho nó; khi có handle_errors thì Caddy không ghi log lỗi nữa. Status trả về giữ nguyên.
+	handle_errors {
+		respond "" {err.status_code}
+	}
+
 	log {
 		output file /var/log/caddy/pokepoke-{args[0]}.access.log {
 			roll_size 10MiB
 			roll_keep 5
 		}
-		format json
+		format filter {
+			wrap json
+			request>uri regexp (?i)/pay(/|%2f)[^?]* /pay/***
+			request>headers>Referer delete
+			resp_headers>Location regexp (?i)/pay(/|%2f)[^?]* /pay/***
+		}
 	}
 }
 
