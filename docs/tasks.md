@@ -196,7 +196,7 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 - [x] **B37: Gói subscription + gia hạn + tài khoản test.** Xong 2026-12-25. Đọc api.md §19.2 (bảng mua gói), §19.3; plan.md §13.7. `/admin/subscriptions` (gói, đánh dấu tài khoản test).
   Test (`Clock` giả): **chế độ test: 6 lần gia hạn rồi tự hủy, mỗi kỳ đúng một lần thu**; chạy job song song / restart giữa kỳ không thu trùng; thẻ hết tiền → `past_due` → `expired`; đổi thẻ khi `past_due`; tháng → năm, năm → tháng; hủy / nối lại; ngày neo 31; server nghỉ 3 tháng.
   - B38 dùng sẵn: `payment.Service.CurrentPlan(ctx, userID)` (`""` = không gói; gồm `past_due` trong thời gian chờ và `canceled` chưa hết kỳ) và `payment.PlanEntitlements(planID)`; `quiz.Entitlements`, `rewards.Entitlements` chỉ cần một adapter ở `cmd/server`.
-- [ ] **B38: Quyền lợi + avatar, khung, giao diện, icon.** Đọc api.md §16 (`attemptsLeft`), §18 (`finalPrice`), §20. Nối `Entitlements` thật vào quiz và kho quà; `GET` / `PUT /v1/me/appearance`.
+- [x] **B38: Quyền lợi + avatar, khung, giao diện, icon.** Xong 2026-12-25. Đọc api.md §16 (`attemptsLeft`), §18 (`finalPrice`), §20. Nối `Entitlements` thật vào quiz và kho quà; `GET` / `PUT /v1/me/appearance`.
   Test: thử lại 1 / 2 lần, +5 credit, chốt lượt theo gói lúc trả lời đầu; giảm 5% / 10%; hết gói giữa lúc mở giỏ → `price_changed`; `effective` về `null` khi hết gói và trở lại khi mua lại; `plan_required`.
 
 ### Đợt 5: CRM mini

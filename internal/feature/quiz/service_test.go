@@ -53,6 +53,8 @@ type plan struct {
 
 func (p *plan) QuizRetries(context.Context, string) (int, error) { return p.retries, p.err }
 
+func (p *plan) QuizRetriesTx(context.Context, *sql.Tx, string) (int, error) { return p.retries, p.err }
+
 type testEnv struct {
 	db     *db.DB
 	svc    *Service

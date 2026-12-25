@@ -322,6 +322,15 @@ type User struct {
 	CreatedAt       int64
 }
 
+type UserAppearance struct {
+	UserID          string
+	AvatarPokemonID sql.NullInt64
+	FrameID         string
+	ThemeID         string
+	IconID          string
+	UpdatedAt       int64
+}
+
 type UserIdentity struct {
 	Provider  string
 	Subject   string

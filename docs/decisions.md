@@ -349,3 +349,10 @@
 | 2026-12-25 | B37 | Gói bị lỗi trong job được hoãn 1 phút (`due_at`); mỗi lượt tối đa 100 gói | Một gói hỏng không chiếm mãi đầu hàng |
 | 2026-12-25 | B37 | Cờ `subscription` tắt không dừng gia hạn; user `past_due` không đổi được thẻ lúc đó (POST bị chặn) | api.md §13.4: gói đã mua không bị ảnh hưởng; `POST /v1/payments` vẫn là bán |
 | 2026-12-25 | B37 | `/admin/subscriptions` mở tài khoản chưa có gói được, để đánh dấu test trước khi mua | Chế độ test chỉ đổi độ dài kỳ từ lúc mua / kỳ sau |
+| 2026-12-25 | B38 | Quyền lợi: `quiz`, `rewards`, `appearance` khai interface riêng, `*payment.Service` cài đặt trực tiếp (không adapter ở `cmd/server`) | Test được với gói mua thật; `cmd/` không tính coverage |
+| 2026-12-25 | B38 | Số lượt quiz và giá lúc đổi quà đọc gói **trong** transaction (`...Tx`), không đọc trước | Một kết nối ghi nên gói không đổi giữa lúc đọc và lúc ghi; hoàn tiền / gia hạn không chen được |
+| 2026-12-25 | B38 | Danh sách khung / giao diện / icon ở `appearance/catalog.go`; bảng quyền lợi `GET /v1/store` giữ nguyên trong `payment`, test bắt hai bên khớp | Bảng quyền lợi là hợp đồng hiển thị, không sinh động từ danh sách |
+| 2026-12-25 | B38 | `PUT` appearance bắt buộc đủ bốn field; id lạ → `400` kể cả khi không đổi; icon không xét nền tảng | api.md §20.2; Android gửi lại `iconId` của iOS. Chưa có id nào bị gỡ |
+| 2026-12-25 | B38 | Avatar phải là Pokémon đang hiện trong danh sách khi **đổi**; giữ nguyên thì không kiểm | Đồng bộ PokeAPI chỉ ẩn, không xóa |
+| 2026-12-25 | B38 | `requiredPlan` là gói nhỏ nhất đủ cho toàn bộ phần đổi | Một lần lưu, một lời mời nâng gói |
+| 2026-12-25 | B38 | `options` không lọc theo nền tảng; không thêm trang admin, không ghi sự kiện cho appearance | api.md §20, §15.4 không yêu cầu; quyền lợi xem được qua gói ở `/admin/subscriptions` |

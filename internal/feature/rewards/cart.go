@@ -105,6 +105,14 @@ func (s *Service) discount(ctx context.Context, userID string) (int, error) {
 	return percent, nil
 }
 
+func (s *Service) discountTx(ctx context.Context, tx *sql.Tx, userID string) (int, error) {
+	percent, err := s.plans.RewardDiscountPercentTx(ctx, tx, userID)
+	if err != nil {
+		return 0, fmt.Errorf("discount: %w", err)
+	}
+	return percent, nil
+}
+
 // Cart is the cart of userID. The totals count only what could be redeemed
 // now: switched on, in stock and not owned.
 func (s *Service) Cart(ctx context.Context, userID string) (Cart, error) {
@@ -137,12 +145,8 @@ func (s *Service) Cart(ctx context.Context, userID string) (Cart, error) {
 // be added (the cart reserves nothing); ErrNotFound for an unknown or switched
 // off one.
 func (s *Service) AddToCart(ctx context.Context, userID string, rewardID int64) (Cart, error) {
-	percent, err := s.discount(ctx, userID) // before the transaction
-	if err != nil {
-		return Cart{}, err
-	}
 	now := s.clk.Now().UnixMilli()
-	err = s.store.InTx(ctx, func(tx *sql.Tx) error {
+	err := s.store.InTx(ctx, func(tx *sql.Tx) error {
 		// Refuses a deleted user.
 		if _, err := s.credits.EnsureAccount(ctx, tx, userID); err != nil {
 			return err
@@ -168,6 +172,10 @@ func (s *Service) AddToCart(ctx context.Context, userID string, rewardID int64) 
 			return ErrCartFull
 		}
 		if err := db.InsertCartItemTx(ctx, tx, userID, rewardID, now); err != nil {
+			return err
+		}
+		percent, err := s.discountTx(ctx, tx, userID)
+		if err != nil {
 			return err
 		}
 		return s.record(ctx, tx, events.CartAdded, userID, rewardID, FinalPrice(r.Price, percent))
@@ -202,14 +210,9 @@ func (s *Service) record(ctx context.Context, tx *sql.Tx, name, userID string, r
 //
 // Errors: *RefusedError, *credit.InsufficientError, credit.ErrUnknownUser.
 func (s *Service) Checkout(ctx context.Context, userID, checkoutID string, lines []Line) (Order, error) {
-	// Read before the transaction: inside it only tx may touch the database.
-	percent, err := s.discount(ctx, userID)
-	if err != nil {
-		return Order{}, err
-	}
 	now := s.clk.Now().UnixMilli()
 	var out Order
-	err = s.store.InTx(ctx, func(tx *sql.Tx) error {
+	err := s.store.InTx(ctx, func(tx *sql.Tx) error {
 		// Opens the account (with its gift) and refuses a deleted user.
 		account, err := s.credits.EnsureAccount(ctx, tx, userID)
 		if err != nil {
@@ -222,6 +225,12 @@ func (s *Service) Checkout(ctx context.Context, userID, checkoutID string, lines
 		if done {
 			out = order(id, total, account.Balance, paid)
 			return nil
+		}
+		// The plan of this moment prices the order: a price the user saw with
+		// another one is price_changed.
+		percent, err := s.discountTx(ctx, tx, userID)
+		if err != nil {
+			return err
 		}
 		bought, total, err := check(ctx, tx, userID, percent, lines)
 		if err != nil {
