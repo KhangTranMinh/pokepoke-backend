@@ -75,6 +75,22 @@ func Require(a Authenticator, log *slog.Logger, next http.HandlerFunc) http.Hand
 	}
 }
 
+// Optional is Require for routes that also answer anonymous callers: without an
+// Authorization header next runs with no Principal; with one, the token must be
+// valid (a bad or expired one is 401, so the app refreshes and retries).
+//
+// Cho endpoint "không đăng nhập cũng được": không gửi token thì là khách, đã gửi thì token phải đúng.
+func Optional(a Authenticator, log *slog.Logger, next http.HandlerFunc) http.HandlerFunc {
+	required := Require(a, log, next)
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") == "" {
+			next(w, r)
+			return
+		}
+		required(w, r)
+	}
+}
+
 // Handler serves /v1/me* and /v1/auth/*.
 type Handler struct {
 	svc *Service

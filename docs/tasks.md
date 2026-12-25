@@ -134,7 +134,7 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 ### Đợt 0: nền
 
-- [ ] **B25: Bật/tắt tính năng.** Đọc api.md §13, §12; plan.md §8b (cách làm trang App của B24).
+- [x] **B25: Bật/tắt tính năng.** Xong 2026-12-25. Đọc api.md §13, §12; plan.md §8b (cách làm trang App của B24).
   - Migration `feature_flags` (key, bật chung, android, ios, phiên bản tối thiểu từng nền tảng, tỉ lệ 0–100, cập nhật lúc nào, bởi ai), `feature_flag_users`, `feature_flag_history`.
   - Key khai báo trong Go. Chưa có dòng trong DB là tắt; dòng có key không còn trong code thì bỏ qua.
   - `internal/feature/flags`: `Enabled(ctx, key, subject)` và middleware `Require(key)` trả `403 feature_disabled`.

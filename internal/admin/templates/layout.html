@@ -22,6 +22,7 @@
       <a href="/admin/traffic"{{if eq .Active "traffic"}} class="active" aria-current="page"{{end}}>Traffic</a>
       <a href="/admin/logs"{{if eq .Active "logs"}} class="active" aria-current="page"{{end}}>Log</a>
       <a href="/admin/app"{{if eq .Active "app"}} class="active" aria-current="page"{{end}}>App</a>
+      <a href="/admin/features"{{if eq .Active "features"}} class="active" aria-current="page"{{end}}>Features</a>
     </nav>
     <form method="post" action="/admin/logout" class="logout"><button type="submit" class="ghost">Log out</button></form>
     {{end}}

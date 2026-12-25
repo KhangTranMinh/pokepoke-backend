@@ -1,7 +1,8 @@
 // Package admin serves the monitoring dashboard at /admin (docs/plan.md §8b):
 // one account (ADMIN_USERNAME + a bcrypt ADMIN_PASSWORD_HASH), in-memory
-// sessions, and seven server-rendered pages (overview, devices, users, push,
-// traffic, log, app). Only the app page changes data (the version gate).
+// sessions, and eight server-rendered pages (overview, devices, users, push,
+// traffic, log, app, features). Only the app and features pages change data
+// (the version gate and the feature flags).
 // Without a password hash the dashboard is off: no /admin route is registered,
 // so every /admin* path answers the router's 404.
 package admin
@@ -109,7 +110,8 @@ type Config struct {
 	PushTopics []Topic
 	TrustProxy bool
 
-	Apps    AppVersions // app version gate: shown on Overview and Devices, edited on App
+	Apps    AppVersions  // app version gate: shown on Overview and Devices, edited on App
+	Flags   FeatureFlags // feature flags, edited on Features
 	Source  Source
 	Traffic Traffic
 	Machine Machine
@@ -181,6 +183,13 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+appPath, h.secured(h.authed(h.app)))
 	mux.HandleFunc("POST "+appPath, h.secured(h.authed(h.appReview)))
 	mux.HandleFunc("POST "+appPath+"/apply", h.secured(h.authed(h.appApply)))
+	mux.HandleFunc("GET "+featuresPath, h.secured(h.authed(h.features)))
+	mux.HandleFunc("POST "+featuresPath, h.secured(h.authed(h.featureReview)))
+	mux.HandleFunc("POST "+featuresPath+"/apply", h.secured(h.authed(h.featureApply)))
+	mux.HandleFunc("POST "+featuresPath+"/users", h.secured(h.authed(h.featureUserAdd)))
+	mux.HandleFunc("POST "+featuresPath+"/users/apply", h.secured(h.authed(h.featureUserAddApply)))
+	mux.HandleFunc("POST "+featuresPath+"/users/remove", h.secured(h.authed(h.featureUserRemove)))
+	mux.HandleFunc("POST "+featuresPath+"/users/remove/apply", h.secured(h.authed(h.featureUserRemoveApply)))
 }
 
 // secured adds the security headers and the same-origin check for POST.

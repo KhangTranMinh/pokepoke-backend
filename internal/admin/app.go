@@ -132,17 +132,26 @@ func (h *Handler) app(w http.ResponseWriter, r *http.Request) {
 	h.renderApp(w, r, http.StatusOK, nil)
 }
 
-// appForm reads and checks a submitted form. false = it has answered already.
-func (h *Handler) appForm(w http.ResponseWriter, r *http.Request) (platform string, s appconfig.Settings, ok bool) {
+// csrfForm parses a submitted form (size-limited) and checks its CSRF token.
+// false = it has answered already.
+func (h *Handler) csrfForm(w http.ResponseWriter, r *http.Request) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
-		return "", s, false
+		return false
 	}
 	want := h.sessionCSRF(r)
 	if want == "" || !hmac.Equal([]byte(r.PostFormValue(csrfField)), []byte(want)) {
 		h.cfg.Log.WarnContext(r.Context(), "admin: bad CSRF token", "requestId", httpx.RequestIDFrom(r.Context()), "path", r.URL.Path)
 		http.Error(w, "forbidden: reload the page and try again", http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
+// appForm reads and checks a submitted form. false = it has answered already.
+func (h *Handler) appForm(w http.ResponseWriter, r *http.Request) (platform string, s appconfig.Settings, ok bool) {
+	if !h.csrfForm(w, r) {
 		return "", s, false
 	}
 	platform = r.PostFormValue("platform")
