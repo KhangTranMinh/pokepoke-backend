@@ -163,7 +163,7 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 ### Đợt 2: chatbot
 
-- [ ] **B30: Bộ máy mẫu câu.** Đọc [chat-rules.json](ideas-261225/chat-rules.json), api.md §17.3. Chưa có endpoint.
+- [x] **B30: Bộ máy mẫu câu.** Xong 2026-12-25. Đọc [chat-rules.json](ideas-261225/chat-rules.json), api.md §17.3. Chưa có endpoint.
   - Chép rule vào `internal/feature/chat/rules.json` (`embed`; bản ở `ideas-261225` thành tài liệu tham khảo). Rule sai cấu trúc → test đỏ và không khởi động.
   - Normalize, tìm Pokémon / hệ / chỉ số / so sánh nhất, `when`, `needs`, `maxWords`, gõ sai tên, câu nối tiếp qua `context`. Chỉ mục chỉ số trong RAM từ `pokemon_detail`, nạp lại khi dữ liệu đổi.
   - Dựng đủ 7 loại bubble, mỗi intent 3–4 cách trả lời, gợi ý.

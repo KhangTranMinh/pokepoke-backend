@@ -39,6 +39,8 @@ jobs:
         if: env.CI_SKIP != 'true'
       - run: go test -race -cover ./...
         if: env.CI_SKIP != 'true'
+      - run: make fuzz
+        if: env.CI_SKIP != 'true'
       - run: go tool govulncheck ./...
         if: env.CI_SKIP != 'true'
       # Script deploy/ (shellcheck + sqlite3 có sẵn trên ubuntu-latest; plutil chỉ có trên macOS nên bước plist tự bỏ qua).

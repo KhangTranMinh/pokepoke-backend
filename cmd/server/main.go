@@ -28,6 +28,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/traffic"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/auth"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/chat"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/favourite"
@@ -194,6 +195,10 @@ func run() error {
 		ImageBaseURL: cfg.PublicImageBaseURL,
 	}, clock.System{}, logger)
 	routes = append(routes, quiz.NewHandler(quizzes, authSvc, features, logger).Register)
+	// Chatbot: chưa có endpoint (B31). Dựng ở đây để file rule sai cấu trúc thì server không khởi động.
+	if _, err := chat.NewEngine(database, clock.System{}, cfg.PublicImageBaseURL, nil, logger); err != nil {
+		return err
+	}
 	// Job dọn dữ liệu hết hạn, mỗi ngày một lần: phiên đăng nhập cũ, thiết bị im lặng và sự kiện quá 90 ngày.
 	cleanupDone := make(chan struct{})
 	go func() {

@@ -1,4 +1,5 @@
 {
+  "note": "CHỈ ĐỂ THAM KHẢO (từ B30, 2026-12-25): bản server dùng là internal/feature/chat/rules.json; sửa mẫu câu ở đó.",
   "version": 3,
   "engine": {
     "normalize": [
