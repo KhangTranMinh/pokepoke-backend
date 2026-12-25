@@ -16,6 +16,7 @@ import (
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/logbuf"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/jobstatus"
@@ -23,26 +24,30 @@ import (
 
 // ---- templates ----
 
-var pageNames = []string{"login", "overview", "devices", "users", "push", "traffic", "logs", "app", "features", "credit", "events", "quizzes", "chat", "rewards", "cards", "transactions", "subscriptions"}
+var pageNames = []string{"login", "overview", "devices", "users", "push", "traffic", "logs", "app", "features", "credit", "events", "quizzes", "chat", "rewards", "cards", "transactions", "subscriptions", "journeys"}
 
 // Hàm gọi được trong file .html, ví dụ {{bytes .DBSize}}.
 var funcs = template.FuncMap{
-	"abs":     absTime,
-	"inc":     func(i int) int { return i + 1 },
-	"when":    newMoment,
-	"next":    nextMoment,
-	"ms":      msTime,
-	"vnd":     vnd,
-	"cols":    columns,
-	"job":     jobHelp,
-	"state":   jobPill,
-	"push":    pushPill,
-	"level":   levelPill,
-	"yesno":   yesNoPill,
-	"dur":     humanDuration,
-	"bytes":   func(n int64) string { return byteSize(uint64(max(0, n))) },
-	"ubytes":  byteSize,
-	"changed": changedAt,
+	"abs":       absTime,
+	"inc":       func(i int) int { return i + 1 },
+	"when":      newMoment,
+	"next":      nextMoment,
+	"ms":        msTime,
+	"vnd":       vnd,
+	"cols":      columns,
+	"job":       jobHelp,
+	"state":     jobPill,
+	"push":      pushPill,
+	"level":     levelPill,
+	"yesno":     yesNoPill,
+	"short":     shortID,
+	"steplabel": journey.Label,
+	"vntime":    func(t time.Time) string { return vnTime(t, "2006-01-02 15:04:05") },
+	"vnclock":   func(t time.Time) string { return vnTime(t, "15:04:05") },
+	"dur":       humanDuration,
+	"bytes":     func(n int64) string { return byteSize(uint64(max(0, n))) },
+	"ubytes":    byteSize,
+	"changed":   changedAt,
 }
 
 // byteSize formats a size with binary units.

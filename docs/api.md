@@ -563,7 +563,7 @@ Ghi cùng transaction với hành động, lấy bản cài từ `X-Installation
 | 1 | `quiz_answered` | `result`, `credit` |
 | 2 | `chat_asked` · `credit_depleted` (số dư vừa về 0) | `intent` · – |
 | 3 | `cart_added` (chỉ khi món mới vào giỏ) · `reward_redeemed` (mỗi món một sự kiện) | `rewardId`, `price` (giá sau giảm) |
-| 4 | `payment_succeeded`, `payment_failed` · `subscription_started`, `subscription_renewed`, `subscription_expired` | `kind`, `productId`, `failureCode` · `planId` |
+| 4 | `payment_created` (khi `POST /v1/payments` tạo thanh toán mới, không phải khi gửi lại `requestId`; `kind`, `productId`) · `payment_succeeded`, `payment_failed` · `subscription_started`, `subscription_renewed`, `subscription_expired` | `kind`, `productId`, `failureCode` · `planId` |
 | 5 | `inapp_shown`, `inapp_clicked`, `inapp_dismissed` | `messageId`, `campaignId` |
 
 ### 15.5. Client gửi

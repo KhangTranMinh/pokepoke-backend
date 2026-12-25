@@ -36,7 +36,7 @@ SELECT name, source,
   CAST(SUM(CASE WHEN occurred_at >= ?1 THEN 1 ELSE 0 END) AS INTEGER) AS day_count,
   COUNT(*) AS week_count
 FROM events
-WHERE occurred_at >= ?2
+WHERE occurred_at >= ?2 AND demo = 0
 GROUP BY name, source
 ORDER BY week_count DESC, name, source
 `
@@ -134,6 +134,7 @@ func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) (int64
 const listLatestEvents = `-- name: ListLatestEvents :many
 SELECT e.id, e.installation_id, e.session_id, e.seq, e.name, e.source, e.properties, e.occurred_at, e.received_at, u.email
 FROM events e LEFT JOIN users u ON u.id = e.user_id
+WHERE e.demo = 0
 ORDER BY e.occurred_at DESC
 LIMIT ?1
 `
@@ -188,7 +189,7 @@ func (q *Queries) ListLatestEvents(ctx context.Context, rowLimit int64) ([]ListL
 const listLatestEventsByName = `-- name: ListLatestEventsByName :many
 SELECT e.id, e.installation_id, e.session_id, e.seq, e.name, e.source, e.properties, e.occurred_at, e.received_at, u.email
 FROM events e LEFT JOIN users u ON u.id = e.user_id
-WHERE e.name = ?1 AND e.source IN (?2, ?3)
+WHERE e.demo = 0 AND e.name = ?1 AND e.source IN (?2, ?3)
 ORDER BY e.occurred_at DESC
 LIMIT ?4
 `
@@ -255,7 +256,7 @@ func (q *Queries) ListLatestEventsByName(ctx context.Context, arg ListLatestEven
 const listLatestEventsBySource = `-- name: ListLatestEventsBySource :many
 SELECT e.id, e.installation_id, e.session_id, e.seq, e.name, e.source, e.properties, e.occurred_at, e.received_at, u.email
 FROM events e LEFT JOIN users u ON u.id = e.user_id
-WHERE e.source = ?1
+WHERE e.demo = 0 AND e.source = ?1
 ORDER BY e.occurred_at DESC
 LIMIT ?2
 `

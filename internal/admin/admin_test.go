@@ -25,6 +25,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/push"
@@ -130,6 +131,7 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 		PushTopics: []Topic{{Name: "random-pokemon-dev", Interval: 12 * time.Hour}},
 		Credits:    credits,
 		Quizzes:    quizzes,
+		Journeys:   journey.NewService(d, clk),
 		Source:     d, Apps: apps, Flags: features, Jobs: e.jobs, Logs: e.logs, Traffic: e.reqs, Machine: e.host, Clock: clk, Log: logger,
 	}
 	for _, m := range mutate {

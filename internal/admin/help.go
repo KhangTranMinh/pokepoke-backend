@@ -10,6 +10,38 @@ type column struct{ Name, Help string }
 
 // tableColumns explains every column of every table, by table id.
 var tableColumns = map[string][]column{
+	"journeyLinks": {
+		{"Step", "Which move of the diagram: how far after (or before) the chosen step the later (or earlier) box is."},
+		{"From", "What happened first. “Visit started” = nothing before it."},
+		{"To", "What happened next. “Left the app” = the visit has nothing further."},
+		{"Visits", "Visits that did this move."},
+		{"Share", "Of all visits that contain the chosen step."},
+	},
+	"journeyFunnel": {
+		{"Step", "Steps in the order they have to happen."},
+		{"People", "Accounts that got this far; a signed-out installation counts as one person."},
+		{"Of step 1", "Share of those who did step 1."},
+		{"Of previous", "Share of those who did the step before."},
+		{"Left", "Did the step before but not this one within the time limit."},
+		{"Median time", "Half of those who got here took less than this from the step before."},
+	},
+	"journeyDevices": {
+		{"Platform", "android or ios."},
+		{"Device", "Device model reported by the app."},
+		{"OS", "Operating system version."},
+		{"App", "App version name."},
+		{"Locale", "Language the app is showing."},
+		{"Push", "Whether notifications are on. iOS has no push: “Not available”."},
+		{"Last seen", "Latest heartbeat signed in as this account."},
+		{"Installation", "First characters of the installation id."},
+	},
+	"journeyTimeline": {
+		{"Time", "When it happened, Vietnam time."},
+		{"What", "Screen or event; ×n = the same screen n times in a row."},
+		{"On screen", "Until the next screen of the visit."},
+		{"Source", "client = sent by the app, server = recorded by the server."},
+		{"Properties", "What the event carries."},
+	},
 	"jobs": {
 		{"Job", "Name of a background task inside this server process, with what it does."},
 		{"State", "running = in progress now; idle = the last finished run succeeded; error = the last finished run failed; not run yet = no run has finished since the server started."},

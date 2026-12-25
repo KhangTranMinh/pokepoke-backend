@@ -16,6 +16,7 @@ Giống module `feature/*` bên Android. Phần lớn có `handler` (nhận HTTP
 | `favourite` | Pokémon yêu thích | `/v1/me/favourites` |
 | `push` | Gửi Pokémon ngẫu nhiên theo lịch | Thông báo FCM |
 | `heartbeat` | App báo đang hoạt động | `POST /v1/heartbeat` |
+| `journey` | Hành trình user cho `/admin/journeys`: luồng, phễu, dòng thời gian; dữ liệu giả ở local / dev | (chỉ admin) |
 | `appconfig` | Phiên bản app tối thiểu; app quá cũ nhận 426 | `GET /v1/app-config` |
 | `events` | Sự kiện sử dụng: nhận từ app, server tự ghi cùng transaction, giữ 90 ngày | `POST /v1/events` |
 | `credit` | Sổ credit: số dư, lịch sử, tặng lần đầu | `GET /v1/me/credit...` |

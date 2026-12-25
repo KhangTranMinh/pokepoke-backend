@@ -1,8 +1,8 @@
 // Package admin serves the monitoring dashboard at /admin (docs/plan.md §8b):
 // one account (ADMIN_USERNAME + a bcrypt ADMIN_PASSWORD_HASH), in-memory
-// sessions, and sixteen server-rendered pages (overview, devices, users, push,
+// sessions, and seventeen server-rendered pages (overview, devices, users, push,
 // traffic, log, app, features, credit, events, quizzes, chat, rewards, cards,
-// transactions, subscriptions). Only the app, features, credit, quizzes,
+// transactions, subscriptions, journeys). Only the app, features, credit, quizzes,
 // rewards, cards, transactions and subscriptions pages change data (the version
 // gate, the feature flags, credit balances, quizzes, rewards, virtual card
 // balances, refunds and test accounts).
@@ -139,6 +139,8 @@ type Config struct {
 	// Chat answers the sentences tried on Chat; ChatCost is what the app would pay.
 	Chat     Chat
 	ChatCost int64
+	// Journeys are the analyses of the Journeys page.
+	Journeys Journeys
 	Source   Source
 	Traffic  Traffic
 	Machine  Machine
@@ -163,6 +165,7 @@ type Handler struct {
 	cardRuns   onceRuns // one run per submitted card balance form
 	refundRuns onceRuns // one run per submitted refund form
 	testRuns   onceRuns // one run per submitted test account form
+	demoRuns   onceRuns // one run per confirmed demo data form
 }
 
 // Validate checks that hash is a usable bcrypt hash.
@@ -224,6 +227,15 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+featuresPath+"/users/remove", h.secured(h.authed(h.featureUserRemove)))
 	mux.HandleFunc("POST "+featuresPath+"/users/remove/apply", h.secured(h.authed(h.featureUserRemoveApply)))
 	mux.HandleFunc("GET "+eventsPath, h.secured(h.authed(h.events)))
+	mux.HandleFunc("GET "+journeysPath, h.secured(h.authed(h.journeys)))
+	mux.HandleFunc("POST "+journeysPath+"/find", h.secured(h.authed(h.journeysFind)))
+	// Not merely hidden elsewhere: in qa and prod these paths do not exist.
+	if h.demoAllowed() {
+		mux.HandleFunc("POST "+journeysPath+"/demo", h.secured(h.authed(h.demoReview(false))))
+		mux.HandleFunc("POST "+journeysPath+"/demo/apply", h.secured(h.authed(h.demoApply(false))))
+		mux.HandleFunc("POST "+journeysPath+"/demo/remove", h.secured(h.authed(h.demoReview(true))))
+		mux.HandleFunc("POST "+journeysPath+"/demo/remove/apply", h.secured(h.authed(h.demoApply(true))))
+	}
 	mux.HandleFunc("GET "+chatPath, h.secured(h.authed(h.chat)))
 	mux.HandleFunc("POST "+chatPath, h.secured(h.authed(h.chatTry)))
 	mux.HandleFunc("GET "+creditPath, h.secured(h.authed(h.credit)))

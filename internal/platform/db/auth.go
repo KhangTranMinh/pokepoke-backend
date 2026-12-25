@@ -21,6 +21,7 @@ type User struct {
 	DisplayName     string
 	CreatedAt       int64    // epoch millis
 	LinkedProviders []string // e.g. ["google"]
+	Demo            bool     // made by the demo data button of local / dev; can never sign in
 }
 
 // NewUser holds the columns written when a user is created.
@@ -78,7 +79,7 @@ type Identity struct {
 func toUser(r sqlc.User, providers []string) User {
 	return User{
 		ID: r.ID, Email: r.Email, EmailVerified: r.EmailVerifiedAt.Valid,
-		HasPassword: r.PasswordHash.Valid, DisplayName: r.DisplayName, CreatedAt: r.CreatedAt,
+		HasPassword: r.PasswordHash.Valid, DisplayName: r.DisplayName, CreatedAt: r.CreatedAt, Demo: r.Demo != 0,
 		LinkedProviders: providers,
 	}
 }

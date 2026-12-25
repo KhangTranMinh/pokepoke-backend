@@ -39,6 +39,7 @@ const (
 	CreditDepleted      = "credit_depleted"
 	CartAdded           = "cart_added"
 	RewardRedeemed      = "reward_redeemed"
+	PaymentCreated      = "payment_created"
 	PaymentSucceeded    = "payment_succeeded"
 	PaymentFailed       = "payment_failed"
 	SubscriptionStarted = "subscription_started"
@@ -48,6 +49,9 @@ const (
 	InAppClicked        = "inapp_clicked"
 	InAppDismissed      = "inapp_dismissed"
 )
+
+// Screens lists the values of screen_viewed.screen.
+func Screens() []string { return slices.Clone(screens) }
 
 // screenDetails is the only screen that may carry a pokemonId.
 const screenDetails = "details"
@@ -67,6 +71,7 @@ var serverProperties = map[string][]string{
 	CreditDepleted:      nil,
 	CartAdded:           {"rewardId", "price"},
 	RewardRedeemed:      {"rewardId", "price"},
+	PaymentCreated:      {"kind", "productId"},
 	PaymentSucceeded:    {"kind", "productId"},
 	PaymentFailed:       {"kind", "productId", "failureCode"},
 	SubscriptionStarted: {"planId"},

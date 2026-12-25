@@ -356,3 +356,14 @@
 | 2026-12-25 | B38 | Avatar phải là Pokémon đang hiện trong danh sách khi **đổi**; giữ nguyên thì không kiểm | Đồng bộ PokeAPI chỉ ẩn, không xóa |
 | 2026-12-25 | B38 | `requiredPlan` là gói nhỏ nhất đủ cho toàn bộ phần đổi | Một lần lưu, một lời mời nâng gói |
 | 2026-12-25 | B38 | `options` không lọc theo nền tảng; không thêm trang admin, không ghi sự kiện cho appearance | api.md §20, §15.4 không yêu cầu; quyền lợi xem được qua gói ở `/admin/subscriptions` |
+| 2026-12-25 | B39 | Package mới `internal/feature/journey` (không nằm trong `admin`) | Nhóm user và chiến dịch (B40–B43) dùng lại định nghĩa bước, ngày, phễu |
+| 2026-12-25 | B39 | Tính luồng và phễu trong Go từ tối đa 100.000 sự kiện mới nhất, không bằng SQL đệ quy | Luật thứ tự / thời hạn test được từng trường hợp; 50.000 sự kiện ~0,1 giây; heap đỉnh ~60 MB |
+| 2026-12-25 | B39 | Định nghĩa phiên, gộp màn, thoát app, phễu, ngày giờ VN: plan.md §13.8 | Tài liệu chưa chốt chi tiết |
+| 2026-12-25 | B39 | "5 bước" = bước chọn + 4; "Thoát app" hiển thị "Left the app" | Đọc đơn giản nhất; `/admin` dùng tiếng Anh |
+| 2026-12-25 | B39 | Thêm sự kiện server `payment_created` (api.md §15.4) | Phễu "Mua gói" cần bước "tạo thanh toán" mà chưa có sự kiện; thanh toán trước bản này không có |
+| 2026-12-25 | B39 | Phễu "Mua gói" = màn `subscription` → `payment_created` (gói) → `subscription_started` | Deeplink `store/subscription` là trang gói; `subscription_started` chỉ có khi mua gói |
+| 2026-12-25 | B39 | Cờ `demo` là cột ở `users`, `events`, `client_installations` + trigger chặn session / identity (migration 018) | Loại khỏi số liệu bằng một điều kiện, xóa được hết; binary cũ không ghi cột nên mọi thứ nó thêm là thật |
+| 2026-12-25 | B39 | `/admin/journeys` gộp dữ liệu giả với thật (có cảnh báo, lọc được); các trang khác bỏ dữ liệu giả | Nút tạo dữ liệu giả để xem chính trang này |
+| 2026-12-25 | B39 | Route dữ liệu giả chỉ đăng ký khi `ENV` là `local` / `dev` | qa / prod trả 404 thật, không chỉ ẩn nút |
+| 2026-12-25 | B39 | Dữ liệu giả có credit, không có gói / giao dịch / thẻ | Gói cần thẻ ảo và sổ tiền thật của thanh toán giả lập; B40 cần điều kiện gói thì tạo bằng tài khoản test |
+| 2026-12-25 | B39 | Test tốc độ chạy không `-race`, `make test` và `ci.yml` chạy thêm một lệnh | `-race` làm SQLite thuần Go chậm ~30 lần nên ngưỡng 2 giây vô nghĩa và test mất 15 giây |

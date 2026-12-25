@@ -145,7 +145,7 @@ func (q *Queries) GetSessionByPrevHash(ctx context.Context, prevTokenHash []byte
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, email, email_verified_at, password_hash, display_name, created_at FROM users WHERE id = ?
+SELECT id, email, email_verified_at, password_hash, display_name, created_at, demo FROM users WHERE id = ?
 `
 
 func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
@@ -158,12 +158,13 @@ func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
 		&i.PasswordHash,
 		&i.DisplayName,
 		&i.CreatedAt,
+		&i.Demo,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, email_verified_at, password_hash, display_name, created_at FROM users WHERE email = ?
+SELECT id, email, email_verified_at, password_hash, display_name, created_at, demo FROM users WHERE email = ?
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -176,6 +177,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.PasswordHash,
 		&i.DisplayName,
 		&i.CreatedAt,
+		&i.Demo,
 	)
 	return i, err
 }

@@ -4,7 +4,7 @@
 SELECT image_status, COUNT(*) AS n FROM pokemon WHERE position >= 0 GROUP BY image_status;
 
 -- name: CountInstallationsSince :one
-SELECT COUNT(*) FROM client_installations WHERE last_seen_at >= ?;
+SELECT COUNT(*) FROM client_installations WHERE last_seen_at >= ? AND demo = 0;
 
 -- name: InstallationBreakdown :many
 -- Active installations per platform x flavor x version over three windows.
@@ -13,7 +13,7 @@ SELECT platform, flavor, app_version,
   CAST(SUM(CASE WHEN last_seen_at >= sqlc.arg(since_7d) THEN 1 ELSE 0 END) AS INTEGER) AS active_7d,
   COUNT(*) AS active_30d
 FROM client_installations
-WHERE last_seen_at >= sqlc.arg(since_30d)
+WHERE last_seen_at >= sqlc.arg(since_30d) AND demo = 0
 GROUP BY platform, flavor, app_version
 ORDER BY platform, flavor, app_version DESC;
 
@@ -21,14 +21,14 @@ ORDER BY platform, flavor, app_version DESC;
 SELECT installation_id, platform, flavor, app_version, build_number, os_version,
   device_model, locale, push_enabled, user_id IS NOT NULL AS signed_in, first_seen_at, last_seen_at
 FROM client_installations
-WHERE (CAST(sqlc.arg(platform) AS TEXT) = '' OR platform = CAST(sqlc.arg(platform) AS TEXT))
+WHERE demo = 0 AND (CAST(sqlc.arg(platform) AS TEXT) = '' OR platform = CAST(sqlc.arg(platform) AS TEXT))
   AND (CAST(sqlc.arg(flavor) AS TEXT) = '' OR flavor = CAST(sqlc.arg(flavor) AS TEXT))
 ORDER BY last_seen_at DESC, installation_id
 LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);
 
 -- name: CountInstallationsFiltered :one
 SELECT COUNT(*) FROM client_installations
-WHERE (CAST(sqlc.arg(platform) AS TEXT) = '' OR platform = CAST(sqlc.arg(platform) AS TEXT))
+WHERE demo = 0 AND (CAST(sqlc.arg(platform) AS TEXT) = '' OR platform = CAST(sqlc.arg(platform) AS TEXT))
   AND (CAST(sqlc.arg(flavor) AS TEXT) = '' OR flavor = CAST(sqlc.arg(flavor) AS TEXT));
 
 -- name: ListPushSends :many
@@ -60,7 +60,7 @@ SELECT COUNT(*) AS total,
   CAST(COALESCE(SUM(CASE WHEN created_at >= sqlc.arg(since_1d) THEN 1 ELSE 0 END), 0) AS INTEGER) AS new_1d,
   CAST(COALESCE(SUM(CASE WHEN created_at >= sqlc.arg(since_7d) THEN 1 ELSE 0 END), 0) AS INTEGER) AS new_7d,
   CAST(COALESCE(SUM(CASE WHEN created_at >= sqlc.arg(since_30d) THEN 1 ELSE 0 END), 0) AS INTEGER) AS new_30d
-FROM users;
+FROM users WHERE demo = 0;
 
 -- name: AdminFavouriteCounts :one
 SELECT COUNT(*) AS favourites, COUNT(DISTINCT user_id) AS users FROM favourites;
@@ -78,8 +78,8 @@ LIMIT ?;
 -- name: UsersCreatedPerDay :many
 -- day = days since 1970-01-01 (UTC).
 SELECT CAST(created_at / 86400000 AS INTEGER) AS day, COUNT(*) AS n
-FROM users WHERE created_at >= ? GROUP BY 1;
+FROM users WHERE created_at >= ? AND demo = 0 GROUP BY 1;
 
 -- name: InstallationsFirstSeenPerDay :many
 SELECT CAST(first_seen_at / 86400000 AS INTEGER) AS day, COUNT(*) AS n
-FROM client_installations WHERE first_seen_at >= ? GROUP BY 1;
+FROM client_installations WHERE first_seen_at >= ? AND demo = 0 GROUP BY 1;

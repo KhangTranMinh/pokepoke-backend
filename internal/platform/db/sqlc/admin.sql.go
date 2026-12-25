@@ -46,7 +46,7 @@ SELECT COUNT(*) AS total,
   CAST(COALESCE(SUM(CASE WHEN created_at >= ?1 THEN 1 ELSE 0 END), 0) AS INTEGER) AS new_1d,
   CAST(COALESCE(SUM(CASE WHEN created_at >= ?2 THEN 1 ELSE 0 END), 0) AS INTEGER) AS new_7d,
   CAST(COALESCE(SUM(CASE WHEN created_at >= ?3 THEN 1 ELSE 0 END), 0) AS INTEGER) AS new_30d
-FROM users
+FROM users WHERE demo = 0
 `
 
 type AdminUserCountsParams struct {
@@ -111,7 +111,7 @@ func (q *Queries) CountImagesByStatus(ctx context.Context) ([]CountImagesByStatu
 
 const countInstallationsFiltered = `-- name: CountInstallationsFiltered :one
 SELECT COUNT(*) FROM client_installations
-WHERE (CAST(?1 AS TEXT) = '' OR platform = CAST(?1 AS TEXT))
+WHERE demo = 0 AND (CAST(?1 AS TEXT) = '' OR platform = CAST(?1 AS TEXT))
   AND (CAST(?2 AS TEXT) = '' OR flavor = CAST(?2 AS TEXT))
 `
 
@@ -128,7 +128,7 @@ func (q *Queries) CountInstallationsFiltered(ctx context.Context, arg CountInsta
 }
 
 const countInstallationsSince = `-- name: CountInstallationsSince :one
-SELECT COUNT(*) FROM client_installations WHERE last_seen_at >= ?
+SELECT COUNT(*) FROM client_installations WHERE last_seen_at >= ? AND demo = 0
 `
 
 func (q *Queries) CountInstallationsSince(ctx context.Context, lastSeenAt int64) (int64, error) {
@@ -194,7 +194,7 @@ SELECT platform, flavor, app_version,
   CAST(SUM(CASE WHEN last_seen_at >= ?2 THEN 1 ELSE 0 END) AS INTEGER) AS active_7d,
   COUNT(*) AS active_30d
 FROM client_installations
-WHERE last_seen_at >= ?3
+WHERE last_seen_at >= ?3 AND demo = 0
 GROUP BY platform, flavor, app_version
 ORDER BY platform, flavor, app_version DESC
 `
@@ -247,7 +247,7 @@ func (q *Queries) InstallationBreakdown(ctx context.Context, arg InstallationBre
 
 const installationsFirstSeenPerDay = `-- name: InstallationsFirstSeenPerDay :many
 SELECT CAST(first_seen_at / 86400000 AS INTEGER) AS day, COUNT(*) AS n
-FROM client_installations WHERE first_seen_at >= ? GROUP BY 1
+FROM client_installations WHERE first_seen_at >= ? AND demo = 0 GROUP BY 1
 `
 
 type InstallationsFirstSeenPerDayRow struct {
@@ -318,7 +318,7 @@ const listInstallations = `-- name: ListInstallations :many
 SELECT installation_id, platform, flavor, app_version, build_number, os_version,
   device_model, locale, push_enabled, user_id IS NOT NULL AS signed_in, first_seen_at, last_seen_at
 FROM client_installations
-WHERE (CAST(?1 AS TEXT) = '' OR platform = CAST(?1 AS TEXT))
+WHERE demo = 0 AND (CAST(?1 AS TEXT) = '' OR platform = CAST(?1 AS TEXT))
   AND (CAST(?2 AS TEXT) = '' OR flavor = CAST(?2 AS TEXT))
 ORDER BY last_seen_at DESC, installation_id
 LIMIT ?4 OFFSET ?3
@@ -489,7 +489,7 @@ func (q *Queries) TopFavourites(ctx context.Context, limit int64) ([]TopFavourit
 
 const usersCreatedPerDay = `-- name: UsersCreatedPerDay :many
 SELECT CAST(created_at / 86400000 AS INTEGER) AS day, COUNT(*) AS n
-FROM users WHERE created_at >= ? GROUP BY 1
+FROM users WHERE created_at >= ? AND demo = 0 GROUP BY 1
 `
 
 type UsersCreatedPerDayRow struct {

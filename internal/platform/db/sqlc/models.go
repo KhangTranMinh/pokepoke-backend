@@ -57,6 +57,7 @@ type ClientInstallation struct {
 	UserID         sql.NullString
 	FirstSeenAt    int64
 	LastSeenAt     int64
+	Demo           int64
 }
 
 type CreditAccount struct {
@@ -88,6 +89,7 @@ type Event struct {
 	Properties     string
 	OccurredAt     int64
 	ReceivedAt     int64
+	Demo           int64
 }
 
 type Favourite struct {
@@ -320,6 +322,7 @@ type User struct {
 	PasswordHash    sql.NullString
 	DisplayName     string
 	CreatedAt       int64
+	Demo            int64
 }
 
 type UserAppearance struct {

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/jobstatus"
 )
@@ -108,6 +109,14 @@ func nextMoment(now, t time.Time) moment {
 		m.Rel = "due now"
 	}
 	return m
+}
+
+// vnTime formats a time in Vietnam time, the zone of the Journeys page.
+func vnTime(t time.Time, layout string) string {
+	if t.IsZero() {
+		return "-"
+	}
+	return t.In(journey.Zone).Format(layout)
 }
 
 // ---- status pills ----

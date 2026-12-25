@@ -25,6 +25,7 @@
       <a href="/admin/features"{{if eq .Active "features"}} class="active" aria-current="page"{{end}}>Features</a>
       <a href="/admin/credit"{{if eq .Active "credit"}} class="active" aria-current="page"{{end}}>Credit</a>
       <a href="/admin/events"{{if eq .Active "events"}} class="active" aria-current="page"{{end}}>Events</a>
+      <a href="/admin/journeys"{{if eq .Active "journeys"}} class="active" aria-current="page"{{end}}>Journeys</a>
       <a href="/admin/quizzes"{{if eq .Active "quizzes"}} class="active" aria-current="page"{{end}}>Quizzes</a>
       <a href="/admin/chat"{{if eq .Active "chat"}} class="active" aria-current="page"{{end}}>Chat</a>
       <a href="/admin/rewards"{{if eq .Active "rewards"}} class="active" aria-current="page"{{end}}>Rewards</a>
@@ -40,7 +41,7 @@
 {{if .Error}}<p class="banner" role="alert">{{.Error}}</p>{{end}}
 {{template "content" .}}
 </main>
-{{if .LoggedIn}}<footer>Version {{.Version}} · times are UTC (hover or read the small print) · page rendered {{abs .Now}}</footer>{{end}}
+{{if .LoggedIn}}<footer>Version {{.Version}} · {{if eq .Active "journeys"}}times on this page are Vietnam time (UTC+7){{else}}times are UTC (hover or read the small print){{end}} · page rendered {{abs .Now}}</footer>{{end}}
 </body>
 </html>{{end}}
 

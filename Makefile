@@ -17,6 +17,8 @@ run: ## Run locally; reads .env if present
 
 test:
 	go test -race -cover ./...
+	# Speed of /admin/journeys with 50,000 events: only meaningful without -race.
+	go test -run FiftyThousand ./internal/admin
 
 # A short fuzz run on top of the seeds `go test` always runs.
 fuzz:
