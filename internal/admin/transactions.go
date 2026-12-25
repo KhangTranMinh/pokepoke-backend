@@ -107,6 +107,7 @@ type txDetail struct {
 	PeriodEnd            time.Time
 	Refund, Charge       *txRow // the other line of the order
 	CanRefund            bool
+	EndsPlan             bool   // the refund ends the running plan
 	Why                  string // why it can not be refunded
 	UserURL, CardURL     string
 	Account              string // masked email of the user filter
@@ -202,7 +203,8 @@ func txNotEnough(balance, required int64) string {
 // txDetailOf is the detail page of t.
 func (h *Handler) txDetailOf(r *http.Request, t payment.TransactionDetail, v txView, errs *[]string) *txDetail {
 	d := &txDetail{Row: newTxRow(t.Line, v), PeriodStart: msTime(t.Line.PeriodStart), PeriodEnd: msTime(t.Line.PeriodEnd),
-		CardURL: cardsPath + "?id=" + strconv.FormatInt(t.Line.CardID, 10)}
+		CardURL:  cardsPath + "?id=" + strconv.FormatInt(t.Line.CardID, 10),
+		EndsPlan: t.EndsPlan}
 	if t.Line.UserID != "" {
 		d.UserURL = creditPath + "?" + url.Values{"user": {t.Line.UserID}}.Encode()
 		a, ok, err := h.cfg.Credits.Account(r.Context(), t.Line.UserID)
@@ -321,13 +323,20 @@ func (h *Handler) refundReview(w http.ResponseWriter, r *http.Request) {
 		h.transactionsFailed(w, r, err)
 		return
 	}
+	bought := appChange{"Credit", strconv.FormatInt(a.Balance, 10), strconv.FormatInt(a.Balance-t.Line.Credits, 10)}
+	if t.Line.Kind != payment.KindTopUpPurchase {
+		bought = appChange{"Plan", "not the running period", "unchanged"}
+		if t.EndsPlan {
+			bought = appChange{"Plan", "running", "ends now"}
+		}
+	}
 	h.renderTransactions(w, r, http.StatusOK, transactionsData{View: v, Confirm: &flagConfirm{
 		Title:  "Refund " + vnd(t.Line.AmountVND) + " (" + t.Line.ProductID + ")",
 		Action: transactionsPath + "/apply",
 		Key:    v.url("id", t.Line.ID), // of the Cancel button
 		Changes: []appChange{
 			{"Card ending " + t.Line.CardLast4, vnd(card.Balance), vnd(card.Balance + t.Line.AmountVND)},
-			{"Credit", strconv.FormatInt(a.Balance, 10), strconv.FormatInt(a.Balance-t.Line.Credits, 10)},
+			bought,
 		},
 		Note:   maskEmail(t.Line.Email) + ". The whole amount goes back and a new line is added; no line is changed. This can not be undone.",
 		Fields: append(v.fields(), hiddenField{"id", t.Line.ID}, hiddenField{"nonce", nonce}),

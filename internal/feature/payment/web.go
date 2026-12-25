@@ -67,6 +67,8 @@ type pageText struct {
 	Lang, Title, TestNotice, TestDetail, Amount, Product, Number, NumberHint, Holder, Expiry, CVV, Pay, Cancel string
 	CodeTitle, CodeHint, Code, Confirm, OtherCard, Processing, Refreshes, Succeeded, CreditAdded, Canceled     string
 	TooMany, Expired, Close, TriesLeft, NotFound, Forbidden, Reload, RateLimited, Broken                       string
+	PlanOn, AlreadySubscribed                                                                                  string
+	Plans                                                                                                      map[string]string // by plan id
 	Errors                                                                                                     map[string]string
 }
 
@@ -83,6 +85,8 @@ var pageTexts = map[string]pageText{
 		Close: "You can close this page to return to the app.", TriesLeft: "Tries left: %d",
 		NotFound: "This payment link is not valid.", Forbidden: "The form could not be verified.", Reload: "Reload the page",
 		RateLimited: "Too many tries. Wait a moment, then reload.", Broken: "Something went wrong. Reload the page to check the payment.",
+		PlanOn: "Your plan is now active.", AlreadySubscribed: "You already have this plan. Nothing was charged.",
+		Plans: map[string]string{PlanMonthly: "Monthly plan", PlanYearly: "Yearly plan"},
 		Errors: map[string]string{
 			noticeNotTestCard: "Only test cards starting with 9999 are accepted.", noticeWrongCard: "The card details are not correct.",
 			noticeCodeRequired: "Enter the code.", FailureCardDeclined: "The card was declined.",
@@ -102,6 +106,8 @@ var pageTexts = map[string]pageText{
 		Close: "Bạn có thể đóng trang này để quay lại ứng dụng.", TriesLeft: "Còn %d lần thử",
 		NotFound: "Liên kết thanh toán không đúng.", Forbidden: "Không xác minh được biểu mẫu.", Reload: "Tải lại trang",
 		RateLimited: "Bạn thử quá nhanh. Đợi một chút rồi tải lại.", Broken: "Có lỗi xảy ra. Tải lại trang để xem thanh toán.",
+		PlanOn: "Gói của bạn đã được bật.", AlreadySubscribed: "Bạn đã có gói này. Không trừ tiền.",
+		Plans: map[string]string{PlanMonthly: "Gói tháng", PlanYearly: "Gói năm"},
 		Errors: map[string]string{
 			noticeNotTestCard: "Chỉ nhận thẻ thử bắt đầu bằng 9999.", noticeWrongCard: "Thông tin thẻ không đúng.",
 			noticeCodeRequired: "Hãy nhập mã.", FailureCardDeclined: "Thẻ bị từ chối.",
@@ -258,7 +264,13 @@ func (pg *Page) show(w http.ResponseWriter, r *http.Request) {
 		T: t, View: p.Status, Amount: vnd(p.AmountVND), Product: count(t.Product, p.Credits),
 		Added: count(t.CreditAdded, p.Credits), CSRF: csrfToken(r.PathValue("token")), Version: p.Failures,
 	}
-	if p.Status == PaymentCanceled && p.Failures > MaxFailures {
+	if p.Kind != KindTopUpPurchase {
+		d.Product, d.Added = t.Plans[p.ProductID], t.PlanOn
+	}
+	switch {
+	case p.Status == PaymentCanceled && p.Notice == noticeSubscribed:
+		d.Reason = t.AlreadySubscribed
+	case p.Status == PaymentCanceled && p.Failures > MaxFailures:
 		d.Reason = t.TooMany
 	}
 	if p.Status == PaymentPending {

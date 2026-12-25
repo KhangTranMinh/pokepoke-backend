@@ -36,6 +36,9 @@ const (
 	CodeInsufficientCredit    = "insufficient_credit"
 	CodeRewardOwned           = "reward_owned"
 	CodeCartFull              = "cart_full"
+	CodeSubscriptionExists    = "subscription_exists"
+	CodeNoActiveSubscription  = "no_active_subscription"
+	CodePaymentRequired       = "payment_required"
 
 	CodePokemonNotFound     = "pokemon_not_found"
 	CodeUpstreamUnavailable = "upstream_unavailable"

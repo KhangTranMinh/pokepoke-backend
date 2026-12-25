@@ -441,6 +441,19 @@ Kiểm: `curl -s -o /dev/null -w '%{http_code}\n' https://dev.pokepoke-khang.duc
 
 Hoàn tiền (trên **[TRÌNH DUYỆT]**): bấm thời điểm của giao dịch → **Review refund** → **Confirm refund**. Toàn bộ số tiền về đúng thẻ đã trả, credit đã bán bị trừ lại, thêm một dòng mới; **không hoàn tác được**. Không hoàn được khi: giao dịch thất bại, đã hoàn, số dư credit của user nhỏ hơn số đã bán (trang báo số dư và số cần), hoặc tài khoản đã xóa.
 
+### 5.13. Gói và tài khoản test (thanh toán giả lập)
+
+`https://<tên miền của env>/admin/subscriptions`: danh sách gói, lọc theo trạng thái / gói / tài khoản test; mở một tài khoản bằng đúng email. Không phải làm gì trên VPS (migration tự chạy khi deploy). Job `subscriptions` ở trang Overview.
+
+**Thử trọn vòng đời trong khoảng 20 phút** (cần cờ `subscription` bật cho tài khoản thử ở `/admin/features`):
+
+1. **[TRÌNH DUYỆT]** `/admin/subscriptions` → **Open account** (email của tài khoản thử) → **Review: mark as test account** → **Confirm**. Đánh dấu **trước khi mua**.
+2. Trong app mua gói tháng (hoặc gọi `POST /v1/payments` với `"productId":"monthly"`), trả bằng thẻ `9999 0000 0000 0103`.
+3. Cứ 3 phút gói gia hạn một lần (xem ở trang này và `/admin/transactions`); sau 6 lần thành `canceled`, 3 phút sau `expired` (tổng khoảng 21 phút). Gói năm: 10 phút một kỳ.
+4. Thử gia hạn lỗi: mua bằng thẻ `9999 0000 0000 0707` (gia hạn bị từ chối) → sau 3 phút `past_due`, 1 phút sau `expired`. Trong 1 phút đó mua lại cùng gói bằng thẻ `...0103` để đổi thẻ.
+
+Xong thì **Review: make a normal account**. Gói đang chạy giữ hạn hiện tại.
+
 ---
 
 ## 6. CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI
