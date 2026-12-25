@@ -201,3 +201,33 @@ func TestFeatures_DatabaseFailureIsShownWithoutDetails(t *testing.T) {
 	}
 	mustContain(t, e.get(t, c, "/admin/features?key=quiz"), "Could not load: users, change history")
 }
+
+func TestFeatures_WarnsWhenSwitchedOnButNobodyGetsIt(t *testing.T) {
+	e := newEnv(t)
+	c := e.login(t)
+	token := e.csrf(t, c)
+	const warning, badge = "the rollout is 0% and no user is listed", "on, nobody sees it"
+	if body := e.get(t, c, "/admin/features"); strings.Contains(body, badge) {
+		t.Fatal("a flag that is off needs no warning")
+	}
+	body := e.do(http.MethodPost, "/admin/features", flagValues(token, "0"), cookie(c)).Body.String()
+	mustContain(t, body, "Confirm the change for quiz", warning)
+	e.do(http.MethodPost, "/admin/features/apply", flagValues(token, "0"), cookie(c), header("Origin", baseURL))
+	mustContain(t, e.get(t, c, "/admin/features"), badge)
+	mustContain(t, e.get(t, c, "/admin/features?key=quiz"), warning)
+
+	// A listed user, or any share of users, is somebody.
+	e.addAsh(t)
+	if _, err := e.dash.cfg.Flags.SetUser(t.Context(), "quiz", flagUser, true, "admin", ""); err != nil {
+		t.Fatal(err)
+	}
+	if body := e.get(t, c, "/admin/features"); strings.Contains(body, badge) {
+		t.Error("warned although a user is listed")
+	}
+	if got := unseen(flags.Settings{Enabled: true, Android: true, Percent: 1}, 0); got != "" {
+		t.Errorf("1%%: %q", got)
+	}
+	if unseen(flags.Settings{Enabled: true, Percent: 100}, 0) == "" {
+		t.Error("no warning with both platforms off")
+	}
+}

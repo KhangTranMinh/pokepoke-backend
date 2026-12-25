@@ -41,6 +41,7 @@ type flagRow struct {
 	flags.Definition
 	Settings flags.Settings
 	Users    int
+	Unseen   string // why nobody gets it although it is switched on
 }
 
 type flagUserRow struct {
@@ -60,6 +61,7 @@ type flagDetail struct {
 	Message    string // e.g. nothing to change
 	EmailError string
 	Users      []flagUserRow
+	Unseen     string // see flagRow
 }
 
 type hiddenField struct{ Name, Value string }
@@ -68,6 +70,7 @@ type hiddenField struct{ Name, Value string }
 type flagConfirm struct {
 	Key, Title, Action string
 	Changes            []appChange
+	Warning            string // "" = none
 	Note               string
 	Fields             []hiddenField
 }
@@ -99,6 +102,20 @@ func maskEmail(email string) string {
 	return email[:size] + "***" + email[at:]
 }
 
+// unseen says why nobody gets a feature that is switched on, "" when somebody
+// can or it is off. The default rollout is 0%, which is easy to overlook.
+func unseen(s flags.Settings, users int) string {
+	switch {
+	case !s.Enabled:
+		return ""
+	case !s.Android && !s.IOS:
+		return "Switched on, but nobody gets it: both platforms are off."
+	case s.Percent == 0 && users == 0:
+		return "Switched on, but nobody gets it: the rollout is 0% and no user is listed. Use 100 for everyone."
+	}
+	return ""
+}
+
 func onOff(b bool) string {
 	if b {
 		return "on"
@@ -124,8 +141,8 @@ func (h *Handler) detail(key string) (*flagDetail, bool) {
 	if !ok {
 		return nil, false
 	}
-	cur, _ := h.cfg.Flags.Settings(key)
-	return &flagDetail{Definition: def, Current: cur, Form: cur, Percent: strconv.Itoa(cur.Percent)}, true
+	cur, users := h.cfg.Flags.Settings(key)
+	return &flagDetail{Definition: def, Current: cur, Form: cur, Percent: strconv.Itoa(cur.Percent), Unseen: unseen(cur, users)}, true
 }
 
 // renderFeatures renders the list (detail == nil) or one flag.
@@ -145,7 +162,7 @@ func (h *Handler) renderFeatures(w http.ResponseWriter, r *http.Request, status 
 	} else {
 		for _, def := range flags.Definitions() {
 			s, n := h.cfg.Flags.Settings(def.Key)
-			d.Rows = append(d.Rows, flagRow{Definition: def, Settings: s, Users: n})
+			d.Rows = append(d.Rows, flagRow{Definition: def, Settings: s, Users: n, Unseen: unseen(s, n)})
 		}
 	}
 	history, err := h.cfg.Flags.History(r.Context(), key, featureHistoryRows)
@@ -242,9 +259,11 @@ func (h *Handler) featureReview(w http.ResponseWriter, r *http.Request) {
 		h.renderFeatures(w, r, http.StatusOK, d, "")
 		return
 	}
+	_, users := h.cfg.Flags.Settings(d.Key)
 	h.renderConfirm(w, r, &flagConfirm{
 		Key: d.Key, Title: "Confirm the change for " + d.Key, Action: featuresPath + "/apply", Changes: changes,
-		Note: "The change applies at once. Apps notice it the next time they ask for the features (at start, sign-in, or within about 5 minutes).",
+		Warning: unseen(s, users),
+		Note:    "The change applies at once. Apps notice it the next time they ask for the features (at start, sign-in, or within about 5 minutes).",
 		Fields: []hiddenField{
 			{"enabled", checked(s.Enabled)}, {"android", checked(s.Android)}, {"ios", checked(s.IOS)},
 			{flags.FieldMinAndroid, s.MinAndroid}, {flags.FieldMinIOS, s.MinIOS}, {flags.FieldPercent, strconv.Itoa(s.Percent)},
