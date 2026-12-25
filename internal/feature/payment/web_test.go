@@ -383,9 +383,10 @@ func TestCreate_Contract(t *testing.T) {
 			t.Fatal(body, w.Code, w.Body.String())
 		}
 	}
-	e.flags[flags.Subscription] = true // plans are sold from B37
-	if w, _ := e.api("u1", "POST", "/v1/payments", `{"requestId":"`+reqB+`","productId":"yearly"}`); w.Code != 400 {
-		t.Fatal(w.Code)
+	e.flags[flags.Subscription] = true
+	if w, out := e.api("u1", "POST", "/v1/payments", `{"requestId":"`+reqB+`","productId":"yearly"}`); w.Code != 201 ||
+		out["payment"].(map[string]any)["amountVnd"] != 990000.0 {
+		t.Fatal(w.Code, w.Body.String())
 	}
 	// Selling off: no new payment, but the open one can be read and paid.
 	delete(e.flags, flags.Topup)

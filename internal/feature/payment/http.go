@@ -1,6 +1,7 @@
 package payment
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -12,8 +13,8 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
 
-// Handler serves GET /v1/store, POST /v1/payments, GET /v1/payments/{id} and
-// GET /v1/me/transactions.
+// Handler serves GET /v1/store, POST /v1/payments, GET /v1/payments/{id},
+// GET /v1/me/transactions and /v1/me/subscription*.
 type Handler struct {
 	svc   *Service
 	auth  auth.Authenticator
@@ -26,14 +27,19 @@ func NewHandler(svc *Service, a auth.Authenticator, f flags.Checker, log *slog.L
 	return &Handler{svc: svc, auth: a, flags: f, log: log}
 }
 
-// Register adds the routes to mux. All need a bearer token; only buying is
-// refused by a flag (api.md §13.4): the store lists nothing of a kind that is
-// off, and payments and their history can always be read.
+// Register adds the routes to mux. All need a bearer token; only buying and
+// changing the plan are refused by a flag (api.md §13.4): the store lists
+// nothing of a kind that is off, while payments, their history and the plan
+// that was bought can always be read, canceled and resumed.
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/store", auth.Require(h.auth, h.log, h.store))
 	mux.HandleFunc("POST /v1/payments", auth.Require(h.auth, h.log, h.create))
 	mux.HandleFunc("GET /v1/payments/{id}", auth.Require(h.auth, h.log, h.get))
 	mux.HandleFunc("GET /v1/me/transactions", auth.Require(h.auth, h.log, h.transactions))
+	mux.HandleFunc("GET /v1/me/subscription", auth.Require(h.auth, h.log, h.subscription("read subscription", h.svc.Subscription)))
+	mux.HandleFunc("POST /v1/me/subscription/cancel", auth.Require(h.auth, h.log, h.subscription("cancel subscription", h.svc.CancelSubscription)))
+	mux.HandleFunc("POST /v1/me/subscription/resume", auth.Require(h.auth, h.log, h.subscription("resume subscription", h.svc.ResumeSubscription)))
+	mux.HandleFunc("POST /v1/me/subscription/plan-change", auth.Require(h.auth, h.log, flags.Require(h.flags, flags.Subscription, h.planChange)))
 }
 
 func (h *Handler) store(w http.ResponseWriter, r *http.Request) {
@@ -49,6 +55,14 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, what string, err 
 		auth.Unauthorized(w, r)
 	case errors.Is(err, ErrUnknownProduct):
 		httpx.WriteError(w, r, http.StatusBadRequest, httpx.CodeInvalidParameter, "unknown productId")
+	case errors.Is(err, ErrUnknownPlan):
+		httpx.WriteError(w, r, http.StatusBadRequest, httpx.CodeInvalidParameter, "unknown planId")
+	case errors.Is(err, ErrSubscriptionExists):
+		httpx.WriteError(w, r, http.StatusConflict, httpx.CodeSubscriptionExists, "You already have this plan")
+	case errors.Is(err, ErrNoSubscription):
+		httpx.WriteError(w, r, http.StatusConflict, httpx.CodeNoActiveSubscription, "No active subscription")
+	case errors.Is(err, ErrPaymentRequired):
+		httpx.WriteError(w, r, http.StatusConflict, httpx.CodePaymentRequired, "Buy this plan to switch to it")
 	case errors.Is(err, ErrPaymentNotFound):
 		httpx.WriteError(w, r, http.StatusNotFound, httpx.CodeNotFound, "Payment not found")
 	default:
@@ -80,7 +94,6 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	// Plans are sold from B37.
 	flag := flags.Topup
 	if isPlan(body.ProductID) {
 		flag = flags.Subscription
@@ -117,6 +130,39 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]View{"payment": v})
+}
+
+// subscription answers with what op returns for the signed-in user.
+func (h *Handler) subscription(what string, op func(context.Context, string) (Current, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		p, _ := auth.PrincipalFrom(r.Context())
+		out, err := op(r.Context(), p.UserID)
+		if err != nil {
+			h.fail(w, r, what, err)
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, out)
+	}
+}
+
+func (h *Handler) planChange(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	var body struct {
+		PlanID string `json:"planId"`
+	}
+	if !httpx.DecodeJSON(w, r, &body) {
+		return
+	}
+	if body.PlanID == "" {
+		httpx.WriteErrorDetail(w, r, http.StatusBadRequest, httpx.ErrorDetail{
+			Code: httpx.CodeInvalidBody, Message: "planId is required", Fields: []string{"planId"},
+		})
+		return
+	}
+	h.subscription("change plan", func(ctx context.Context, userID string) (Current, error) {
+		return h.svc.ChangePlan(ctx, userID, body.PlanID)
+	})(w, r)
 }
 
 type transactionBody struct {

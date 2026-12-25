@@ -216,7 +216,7 @@ func run() error {
 	routes = append(routes, rewards.NewHandler(shop, authSvc, features, logger).Register)
 	// Cổng thanh toán giả lập (không có tiền thật): 8 thẻ ảo, xem và nạp ở /admin/cards.
 	gateway := payment.NewFake(database, clock.System{}, logger)
-	// Thanh toán: GET /v1/store, POST / GET /v1/payments và trang /pay/{mã}. Mã của trang suy ra từ khóa JWT đầu tiên.
+	// Thanh toán và gói: GET /v1/store, POST / GET /v1/payments, /v1/me/subscription* và trang /pay/{mã}. Mã của trang suy ra từ khóa JWT đầu tiên.
 	payments := payment.NewService(database, gateway, credits, eventSvc,
 		payment.Config{BaseURL: cfg.PublicBaseURL, LinkSecret: cfg.JWTKeys[0].Secret}, clock.System{}, logger)
 	routes = append(routes, payment.NewHandler(payments, authSvc, features, logger).Register,
@@ -228,6 +228,14 @@ func run() error {
 	defer func() {
 		stopJob()
 		<-payDone
+	}()
+	// Job 10 giây: gia hạn hoặc kết thúc gói đến hạn (tài khoản test có kỳ 3 phút).
+	renewJob := &payment.RenewalJob{Service: payments, Interval: payment.DefaultRenewalInterval, Log: logger, Status: jobs}
+	renewDone := make(chan struct{})
+	go func() { defer close(renewDone); renewJob.Run(jobCtx) }()
+	defer func() {
+		stopJob()
+		<-renewDone
 	}()
 	// Job dọn dữ liệu hết hạn, mỗi ngày một lần: phiên đăng nhập cũ, thiết bị im lặng, sự kiện quá 90 ngày và câu trả lời chat quá 24 giờ.
 	cleanupDone := make(chan struct{})
@@ -326,7 +334,7 @@ func run() error {
 		dash, err := admin.New(admin.Config{
 			Username: cfg.AdminUsername, PasswordHash: cfg.AdminPasswordHash,
 			Env: cfg.Env, Version: version, BaseURL: cfg.PublicBaseURL, DBPath: cfg.DBPath,
-			StartedAt: startedAt, PushTopics: adminTopics, Apps: apps, Flags: features, Credits: credits, Quizzes: quizzes, Rewards: shop, Cards: gateway, Transactions: payments, Chat: chatEngine, ChatCost: cfg.ChatCreditCost, TrustProxy: cfg.TrustedProxy,
+			StartedAt: startedAt, PushTopics: adminTopics, Apps: apps, Flags: features, Credits: credits, Quizzes: quizzes, Rewards: shop, Cards: gateway, Transactions: payments, Subscriptions: payments, Chat: chatEngine, ChatCost: cfg.ChatCreditCost, TrustProxy: cfg.TrustedProxy,
 			Source: database, Jobs: jobs, Logs: logs, Traffic: requests,
 			Machine: machine.System{DBPath: cfg.DBPath, BackupStatusFile: cfg.BackupStatusFile}, Clock: clock.System{}, Log: logger,
 		})

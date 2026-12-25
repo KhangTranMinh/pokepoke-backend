@@ -50,7 +50,7 @@
     {{else if .Charge}}<p>This line is the refund of <a href="{{.Charge.URL}}">this payment</a>.</p>
     {{else if .Why}}<p>{{.Why}}</p>
     {{else if .CanRefund}}
-    <p class="section-intro">Gives {{vnd .Row.AmountVND}} back to the card{{if .Row.Credits}} and takes {{.Row.Credits}} credit away{{end}}.</p>
+    <p class="section-intro">Gives {{vnd .Row.AmountVND}} back to the card{{if .Row.Credits}} and takes {{.Row.Credits}} credit away{{end}}.{{if .EndsPlan}} This paid the running period: the plan ends now.{{else if not .PeriodStart.IsZero}} This is not the running period: the plan stays as it is.{{end}}</p>
     <form method="post" action="/admin/transactions" class="app-form">
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="id" value="{{.Row.ID}}">

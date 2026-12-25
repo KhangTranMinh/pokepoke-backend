@@ -337,3 +337,15 @@
 | 2026-12-25 | B36 | Không ghi sự kiện server khi hoàn tiền | api.md §15.4 không có sự kiện này |
 | 2026-12-25 | B36 | User đã xóa mà token còn hạn gọi `GET /v1/me/transactions` → `200` danh sách rỗng | Không còn dòng nào thuộc user đó; không cần thêm truy vấn kiểm tài khoản |
 | 2026-12-25 | B36 | `/admin/transactions` phân trang bằng cursor `?before=` (không số trang) | Vị trí không trôi khi có giao dịch mới; giống trang Cards |
+| 2026-12-25 | B37 | Gói nằm trong package `payment`, không tách `internal/feature/subscription` | Thu tiền, dòng lịch sử, hoàn tiền dùng chung; tách ra chỉ thêm interface hai chiều |
+| 2026-12-25 | B37 | Mỗi kỳ một `order`: kỳ đầu `payment:<id>`, sau đó `subscription:<id gói>:<số kỳ>`; mỗi lần mua mới là một id gói mới | Gateway và chỉ mục DB chặn thu trùng mà không cần khóa riêng |
+| 2026-12-25 | B37 | Mua gói được xét lại lúc thu; đã có gói thì thanh toán thành `canceled`, không thu | Hai thanh toán mở cùng lúc hay job thu trước không được mua hai lần |
+| 2026-12-25 | B37 | Hủy khi `past_due` thì hết ngay | Không còn thời gian đã trả; chắc chắn không thu thêm |
+| 2026-12-25 | B37 | `resume` khi `active` / `past_due` → `200` không đổi; `plan-change` được cả khi `canceled`, `past_due` | Gửi lại vô hại, như `cancel` |
+| 2026-12-25 | B37 | `testMode` là của kỳ đang chạy; đổi dấu tài khoản test áp dụng từ kỳ sau (neo lại ở cuối kỳ, đếm lại từ 0) | Không cắt ngắn hay kéo dài kỳ đã trả |
+| 2026-12-25 | B37 | Sau lần gia hạn thứ 6 đặt `canceled`; `resume` cho thêm 6 lần | App thấy "đã hủy" đúng như store; user chủ động nối lại thì không nên lỗi |
+| 2026-12-25 | B37 | Hoàn một kỳ cũ chỉ trả tiền; chỉ hoàn kỳ đang chạy mới làm gói hết | Kỳ đang chạy đã được trả riêng, không nên mất vì hoàn kỳ khác |
+| 2026-12-25 | B37 | Thời gian chờ tính từ lúc thu bị từ chối, không từ cuối kỳ | Server nghỉ lâu thì user vẫn có đủ thời gian đổi thẻ |
+| 2026-12-25 | B37 | Gói bị lỗi trong job được hoãn 1 phút (`due_at`); mỗi lượt tối đa 100 gói | Một gói hỏng không chiếm mãi đầu hàng |
+| 2026-12-25 | B37 | Cờ `subscription` tắt không dừng gia hạn; user `past_due` không đổi được thẻ lúc đó (POST bị chặn) | api.md §13.4: gói đã mua không bị ảnh hưởng; `POST /v1/payments` vẫn là bán |
+| 2026-12-25 | B37 | `/admin/subscriptions` mở tài khoản chưa có gói được, để đánh dấu test trước khi mua | Chế độ test chỉ đổi độ dài kỳ từ lúc mua / kỳ sau |

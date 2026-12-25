@@ -266,10 +266,51 @@ type Session struct {
 	RotatedAt     sql.NullInt64
 }
 
+type Subscription struct {
+	UserID      string
+	ID          string
+	PlanID      string
+	NextPlanID  string
+	Status      string
+	AnchorAt    int64
+	AnchorIndex int64
+	PeriodNo    int64
+	PeriodStart int64
+	PeriodEnd   int64
+	GraceEndsAt int64
+	DueAt       int64
+	Attempts    int64
+	Renewals    int64
+	TestMode    int64
+	CardID      int64
+	CardLast4   string
+	OrderRef    string
+	CreatedAt   int64
+	UpdatedAt   int64
+}
+
+type SubscriptionPeriod struct {
+	UserID         string
+	SubscriptionID string
+	PeriodNo       int64
+	PlanID         string
+	StartsAt       int64
+	EndsAt         int64
+	TestMode       int64
+	OrderRef       string
+	CreatedAt      int64
+}
+
 type SyncState struct {
 	Key       string
 	Value     string
 	UpdatedAt int64
+}
+
+type TestAccount struct {
+	UserID    string
+	MarkedBy  string
+	CreatedAt int64
 }
 
 type User struct {

@@ -2,11 +2,11 @@ package payment
 
 // Lịch sử giao dịch và hoàn tiền.
 //
-// Hoàn tiền là một transaction duy nhất: đọc lại dòng gốc, thu lại thứ đã bán (credit), trả tiền về đúng thẻ
+// Hoàn tiền là một transaction duy nhất: đọc lại dòng gốc, thu lại thứ đã bán (credit, hoặc gói), trả tiền về đúng thẻ
 // đã trả (Gateway.Refund), ghi một dòng "refund" số âm. Dòng cũ không bao giờ bị sửa. DB chỉ có một kết nối
 // ghi và chỉ cho một dòng refund thành công mỗi đơn, nên bấm hai lần hay song song cũng chỉ hoàn một lần.
 //
-// B37 (gói): thêm loại giao dịch vào RefundBlock và takeBack; phần còn lại dùng chung.
+// Gói: hoàn kỳ đang chạy thì gói hết ngay; hoàn một kỳ cũ chỉ trả tiền, gói giữ nguyên.
 
 import (
 	"context"
@@ -38,7 +38,9 @@ var (
 // its order already is, or the account no longer has what it bought.
 func RefundBlock(t db.PaymentTransaction) error {
 	switch {
-	case t.Status != TransactionSucceeded || t.Kind != KindTopUpPurchase:
+	case t.Status != TransactionSucceeded:
+		return ErrNotRefundable
+	case t.Kind != KindTopUpPurchase && t.Kind != KindSubscriptionPurchase && t.Kind != KindSubscriptionRenewal:
 		return ErrNotRefundable
 	case t.UserID == "":
 		return ErrAccountGone
@@ -78,6 +80,8 @@ type TransactionDetail struct {
 	// Charge and Refund are the successful lines of the order, nil when there
 	// is none.
 	Charge, Refund *db.PaymentTransaction
+	// EndsPlan: Line paid the period that runs now, so refunding it ends the plan.
+	EndsPlan bool
 }
 
 // Refunded reports whether Line is a charge whose money was given back.
@@ -107,6 +111,13 @@ func (s *Service) Transaction(ctx context.Context, id string) (TransactionDetail
 		}
 	}
 	d.Line.Refunded = d.Refunded()
+	if RefundBlock(line.PaymentTransaction) == nil && line.Kind != KindTopUpPurchase {
+		sub, found, err := s.store.Subscription(ctx, line.UserID)
+		if err != nil {
+			return TransactionDetail{}, err
+		}
+		d.EndsPlan = found && sub.OrderRef == line.OrderRef && statusAt(sub, s.clk.Now()) != SubscriptionExpired
+	}
 	return d, nil
 }
 
@@ -191,6 +202,15 @@ func (s *Service) takeBack(ctx context.Context, tx *sql.Tx, t db.PaymentTransact
 			return fmt.Errorf("take credit back: %w", err)
 		}
 		return nil
+	case KindSubscriptionPurchase, KindSubscriptionRenewal:
+		sub, found, err := db.SubscriptionTx(ctx, tx, t.UserID)
+		if err != nil {
+			return err
+		}
+		if found && sub.OrderRef == t.OrderRef && sub.Status != SubscriptionExpired {
+			return expire(ctx, tx, sub, s.clk.Now()) // no event for a refund (api.md §19.4)
+		}
+		return nil // an older period: the money goes back, the plan stays
 	default:
 		return ErrNotRefundable
 	}

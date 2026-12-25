@@ -135,6 +135,17 @@ check "store without token" /v1/store 401
 check "payment without token" /v1/payments/00000000-0000-4000-8000-000000000001 401
 check "transactions without token" /v1/me/transactions 401
 check "payment page with an unknown code" /pay/smoke 404
+# Gói (B37): cũng 401.
+check "subscription without token" /v1/me/subscription 401
+for path in cancel resume plan-change; do
+  got=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X POST "$BASE/v1/me/subscription/$path" 2>/dev/null || true)
+  if [ "$got" = "401" ]; then
+    echo "ok   subscription $path without token -> 401"
+  else
+    echo "FAIL subscription $path without token -> ${got:-no response} (want 401)" >&2
+    fail=1
+  fi
+done
 got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
   -d '{"requestId":"00000000-0000-4000-8000-000000000001","productId":"credit_100"}' "$BASE/v1/payments" 2>/dev/null || true)
 if [ "$got" = "401" ]; then
@@ -219,7 +230,7 @@ fi
 
 # Dashboard (1c): không đăng nhập thì /admin* không bao giờ trả 200 (303 về trang đăng nhập khi đã bật,
 # 404 khi ADMIN_PASSWORD_HASH rỗng). Không gửi cookie nên không cần mật khẩu.
-for admin_path in /admin /admin/devices /admin/push /admin/logs /admin/features /admin/credit /admin/events /admin/quizzes /admin/chat /admin/rewards /admin/cards /admin/transactions; do
+for admin_path in /admin /admin/devices /admin/push /admin/logs /admin/features /admin/credit /admin/events /admin/quizzes /admin/chat /admin/rewards /admin/cards /admin/transactions /admin/subscriptions; do
   got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$BASE$admin_path" 2>/dev/null || true)
   case "$got" in
     303 | 404) echo "ok   $admin_path without login -> $got (not 200)" ;;

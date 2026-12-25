@@ -116,14 +116,16 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 	e.cards = &fakeCards{art: testArtwork(t, true)}
 	shop := rewards.NewService(d, credits, events.NewService(d, clk), rewards.NoEntitlements{}, e.cards, e.images, baseURL+"/images", clk, logger)
 	gateway := payment.NewFake(d, clk, logger)
+	plans := payment.NewService(d, gateway, credits, events.NewService(d, clk),
+		payment.Config{BaseURL: baseURL, LinkSecret: []byte("0123456789abcdef0123456789abcdef")}, clk, logger)
 	cfg := Config{
-		Rewards: shop,
-		Cards:   gateway,
-		Transactions: payment.NewService(d, gateway, credits, events.NewService(d, clk),
-			payment.Config{BaseURL: baseURL, LinkSecret: []byte("0123456789abcdef0123456789abcdef")}, clk, logger),
-		Chat:     engine,
-		ChatCost: 1,
-		Username: "admin", PasswordHash: hashOf(t, testPass), Env: "dev", Version: "abc1234",
+		Rewards:       shop,
+		Cards:         gateway,
+		Transactions:  plans,
+		Subscriptions: plans,
+		Chat:          engine,
+		ChatCost:      1,
+		Username:      "admin", PasswordHash: hashOf(t, testPass), Env: "dev", Version: "abc1234",
 		BaseURL: baseURL + "/", DBPath: path, StartedAt: clk.Now().Add(-90 * time.Minute),
 		PushTopics: []Topic{{Name: "random-pokemon-dev", Interval: 12 * time.Hour}},
 		Credits:    credits,

@@ -41,9 +41,14 @@ const (
 	PaymentExpired    = "expired"
 )
 
-// KindTopUpPurchase is the kind of a credit top up, in payments, the history
-// (api.md §19.4) and the events. B37 adds the subscription kinds.
-const KindTopUpPurchase = "topup"
+// Kinds of what is paid for, in payments, the history (api.md §19.4) and the
+// events. A payment that buys a plan has KindSubscriptionPurchase; its history
+// line says KindSubscriptionRenewal when it paid an owed period.
+const (
+	KindTopUpPurchase        = "topup"
+	KindSubscriptionPurchase = "subscription_purchase"
+	KindSubscriptionRenewal  = "subscription_renewal"
+)
 
 // Results of a line of the history (api.md §19.4).
 const (
@@ -91,6 +96,13 @@ type Repository interface {
 	AdminPaymentTransactions(ctx context.Context, userID, status string, before int64, limit int) ([]db.AdminTransaction, error)
 	PaymentTransaction(ctx context.Context, id string) (db.AdminTransaction, bool, error)
 	OrderTransactions(ctx context.Context, order string) ([]db.PaymentTransaction, error)
+	Subscription(ctx context.Context, userID string) (db.Subscription, bool, error)
+	DueSubscriptions(ctx context.Context, nowMillis int64, limit int) ([]string, error)
+	PostponeSubscription(ctx context.Context, userID string, atMillis int64) error
+	SubscriptionPeriods(ctx context.Context, userID string, limit int) ([]db.SubscriptionPeriod, error)
+	AdminSubscriptions(ctx context.Context, f db.SubscriptionFilter, limit, offset int) ([]db.AdminSubscription, int64, error)
+	TestAccount(ctx context.Context, userID string) (bool, error)
+	TestAccounts(ctx context.Context, limit int) ([]db.TestAccount, error)
 }
 
 // Credits adds what was bought (implemented by *credit.Service).
@@ -191,9 +203,10 @@ type Created struct {
 }
 
 // Create opens a payment of productID, or returns the one requestID already
-// opened (isNew false). ErrUnknownProduct, credit.ErrUnknownUser.
+// opened (isNew false). ErrUnknownProduct, ErrSubscriptionExists,
+// credit.ErrUnknownUser.
 func (s *Service) Create(ctx context.Context, userID, requestID, productID string) (out Created, isNew bool, err error) {
-	pack, ok := creditPack(productID)
+	kind, price, credits, ok := product(productID)
 	if !ok {
 		return Created{}, false, ErrUnknownProduct
 	}
@@ -225,9 +238,18 @@ func (s *Service) Create(ctx context.Context, userID, requestID, productID strin
 			return nil
 		}
 		now := s.clk.Now()
+		if kind == KindSubscriptionPurchase {
+			sub, found, err := db.SubscriptionTx(ctx, tx, userID)
+			if err != nil {
+				return err
+			}
+			if decidePurchase(sub, found, productID, now) == purchaseRefuse {
+				return ErrSubscriptionExists
+			}
+		}
 		p = db.Payment{
-			ID: id.String(), UserID: userID, RequestID: requestID, Kind: KindTopUpPurchase, ProductID: pack.ID,
-			AmountVND: pack.PriceVND, Credits: pack.Credits, Status: PaymentPending, TokenHash: tokenHash(s.token(id.String())),
+			ID: id.String(), UserID: userID, RequestID: requestID, Kind: kind, ProductID: productID,
+			AmountVND: price, Credits: credits, Status: PaymentPending, TokenHash: tokenHash(s.token(id.String())),
 			InstallationID: client.InstallationID, SessionID: client.SessionID,
 			CreatedAt: now.UnixMilli(), ExpiresAt: now.Add(PaymentTTL).UnixMilli(), UpdatedAt: now.UnixMilli(),
 		}
@@ -384,11 +406,26 @@ func (s *Service) ChangeCard(ctx context.Context, p db.Payment) error {
 }
 
 // charge asks the gateway for the money of p and applies the answer, all in tx.
+// What a plan payment buys is decided here, so it can not buy a plan twice.
 func (s *Service) charge(ctx context.Context, tx *sql.Tx, p *db.Payment, cardID int64, code string) error {
-	now := s.clk.Now().UnixMilli()
+	at := s.clk.Now()
+	now := at.UnixMilli()
+	order := orderPrefix + p.ID
+	var plan *sale // nil = a top up
+	if p.Kind != KindTopUpPurchase {
+		v, ok, err := s.planSale(ctx, tx, *p, at)
+		if err != nil {
+			return err
+		}
+		if !ok { // the account got the plan since this payment was made
+			p.Status, p.CardID, p.Notice = PaymentCanceled, 0, noticeSubscribed
+			return nil
+		}
+		plan, order = &v, v.next.OrderRef
+	}
 	c := Charge{
-		CardID: cardID, Amount: p.AmountVND, Order: orderPrefix + p.ID, UserID: p.UserID, Product: p.ProductID, OTP: code,
-		Key: orderPrefix + p.ID + ":" + strconv.FormatInt(p.Failures+1, 10), SubmittedAt: time.UnixMilli(now),
+		CardID: cardID, Amount: p.AmountVND, Order: order, UserID: p.UserID, Product: p.ProductID, OTP: code,
+		Key: orderPrefix + p.ID + ":" + strconv.FormatInt(p.Failures+1, 10), SubmittedAt: at,
 	}
 	if p.Status == PaymentProcessing { // the same request again
 		c.Key, c.SubmittedAt = p.ChargeKey, time.UnixMilli(p.SubmittedAt)
@@ -396,6 +433,9 @@ func (s *Service) charge(ctx context.Context, tx *sql.Tx, p *db.Payment, cardID 
 	res, err := s.gateway.Charge(ctx, tx, c)
 	if err != nil {
 		return fmt.Errorf("charge: %w", err)
+	}
+	if plan != nil && res.Duplicate { // an order paid before buys no second period
+		return fmt.Errorf("charge: order %s was paid before", order)
 	}
 	p.Notice, p.CardID, p.CardLast4 = "", res.Card.ID, res.Card.Last4
 	switch res.Status {
@@ -406,9 +446,9 @@ func (s *Service) charge(ctx context.Context, tx *sql.Tx, p *db.Payment, cardID 
 		return nil
 	case StatusSucceeded:
 		p.Status, p.FailureCode = PaymentSucceeded, ""
-		return s.settle(ctx, tx, p, res, now)
+		return s.settle(ctx, tx, p, plan, res, now)
 	case StatusDeclined:
-		if err := s.settle(ctx, tx, p, res, now); err != nil {
+		if err := s.settle(ctx, tx, p, plan, res, now); err != nil {
 			return err
 		}
 		p.FailureCode = res.Failure
@@ -422,9 +462,9 @@ func (s *Service) charge(ctx context.Context, tx *sql.Tx, p *db.Payment, cardID 
 	}
 }
 
-// settle writes what a finished charge leaves behind: the history line, the
-// credit of a successful one and the event.
-func (s *Service) settle(ctx context.Context, tx *sql.Tx, p *db.Payment, res Result, now int64) error {
+// settle writes what a finished charge of a payment leaves behind: the history
+// line, what a successful one bought and the event.
+func (s *Service) settle(ctx context.Context, tx *sql.Tx, p *db.Payment, plan *sale, res Result, now int64) error {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return fmt.Errorf("generate transaction id: %w", err)
@@ -434,26 +474,42 @@ func (s *Service) settle(ctx context.Context, tx *sql.Tx, p *db.Payment, res Res
 		Status: TransactionSucceeded, CardID: res.Card.ID, CardLast4: res.Card.Last4, Credits: p.Credits,
 		OrderRef: orderPrefix + p.ID, CreatedAt: now,
 	}
-	event := events.Event{
-		Name: events.PaymentSucceeded, UserID: p.UserID, InstallationID: p.InstallationID, SessionID: p.SessionID,
-		Properties: map[string]any{"kind": p.Kind, "productId": p.ProductID},
+	if plan != nil {
+		line.Kind, line.OrderRef = plan.kind, plan.next.OrderRef
+		line.PeriodStart, line.PeriodEnd = plan.next.PeriodStart, plan.next.PeriodEnd
 	}
+	from := events.Event{UserID: p.UserID, InstallationID: p.InstallationID, SessionID: p.SessionID}
+	if err := s.writeLine(ctx, tx, line, res, from); err != nil {
+		return err
+	}
+	switch {
+	case res.Status != StatusSucceeded:
+		return nil
+	case plan != nil:
+		return s.periodPaid(ctx, tx, *plan, res.Card, p.InstallationID, p.SessionID, time.UnixMilli(now))
+	}
+	if _, err := s.credits.Apply(ctx, tx, credit.Change{
+		UserID: p.UserID, Amount: p.Credits, Reason: credit.ReasonTopup, Key: orderPrefix + p.ID,
+	}); err != nil {
+		return fmt.Errorf("add credit: %w", err)
+	}
+	return nil
+}
+
+// writeLine stores a history line, marked failed when res is a decline, and
+// records its payment event for the client of from.
+func (s *Service) writeLine(ctx context.Context, tx *sql.Tx, line db.PaymentTransaction, res Result, from events.Event) error {
+	from.Name = events.PaymentSucceeded
+	from.Properties = map[string]any{"kind": line.Kind, "productId": line.ProductID}
 	if res.Status == StatusDeclined {
 		line.Status, line.FailureCode = TransactionFailed, res.Failure
-		event.Name = events.PaymentFailed
-		event.Properties["failureCode"] = res.Failure
+		from.Name = events.PaymentFailed
+		from.Properties["failureCode"] = res.Failure
 	}
 	if err := db.InsertPaymentTransactionTx(ctx, tx, line); err != nil {
 		return err
 	}
-	if res.Status == StatusSucceeded {
-		if _, err := s.credits.Apply(ctx, tx, credit.Change{
-			UserID: p.UserID, Amount: p.Credits, Reason: credit.ReasonTopup, Key: orderPrefix + p.ID,
-		}); err != nil {
-			return fmt.Errorf("add credit: %w", err)
-		}
-	}
-	return s.events.Record(ctx, tx, event)
+	return s.events.Record(ctx, tx, from)
 }
 
 // RunOnce expires unpaid payments and finishes the slow charges that are due.

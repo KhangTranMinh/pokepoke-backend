@@ -859,9 +859,8 @@ Nhiều lỗi cùng lúc thì trả lỗi đứng trước trong bảng; `reward
 - App gửi mã sản phẩm, **không gửi giá**.
 - `checkoutUrl` chứa mã ngẫu nhiên, hết hạn sau 15 phút, không chứa token đăng nhập. Mở bằng Custom Tab / SFSafariViewController, **không dùng webview**.
 - Lỗi: `400 invalid_parameter` (sản phẩm lạ), `403 feature_disabled`, `409 subscription_exists` (bảng dưới).
-- Cho tới B37 chưa bán gói: `monthly` / `yearly` → `403 feature_disabled` khi cờ `subscription` tắt, `400 invalid_parameter` khi bật.
 - `requestId` là UUID, mỗi lần user bấm "mua" sinh một cái, **gửi lại khi thử lại cùng lần bấm đó** (mất mạng...). Không phân biệt hoa thường, theo từng user. Đã có thanh toán của `requestId` đó thì trả lại nó (`200`, kể cả đã `succeeded` / `expired`; `productId` mới bị bỏ qua), muốn mua tiếp thì sinh `requestId` mới. Thiếu / sai dạng → `400 invalid_body` (`fields`).
-- Thứ tự kiểm: Bearer (`401`) → body (`400`) → sản phẩm (`400`) → cờ (`403`). Cờ tắt thì gửi lại `requestId` cũ cũng `403`; thanh toán đã tạo vẫn xem và trả được.
+- Thứ tự kiểm: Bearer (`401`) → body (`400`) → sản phẩm (`400`) → cờ (`403`) → `requestId` đã có (`200`) → gói đang có (`409`). Cờ tắt thì gửi lại `requestId` cũ cũng `403`; thanh toán đã tạo vẫn xem và trả được.
 - `checkoutUrl` của cùng một thanh toán không đổi (trừ khi server đổi khóa ký: khi đó link cũ chết, gửi lại `requestId` để lấy link mới).
 
 **`GET /v1/payments/{id}`** → `200 { "payment": { ... } }`; của user khác → `404 not_found`.
@@ -871,7 +870,7 @@ Nhiều lỗi cùng lúc thì trả lỗi đứng trước trong bảng; `reward
 | `pending` | Chờ user nhập thẻ. Thẻ lỗi thì vẫn `pending` (thử thẻ khác ngay trên trang), lý do ở `lastFailureCode` |
 | `processing` | Thẻ xử lý chậm. Client hỏi lại mỗi 3 giây, tối đa 60 giây, rồi để user tự làm mới |
 | `succeeded` | Xong; `creditBalance` là số dư mới nếu là nạp credit |
-| `canceled` | User bấm hủy, hoặc thử sai quá 10 lần |
+| `canceled` | User bấm hủy, thử sai quá 10 lần, hoặc là thanh toán mua gói mà lúc trả tài khoản đã có gói đó rồi (không thu tiền) |
 | `expired` | Quá 15 phút |
 
 `lastFailureCode`, `failureCode`: `card_declined`, `insufficient_funds`, `card_expired`, `otp_failed`. Lạ → "Thanh toán không thành công".
@@ -895,6 +894,11 @@ Nhiều lỗi cùng lúc thì trả lỗi đứng trước trong bảng; `reward
 | `monthly` `active` / `canceled` | `409 subscription_exists` | Đổi ngay sang năm, không hoàn phần còn lại |
 | `yearly` `active` / `canceled` | `409` (dùng `plan-change`) | `409` |
 | `past_due` | Cùng gói: thu lại kỳ đang nợ bằng thẻ mới. Khác gói: như dòng `active` | như bên trái |
+
+- `canceled` đã quá `currentPeriodEnd` tính là `expired`. "Cùng gói" khi `past_due` là gói của kỳ đang nợ (`nextPlanId` nếu có, không thì `planId`).
+- Bảng này được xét **lại lúc thu tiền**, không chỉ lúc tạo thanh toán: hai thanh toán mở cùng lúc (hay job gia hạn thu được trước) thì chỉ một lần thu; thanh toán còn lại thành `canceled`, trang ghi "Bạn đã có gói này. Không trừ tiền". App thấy `canceled` thì tải lại `GET /v1/me/subscription`.
+- Đổi tháng → năm: gói năm bắt đầu từ lúc trả (ngày neo mới). Trả kỳ đang nợ: kỳ tính tiếp từ ngày neo cũ (`currentPeriodStart` = `currentPeriodEnd` cũ), không tính từ ngày trả; dòng lịch sử là `subscription_renewal`.
+- Thẻ lưu để gia hạn là thẻ của lần trả thành công gần nhất. Gia hạn không hỏi OTP, không chậm.
 
 ### 19.3. Gói hiện tại
 
@@ -922,13 +926,23 @@ Chưa từng mua: `subscription: null`, `entitlements` toàn 0. Đã hết: `sta
 
 | Endpoint | Việc |
 |---|---|
-| `POST /v1/me/subscription/cancel` | Hủy gia hạn. `200` như GET. Đã hủy vẫn `200` |
-| `POST /v1/me/subscription/resume` | Bật lại gia hạn khi đang `canceled`. `200` như GET |
+| `POST /v1/me/subscription/cancel` | Hủy gia hạn. `200` như GET. Đã hủy vẫn `200`. Đang `past_due`: hết ngay (`expired`), không thu lại |
+| `POST /v1/me/subscription/resume` | Bật lại gia hạn khi đang `canceled`. `200` như GET. `active`, `past_due` vẫn `200`, không đổi gì |
 | `POST /v1/me/subscription/plan-change` | `{ "planId": "monthly" }`: từ năm về tháng, áp dụng khi hết năm (`nextPlanId`). Gửi lại gói hiện tại để bỏ thay đổi. `200` như GET. Từ tháng lên năm → `409 payment_required` (mua qua §19.2) |
 
 Không có gói phù hợp để thao tác → `409 no_active_subscription`.
 
 `testMode: true` (tài khoản test): 1 tháng = 3 phút, 1 năm = 10 phút, thời gian chờ 1 phút, gia hạn 6 lần rồi tự hủy. Client hiện "Chế độ test" và giờ gia hạn đủ giây.
+
+- Bốn endpoint đều cần Bearer, `Cache-Control: no-store`. `cancel`, `resume` không cần body và không cờ nào chặn; `plan-change` bị cờ `subscription` chặn (`403`).
+- `plan-change`: thiếu `planId` → `400 invalid_body` (`fields`), id lạ → `400 invalid_parameter`. Được cả khi `canceled`, `past_due` (khi `past_due` thì đổi luôn gói của kỳ đang nợ).
+- "Không có gói" = chưa từng mua, đã `expired`, hoặc `canceled` quá hạn.
+- Luôn đủ mọi field của `subscription`. `graceEndsAt` chỉ khác `null` khi `past_due`; `nextPlanId` chỉ khi có đổi gói đang chờ. `expired` giữ `planId`, kỳ và `cardLast4` cũ; `entitlements` toàn 0.
+- `active` có thể quá `currentPeriodEnd` vài giây (job 10 giây chưa chạy): client tải lại sau, không tự coi là hết.
+- Kỳ tính theo ngày neo, giờ UTC: 31/01 → 28/02 → 31/03. Server nghỉ qua hẳn một kỳ thì kỳ đó không thu bù, kỳ mới bắt đầu từ lúc thu.
+- `testMode` là của **kỳ đang chạy**: đánh dấu / bỏ đánh dấu tài khoản test áp dụng cho gói mua sau đó và từ kỳ kế tiếp; kỳ đang chạy giữ nguyên hạn.
+- Sau lần gia hạn thứ 6 của tài khoản test, `status` là `canceled` và gói hết khi kỳ đó hết. `resume` lúc đó cho thêm 6 lần.
+- Xóa tài khoản: gói mất theo, không thu nữa; dòng giao dịch được giữ.
 
 ### 19.4. `GET /v1/me/transactions?cursor=&limit=20`
 
@@ -947,6 +961,7 @@ Không có gói phù hợp để thao tác → `409 no_active_subscription`.
 - Mỗi lần thu tiền một dòng, kể cả thất bại. Thẻ OTP / chậm chưa có kết quả thì chưa có dòng; gõ sai thông tin thẻ, bấm hủy hay hết hạn tự chúng không tạo dòng.
 - Mới nhất trước. Cursor, `limit` (1..50, mặc định 20) và lỗi `400 invalid_parameter` như §14.2. `no-store`. Không cờ nào chặn (§13.4). Chỉ trả dòng của user đang đăng nhập.
 - Mọi trường luôn có mặt. `failureCode` chỉ khác `null` khi `failed` (mã như §19.2). `credits`: số credit dòng này cộng (+) hoặc trừ lại (âm, ở dòng `refund`); `null` khi không phải nạp; dòng nạp `failed` vẫn có số credit của gói định mua (chưa cộng). `periodStart`, `periodEnd`: `null` khi không phải gói.
+- Hoàn tiền một kỳ gói: kỳ đang chạy → gói `expired` ngay (kể cả đang chờ đổi gói hay `past_due`), không thu nữa; kỳ cũ → chỉ trả tiền, gói giữ nguyên.
 - **Hoàn tiền** (người vận hành làm ở `/admin/transactions`, app không có API): thêm một dòng `kind: "refund"`, `status: "succeeded"`, `productId` và `cardLast4` của lần thu được hoàn, `amountVnd` và `credits` âm, kỳ gói chép từ dòng gốc. Dòng gốc giữ nguyên `succeeded`, không có trường nào trỏ giữa hai dòng. Credit bị trừ lại, có dòng `reason: "refund"` ở §14.2. `GET /v1/payments/{id}` của thanh toán đó vẫn `succeeded`. Không có push hay sự kiện.
 
 | Dòng nạp đã hoàn | `kind` | `amountVnd` | `credits` |

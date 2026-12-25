@@ -10,7 +10,7 @@ type CreditPack struct {
 	PriceVND int64  `json:"priceVnd"`
 }
 
-// Plan is a subscription (sold from B37).
+// Plan is a subscription.
 type Plan struct {
 	ID       string `json:"id"`
 	Period   string `json:"period"`
@@ -38,8 +38,8 @@ var (
 		{ID: "credit_1000", Credits: 1000, PriceVND: 70_000},
 	}
 	plans = []Plan{
-		{ID: "monthly", Period: "month", PriceVND: 99_000},
-		{ID: "yearly", Period: "year", PriceVND: 990_000},
+		{ID: PlanMonthly, Period: periodMonth, PriceVND: 99_000},
+		{ID: PlanYearly, Period: periodYear, PriceVND: 990_000},
 	}
 	both     = []string{"android", "ios"}
 	benefits = []Benefit{
@@ -80,11 +80,47 @@ func creditPack(id string) (CreditPack, bool) {
 	return CreditPack{}, false
 }
 
-func isPlan(id string) bool {
+func planByID(id string) (Plan, bool) {
 	for _, p := range plans {
 		if p.ID == id {
-			return true
+			return p, true
 		}
 	}
-	return false
+	return Plan{}, false
+}
+
+func isPlan(id string) bool {
+	_, ok := planByID(id)
+	return ok
+}
+
+// product is what a payment of id is for: its kind, price and credits.
+func product(id string) (kind string, priceVND, credits int64, ok bool) {
+	if c, ok := creditPack(id); ok {
+		return KindTopUpPurchase, c.PriceVND, c.Credits, true
+	}
+	if p, ok := planByID(id); ok {
+		return KindSubscriptionPurchase, p.PriceVND, 0, true
+	}
+	return "", 0, 0, false
+}
+
+// PlanEntitlements is what the benefits table gives planID; all 0 for no plan.
+func PlanEntitlements(planID string) Entitlements {
+	value := func(key string) int {
+		for _, b := range benefits {
+			if b.Key != key {
+				continue
+			}
+			switch planID {
+			case PlanMonthly:
+				return b.Values.Monthly
+			case PlanYearly:
+				return b.Values.Yearly
+			}
+			return b.Values.Free
+		}
+		return 0
+	}
+	return Entitlements{RewardDiscountPercent: value("reward_discount_percent"), QuizRetries: value("quiz_retries")}
 }
