@@ -6,7 +6,8 @@
 #   1. nhánh release (tạo từ main nếu chưa có)
 #   2. Environment dev (chỉ nhánh main), qa (chỉ release), prod (chỉ release + chủ repo duyệt)
 #   3. ruleset release: chỉ qua PR, chỉ merge commit, bắt buộc check release-plan + ci, cấm force push / xóa
-#      ruleset main:    bắt buộc check ci + version-guard
+#      ruleset main:    như trên, check ci + version-guard
+#   4. repo: chỉ cho merge commit, tự xóa branch của PR sau khi merge
 # Token: CHỈ GITHUB_TOKEN trong configs/credentials/.env (cần quyền Administration + Contents ghi).
 # Mục nào không làm được thì in cách làm trên giao diện web và thoát mã 1.
 # Biến (chỉ để test): GH, CRED_ENV.
@@ -108,8 +109,14 @@ UI="https://github.com/$R/settings/rules > New branch ruleset, Enforcement Activ
 ruleset "pokepoke-release" release \
   "{\"type\":\"deletion\"},{\"type\":\"non_fast_forward\"},$PR_RULE,$(checks_rule release-plan ci)" \
   "$UI, target 'release': Restrict deletions; Block force pushes; Require a pull request before merging (0 approval, Allowed merge methods: chỉ Merge); Require status checks: release-plan, ci"
-ruleset "pokepoke-main" main "$(checks_rule ci version-guard)" \
-  "$UI, target 'main': Require status checks to pass: ci, version-guard"
+ruleset "pokepoke-main" main \
+  "{\"type\":\"deletion\"},{\"type\":\"non_fast_forward\"},$PR_RULE,$(checks_rule ci version-guard)" \
+  "$UI, target 'main': như pokepoke-release, Require status checks: ci, version-guard"
+
+# ---- 4. cách merge ---- (nhánh release không bị tự xóa: ruleset cấm xóa)
+write "repo chỉ cho merge commit, tự xóa branch sau merge" PATCH "repos/$R" \
+  '{"allow_merge_commit":true,"allow_squash_merge":false,"allow_rebase_merge":false,"delete_branch_on_merge":true}' \
+  || fallback "cách merge" "https://github.com/$R/settings > Pull Requests: chỉ tick Allow merge commits, tick Automatically delete head branches"
 
 if [ "$FAILED" = 1 ]; then
   echo "github-setup: còn mục phải làm tay (xem trên)." >&2
