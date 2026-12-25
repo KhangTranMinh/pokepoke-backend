@@ -180,7 +180,7 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
   - Trang admin: tìm thẻ, thêm quà, giá, bật / tắt, **cộng / bớt** kho (không ghi đè), đơn đã đổi.
   Test: TCGdex lỗi không tạo quà dở; bớt kho không âm; quà tắt vẫn có trong bộ sưu tập.
   - B33 dùng sẵn: bảng giỏ / đơn (migration `013`), `db.RewardsForUser` (gồm quà đã tắt, `Owned` / `InCart`), `rewards.Service.Item` / `FinalPrice` / `Entitlements`.
-- [ ] **B33: Giỏ, checkout, bộ sưu tập.** Đọc api.md §18.2–18.4. Cần B26, B27, B32.
+- [x] **B33: Giỏ, checkout, bộ sưu tập.** Xong 2026-12-25. Đọc api.md §18.2–18.4. Cần B26, B27, B32.
   - Checkout trong một transaction: trừ kho có điều kiện → credit → đơn → sự kiện `reward_redeemed`. Giảm giá qua `Entitlements`.
   Test: **100 user tranh 1 quà → đúng 1 thành công, kho 0, 99 người còn lại không mất credit và không có dòng sổ**; hai món mà một món hết → không trừ gì; `checkoutId` gửi lại; đủ 5 lỗi theo thứ tự; giá đổi; làm tròn xuống.
 

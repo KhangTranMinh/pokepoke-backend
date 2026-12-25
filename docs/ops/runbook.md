@@ -414,7 +414,7 @@ Làm trên **từng env** riêng (quà là dữ liệu trong DB của env đó).
 2. Kiểm tên, độ hiếm (gợi ý theo TCGdex, đổi được), giá (gợi ý 100 / 300 / 500), số lượng → **Review reward** → **Confirm**. Quà được tạo ở trạng thái **tắt**.
 3. Xem ảnh ở trang quà → **Switch on** → **Confirm**.
 4. Thêm / bớt kho: chọn **Add** / **Remove** và số lượng (không nhập số tồn mới). Không xóa được quà, chỉ tắt; người đã đổi vẫn giữ thẻ.
-5. App chỉ thấy kho quà khi cờ `rewards` bật ở `/admin/features`.
+5. App chỉ thấy kho quà (giỏ, đổi quà) khi cờ `rewards` bật ở `/admin/features`; bộ sưu tập theo cờ `collection`. Đơn đã đổi xem ở `/admin/rewards`.
 
 Báo "TCGdex could not be reached": chưa có gì được tạo, thử lại sau; chi tiết ở `/admin/logs`. Hình thẻ thuộc The Pokémon Company: chỉ dùng cho bản thử (idea-rewards.md).
 

@@ -113,7 +113,7 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 		t.Fatal(err)
 	}
 	e.cards = &fakeCards{art: testArtwork(t, true)}
-	shop := rewards.NewService(d, credits, rewards.NoEntitlements{}, e.cards, e.images, baseURL+"/images", clk, logger)
+	shop := rewards.NewService(d, credits, events.NewService(d, clk), rewards.NoEntitlements{}, e.cards, e.images, baseURL+"/images", clk, logger)
 	cfg := Config{
 		Rewards:  shop,
 		Chat:     engine,

@@ -33,6 +33,9 @@ const (
 	CodeFeatureDisabled       = "feature_disabled"
 	CodeQuizAlreadyAnswered   = "quiz_already_answered"
 	CodeQuizDailyLimit        = "quiz_daily_limit"
+	CodeInsufficientCredit    = "insufficient_credit"
+	CodeRewardOwned           = "reward_owned"
+	CodeCartFull              = "cart_full"
 
 	CodePokemonNotFound     = "pokemon_not_found"
 	CodeUpstreamUnavailable = "upstream_unavailable"
@@ -57,6 +60,9 @@ type ErrorDetail struct {
 	UpdateURL    string   `json:"updateUrl,omitempty"`
 	Feature      string   `json:"feature,omitempty"`
 	ResetsAt     string   `json:"resetsAt,omitempty"`
+	RewardIDs    []int64  `json:"rewardIds,omitempty"`
+	Balance      *int64   `json:"balance,omitempty"`
+	Required     *int64   `json:"required,omitempty"`
 }
 
 // WriteJSON writes v as JSON with the given status.

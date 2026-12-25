@@ -1,5 +1,6 @@
 // Package rewards is the card shop (docs/api.md §18): the rewards the operator
-// makes from TCGdex cards, their images, and the list the apps show.
+// makes from TCGdex cards, their images, the list the apps show, the cart,
+// the checkout and the collection.
 package rewards
 
 // Ba điều giữ cho kho quà đúng:
@@ -9,11 +10,13 @@ package rewards
 
 import (
 	"context"
+	"database/sql"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards/tcgdex"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
@@ -57,9 +60,16 @@ type Files interface {
 	RemoveCard(name string) error
 }
 
-// Balances reads the credit of a user (implemented by *credit.Service).
-type Balances interface {
+// Credits is the ledger (implemented by *credit.Service).
+type Credits interface {
 	Balance(ctx context.Context, userID string) (db.CreditAccount, error)
+	EnsureAccount(ctx context.Context, tx *sql.Tx, userID string) (db.CreditAccount, error)
+	Apply(ctx context.Context, tx *sql.Tx, c credit.Change) (credit.Result, error)
+}
+
+// Recorder writes server events (implemented by *events.Service).
+type Recorder interface {
+	Record(ctx context.Context, tx *sql.Tx, e events.Event) error
 }
 
 // Entitlements says what the user's plan takes off a price. B38 plugs the real
@@ -77,6 +87,10 @@ func (NoEntitlements) RewardDiscountPercent(context.Context, string) (int, error
 
 // Store is the persistence the service needs (implemented by *db.DB).
 type Store interface {
+	InTx(ctx context.Context, fn func(tx *sql.Tx) error) error
+	CartItems(ctx context.Context, userID string) ([]db.CartItem, error)
+	DeleteCartItem(ctx context.Context, userID string, rewardID int64) error
+	Collection(ctx context.Context, userID string) ([]db.CollectionItem, error)
 	RewardsForUser(ctx context.Context, userID string) ([]db.UserReward, error)
 	Reward(ctx context.Context, id int64) (db.RewardStats, bool, error)
 	Rewards(ctx context.Context, beforeID int64, limit int) ([]db.RewardStats, error)
@@ -92,7 +106,8 @@ type Store interface {
 // Service implements the shop.
 type Service struct {
 	store        Store
-	balances     Balances
+	credits      Credits
+	recorder     Recorder
 	plans        Entitlements
 	cards        Cards
 	files        Files // nil when the image cache is off: no reward can be made
@@ -102,9 +117,9 @@ type Service struct {
 }
 
 // NewService builds the service; imageBaseURL is PUBLIC_IMAGE_BASE_URL.
-func NewService(store Store, balances Balances, plans Entitlements, cards Cards, files Files, imageBaseURL string, clk clock.Clock, log *slog.Logger) *Service {
+func NewService(store Store, credits Credits, recorder Recorder, plans Entitlements, cards Cards, files Files, imageBaseURL string, clk clock.Clock, log *slog.Logger) *Service {
 	return &Service{
-		store: store, balances: balances, plans: plans, cards: cards, files: files,
+		store: store, credits: credits, recorder: recorder, plans: plans, cards: cards, files: files,
 		imageBaseURL: strings.TrimRight(imageBaseURL, "/"), clk: clk, log: log,
 	}
 }
@@ -156,13 +171,13 @@ func (s *Service) Item(r db.UserReward, percent int) Item {
 // List is the shop of userID: every reward that is switched on, sold out ones
 // included, newest first.
 func (s *Service) List(ctx context.Context, userID string) (List, error) {
-	account, err := s.balances.Balance(ctx, userID)
+	account, err := s.credits.Balance(ctx, userID)
 	if err != nil {
 		return List{}, err
 	}
-	percent, err := s.plans.RewardDiscountPercent(ctx, userID)
+	percent, err := s.discount(ctx, userID)
 	if err != nil {
-		return List{}, fmt.Errorf("discount: %w", err)
+		return List{}, err
 	}
 	rows, err := s.store.RewardsForUser(ctx, userID)
 	if err != nil {

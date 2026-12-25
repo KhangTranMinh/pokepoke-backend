@@ -30,6 +30,8 @@ const (
 	ReasonQuizRetryCorrect = "quiz_retry_correct"
 	// ReasonChatQuestion: a question the chatbot answered.
 	ReasonChatQuestion = "chat_question"
+	// ReasonRewardRedeem: rewards redeemed at checkout.
+	ReasonRewardRedeem = "reward_redeem"
 )
 
 // Idempotency keys of phase 0 (plan.md §13.3).
