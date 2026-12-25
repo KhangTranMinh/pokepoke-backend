@@ -95,7 +95,7 @@ func TestQuiz_StoreRoundTripAndConstraints(t *testing.T) {
 	if list, err := d.QuizSilhouettes(ctx); err != nil || len(list) != 1 || list[0].ImageStatus != "pending" {
 		t.Fatal(list, err)
 	}
-	if stats, err := d.QuizzesWithStats(ctx, 0, 10); err != nil || len(stats) != 1 || stats[0].Answered != 1 || stats[0].Correct != 1 {
+	if stats, err := d.QuizzesWithStats(ctx, 0, "", 10); err != nil || len(stats) != 1 || stats[0].Answered != 1 || stats[0].Correct != 1 {
 		t.Fatal(stats, err)
 	}
 	if ok, err := d.SetQuizEnabled(ctx, quizID, false, 9); err != nil || !ok {
@@ -108,7 +108,7 @@ func TestQuiz_StoreRoundTripAndConstraints(t *testing.T) {
 	if _, err := d.Write.ExecContext(ctx, "DELETE FROM users WHERE id = 'u1'"); err != nil {
 		t.Fatal(err)
 	}
-	if stats, err := d.QuizzesWithStats(ctx, 0, 10); err != nil || stats[0].Answered != 0 {
+	if stats, err := d.QuizzesWithStats(ctx, 0, "", 10); err != nil || stats[0].Answered != 0 {
 		t.Fatal(stats, err)
 	}
 	// A broken database is an error, not "nothing".
@@ -118,7 +118,7 @@ func TestQuiz_StoreRoundTripAndConstraints(t *testing.T) {
 	_, err3 := d.OpenQuizzes(ctx, "u1", 1)
 	_, err4 := d.NewQuizzes(ctx, "u1", 1)
 	_, err5 := d.QuizAnswersOnDay(ctx, "u1", "")
-	_, err6 := d.QuizzesWithStats(ctx, 0, 1)
+	_, err6 := d.QuizzesWithStats(ctx, 0, "", 1)
 	_, err7 := d.QuizSilhouettes(ctx)
 	_, _, err8 := d.FindPokemonByName(ctx, "a")
 	_, err9 := d.SetQuizEnabled(ctx, quizID, true, 1)

@@ -22,8 +22,11 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/traffic"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/push"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/quiz"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/server"
@@ -56,6 +59,7 @@ type env struct {
 	stdout *bytes.Buffer
 	reqs   *traffic.Recorder
 	host   *fakeMachine
+	images images.Store
 }
 
 type fakeMachine struct{ info machine.Info }
@@ -97,11 +101,16 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	e.images = images.Store{Dir: t.TempDir()}
+	credits := credit.NewService(d, testWelcome, clk, logger)
+	quizzes := quiz.NewService(d, credits, events.NewService(d, clk), quiz.NoEntitlements{}, e.images,
+		quiz.Config{DailyLimit: 10, Credit: 10, RetryCredit: 5, ImageBaseURL: baseURL + "/images"}, clk, logger)
 	cfg := Config{
 		Username: "admin", PasswordHash: hashOf(t, testPass), Env: "dev", Version: "abc1234",
 		BaseURL: baseURL + "/", DBPath: path, StartedAt: clk.Now().Add(-90 * time.Minute),
 		PushTopics: []Topic{{Name: "random-pokemon-dev", Interval: 12 * time.Hour}},
-		Credits:    credit.NewService(d, testWelcome, clk, logger),
+		Credits:    credits,
+		Quizzes:    quizzes,
 		Source:     d, Apps: apps, Flags: features, Jobs: e.jobs, Logs: e.logs, Traffic: e.reqs, Machine: e.host, Clock: clk, Log: logger,
 	}
 	for _, m := range mutate {

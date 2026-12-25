@@ -1,8 +1,9 @@
 // Package admin serves the monitoring dashboard at /admin (docs/plan.md §8b):
 // one account (ADMIN_USERNAME + a bcrypt ADMIN_PASSWORD_HASH), in-memory
-// sessions, and ten server-rendered pages (overview, devices, users, push,
-// traffic, log, app, features, credit, events). Only the app, features and credit pages
-// change data (the version gate, the feature flags and credit balances).
+// sessions, and eleven server-rendered pages (overview, devices, users, push,
+// traffic, log, app, features, credit, events, quizzes). Only the app, features, credit and
+// quizzes pages change data (the version gate, the feature flags, credit balances and
+// quizzes).
 // Without a password hash the dashboard is off: no /admin route is registered,
 // so every /admin* path answers the router's 404.
 package admin
@@ -52,6 +53,8 @@ const (
 	PageSize = 50
 
 	loginPath = "/admin/login"
+
+	contentPolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'"
 )
 
 //go:embed templates/*.html static/style.css
@@ -115,6 +118,7 @@ type Config struct {
 	Apps    AppVersions  // app version gate: shown on Overview and Devices, edited on App
 	Flags   FeatureFlags // feature flags, edited on Features
 	Credits Credits      // credit balances, edited on Credit
+	Quizzes Quizzes      // quizzes, made and switched on Quizzes
 	Source  Source
 	Traffic Traffic
 	Machine Machine
@@ -133,6 +137,7 @@ type Handler struct {
 	sessions *sessions
 	limiter  *attemptLimiter
 	tmpl     map[string]*template.Template
+	quizRuns onceRuns // one run per submitted quiz creation form
 }
 
 // Validate checks that hash is a usable bcrypt hash.
@@ -198,6 +203,14 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+creditPath, h.secured(h.authed(h.creditReview)))
 	mux.HandleFunc("POST "+creditPath+"/find", h.secured(h.authed(h.creditFind)))
 	mux.HandleFunc("POST "+creditPath+"/apply", h.secured(h.authed(h.creditApply)))
+	mux.HandleFunc("GET "+quizzesPath, h.secured(h.authed(h.quizzes)))
+	mux.HandleFunc("GET "+quizzesPath+"/new", h.secured(h.authed(h.quizNew)))
+	mux.HandleFunc("POST "+quizzesPath, h.secured(h.authed(h.quizCreateReview)))
+	mux.HandleFunc("POST "+quizzesPath+"/apply", h.secured(h.authed(h.quizCreate)))
+	mux.HandleFunc("POST "+quizzesPath+"/bulk", h.secured(h.authed(h.quizBulkReview)))
+	mux.HandleFunc("POST "+quizzesPath+"/bulk/apply", h.secured(h.authed(h.quizBulk)))
+	mux.HandleFunc("POST "+quizzesPath+"/switch", h.secured(h.authed(h.quizSwitch(false))))
+	mux.HandleFunc("POST "+quizzesPath+"/switch/apply", h.secured(h.authed(h.quizSwitch(true))))
 }
 
 // secured adds the security headers and the same-origin check for POST.
@@ -209,7 +222,7 @@ func (h *Handler) secured(next http.HandlerFunc) http.HandlerFunc {
 		hd.Set("Cache-Control", "no-store")
 		hd.Set("X-Frame-Options", "DENY")
 		hd.Set("X-Content-Type-Options", "nosniff")
-		hd.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'")
+		hd.Set("Content-Security-Policy", contentPolicy)
 		hd.Set("Referrer-Policy", "same-origin")
 		if r.Method == http.MethodPost && !h.sameOrigin(r) {
 			h.cfg.Log.WarnContext(r.Context(), "admin: cross-origin POST rejected", "requestId", httpx.RequestIDFrom(r.Context()), "path", r.URL.Path)

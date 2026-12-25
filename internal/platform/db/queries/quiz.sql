@@ -42,11 +42,13 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 UPDATE quiz_answers SET tried = ?, result = ?, credit = ?, updated_at = ? WHERE user_id = ? AND quiz_id = ?;
 
 -- name: ListQuizzesWithStats :many
-SELECT q.id, q.pokemon_id, p.name AS pokemon_name, q.silhouette, q.enabled, q.created_at,
+SELECT q.id, q.pokemon_id, p.name AS pokemon_name, q.silhouette, q.enabled, q.created_at, q.updated_at,
   (SELECT COUNT(*) FROM quiz_answers a WHERE a.quiz_id = q.id) AS answered,
   (SELECT COUNT(*) FROM quiz_answers a WHERE a.quiz_id = q.id AND a.result = 'correct') AS correct
 FROM quizzes q JOIN pokemon p ON p.id = q.pokemon_id
 WHERE q.id < sqlc.arg(before_id)
+  AND (CAST(sqlc.arg(state) AS TEXT) = '' OR CAST(sqlc.arg(state) AS TEXT) =
+    CASE WHEN q.enabled = 1 THEN 'on' WHEN q.updated_at = q.created_at THEN 'new' ELSE 'off' END)
 ORDER BY q.id DESC LIMIT sqlc.arg(row_limit);
 
 -- name: ListQuizSilhouettes :many
@@ -55,3 +57,9 @@ FROM quizzes q JOIN pokemon p ON p.id = q.pokemon_id ORDER BY q.id;
 
 -- name: GetPokemonByName :one
 SELECT id, name, position, types, image_status FROM pokemon WHERE name = ?;
+
+-- name: ListQuizCandidates :many
+-- Every listed pokemon; taken = it has a quiz that is on or still waits for review (never switched).
+SELECT id, name, types, image_status,
+  CAST(id IN (SELECT pokemon_id FROM quizzes WHERE enabled = 1 OR updated_at = created_at) AS INTEGER) AS taken
+FROM pokemon WHERE position >= 0 ORDER BY position;

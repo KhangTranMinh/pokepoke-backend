@@ -179,7 +179,7 @@ fi
 
 # Dashboard (1c): không đăng nhập thì /admin* không bao giờ trả 200 (303 về trang đăng nhập khi đã bật,
 # 404 khi ADMIN_PASSWORD_HASH rỗng). Không gửi cookie nên không cần mật khẩu.
-for admin_path in /admin /admin/devices /admin/push /admin/logs /admin/features /admin/credit /admin/events; do
+for admin_path in /admin /admin/devices /admin/push /admin/logs /admin/features /admin/credit /admin/events /admin/quizzes; do
   got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$BASE$admin_path" 2>/dev/null || true)
   case "$got" in
     303 | 404) echo "ok   $admin_path without login -> $got (not 200)" ;;

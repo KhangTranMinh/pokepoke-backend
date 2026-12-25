@@ -1,0 +1,164 @@
+{{define "content"}}
+{{with .Data}}
+<div class="page-head">
+  <h1>Quizzes</h1>
+  <p class="subtitle">“Guess the Pokémon” quizzes of this environment. A quiz cannot be edited, so no answer ever changes under a player: switch a wrong one off and make another.</p>
+</div>
+{{if not .Ready}}<p class="banner" role="alert">The image cache is off (IMAGE_DIR not set), so no quiz can be created here.</p>{{end}}
+
+{{if .Confirm}}
+{{with .Confirm}}
+<div class="card confirm">
+  <h2>{{.Title}}</h2>
+  <div class="scroll">
+    <table class="data">
+      <thead><tr><th scope="col">What</th><th scope="col">Now</th><th scope="col">New</th></tr></thead>
+      <tbody>
+      {{range .Changes}}<tr><td>{{.Name}}</td><td class="change">{{.Old}}</td><td class="change"><strong>{{.New}}</strong></td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  <p class="banner" role="alert">{{.Note}}</p>
+  <div class="actions">
+    <form method="post" action="{{.Action}}">
+      <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+      {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+      <button type="submit">Confirm</button>
+    </form>
+    <a class="button ghost" href="/admin/quizzes">Cancel</a>
+  </div>
+</div>
+{{end}}
+
+{{else if .Draft}}
+{{with .Draft}}
+<p class="back"><a href="/admin/quizzes">&larr; All quizzes</a></p>
+<section class="card app-card" aria-labelledby="h-new">
+  <h3 id="h-new">New quiz: {{.Pokemon}} (#{{.ID}})</h3>
+  {{if .Error}}<p class="banner" role="alert">{{.Error}}</p>{{end}}
+  {{if .Taken}}<p class="banner">This Pokémon already has a quiz that is on or waiting for review.</p>{{end}}
+  {{if .Thumb}}<div class="pair"><img class="shot large" src="{{.Thumb}}" alt="Artwork of {{.Pokemon}}" width="256" height="256"></div>{{end}}
+  <form method="post" action="/admin/quizzes" class="app-form">
+    <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+    <input type="hidden" name="pokemon" value="{{.Pokemon}}">
+    {{range $i, $name := .Wrong}}
+    <label>Wrong name {{inc $i}}
+      <input name="wrong{{inc $i}}" value="{{$name}}" list="pokemon-names" autocomplete="off" required>
+    </label>
+    {{end}}
+    <small>Suggested: a similar name and Pokémon of the same type. Change any of them.</small>
+    <button type="submit">Review quiz</button>
+    <a href="/admin/quizzes/new?pokemon={{.Pokemon}}">Suggest other names</a>
+  </form>
+</section>
+{{end}}
+{{template "names" .Names}}
+
+{{else if .Detail}}
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+<p class="back"><a href="/admin/quizzes">&larr; All quizzes</a></p>
+{{with .Detail}}
+<section class="card app-card" aria-labelledby="h-quiz">
+  <h3 id="h-quiz">Quiz #{{.ID}}: {{.PokemonName}} {{template "pill" .StatePillValue}}</h3>
+  <div class="pair">
+    <figure><img class="shot silhouette large" src="{{.Image}}" alt="Silhouette" width="256" height="256"><figcaption class="muted">What the player sees</figcaption></figure>
+    <figure><img class="shot large" src="{{.Thumb}}" alt="Artwork of {{.PokemonName}}" width="256" height="256"><figcaption class="muted">The answer</figcaption></figure>
+  </div>
+  <ul class="options">{{range .Options}}<li{{if .Correct}} class="right"{{end}}>{{.Name}}{{if .Correct}} (right){{end}}</li>{{end}}</ul>
+  <p>Answered by {{.Answered}}; correct: {{.Rate}}. Created {{abs .At}}.</p>
+  <form method="post" action="/admin/quizzes/switch" class="toolbar end">
+    <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+    <input type="hidden" name="id" value="{{.ID}}">
+    {{if ne .State "on"}}<button type="submit" name="to" value="on">Switch on</button>{{end}}
+    {{if ne .State "off"}}<button type="submit" name="to" value="off" class="ghost">Switch off</button>{{end}}
+  </form>
+</section>
+{{end}}
+
+{{else}}
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{if .FormError}}<p class="banner" role="alert">{{.FormError}}</p>{{end}}
+{{with .Bulk}}
+<div class="card app-card" role="status">
+  <h3>Created {{len .Created}} quizzes, skipped {{len .Skipped}}</h3>
+  {{if .Created}}<p>Created, switched off: {{range $i, $q := .Created}}{{if $i}}, {{end}}<a href="/admin/quizzes?id={{$q.ID}}">#{{$q.ID}} {{$q.Name}}</a>{{end}}</p>{{end}}
+  {{if .Skipped}}<ul>{{range .Skipped}}<li>{{.Name}}: {{.Reason}}</li>{{end}}</ul>{{end}}
+</div>
+{{end}}
+
+{{if .Ready}}
+<div class="app-forms">
+  <section class="card app-card" aria-labelledby="h-one">
+    <h3 id="h-one">One quiz</h3>
+    <form method="get" action="/admin/quizzes/new" class="app-form">
+      <label>Pokémon (name or number)
+        <input name="pokemon" list="pokemon-names" autocomplete="off" required>
+      </label>
+      <button type="submit">Suggest wrong names</button>
+    </form>
+  </section>
+  <section class="card app-card" aria-labelledby="h-many">
+    <h3 id="h-many">Many quizzes</h3>
+    <form method="post" action="/admin/quizzes/bulk" class="app-form">
+      <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+      <label>How many, picked at random
+        <input name="count" type="number" min="1" max="50" value="{{.Count}}">
+        <small>{{.Eligible}} Pokémon have artwork and no quiz that is on or waiting. Alternative forms are not picked.</small>
+      </label>
+      <label>Or these Pokémon (names or numbers, at most 50)
+        <textarea name="list" rows="3">{{.List}}</textarea>
+        <small>When filled in, the number above is ignored.</small>
+      </label>
+      <button type="submit">Review creation</button>
+    </form>
+  </section>
+</div>
+{{template "names" .Names}}
+{{end}}
+
+<h2>All quizzes</h2>
+<nav class="toolbar" aria-label="Filter by state">
+  {{range .Filters}}<a href="/admin/quizzes{{if .Value}}?state={{.Value}}{{end}}"{{if eq .Value $.Data.StateFilter}} class="active" aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+  <a href="{{.TickAll}}">Tick all on this page</a>
+</nav>
+<form method="post" action="/admin/quizzes/switch">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <div class="card flush">
+    <div class="scroll">
+      <table class="data quizzes">
+        {{template "thead" (cols "quizzes")}}
+        <tbody>
+        {{range .Rows}}
+        <tr>
+          <td><label><input type="checkbox" name="id" value="{{.ID}}"{{if .Checked}} checked{{end}} aria-label="Select quiz {{.ID}}"><a href="/admin/quizzes?id={{.ID}}">#{{.ID}}</a></label></td>
+          <td><img class="shot silhouette small" src="{{.Image}}" alt="Silhouette of quiz {{.ID}}" width="72" height="72" loading="lazy"></td>
+          <td><img class="shot small" src="{{.Thumb}}" alt="" width="72" height="72" loading="lazy">{{.PokemonName}}</td>
+          <td class="nowrap"><ul class="options">{{range .Options}}<li{{if .Correct}} class="right"{{end}}>{{.Name}}{{if .Correct}} (right){{end}}</li>{{end}}</ul></td>
+          <td>{{template "pill" .StatePillValue}}</td>
+          <td class="nowrap">{{.Rate}}</td>
+          <td class="nowrap">{{abs .At}}</td>
+        </tr>
+        {{else}}
+        <tr><td colspan="7" class="empty">No quizzes.</td></tr>
+        {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{template "legend" (cols "quizzes")}}
+  </div>
+  {{if .Rows}}
+  <div class="toolbar end">
+    <button type="submit" name="to" value="on">Switch on ticked</button>
+    <button type="submit" name="to" value="off" class="ghost">Switch off ticked</button>
+  </div>
+  {{end}}
+</form>
+<nav class="pager" aria-label="Table pages">
+  {{if .Newer}}<a class="button ghost" href="{{.Newer}}">&larr; Newest</a>{{end}}
+  {{if .Older}}<a class="button ghost" href="{{.Older}}">Older &rarr;</a>{{end}}
+</nav>
+{{end}}
+{{end}}
+{{end}}
+
+{{define "names"}}<datalist id="pokemon-names">{{range .}}<option value="{{.}}"></option>{{end}}</datalist>{{end}}

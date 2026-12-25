@@ -390,6 +390,18 @@ Giá trị nằm trong DB nên đi theo backup: restore DB của env này sang e
 
 Bật cờ `event_tracking` ở tab **Features** (mục 5.6) thì app mới gửi được sự kiện; sự kiện server (đăng ký, đăng nhập) ghi kể cả khi cờ tắt. Xem ở tab **Events**: số lượng theo tên và 100 sự kiện mới nhất. Sự kiện cũ hơn 90 ngày tự xóa (job dọn hằng ngày).
 
+### 5.8. Thêm quiz
+
+Quiz nằm trong DB của từng env, nên phải tạo riêng ở dev, qa, prod. Cần có ảnh đã tải (tab **Overview**, job `image cache`).
+
+1. `https://<tên miền của env>/admin` → tab **Quizzes**.
+2. Tạo hàng loạt: ở **Many quizzes** nhập số lượng (tối đa 50) hoặc dán tên / số Pokédex → **Review creation** → **Confirm**. Quiz được tạo ở trạng thái tắt; Pokémon không vẽ được được liệt kê cùng lý do. Tạo một quiz: ở **One quiz** nhập Pokémon → **Suggest wrong names** → sửa nếu muốn → **Review quiz** → **Confirm**.
+3. Duyệt: lọc **Waiting for review**, so bóng đen với đáp án; bấm số quiz để xem ảnh lớn.
+4. **Tick all on this page** (hoặc tích từng quiz), bỏ tích quiz xấu → **Switch on ticked** → **Confirm**. Quiz xấu: tích → **Switch off ticked**.
+5. Người chơi chỉ thấy quiz khi cờ `quiz` bật (mục 5.6).
+
+Quiz không sửa được: sai thì tắt rồi tạo quiz khác.
+
 ---
 
 ## 6. CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI

@@ -23,11 +23,12 @@ import (
 
 // ---- templates ----
 
-var pageNames = []string{"login", "overview", "devices", "users", "push", "traffic", "logs", "app", "features", "credit", "events"}
+var pageNames = []string{"login", "overview", "devices", "users", "push", "traffic", "logs", "app", "features", "credit", "events", "quizzes"}
 
 // Hàm gọi được trong file .html, ví dụ {{bytes .DBSize}}.
 var funcs = template.FuncMap{
 	"abs":     absTime,
+	"inc":     func(i int) int { return i + 1 },
 	"when":    newMoment,
 	"next":    nextMoment,
 	"ms":      msTime,
