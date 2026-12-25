@@ -18,6 +18,7 @@
     </table>
   </div>
   {{end}}
+  {{if .Warning}}<p class="banner" role="alert"><strong>{{.Warning}}</strong></p>{{end}}
   <p class="banner" role="alert">{{.Note}}</p>
   <div class="actions">
     <form method="post" action="{{.Action}}">
@@ -39,6 +40,7 @@
   <section class="card app-card" aria-labelledby="h-settings">
     <h3 id="h-settings">{{.Key}}</h3>
     <p class="section-intro">{{.Description}}</p>
+    {{if .Unseen}}<p class="banner" role="status"><strong>{{.Unseen}}</strong></p>{{end}}
     {{if .Message}}<p class="banner" role="status">{{.Message}}</p>{{end}}
     <form method="post" action="/admin/features" class="app-form">
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
@@ -117,7 +119,7 @@
       {{range .Rows}}
       <tr>
         <td class="job"><a href="/admin/features?key={{.Key}}">{{.Key}}</a><small>{{.Description}}</small></td>
-        <td>{{if .Settings.Enabled}}<span class="pill ok">on</span>{{else}}<span class="pill neutral">off</span>{{end}}</td>
+        <td>{{if .Unseen}}<span class="pill warn" title="{{.Unseen}}">on, nobody sees it</span>{{else if .Settings.Enabled}}<span class="pill ok">on</span>{{else}}<span class="pill neutral">off</span>{{end}}</td>
         <td class="nowrap">{{if .Settings.Android}}≥ {{.Settings.MinAndroid}}{{else}}<span class="muted">no</span>{{end}}</td>
         <td class="nowrap">{{if .Settings.IOS}}≥ {{.Settings.MinIOS}}{{else}}<span class="muted">no</span>{{end}}</td>
         <td>{{.Settings.Percent}}%</td>
