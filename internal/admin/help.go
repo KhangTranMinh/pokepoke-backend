@@ -133,6 +133,22 @@ var tableColumns = map[string][]column{
 		{"Correct", "Share of the players who answered and got it right, retries included; “-” = nobody answered yet."},
 		{"Created", "When it was made (UTC)."},
 	},
+	"rewards": {
+		{"Reward", "Number of the reward; click it to edit it, change its stock or switch it."},
+		{"Card", "The image the apps show, with the name, the set and the TCGdex card id."},
+		{"Rarity", "common, rare or ultra_rare; the app frames the card by it."},
+		{"Price", "Credit, before any plan discount."},
+		{"Stock", "Cards left. A checkout takes one away."},
+		{"Redeemed", "Users who redeemed this card."},
+		{"State", "on = in the shop, sold out included; off = not in the shop, still in collections."},
+	},
+	"rewardOrders": {
+		{"Order", "Number of the checkout."},
+		{"User", "Email of the account, masked."},
+		{"Cards", "What was redeemed, with the price paid for each."},
+		{"Total", "Credit paid."},
+		{"When", "Time of the checkout (UTC)."},
+	},
 	"chatIntents": {
 		{"Intent", "Which kind of answer the app got: a rule below, askPokemon, notUnderstood, outOfScope or insufficient_credit."},
 		{"24 hours", "Messages answered with it in the last 24 hours. A message sent again is not counted twice, unless it could not be paid for."},
@@ -165,6 +181,8 @@ func jobHelp(name string) string {
 		return "Fetches Pokémon details that are still missing, after each sync or at startup. Single failures only appear in the log."
 	case "image cache":
 		return "Downloads pending artwork and makes thumbnails; checks again every minute, or 5 min after failures."
+	case "reward images":
+		return "Downloads card images of rewards that are missing on disk (after a restore), at startup and every 10 min."
 	case "quiz silhouettes":
 		return "Draws quiz silhouettes whose file is missing (e.g. after a restore): at startup, then every 10 minutes. An error usually means the artwork is not downloaded again yet."
 	case "daily cleanup":

@@ -52,3 +52,31 @@ func TestStore_SilhouettesAndArtwork(t *testing.T) {
 		t.Fatal("wrote under a file")
 	}
 }
+
+func TestStore_CardImages(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	if s.HasCard("0123456789abcdef.png") {
+		t.Fatal("has")
+	}
+	if err := s.SaveCard("0123456789abcdef.png", []byte("x")); err != nil || !s.HasCard("0123456789abcdef.png") {
+		t.Fatal(err)
+	}
+	// A name never leaves the cards directory, and the local server serves it.
+	if err := s.SaveCard("../b.png", []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(s.Dir, "cards", "b.png")); err != nil {
+		t.Fatal(err)
+	}
+	if !servable.MatchString("cards/0123456789abcdef.png") || servable.MatchString("cards/../placeholder.png") {
+		t.Fatal("servable")
+	}
+	for range 2 { // removing a missing file is fine
+		if err := s.RemoveCard("0123456789abcdef.png"); err != nil || s.HasCard("0123456789abcdef.png") {
+			t.Fatal(err)
+		}
+	}
+	if err := (Store{Dir: filepath.Join(s.Dir, "cards", "b.png")}).SaveCard("a.png", nil); err == nil {
+		t.Fatal("wrote under a file")
+	}
+}

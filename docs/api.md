@@ -752,6 +752,14 @@ Mọi endpoint cần Bearer. §18.1–18.3 cần cờ `rewards`, §18.4 cần c�
 
 `200 { "items": [ /* Reward */ ], "discountPercent": 5, "creditBalance": 520 }`. Không phân trang. Quà hết hàng vẫn trả (`stock: 0`).
 
+- **Chỉ trả quà đang bật** (`available` luôn `true` ở đây; `false` chỉ gặp trong giỏ §18.2 và bộ sưu tập §18.4). Quà đã đổi mà bị tắt không còn trong danh sách này.
+- Thứ tự: quà tạo sau đứng trước (`id` giảm dần). Chưa có quà: `items: []`.
+- `discountPercent` là số nguyên 0..100, `0` khi không có gói (tới B38 luôn `0`). `finalPrice = price * (100 - discountPercent) / 100`, chia lấy phần nguyên.
+- `creditBalance` là số dư hiện tại; lần gọi đầu tiên mở tài khoản credit và tặng quà chào mừng như §14.
+- `name` là chữ người vận hành đặt (1..80 ký tự, thường là tên thẻ tiếng Anh), không theo `Accept-Language`.
+- `imageUrl`: PNG 600 × 825, nền trong suốt ở góc bo. Ảnh chưa sẵn sàng (vd. vừa restore) thì là `…/images/placeholder.png` (vuông), khi có lại thì về đúng URL cũ. Client đặt khung theo tỉ lệ thẻ 600:825 và co ảnh vừa khung.
+- Response `Cache-Control: no-store`. Lỗi: `401 unauthorized`, `403 feature_disabled` (`feature: "rewards"`).
+
 ### 18.2. Giỏ hàng
 
 | Endpoint | Kết quả |

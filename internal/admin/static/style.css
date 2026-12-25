@@ -220,3 +220,13 @@ button.ghost, .button.ghost { background:var(--card); border-color:var(--line); 
 .confirm .actions { display:flex; gap:12px; flex-wrap:wrap; margin-top:16px; }
 .confirm .banner { margin:12px 0 0; }
 .change { overflow-wrap:anywhere; }
+/* rewards: trading cards (245 x 337) */
+.card-art { display:block; object-fit:contain; border-radius:8px; }
+.card-art.large { width:min(245px,100%); height:auto; margin:0 0 12px; }
+.card-art.small { display:inline-block; width:52px; height:72px; margin-right:8px; vertical-align:middle; }
+.card-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px,1fr)); gap:16px; margin:12px 0 0; padding:0; list-style:none; }
+.card-grid li { display:flex; flex-direction:column; gap:4px; }
+.card-grid .card-art { width:100%; height:auto; aspect-ratio:245/337; }
+.card-grid .button { text-align:center; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.app-card + .app-forms { margin-top:16px; }

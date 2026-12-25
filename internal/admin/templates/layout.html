@@ -27,6 +27,7 @@
       <a href="/admin/events"{{if eq .Active "events"}} class="active" aria-current="page"{{end}}>Events</a>
       <a href="/admin/quizzes"{{if eq .Active "quizzes"}} class="active" aria-current="page"{{end}}>Quizzes</a>
       <a href="/admin/chat"{{if eq .Active "chat"}} class="active" aria-current="page"{{end}}>Chat</a>
+      <a href="/admin/rewards"{{if eq .Active "rewards"}} class="active" aria-current="page"{{end}}>Rewards</a>
     </nav>
     <form method="post" action="/admin/logout" class="logout"><button type="submit" class="ghost">Log out</button></form>
     {{end}}

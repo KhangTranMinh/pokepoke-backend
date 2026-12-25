@@ -166,7 +166,7 @@ Rồi làm [A.5](#a5-trình-duyệt--điện-thoại-kiểm-app) và [A.6](#a6-m
 
 ## 3. Kịch bản C: chỉ restore DB
 
-Dùng khi DB một env hỏng / mất, hoặc muốn nạp dữ liệu prod vào dev để thử. VPS đang chạy bình thường. Phạm vi: chỉ DB SQLite (Pokémon và ảnh tự sync lại). Bóng đen quiz cũng không nằm trong backup: job `quiz silhouettes` tự vẽ lại (bảng job ở `/admin`; thiếu ảnh gốc thì lượt sau mới vẽ được).
+Dùng khi DB một env hỏng / mất, hoặc muốn nạp dữ liệu prod vào dev để thử. VPS đang chạy bình thường. Phạm vi: chỉ DB SQLite (Pokémon và ảnh tự sync lại). Bóng đen quiz cũng không nằm trong backup: job `quiz silhouettes` tự vẽ lại (bảng job ở `/admin`; thiếu ảnh gốc thì lượt sau mới vẽ được). Ảnh thẻ của kho quà cũng vậy: job `reward images` tải lại từ TCGdex, giữ nguyên tên file (cần mạng ra ngoài; TCGdex lỗi thì 10 phút sau thử lại).
 
 ### C.1. [MAC] Chọn bản backup
 
@@ -405,6 +405,18 @@ Quiz không sửa được: sai thì tắt rồi tạo quiz khác.
 ### 5.9. Thử chatbot
 
 `/admin/chat`: gõ một câu ở **Try a sentence** để xem server hiểu thế nào (không trừ credit, không lưu). Bảng **Messages by intent** cho biết nhiều câu rơi vào `notUnderstood` / `outOfScope` không; muốn thêm mẫu câu thì sửa `internal/feature/chat/rules.json` và deploy. App chỉ dùng được khi cờ `chatbot` bật (mục 5.6).
+
+### 5.10. Thêm quà vào kho
+
+Làm trên **từng env** riêng (quà là dữ liệu trong DB của env đó). Không cần SSH, không cần sửa gì trên VPS; backend tự gọi `api.tcgdex.net` / `assets.tcgdex.net` (HTTPS ra ngoài).
+
+1. **[TRÌNH DUYỆT]** Mở `https://<tên miền của env>/admin/rewards`, tìm thẻ theo tên tiếng Anh (vd. `charizard`), bấm **Choose**.
+2. Kiểm tên, độ hiếm (gợi ý theo TCGdex, đổi được), giá (gợi ý 100 / 300 / 500), số lượng → **Review reward** → **Confirm**. Quà được tạo ở trạng thái **tắt**.
+3. Xem ảnh ở trang quà → **Switch on** → **Confirm**.
+4. Thêm / bớt kho: chọn **Add** / **Remove** và số lượng (không nhập số tồn mới). Không xóa được quà, chỉ tắt; người đã đổi vẫn giữ thẻ.
+5. App chỉ thấy kho quà khi cờ `rewards` bật ở `/admin/features`.
+
+Báo "TCGdex could not be reached": chưa có gì được tạo, thử lại sau; chi tiết ở `/admin/logs`. Hình thẻ thuộc The Pokémon Company: chỉ dùng cho bản thử (idea-rewards.md).
 
 ---
 
