@@ -103,7 +103,7 @@ var tableColumns = map[string][]column{
 		{"Time", "When the entry was written (UTC)."},
 		{"Amount", "Credit added (+) or spent (-)."},
 		{"Balance", "Balance right after this entry."},
-		{"Reason", "welcome = the gift of a new account; admin_adjust = changed on this page; quiz_correct / quiz_retry_correct = a quiz answered right at the first / a later try."},
+		{"Reason", "welcome = the gift of a new account; admin_adjust = changed on this page; quiz_correct / quiz_retry_correct = a quiz answered right at the first / a later try; chat_question = a question the chatbot answered."},
 		{"Who", "Admin account that made the change; empty for changes made by the app."},
 		{"Note", "Why an admin changed the balance. Never sent to the app."},
 	},
@@ -133,6 +133,18 @@ var tableColumns = map[string][]column{
 		{"Correct", "Share of the players who answered and got it right, retries included; “-” = nobody answered yet."},
 		{"Created", "When it was made (UTC)."},
 	},
+	"chatIntents": {
+		{"Intent", "Which kind of answer the app got: a rule below, askPokemon, notUnderstood, outOfScope or insufficient_credit."},
+		{"24 hours", "Messages answered with it in the last 24 hours. A message sent again is not counted twice, unless it could not be paid for."},
+		{"7 days", "Same, over the last 7 days (includes the 24-hour ones)."},
+	},
+	"chatRules": {
+		{"Intent", "Name of the rule. Rules are tried from top to bottom; the first that fits wins."},
+		{"Price", "free = never charged. Charged rules are still free when there is no data to answer with."},
+		{"Patterns", "Words looked for in the question (without diacritics). none = the Pokémon or type found is enough."},
+		{"Examples", "Questions the rule file says must be understood as this rule."},
+		{"Answer", "Kinds of bubbles of the answer."},
+	},
 	"logs": {
 		{"Time", "When the line was written."},
 		{"Level", "INFO = normal activity; WARN = something unusual that was handled; ERROR = something failed and may need attention."},
@@ -156,7 +168,7 @@ func jobHelp(name string) string {
 	case "quiz silhouettes":
 		return "Draws quiz silhouettes whose file is missing (e.g. after a restore): at startup, then every 10 minutes. An error usually means the artwork is not downloaded again yet."
 	case "daily cleanup":
-		return "Deletes expired sign-in sessions, installations silent for 90 days and events older than 90 days: at startup, then every 24 h."
+		return "Deletes expired sign-in sessions, installations silent for 90 days, events older than 90 days and chat answers older than 24 h: at startup, then every 24 h."
 	}
 	if topic, ok := strings.CutPrefix(name, "push "); ok {
 		return "Sends a random Pokémon to the topic " + topic + " at every slot. An error means the latest handled slot failed."

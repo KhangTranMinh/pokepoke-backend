@@ -21,6 +21,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/machine"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/traffic"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/chat"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
@@ -105,7 +106,13 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 	credits := credit.NewService(d, testWelcome, clk, logger)
 	quizzes := quiz.NewService(d, credits, events.NewService(d, clk), quiz.NoEntitlements{}, e.images,
 		quiz.Config{DailyLimit: 10, Credit: 10, RetryCredit: 5, ImageBaseURL: baseURL + "/images"}, clk, logger)
+	engine, err := chat.NewEngine(d, clk, baseURL+"/images", nil, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
 	cfg := Config{
+		Chat:     engine,
+		ChatCost: 1,
 		Username: "admin", PasswordHash: hashOf(t, testPass), Env: "dev", Version: "abc1234",
 		BaseURL: baseURL + "/", DBPath: path, StartedAt: clk.Now().Add(-90 * time.Minute),
 		PushTopics: []Topic{{Name: "random-pokemon-dev", Interval: 12 * time.Hour}},

@@ -168,7 +168,7 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
   - Normalize, tìm Pokémon / hệ / chỉ số / so sánh nhất, `when`, `needs`, `maxWords`, gõ sai tên, câu nối tiếp qua `context`. Chỉ mục chỉ số trong RAM từ `pokemon_detail`, nạp lại khi dữ liệu đổi.
   - Dựng đủ 7 loại bubble, mỗi intent 3–4 cách trả lời, gợi ý.
   Test: **mọi** `examples`, `negativeExamples`, `conversationExamples` trong file; mọi gợi ý sinh ra đều khớp một intent; tên có ký tự đặc biệt (`mr-mime`, `nidoran-f`, `farfetchd`); 1.000 câu < 1 giây; fuzz không panic.
-- [ ] **B31: API chat + credit + `/admin/chat`.** Đọc api.md §17. Cần B26, B27, B30.
+- [x] **B31: API chat + credit + `/admin/chat`.** Xong 2026-12-25. Đọc api.md §17. Cần B26, B27, B30.
   - Trừ credit + lưu `chat_replies` + sự kiện `chat_asked`, `credit_depleted` trong một transaction.
   - `/admin/chat`: danh sách mẫu câu từ file rule; ô thử câu chạy cùng đoạn code, không trừ credit; đếm theo intent 7 ngày.
   Test: gửi song song cùng `messageId` chỉ trừ 1; gửi lại trả nguyên câu cũ; câu miễn phí không trừ; hết credit → 200 đúng §17.2; lỗi khi dựng câu trả lời không trừ; `context` hỏng bị bỏ qua; log và DB không có nội dung câu hỏi.

@@ -644,11 +644,11 @@ Mọi endpoint cần Bearer và cờ `quiz`.
 
 ## 17. Chatbot (Phase 3, đợt 2)
 
-Mọi endpoint cần Bearer và cờ `chatbot`. Chạy theo mẫu câu, không dùng AI. Bản đầu chỉ hiểu và trả lời tiếng Việt.
+Mọi endpoint cần Bearer và cờ `chatbot`. Chạy theo mẫu câu, không dùng AI. Bản đầu chỉ hiểu và trả lời tiếng Việt. Response có `Cache-Control: no-store`. Thứ tự kiểm: Bearer (`401`) → cờ (`403`) → body (`400`).
 
 ### 17.1. `GET /v1/chat/intro`
 
-Gọi khi mở màn chat.
+Gọi khi mở màn chat. `creditCost` là giá một câu được tính (mặc định 1); `bubbles` chỉ có bubble chữ.
 
 ```json
 {
@@ -665,9 +665,9 @@ Gọi khi mở màn chat.
 { "messageId": "b7c1d9a2-54b7-4b7e-9a53-1f0f7a1d2c33", "text": "Pikachu tiến hóa thành gì", "context": null }
 ```
 
-- `messageId`: UUID client sinh cho mỗi câu. **Gửi lại cùng `messageId` không bị trừ hai lần**; trong 24 giờ trả đúng câu trả lời cũ.
-- `text`: 1..200 ký tự sau trim. Sai → `400 invalid_body`.
-- `context`: giá trị `context` của response ngay trước, `null` ở câu đầu. Dùng để hiểu câu nối tiếp ("còn chỉ số"). Chuỗi mờ ≤ 512 ký tự; hỏng thì server bỏ qua, không báo lỗi. Server không lưu hội thoại.
+- `messageId`: UUID (36 ký tự, hoa / thường như nhau) client sinh cho mỗi câu; gửi lại (mất mạng, bấm thử lại) thì **dùng lại đúng mã đó**. Chi tiết ở "Gửi lại" bên dưới.
+- `text`: 1..200 ký tự (code point) sau trim. Sai `messageId` hoặc `text` → `400 invalid_body` kèm `fields`.
+- `context`: giá trị `context` của response ngay trước, `null` hoặc `""` ở câu đầu. Dùng để hiểu câu nối tiếp ("còn chỉ số"). Chuỗi mờ ≤ 512 ký tự; hỏng (kể cả sai kiểu) thì server bỏ qua, không báo lỗi. Server không lưu hội thoại.
 
 ```json
 {
@@ -689,7 +689,8 @@ Gọi khi mở màn chat.
 (Ví dụ rút gọn: `chain` thật có đủ `evolvesTo` như §3.2.)
 
 - `suggestions`: bấm thì gửi nguyên văn như user gõ. Server bảo đảm mỗi gợi ý khớp một mẫu.
-- `actions`: nút mở màn của app: `open_quiz`, `open_topup`. Giá trị lạ hoặc tính năng đang tắt thì client ẩn nút.
+- Mọi field luôn có mặt; `suggestions`, `actions` là mảng (có thể rỗng), `context` là chuỗi (có thể `""`).
+- `actions`: nút mở màn của app: `open_quiz`, `open_topup`. Server chỉ gửi nút có tính năng (`quiz`, `topup`) đang bật cho request này; hiện chỉ có ở câu `insufficient_credit`. Giá trị lạ hoặc tính năng đang tắt thì client vẫn ẩn nút.
 - `intent` chỉ để debug và thống kê; client không rẽ nhánh theo nó.
 
 **Tính credit**
@@ -701,12 +702,20 @@ Gọi khi mở màn chat.
 | Chào hỏi, cảm ơn, trợ giúp | 0 |
 | Hết credit | 0 |
 
-Hết credit **không phải lỗi HTTP**: `200` với `intent: "insufficient_credit"`, bubble chữ "Bạn đã hết credit" và `actions: ["open_quiz", "open_topup"]`. Các câu miễn phí vẫn dùng được.
+Hết credit (câu có tính credit mà số dư nhỏ hơn giá) **không phải lỗi HTTP**: `200` với `intent: "insufficient_credit"`, bubble chữ "Bạn đã hết credit" và `actions: ["open_quiz", "open_topup"]` (lọc theo tính năng đang bật), `suggestions: []`, `creditCost: 0`, `context` là đúng chuỗi client vừa gửi. Các câu miễn phí vẫn dùng được, kể cả khi số dư 0.
+
+**Gửi lại**
+
+- Cùng `messageId` trong 24 giờ: trả đúng câu trả lời đầu (`intent`, `bubbles`, `suggestions`, `actions`, `context`, `creditCost`), không trừ thêm; riêng `creditBalance` là số dư **hiện tại**. Server **không so `text` / `context`** mới: câu khác phải dùng `messageId` mới. Gửi song song cùng mã cũng chỉ trừ một lần.
+- `insufficient_credit` **không được lưu**: nạp credit xong gửi lại cùng `messageId` thì nhận câu trả lời thật (và bị trừ lúc đó).
+- Lỗi (`4xx`, `5xx`): không trừ gì, gửi lại cùng mã được.
+- Sau 24 giờ, cùng mã được coi là câu mới (trả lời lại và tính credit lại).
+- `messageId` tính riêng theo user.
 
 **Cách server trả lời (bộ máy mẫu câu, B30)**
 
 - Mẫu câu ở `internal/feature/chat/rules.json` (nhúng vào binary), chỉ đọc 200 ký tự đầu của `text`. Gõ có dấu hay không đều được (cả hai kiểu Unicode); tên Pokémon gõ sai được đoán khi từ đó dài ≥ 5 ký tự và không giống từ tiếng Việt.
-- `intent` là id mẫu câu trong file, hoặc `askPokemon`, `notUnderstood`, `outOfScope` (thêm `insufficient_credit` ở B31).
+- `intent` là id mẫu câu trong file, hoặc `askPokemon`, `notUnderstood`, `outOfScope`, `insufficient_credit`.
 - Miễn phí (`creditCost: 0`), ngoài bảng trên: ba loại "chưa có dữ liệu chiêu thức / khắc chế / nơi xuất hiện", tạm biệt, Pokémon chưa có chi tiết trong cache (chữ + `pokemon_card`), danh sách yêu thích trống. "Không tiến hóa" là một câu trả lời (tính credit), chỉ có bubble chữ.
 - Danh sách, xếp hạng và ngẫu nhiên không lấy dạng phụ (id ≥ 10000); xếp hạng và hỏi theo chỉ số chỉ gồm Pokémon đã có chi tiết. Gọi đích danh thì dạng phụ vẫn trả lời được.
 - `context` chỉ nhớ Pokémon nói tới sau cùng và câu đang chờ tên Pokémon.

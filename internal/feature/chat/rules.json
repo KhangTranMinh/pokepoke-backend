@@ -80,7 +80,18 @@
     "giong",
     "nghia",
     "thong",
-    "chinh"
+    "chinh",
+    "phone", "audio", "bacon", "beautiful", "beautifully", "bicycle", "blessed", "blossom", "british", "cartoon",
+    "channel", "cluster", "console", "cosmos", "darling", "dealing", "dialect", "dipping", "dolphin", "drama",
+    "drawing", "duration", "enter", "execute", "explode", "exploded", "exploit", "explore", "feature", "fortress",
+    "fracture", "golden", "gloomy", "goofy", "hamster", "happier", "happily", "haunted", "horse", "hunter",
+    "kingdom", "lantern", "leopard", "listen", "litter", "lollipop", "machine", "magnetic", "mankind", "medical",
+    "medicine", "meditate", "metaphor", "minor", "minus", "mischief", "monkey", "nuclear", "package", "pancake",
+    "passage", "pension", "persist", "persona", "phantom", "polished", "polygon", "portion", "primarily", "register",
+    "registered", "scatter", "seeking", "seeming", "selling", "sending", "servant", "service", "serving", "setting",
+    "shaking", "shelter", "shipped", "shiny", "shopper", "shoulder", "showing", "shuffle", "shuttle", "similar",
+    "sinking", "speaking", "starter", "stealing", "stocking", "stuffed", "sunburn", "survive", "swallow", "tornado",
+    "towel", "volcano", "watched", "watching", "wearing", "wedding", "weeping", "whisper"
   ],
   "typePrefixes": ["hệ", "loại"],
   "types": {

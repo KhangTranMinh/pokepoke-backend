@@ -1,10 +1,12 @@
 // Package chat is the rule engine of the chatbot (docs/api.md §17): no AI, a
 // question is matched against rules.json and answered from the stored Pokémon
-// data. It only reads, and it never logs or keeps the text of a question.
+// data. The Engine only reads; the Service charges the credit and stores the
+// answer. Nothing here logs or keeps the text of a question.
 package chat
 
 // Luồng một câu hỏi: normalize.go (chuẩn hóa) -> match.go (tìm tên / hệ / chỉ số, chọn mẫu câu) ->
-// reply.go (dựng bubble, gợi ý). index.go giữ số liệu trong RAM.
+// reply.go (dựng bubble, gợi ý). index.go giữ số liệu trong RAM. service.go (credit, chống gửi trùng, sự kiện) và
+// http.go là phần /v1/chat; engine chỉ đọc.
 
 import (
 	"context"

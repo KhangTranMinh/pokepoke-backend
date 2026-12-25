@@ -39,6 +39,8 @@ const (
 	IntentAskPokemon    = "askPokemon"
 	IntentNotUnderstood = "notUnderstood"
 	IntentOutOfScope    = "outOfScope"
+	// IntentInsufficientCredit replaces an answer the user cannot pay for.
+	IntentInsufficientCredit = "insufficient_credit"
 )
 
 // Bubble types (docs/api.md §17.3).

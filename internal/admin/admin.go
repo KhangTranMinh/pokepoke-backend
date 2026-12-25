@@ -1,7 +1,7 @@
 // Package admin serves the monitoring dashboard at /admin (docs/plan.md §8b):
 // one account (ADMIN_USERNAME + a bcrypt ADMIN_PASSWORD_HASH), in-memory
-// sessions, and eleven server-rendered pages (overview, devices, users, push,
-// traffic, log, app, features, credit, events, quizzes). Only the app, features, credit and
+// sessions, and twelve server-rendered pages (overview, devices, users, push,
+// traffic, log, app, features, credit, events, quizzes, chat). Only the app, features, credit and
 // quizzes pages change data (the version gate, the feature flags, credit balances and
 // quizzes).
 // Without a password hash the dashboard is off: no /admin route is registered,
@@ -36,6 +36,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/machine"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/traffic"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/chat"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -83,6 +84,14 @@ type Source interface {
 	ListPushSends(ctx context.Context, topic, status string, limit, offset int) ([]db.PushSendRow, int64, error)
 	EventCounts(ctx context.Context, daySince, weekSince int64) ([]db.EventCount, error)
 	LatestEvents(ctx context.Context, name, source string, limit int) ([]db.EventRow, error)
+	ChatIntentCounts(ctx context.Context, daySince, weekSince int64) ([]db.ChatIntentCount, error)
+}
+
+// Chat is the rule engine of the chatbot (implemented by *chat.Engine). The
+// Chat page only asks it: nothing is charged or stored.
+type Chat interface {
+	Answer(ctx context.Context, query chat.Query) (chat.Reply, error)
+	Rules() []chat.Rule
 }
 
 // Traffic is the request statistics (implemented by *traffic.Recorder).
@@ -119,13 +128,16 @@ type Config struct {
 	Flags   FeatureFlags // feature flags, edited on Features
 	Credits Credits      // credit balances, edited on Credit
 	Quizzes Quizzes      // quizzes, made and switched on Quizzes
-	Source  Source
-	Traffic Traffic
-	Machine Machine
-	Jobs    *jobstatus.Registry
-	Logs    *logbuf.Buffer
-	Clock   clock.Clock
-	Log     *slog.Logger
+	// Chat answers the sentences tried on Chat; ChatCost is what the app would pay.
+	Chat     Chat
+	ChatCost int64
+	Source   Source
+	Traffic  Traffic
+	Machine  Machine
+	Jobs     *jobstatus.Registry
+	Logs     *logbuf.Buffer
+	Clock    clock.Clock
+	Log      *slog.Logger
 }
 
 // Handler is the dashboard.
@@ -199,6 +211,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+featuresPath+"/users/remove", h.secured(h.authed(h.featureUserRemove)))
 	mux.HandleFunc("POST "+featuresPath+"/users/remove/apply", h.secured(h.authed(h.featureUserRemoveApply)))
 	mux.HandleFunc("GET "+eventsPath, h.secured(h.authed(h.events)))
+	mux.HandleFunc("GET "+chatPath, h.secured(h.authed(h.chat)))
+	mux.HandleFunc("POST "+chatPath, h.secured(h.authed(h.chatTry)))
 	mux.HandleFunc("GET "+creditPath, h.secured(h.authed(h.credit)))
 	mux.HandleFunc("POST "+creditPath, h.secured(h.authed(h.creditReview)))
 	mux.HandleFunc("POST "+creditPath+"/find", h.secured(h.authed(h.creditFind)))
