@@ -245,3 +245,35 @@ type UserIdentity struct {
 	Email     string
 	CreatedAt int64
 }
+
+type VirtualCard struct {
+	ID             int64
+	Number         string
+	Holder         string
+	ExpiryMonth    int64
+	ExpiryYear     int64
+	Cvv            string
+	Otp            string
+	Behaviour      string
+	InitialBalance int64
+	Balance        int64
+	UpdatedAt      int64
+}
+
+type VirtualCardEntry struct {
+	ID             int64
+	CardID         int64
+	UserID         sql.NullString
+	Kind           string
+	Status         string
+	FailureCode    string
+	Amount         int64
+	Requested      int64
+	BalanceAfter   int64
+	OrderRef       sql.NullString
+	IdempotencyKey string
+	Product        string
+	Renewal        int64
+	Actor          string
+	CreatedAt      int64
+}

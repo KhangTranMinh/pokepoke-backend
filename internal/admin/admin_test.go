@@ -25,6 +25,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/quiz"
@@ -116,6 +117,7 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 	shop := rewards.NewService(d, credits, events.NewService(d, clk), rewards.NoEntitlements{}, e.cards, e.images, baseURL+"/images", clk, logger)
 	cfg := Config{
 		Rewards:  shop,
+		Cards:    payment.NewFake(d, clk, logger),
 		Chat:     engine,
 		ChatCost: 1,
 		Username: "admin", PasswordHash: hashOf(t, testPass), Env: "dev", Version: "abc1234",

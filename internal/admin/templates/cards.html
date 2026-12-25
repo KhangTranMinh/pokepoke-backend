@@ -1,0 +1,107 @@
+{{define "content"}}
+{{with .Data}}
+<div class="page-head">
+  <h1>Cards</h1>
+  <p class="subtitle">Virtual cards of the simulated payment gateway in this environment. This is made-up test data: no real card, bank or money exists. Balance = sum of the history lines; a declined payment is listed and takes nothing.</p>
+</div>
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="banner" role="alert">{{.Error}}</p>{{end}}
+
+{{if .Confirm}}
+{{with .Confirm}}
+<div class="card confirm">
+  <h2>{{.Title}}</h2>
+  <div class="scroll">
+    <table class="data">
+      <thead><tr><th scope="col">What</th><th scope="col">Now</th><th scope="col">New</th></tr></thead>
+      <tbody>
+      {{range .Changes}}<tr><td>{{.Name}}</td><td class="change">{{.Old}}</td><td class="change"><strong>{{.New}}</strong></td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  <p class="banner" role="alert">{{.Note}}</p>
+  <div class="actions">
+    <form method="post" action="{{.Action}}">
+      <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+      {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+      <button type="submit">Confirm</button>
+    </form>
+    <a class="button ghost" href="/admin/cards?id={{.Key}}">Cancel</a>
+  </div>
+</div>
+{{end}}
+
+{{else if .Detail}}
+<p class="back"><a href="/admin/cards">&larr; All cards</a></p>
+{{with .Detail}}
+<div class="app-forms">
+  <section class="card app-card" aria-labelledby="h-card">
+    <h3 id="h-card">{{.Number}}</h3>
+    <p>Holder <strong>{{.Holder}}</strong>, expiry <strong>{{.Expiry}}</strong>, CVV <strong>{{.CVV}}</strong>{{if .OTP}}, one-time code <strong>{{.OTP}}</strong>{{end}}.</p>
+    <p class="muted">{{.Result}}.</p>
+    <p>Balance: <strong>{{vnd .Balance}}</strong> (initial {{vnd .InitialBalance}})</p>
+  </section>
+  <section class="card app-card" aria-labelledby="h-money">
+    <h3 id="h-money">Change the balance</h3>
+    <form method="post" action="/admin/cards" class="app-form">
+      <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+      <input type="hidden" name="id" value="{{.ID}}">
+      <input type="hidden" name="operation" value="topup">
+      <label>Top up (VND)
+        <input name="amount" type="number" min="1" max="100000000" value="{{$.Data.Amount}}" required>
+      </label>
+      <button type="submit">Review top up</button>
+    </form>
+    <form method="post" action="/admin/cards" class="app-form">
+      <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+      <input type="hidden" name="id" value="{{.ID}}">
+      <button type="submit" name="operation" value="reset" class="ghost">Set back to the initial balance</button>
+    </form>
+  </section>
+</div>
+{{end}}
+<h2>History</h2>
+<p class="section-intro">Newest first.</p>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "cardEntries")}}
+      <tbody>
+      {{range .Lines}}
+      <tr>
+        <td class="nowrap">{{abs .At}}</td><td>{{.What}}</td><td>{{.User}}</td><td>{{template "pill" .State}}</td>
+        <td class="nowrap">{{if gt .Amount 0}}+{{end}}{{vnd .Amount}}{{if .Declined}} <span class="muted">(asked {{vnd .Requested}})</span>{{end}}</td>
+        <td class="nowrap">{{vnd .BalanceAfter}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="6" class="empty">No lines.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "cardEntries")}}
+</div>
+{{if or .Paged .Older}}<p>{{if .Paged}}<a href="/admin/cards?id={{.Detail.ID}}">&larr; Newest lines</a> {{end}}{{if .Older}}<a href="/admin/cards?id={{.Detail.ID}}&amp;before={{.Older}}">Older lines &rarr;</a>{{end}}</p>{{end}}
+
+{{else}}
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "cards")}}
+      <tbody>
+      {{range .Rows}}
+      <tr>
+        <td class="nowrap"><a href="/admin/cards?id={{.ID}}">{{.Number}}</a></td><td>{{.Holder}}</td><td>{{.Expiry}}</td>
+        <td>{{.CVV}}</td><td>{{.OTP}}</td><td class="nowrap">{{vnd .Balance}}</td><td>{{.Result}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="7" class="empty">No cards.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "cards")}}
+</div>
+{{end}}
+{{end}}
+{{end}}

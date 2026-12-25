@@ -418,6 +418,10 @@ Làm trên **từng env** riêng (quà là dữ liệu trong DB của env đó).
 
 Báo "TCGdex could not be reached": chưa có gì được tạo, thử lại sau; chi tiết ở `/admin/logs`. Hình thẻ thuộc The Pokémon Company: chỉ dùng cho bản thử (idea-rewards.md).
 
+### 5.11. Thẻ ảo (thanh toán giả lập)
+
+Không có tiền thật. `https://<tên miền của env>/admin/cards`: 8 thẻ có sẵn sau khi deploy (không phải làm gì thêm), kèm số thẻ, tên, hạn, CVV, mã OTP để nhập lúc thử thanh toán. Bấm số thẻ để xem lịch sử. Hết tiền: **Top up**; muốn về như ban đầu: **Set back to the initial balance** (thêm một dòng, lịch sử giữ nguyên). Restart / deploy không đổi số dư.
+
 ---
 
 ## 6. CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI

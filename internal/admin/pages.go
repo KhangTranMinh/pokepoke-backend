@@ -23,7 +23,7 @@ import (
 
 // ---- templates ----
 
-var pageNames = []string{"login", "overview", "devices", "users", "push", "traffic", "logs", "app", "features", "credit", "events", "quizzes", "chat", "rewards"}
+var pageNames = []string{"login", "overview", "devices", "users", "push", "traffic", "logs", "app", "features", "credit", "events", "quizzes", "chat", "rewards", "cards"}
 
 // Hàm gọi được trong file .html, ví dụ {{bytes .DBSize}}.
 var funcs = template.FuncMap{
@@ -32,6 +32,7 @@ var funcs = template.FuncMap{
 	"when":    newMoment,
 	"next":    nextMoment,
 	"ms":      msTime,
+	"vnd":     vnd,
 	"cols":    columns,
 	"job":     jobHelp,
 	"state":   jobPill,
