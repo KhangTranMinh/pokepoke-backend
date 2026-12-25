@@ -319,7 +319,8 @@ func TestAnswer_OrdinaryWordsAreNotNames(t *testing.T) {
 		"thuong thuong chung ta nghieng ve phia truoc", "muốn đặt một chuyến bay đi Đà Nẵng", "tomorrow morning please remind me about the meeting",
 		"what should I cook for dinner tonight", "write some python code to sort numbers", "where can I find the nearest station",
 		"how much money is in my account", "never mind, forget it", "something else entirely",
-		"giá điện thoại mới nhất", "máy tính bị hỏng rồi", "kể chuyện cười đi", "credit quiz voucher",
+		"giá điện thoại mới nhất", "my phone battery is running low", "what a beautiful wedding", "listen to the service channel",
+		"the machine is watching a monkey cartoon", "máy tính bị hỏng rồi", "kể chuyện cười đi", "credit quiz voucher",
 	} {
 		r := ask(t, e, text, "")
 		if len(r.Match.Pokemon) > 0 {

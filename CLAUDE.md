@@ -64,9 +64,10 @@ Có từ B01 (`Makefile`); cập nhật bảng này khi thêm lệnh.
 |---|---|
 | Chạy local (đọc `.env` nếu có, mẫu `.env.example`) | `make run` |
 | Chạy test | `make test` (`go test -race -cover ./...`) |
+| Fuzz ngắn (10 giây) câu hỏi của chatbot | `make fuzz` (nằm trong `make ci`) |
 | Lint | `make lint` (`go vet ./...` + `go tool golangci-lint run`) |
 | Quét lỗ hổng | `make vuln` (`go tool govulncheck ./...`) |
-| **Giống CI** (bắt buộc trước khi push) | `make ci` (= `lint` + `sqlc-check` + `test` + `vuln` + `deploy-check`) |
+| **Giống CI** (bắt buộc trước khi push) | `make ci` (= `lint` + `sqlc-check` + `test` + `fuzz` + `vuln` + `deploy-check`) |
 | Build binary Linux cho VPS | `make build-linux` (→ `dist/pokepoke-backend`, `linux/amd64`) |
 | Sinh code SQL | `make sqlc` (từ B02); `make sqlc-check` (= `sqlc diff`) kiểm code sinh ra còn khớp |
 | Deploy tay (user) | `deploy/scripts/deploy.sh <dev\|qa\|prod> [<version>]` (từ D03); rollback: `deploy/scripts/deploy.sh <env> --rollback` |

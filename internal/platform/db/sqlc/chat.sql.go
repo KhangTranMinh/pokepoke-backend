@@ -43,6 +43,82 @@ func (q *Queries) ChatSignature(ctx context.Context) (ChatSignatureRow, error) {
 	return i, err
 }
 
+const countChatIntents = `-- name: CountChatIntents :many
+SELECT CAST(COALESCE(json_extract(properties, '$.intent'), '') AS TEXT) AS intent,
+  CAST(SUM(CASE WHEN occurred_at >= ?1 THEN 1 ELSE 0 END) AS INTEGER) AS day_count,
+  COUNT(*) AS week_count
+FROM events
+WHERE name = 'chat_asked' AND occurred_at >= ?2
+GROUP BY 1
+ORDER BY week_count DESC, intent
+`
+
+type CountChatIntentsParams struct {
+	DaySince  int64
+	WeekSince int64
+}
+
+type CountChatIntentsRow struct {
+	Intent    string
+	DayCount  int64
+	WeekCount int64
+}
+
+// From the chat_asked events: they carry the intent and nothing of the question.
+func (q *Queries) CountChatIntents(ctx context.Context, arg CountChatIntentsParams) ([]CountChatIntentsRow, error) {
+	rows, err := q.db.QueryContext(ctx, countChatIntents, arg.DaySince, arg.WeekSince)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountChatIntentsRow
+	for rows.Next() {
+		var i CountChatIntentsRow
+		if err := rows.Scan(&i.Intent, &i.DayCount, &i.WeekCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteChatReplies = `-- name: DeleteChatReplies :execrows
+DELETE FROM chat_replies WHERE created_at <= ?
+`
+
+func (q *Queries) DeleteChatReplies(ctx context.Context, createdAt int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteChatReplies, createdAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const getChatReply = `-- name: GetChatReply :one
+SELECT response FROM chat_replies
+WHERE user_id = ?1 AND message_id = ?2 AND created_at > ?3
+`
+
+type GetChatReplyParams struct {
+	UserID    string
+	MessageID string
+	After     int64
+}
+
+// The stored answer of a message, unless it is older than the given time.
+func (q *Queries) GetChatReply(ctx context.Context, arg GetChatReplyParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, getChatReply, arg.UserID, arg.MessageID, arg.After)
+	var response string
+	err := row.Scan(&response)
+	return response, err
+}
+
 const listChatPokemon = `-- name: ListChatPokemon :many
 SELECT p.id, p.name, p.types, p.image_status, CAST(COALESCE(d.payload, '') AS TEXT) AS payload
 FROM pokemon p LEFT JOIN pokemon_detail d ON d.pokemon_id = p.id
@@ -84,4 +160,27 @@ func (q *Queries) ListChatPokemon(ctx context.Context) ([]ListChatPokemonRow, er
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveChatReply = `-- name: SaveChatReply :exec
+INSERT INTO chat_replies (user_id, message_id, response, created_at) VALUES (?, ?, ?, ?)
+ON CONFLICT (user_id, message_id) DO UPDATE SET response = excluded.response, created_at = excluded.created_at
+`
+
+type SaveChatReplyParams struct {
+	UserID    string
+	MessageID string
+	Response  string
+	CreatedAt int64
+}
+
+// Only called when GetChatReply found nothing: a row in the way is an expired one.
+func (q *Queries) SaveChatReply(ctx context.Context, arg SaveChatReplyParams) error {
+	_, err := q.db.ExecContext(ctx, saveChatReply,
+		arg.UserID,
+		arg.MessageID,
+		arg.Response,
+		arg.CreatedAt,
+	)
+	return err
 }

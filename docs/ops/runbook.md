@@ -402,6 +402,10 @@ Quiz nằm trong DB của từng env, nên phải tạo riêng ở dev, qa, prod
 
 Quiz không sửa được: sai thì tắt rồi tạo quiz khác.
 
+### 5.9. Thử chatbot
+
+`/admin/chat`: gõ một câu ở **Try a sentence** để xem server hiểu thế nào (không trừ credit, không lưu). Bảng **Messages by intent** cho biết nhiều câu rơi vào `notUnderstood` / `outOfScope` không; muốn thêm mẫu câu thì sửa `internal/feature/chat/rules.json` và deploy. App chỉ dùng được khi cờ `chatbot` bật (mục 5.6).
+
 ---
 
 ## 6. CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI

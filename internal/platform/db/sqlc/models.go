@@ -31,6 +31,13 @@ type AppConfigHistory struct {
 	RequestID        string
 }
 
+type ChatReply struct {
+	UserID    string
+	MessageID string
+	Response  string
+	CreatedAt int64
+}
+
 type ClientInstallation struct {
 	InstallationID string
 	Platform       string

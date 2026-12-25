@@ -28,6 +28,8 @@ const (
 	// the first try or a later one.
 	ReasonQuizCorrect      = "quiz_correct"
 	ReasonQuizRetryCorrect = "quiz_retry_correct"
+	// ReasonChatQuestion: a question the chatbot answered.
+	ReasonChatQuestion = "chat_question"
 )
 
 // Idempotency keys of phase 0 (plan.md §13.3).

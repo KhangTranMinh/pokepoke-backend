@@ -104,6 +104,17 @@ else
   fail=1
 fi
 
+# Chatbot (B31): không token -> 401 (trước cả cờ tính năng).
+check "chat intro without token" /v1/chat/intro 401
+got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
+  -d '{"messageId":"00000000-0000-4000-8000-000000000001","text":"smoke","context":null}' "$BASE/v1/chat" 2>/dev/null || true)
+if [ "$got" = "401" ]; then
+  echo "ok   chat without token -> 401"
+else
+  echo "FAIL chat without token -> ${got:-no response} (want 401)" >&2
+  fail=1
+fi
+
 # Google login: ID token rác -> 401 (không cần mạng ra ngoài; 503 nghĩa là thiếu GOOGLE_CLIENT_IDS).
 got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
   -d '{"idToken":"not-a-real-token"}' "$BASE/v1/auth/google" 2>/dev/null || true)
@@ -179,7 +190,7 @@ fi
 
 # Dashboard (1c): không đăng nhập thì /admin* không bao giờ trả 200 (303 về trang đăng nhập khi đã bật,
 # 404 khi ADMIN_PASSWORD_HASH rỗng). Không gửi cookie nên không cần mật khẩu.
-for admin_path in /admin /admin/devices /admin/push /admin/logs /admin/features /admin/credit /admin/events /admin/quizzes; do
+for admin_path in /admin /admin/devices /admin/push /admin/logs /admin/features /admin/credit /admin/events /admin/quizzes /admin/chat; do
   got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$BASE$admin_path" 2>/dev/null || true)
   case "$got" in
     303 | 404) echo "ok   $admin_path without login -> $got (not 200)" ;;

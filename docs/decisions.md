@@ -284,3 +284,11 @@
 | 2026-12-25 | B30 | Chỉ mục trong RAM, không có job: request kiểm chữ ký dữ liệu (số chi tiết, `fetched_at`, `updated_at`, ảnh đã tải) tối đa 30 giây một lần, nạp lại rồi tráo con trỏ | Không cần tín hiệu từ job đồng bộ / warmup / ảnh; đọc không chặn nhau |
 | 2026-12-25 | B30 | `golang.org/x/text` (v0.44.0, đã có gián tiếp) thành phụ thuộc trực tiếp | Chuẩn hóa Unicode NFC / NFKD |
 | 2026-12-25 | B30 | `make fuzz` (10 giây) nằm trong `make ci` và `ci.yml` | B30 yêu cầu fuzz chạy ngắn trong CI; seed nằm trong `FuzzAnswer` |
+| 2026-12-25 | B31 | Gửi lại cùng `messageId` trong 24 giờ: câu trả lời cũ, `creditBalance` là số dư hiện tại; `text` / `context` mới bị bỏ qua (không 409) | Như quiz (§16.2) và §14.3 "số dư lấy từ server"; server không lưu câu hỏi nên không so được (không lưu cả hash) |
+| 2026-12-25 | B31 | `chat_replies` lưu mọi câu đã trả lời, kể cả miễn phí (khác plan.md §13.2 cũ "chỉ câu có tính credit") | "Gửi lại trả đúng câu cũ" đúng cho mọi câu, gửi song song nhận cùng một câu, không ghi `chat_asked` hai lần |
+| 2026-12-25 | B31 | `insufficient_credit` không lưu, giữ nguyên `context` đã gửi, vẫn ghi `chat_asked` (intent `insufficient_credit`, mỗi lần gửi) | Nạp xong gửi lại cùng mã nhận được câu thật; hội thoại không nhảy khi chưa trả lời |
+| 2026-12-25 | B31 | Cùng `messageId` sau 24 giờ là câu mới và trừ credit lại (mã sổ thêm `:<millis>`) | Nếu dựa vào mã cũ trong sổ thì một `messageId` cũ được trả lời miễn phí mãi |
+| 2026-12-25 | B31 | `credit_depleted` ghi khi một câu chat đưa số dư về đúng 0; không ghi khi bị từ chối vì hết | api.md §15.4 "số dư vừa về 0". Chỉnh tay ở `/admin/credit` không ghi (chưa có đợt nào cần) |
+| 2026-12-25 | B31 | `actions` lọc theo cờ `quiz` / `topup` của request; `CHAT_CREDIT_COST` 0..1000000, 0 = miễn phí, không ghi sổ | Cờ nằm trong RAM nên kiểm gần như không tốn |
+| 2026-12-25 | B31 | `/admin/chat` đếm intent từ bảng `events` (24 giờ / 7 ngày), thử câu không có user nên "yêu thích" trả lời cần đăng nhập | Nguồn đã có, không chứa câu hỏi; không thêm bộ đếm |
+| 2026-12-25 | B31 (Fix B30) | Thêm từ tiếng Anh thường gặp vào `ignoreWords` (phone → Phione, beautiful → Beautifly...) | Chạy thử trên bản sao DB local 1351 Pokémon: "my phone battery is running low" bị đọc là Phione và trừ credit. Từ hiếm trong từ điển vẫn có thể bị đoán; gõ đúng tên không bị ảnh hưởng |

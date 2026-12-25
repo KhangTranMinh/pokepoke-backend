@@ -1,0 +1,90 @@
+{{define "content"}}
+{{with .Data}}
+<div class="page-head">
+  <h1>Chat</h1>
+  <p class="subtitle">The chatbot answers by sentence patterns, not by AI. It understands Vietnamese. Questions of users are never stored.</p>
+</div>
+
+<div class="app-forms">
+  <section class="card app-card" aria-labelledby="h-try">
+    <h3 id="h-try">Try a sentence</h3>
+    <p class="section-intro">The same code as the app. Nothing is charged, stored or counted.</p>
+    <form method="post" action="/admin/chat" class="app-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <input type="hidden" name="context" value="{{.Context}}">
+      <label>Sentence
+        <input name="text" value="{{.Text}}" maxlength="{{.MaxText}}" autocomplete="off" required{{if .Error}} aria-invalid="true"{{end}}>
+        {{if .Error}}<small class="field-error" role="alert">{{.Error}}</small>{{end}}
+        <small>The next sentence continues this conversation. <a href="/admin/chat">Start a new one</a>.</small>
+      </label>
+      <button type="submit">Try</button>
+    </form>
+  </section>
+
+  {{with .Tried}}
+  <section class="card app-card" aria-labelledby="h-result">
+    <h3 id="h-result">Answer</h3>
+    <p>Intent <strong>{{.Reply.Intent}}</strong> · costs {{.Cost}} credit</p>
+    {{range .Reply.Bubbles}}
+    <p>{{if eq .Type "text"}}{{.Text}}{{else}}<span class="pill neutral">{{.Type}}</span> {{.FallbackText}}{{end}}</p>
+    {{end}}
+    {{if .Reply.Suggestions}}<p class="muted">Suggestions: {{range $i, $s := .Reply.Suggestions}}{{if $i}} · {{end}}{{$s}}{{end}}</p>{{end}}
+    {{with .Reply.Match}}
+    <details class="legend">
+      <summary>How it was understood</summary>
+      <dl>
+        <div><dt>Normalised</dt><dd>{{.Normalised}}</dd></div>
+        <div><dt>Pattern</dt><dd>{{or .Pattern "none"}}</dd></div>
+        <div><dt>Pokémon</dt><dd>{{range $i, $p := .Pokemon}}{{if $i}}, {{end}}{{$p}}{{else}}none{{end}}</dd></div>
+        <div><dt>Type</dt><dd>{{or .Type "none"}}</dd></div>
+        <div><dt>Stat</dt><dd>{{or .Stat "none"}}</dd></div>
+        <div><dt>Superlative</dt><dd>{{or .Superlative "none"}}</dd></div>
+        <div><dt>From the conversation</dt><dd>{{if .FromContext}}yes{{else}}no{{end}}</dd></div>
+        <div><dt>Misspelled name guessed</dt><dd>{{if .Typo}}yes{{else}}no{{end}}</dd></div>
+      </dl>
+    </details>
+    {{end}}
+  </section>
+  {{end}}
+</div>
+
+<h2>Messages by intent</h2>
+<p class="section-intro">From the chat_asked events of this environment.</p>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "chatIntents")}}
+      <tbody>
+      {{range .Counts}}
+      <tr><td>{{.Intent}}</td><td>{{.Day}}</td><td>{{.Week}}</td></tr>
+      {{else}}
+      <tr><td colspan="3" class="empty">No messages in the last 7 days.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "chatIntents")}}
+</div>
+
+<h2>Sentence patterns</h2>
+<p class="section-intro">From internal/feature/chat/rules.json, in the order they are tried. Changing them needs a deploy.</p>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "chatRules")}}
+      <tbody>
+      {{range .Rules}}
+      <tr>
+        <td>{{.Intent}}</td><td>{{if .Free}}free{{else}}charged{{end}}</td>
+        <td>{{range $i, $p := .Patterns}}{{if $i}}, {{end}}{{$p}}{{else}}<span class="muted">none</span>{{end}}</td>
+        <td>{{range $i, $e := .Examples}}{{if $i}} · {{end}}{{$e}}{{end}}</td>
+        <td>{{range $i, $b := .Bubbles}}{{if $i}}, {{end}}{{$b}}{{end}}</td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "chatRules")}}
+</div>
+{{end}}
+{{end}}
