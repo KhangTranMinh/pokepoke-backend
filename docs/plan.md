@@ -199,7 +199,7 @@ ALTER TABLE sessions ADD COLUMN prev_token_hash BLOB;    -- hash refresh token n
 ALTER TABLE sessions ADD COLUMN rotated_at      INTEGER; -- lúc xoay gần nhất (epoch millis); NULL = chưa xoay
 CREATE INDEX sessions_prev_token ON sessions(prev_token_hash);
 
--- 007_email_otp.sql (P2)
+-- (P2) email + OTP: migration lấy số kế tiếp lúc làm (007 đã là app_config, B24)
 CREATE TABLE otp_codes (
   id          TEXT PRIMARY KEY,
   email       TEXT NOT NULL COLLATE NOCASE,
@@ -212,7 +212,7 @@ CREATE TABLE otp_codes (
 );
 CREATE INDEX otp_email_purpose ON otp_codes(email, purpose, created_at);
 
--- 008_mfa.sql (P2)
+-- (P2) MFA: migration lấy số kế tiếp lúc làm
 ALTER TABLE users ADD COLUMN totp_secret_enc BLOB;     -- AES-GCM; có khi đang setup hoặc đã bật
 ALTER TABLE users ADD COLUMN totp_enabled_at INTEGER;  -- NULL = chưa bật 2FA
 ALTER TABLE users ADD COLUMN totp_last_step  INTEGER;  -- chống dùng lại cùng một mã TOTP
@@ -509,3 +509,98 @@ VPS: 1 vCPU, 1 GB RAM (954 MiB dùng được), 20 GB disk, swap 1 GB.
 
 - Lần đầu bật một môi trường, job sync tải ~1.300 detail + ảnh → CPU / RAM cao trong vài chục phút. **Bật lần lượt** từng môi trường (dev trước, xong mới qa, rồi prod), không cả ba cùng lúc.
 - Build bằng `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build` ở máy / CI, **không build trên VPS**.
+
+## 13. Phase 3: quiz, credit, chatbot, kho quà, thanh toán, CRM
+
+Ý tưởng và lý do: [ideas-261225/](ideas-261225/ideas-overview.md). Hợp đồng với client: api.md §13–§22. Khi mâu thuẫn: api.md > mục này > các file idea.
+
+### 13.1. Đợt và cách chạy song song
+
+| Đợt | Nội dung | Backend | Android | iOS |
+|---|---|---|---|---|
+| 0 | Cờ tính năng, sổ credit, sự kiện | B25–B27 | T36a–T38, T40 (T39: thử CMP) | I22–I26 |
+| 1 | Tab Explore, quiz | B28, B29 | T40a, T41, T42 | I26a, I27 |
+| 2 | Chatbot | B30, B31 | T43–T45 | I28 |
+| 3 | Kho quà; 3b: bộ sưu tập | B32, B33 | T46–T48 | I29, I30 |
+| 4 | Thanh toán, gói, quyền lợi | B34–B38 | T49–T54 | I31–I34 |
+| 5 | CRM mini | B39–B43 | T55–T57 | I35 |
+
+- **Ba luồng cùng lúc: backend, Android, iOS.** Trong một repo vẫn làm từng task một. Hợp đồng đã đủ cả 6 đợt nên Android không chờ backend: làm với mock (JSON của api.md), rồi có một task "ghép" ở cuối mỗi đợt.
+- Android có thể chạy trước backend nhiều nhất một đợt, để hợp đồng sai thì phát hiện sớm.
+- iOS đi sau backend từng task: mỗi task bắt đầu khi API của nó đã có trên dev, nên không cần mock hay bước ghép, và không chờ Android. Thứ tự task backend vì vậy quyết định nhịp của iOS.
+- Trang CMP / Flutter ở repo `pokepoke-crossplatform` (`docs/tasks.md`, `docs/host-api.md` của repo đó). Chỉ đợt 3 phụ thuộc repo này.
+- Mọi tính năng merge lên `main` khi cờ còn tắt; bật bằng `/admin/features`. Vì vậy phát hành được giữa chừng một đợt.
+
+### 13.2. Package và migration
+
+| Package (`internal/feature/`) | Đợt | Bảng (migration lấy **số kế tiếp lúc làm**, hiện bắt đầu từ 008) |
+|---|---|---|
+| `flags` | 0 | `feature_flags`, `feature_flag_users`, `feature_flag_history` |
+| `credit` | 0 | `credit_accounts` (`CHECK (balance >= 0)`), `credit_entries` (`amount <> 0`, duy nhất (user, `idempotency_key`)) |
+| `events` | 0 | `events`: id, user có thể NULL, bản cài, phiên, seq, tên, nguồn, thuộc tính JSON, giờ xảy ra, giờ nhận; index (tên, giờ), (user, giờ), (phiên) |
+| `quiz` | 1 | `quizzes` (Pokémon, tên file bóng đen duy nhất, bật/tắt), `quiz_options`, `quiz_answers` (duy nhất (user, quiz): lựa chọn đã thử, số lượt được cấp, kết quả, credit, ngày VN của lần đầu) |
+| `chat` | 2 | `chat_replies` (duy nhất (user, `message_id`): response JSON, giữ 24 giờ; chỉ câu có tính credit) |
+| `rewards` | 3 | `rewards` (`CHECK (stock >= 0)`, mã thẻ TCGdex, tên file ảnh), `cart_items`, `reward_orders` (duy nhất (user, `checkout_id`)), `reward_order_items` (duy nhất (user, quà)) |
+| `payment` | 4 | `virtual_cards`, `virtual_card_entries`, `payments` (duy nhất (user, `request_id`)), `payment_transactions` |
+| `subscription` | 4 | `subscriptions` (mỗi user một dòng), `subscription_periods` (duy nhất (gói của user, kỳ): chặn thu trùng) |
+| `appearance` | 4 | `user_appearance` |
+| `crm` | 5 | `segments`, `campaigns`, `campaign_entries` (duy nhất (chiến dịch, user, lần kích hoạt)), `inapp_messages`, `device_tokens`, `message_preferences` |
+
+Gói, gói nạp, quyền lợi, danh sách khung / giao diện / icon là **hằng số trong Go**, không phải bảng: ít thay đổi, có test, đổi giá áp dụng từ kỳ sau.
+
+### 13.3. Luật chung
+
+- **Transaction dùng chung.** Hàm nghiệp vụ được đợt sau gộp lại nhận `*sql.Tx` có sẵn: `credit.Apply(ctx, tx, ...)`, `events.Record(ctx, tx, ...)`. Service mở transaction, truyền xuống, commit một lần. Quiz, chat, đổi quà, nạp tiền đều là: thao tác + credit + sự kiện trong một transaction.
+- **Bẫy:** pool ghi có đúng **một** kết nối. Trong transaction mà gọi `d.WriteQ` hoặc mở transaction ghi thứ hai là **tự khóa vĩnh viễn**. Trong `tx` chỉ dùng query gắn với `tx`; đọc dữ liệu vừa ghi cũng qua `tx`. Không gọi mạng khi đang giữ transaction.
+- **Chống trùng** luôn dựa vào ràng buộc duy nhất trong DB, không dựa vào kiểm trước khi ghi. Mã của credit: `welcome`, `quiz:<quiz>`, `chat:<messageId>`, `order:<id>`, `payment:<id>`, `refund:<id>`, `admin:<nonce form>`.
+- **Thiếu credit** không ghi gì và không để lại dòng nào trong sổ.
+- **Xóa user:** mọi bảng của user `ON DELETE CASCADE`, trừ `payment_transactions` và `virtual_card_entries`: `user_id` thành NULL, để số dư thẻ ảo vẫn bằng tổng các dòng.
+- **Ảnh** bóng đen ở `IMAGE_DIR/quiz/`, thẻ bài ở `IMAGE_DIR/cards/`, tên file ngẫu nhiên. Caddy phục vụ sẵn `/images/*`, không đổi cấu hình; cập nhật danh sách đường dẫn cho phép của `images.Register` (chạy local). Backup DB không gồm ảnh: job lúc khởi động tạo lại file còn thiếu từ DB.
+- **Giờ Việt Nam** dùng `time.FixedZone("ICT", 7*3600)`, không dùng `time.LoadLocation` (binary không kèm tzdata).
+- **Log** không chứa thuộc tính sự kiện, câu chat, số thẻ, CVV, OTP, mã `/pay/`, email. Câu chat không khớp mẫu **không** được lưu (khác bước 6 trong `chat-rules.json`): chỉ đếm theo `intent`.
+- **Trang `/admin`** theo B18 / B24: tiếng Anh, không JavaScript, có mô tả từng cột (`help.go`), sửa dữ liệu qua hai bước + CSRF. Trang mới được hiện tên và email **đã che** (`a***@example.com`); tìm user bằng email chính xác qua POST, không đưa email vào URL.
+
+### 13.4. Cấu hình thêm
+
+| Biến | Mặc định | Đợt |
+|---|---|---|
+| `CREDIT_WELCOME` | `20` | 0 |
+| `QUIZ_DAILY_LIMIT` / `QUIZ_CREDIT` / `QUIZ_RETRY_CREDIT` | `10` / `10` / `5` | 1 |
+| `CHAT_CREDIT_COST` | `1` | 2 |
+
+Đều có mặc định, không biến nào là bí mật: **không phải sửa gì trên VPS**. `checkoutUrl` dựng từ `PUBLIC_BASE_URL` có sẵn.
+
+### 13.5. Job nền
+
+| Job | Chu kỳ | Đợt |
+|---|---|---|
+| Dọn sự kiện > 90 ngày, `chat_replies` > 24 giờ | Gộp vào job dọn hằng ngày | 0, 2 |
+| Thanh toán: hoàn tất thẻ chậm, hết hạn sau 15 phút | 5 giây | 4 |
+| Gia hạn gói | 10 giây | 4 |
+| CRM: tìm người đủ điều kiện, gửi tin | 30 giây | 5 |
+
+Trạng thái nằm trong DB nên restart giữa chừng thì chạy tiếp, không lặp. Mọi job báo vào `jobstatus`.
+
+### 13.6. Trang thanh toán `/pay/{mã}`
+
+- `html/template` + CSS nhúng, responsive, tiếng Việt / Anh theo `Accept-Language`. DB chỉ lưu SHA-256 của mã.
+- Các bước: nhập thẻ → (OTP) → đang xử lý (`meta refresh` 3 giây) → kết quả kèm lời nhắc đóng trang. Trang không chứa deeplink hay thông tin nào về app (api.md §19.2).
+- Luôn hiện "Mô phỏng, không nhập thẻ thật". Ô số thẻ có `pattern` bắt đầu bằng 9999 để trình duyệt chặn trước khi gửi; server kiểm lại và từ chối mà không log.
+- Header như `/admin`, thêm `Referrer-Policy: no-referrer`. CSRF gắn với mã. Thử sai quá 10 lần → `canceled`.
+- Cổng thanh toán giả đứng sau interface `Gateway`. 8 thẻ ảo tạo bằng migration, đúng bảng trong [idea-payments.md](ideas-261225/idea-payments.md); CVV và ngày hết hạn là dữ liệu giả, được commit.
+
+### 13.7. Gói
+
+- Kỳ tháng tính theo **ngày neo**: 31/01 → 28/02 → 31/03. Kỳ thứ n = ngày neo + n tháng, không cộng dồn từ kỳ trước.
+- Gia hạn lỗi → `past_due`; cuối thời gian chờ (3 ngày) thử lại một lần, vẫn lỗi thì `expired`.
+- Server nghỉ lâu: mỗi lượt job chỉ thu **một** kỳ cho mỗi gói; kỳ đã trôi qua hẳn thì không thu bù, neo lại từ lúc thu.
+- Hoàn tiền nạp: trừ lại credit, số dư không đủ thì không cho hoàn. Hoàn tiền gói: gói hết hạn ngay.
+
+### 13.8. CRM
+
+- Nhóm user và phễu tính bằng SQL trên `events`; khoảng xem tối đa 30 ngày; kết quả giữ trong RAM 5 phút.
+- Chiến dịch có nội dung vi (bắt buộc) và en (tùy chọn); chọn theo `locale` của bản cài gần nhất.
+- Ngay trước khi gửi luôn kiểm lại: còn đủ điều kiện, chưa đạt đích, bật nhận tin, giới hạn tần suất (2 push / ngày, 5 / tuần), giờ yên lặng 22:00–8:00 giờ VN.
+- Nhóm đối chứng 10%: `SHA-256("<campaign>:<user>") % 100 < 10`.
+- Tin `service` bỏ qua giới hạn tần suất và nhóm đối chứng.
+- `X-InApp-Pending` do middleware gắn từ một tập user có tin chờ trong RAM (nạp từ DB lúc khởi động), không truy vấn DB mỗi request.

@@ -1,6 +1,6 @@
 # Poke Poke Backend — Tổng quan
 
-> Trạng thái: **Phase 1 xong** (2026-12-09); **Phase 1b (push Pokémon ngẫu nhiên)** xong (2026-12-15, D12); **Phase 1c (heartbeat + dashboard giám sát)** xong (2026-12-15, D13). **Phase 1e (access token JWT + refresh token)** xong (2026-12-22, D06). Đang làm: **Phase 1f (deploy tự động + dựng VPS một lệnh)**, trước Phase 2. VPS đã dựng xong (D01, [vps-setup.md](archive/vps-setup.md)). Đây là **tài liệu gốc** của backend (chép từ `docs/backend/` của repo app `pokepoke` ngày 2026-12-08; từ nay chỉ sửa ở đây). Quyết định trong lúc làm: [decisions.md](decisions.md).
+> Trạng thái: **Phase 1 xong** (2026-12-09); **Phase 1b (push Pokémon ngẫu nhiên)** xong (2026-12-15, D12); **Phase 1c (heartbeat + dashboard giám sát)** xong (2026-12-15, D13). **Phase 1e (access token JWT + refresh token)** xong (2026-12-22, D06). **Phase 1f** xong phần chính (còn diễn tập D21). Tiếp theo: **Phase 3 (quiz, credit, chatbot, kho quà, thanh toán giả lập, CRM mini)**, làm trước Phase 2. VPS đã dựng xong (D01, [vps-setup.md](archive/vps-setup.md)). Đây là **tài liệu gốc** của backend (chép từ `docs/backend/` của repo app `pokepoke` ngày 2026-12-08; từ nay chỉ sửa ở đây). Quyết định trong lúc làm: [decisions.md](decisions.md).
 
 ## Mục tiêu
 
@@ -23,8 +23,9 @@
 | **1e** | **Access token JWT + refresh token**: Bearer là JWT sống 15 phút, `POST /v1/auth/refresh` đổi refresh token (xoay vòng, sliding 60 ngày) lấy cặp mới; không giữ tương thích session token cũ (app chưa có người dùng) | App (Android / iOS) tích hợp luồng refresh; đăng nhập dùng tiếp được sau 15 phút mà không phải đăng nhập lại |
 | **1f** | **Vận hành tự động**: merge `main` → dev tự deploy; bump `VERSION` trên nhánh `release` → qa → user duyệt → prod (GitHub Actions, tự rollback); secret điền sẵn trong file trên Mac, dựng VPS mới từ Ubuntu sạch bằng một lệnh | Deploy không gõ lệnh / mật khẩu; chuyển VPS khoảng 30 phút |
 | **2** | Email + mật khẩu, OTP email (SMTP), quên mật khẩu, liên kết Google với tài khoản email · **2FA TOTP** + mã khôi phục · Litestream · giám sát | Đủ tính năng tài khoản theo thiết kế; vận hành tự động |
+| **3** | Cờ tính năng, sổ credit, sự kiện (đợt 0) · quiz (1) · chatbot theo mẫu câu (2) · kho quà (3) · thanh toán giả lập, gói, quyền lợi (4) · CRM mini (5). Kế hoạch: [plan.md §13](plan.md#13-phase-3-quiz-credit-chatbot-kho-quà-thanh-toán-crm); ý tưởng gốc: [ideas-261225/](ideas-261225/ideas-overview.md) | Mỗi đợt bật được riêng bằng cờ trên `/admin/features` |
 
-Ngoài phạm vi: Apple / Facebook login, OTP qua SMS, passkey, push notification theo từng user (Phase 1b chỉ gửi theo topic), push trên iOS (cần tài khoản Apple Developer trả phí), phân quyền / nhiều tài khoản admin (Phase 1c chỉ một tài khoản).
+Ngoài phạm vi: Apple / Facebook login, OTP qua SMS, passkey, push trên iOS (cần tài khoản Apple Developer trả phí), phân quyền / nhiều tài khoản admin (Phase 1c chỉ một tài khoản).
 
 Task chi tiết: [tasks.md](tasks.md). Mỗi endpoint trong [api.md](api.md) ghi rõ phase.
 

@@ -3,6 +3,12 @@
 > Hợp đồng giữa backend và mọi client (Android: repo `pokepoke-android`; iOS: repo `pokepoke-ios`, chỉ chạy simulator; web). Quy ước chung: [plan.md §9](plan.md#9-quy-ước-api-chung). Base URL: dev `https://dev.pokepoke-khang.duckdns.org/`, qa `https://qa.pokepoke-khang.duckdns.org/`, prod `https://pokepoke-khang.duckdns.org/` (README.md §Môi trường); test local: `httptest`. Cột **Phase** cho biết endpoint có từ phase nào; client Phase 1 chỉ dùng endpoint Phase 1.
 >
 > Header client gửi kèm mọi request: `Accept-Language: en|vi` (ngôn ngữ email OTP), `X-Device-Name: Pixel 9` (hiển thị ở danh sách phiên), `Authorization: Bearer <accessToken>` (khi đã đăng nhập), `X-App-Platform: android|ios` và `X-App-Version: 1.6.0` (§12: server từ chối bản quá cũ bằng `426 update_required`).
+>
+> Thêm từ Phase 3 (thiếu hoặc sai định dạng: server coi như không có, không báo lỗi):
+> - `X-Installation-Id`: UUID, **dùng lại** `installationId` của heartbeat (§11). Gửi mọi request.
+> - `X-Session-Id`: UUID của phiên sử dụng (§15.2). Gửi mọi request, trừ khi user tắt theo dõi hành vi.
+>
+> **Phase 3** (§13–§22) chia đợt 0–5, kế hoạch ở [plan.md §13](plan.md#13-phase-3-quiz-credit-chatbot-kho-quà-thanh-toán-crm). Hợp đồng viết trước để client làm với mock là chính các JSON ở đây. Cần đổi thì **sửa file này trước**, rồi backend và client sửa theo.
 
 ## 1. Tổng hợp endpoint
 
@@ -33,6 +39,25 @@
 | POST | `/v1/me/2fa/totp/setup` · `/v1/me/2fa/totp/enable` | Bearer | 2 | Bật 2FA |
 | DELETE | `/v1/me/2fa/totp` | Bearer | 2 | Tắt 2FA |
 | POST | `/v1/me/2fa/recovery-codes` | Bearer | 2 | Sinh lại mã khôi phục |
+| GET | `/v1/features` | – (Bearer nếu có) | 3.0 | Tính năng đang bật (§13) |
+| GET | `/v1/me/credit` · `/v1/me/credit/entries?cursor&limit` | Bearer | 3.0 | Số dư · lịch sử credit (§14) |
+| POST | `/v1/events` | – (Bearer nếu có) | 3.0 | Gửi nhóm sự kiện (§15) |
+| GET | `/v1/quizzes/random?limit` | Bearer | 3.1 | Quiz chưa trả lời (§16) |
+| POST | `/v1/quizzes/{id}/answer` | Bearer | 3.1 | Trả lời quiz (§16) |
+| GET · POST | `/v1/chat/intro` · `/v1/chat` | Bearer | 3.2 | Mở đầu · hỏi chatbot (§17) |
+| GET | `/v1/rewards` | Bearer | 3.3 | Kho quà (§18) |
+| GET · PUT · DELETE | `/v1/me/cart` · `/v1/me/cart/items/{rewardId}` | Bearer | 3.3 | Giỏ (§18) |
+| POST | `/v1/me/checkout` | Bearer | 3.3 | Đổi quà (§18) |
+| GET | `/v1/me/rewards` | Bearer | 3.3 | Bộ sưu tập (§18) |
+| GET | `/v1/store` | Bearer | 3.4 | Gói nạp, gói subscription, quyền lợi (§19) |
+| POST · GET | `/v1/payments` · `/v1/payments/{id}` | Bearer | 3.4 | Tạo · xem thanh toán (§19) |
+| GET | `/v1/me/subscription` | Bearer | 3.4 | Gói hiện tại (§19) |
+| POST | `/v1/me/subscription/cancel` · `/resume` · `/plan-change` | Bearer | 3.4 | Hủy · nối lại · đổi gói (§19) |
+| GET | `/v1/me/transactions?cursor&limit` | Bearer | 3.4 | Lịch sử giao dịch (§19) |
+| GET · PUT | `/v1/me/appearance` | Bearer | 3.4 | Avatar, khung, giao diện, icon (§20) |
+| GET · POST | `/v1/me/inapp-messages` · `/v1/me/inapp-messages/{id}/actions` | Bearer | 3.5 | Tin in-app (§21) |
+| GET · PUT | `/v1/me/message-preferences` | Bearer | 3.5 | Nhận tin khuyến khích (§21) |
+| PUT · DELETE | `/v1/me/devices/{installationId}/push-token` | Bearer | 3.5 | FCM token (§21) |
 
 Dashboard `/admin` (Phase 1c) là trang HTML cho người vận hành, **không** thuộc API của client: plan.md §8b.
 
@@ -212,9 +237,9 @@ Dạng `emailOtp` dành cho user không có mật khẩu: client gọi `otp/requ
 |---|---|
 | 400 | `invalid_parameter`, `invalid_body`, `invalid_email`, `invalid_password`, `invalid_display_name`, `invalid_otp`, `otp_expired`, `invalid_mfa_code` |
 | 401 | `unauthorized`, `token_expired` (1e), `invalid_google_token`; (P2) `invalid_credentials`, `mfa_token_invalid` |
-| 403 | `reauth_failed`; (P2) `email_not_verified` |
+| 403 | `reauth_failed`; (P2) `email_not_verified`; (P3) `feature_disabled`, `plan_required` |
 | 404 | `pokemon_not_found`, `not_found` |
-| 409 | `favourite_limit_reached`, `account_conflict`; (P2) `two_factor_already_enabled`, `two_factor_not_set_up` |
+| 409 | `favourite_limit_reached`, `account_conflict`; (P2) `two_factor_already_enabled`, `two_factor_not_set_up`; (P3) `insufficient_credit`, `quiz_already_answered`, `quiz_daily_limit`, `reward_out_of_stock`, `reward_unavailable`, `reward_owned`, `price_changed`, `cart_full`, `subscription_exists`, `no_active_subscription`, `payment_required` |
 | 413 | `payload_too_large` |
 | 426 | `update_required` (mọi endpoint trừ ngoại lệ ở §12.2; kèm `minVersion`, `updateUrl`) |
 | 429 | `rate_limited` (kèm `Retry-After`); (P2) `otp_cooldown` |
@@ -222,7 +247,7 @@ Dạng `emailOtp` dành cho user không có mật khẩu: client gọi `otp/requ
 | 502 | `upstream_unavailable` |
 | 503 | `not_ready` |
 
-Field phụ tùy lỗi: `attemptsLeft` (`invalid_otp`, `invalid_mfa_code`), `fields` (`invalid_body`: danh sách field sai), `minVersion` + `updateUrl` (`update_required`).
+Field phụ tùy lỗi: `attemptsLeft` (`invalid_otp`, `invalid_mfa_code`), `fields` (`invalid_body`: danh sách field sai), `minVersion` + `updateUrl` (`update_required`); Phase 3: `feature` (`feature_disabled`), `requiredPlan` (`plan_required`), `balance` + `required` (`insufficient_credit`), `resetsAt` (`quiz_daily_limit`), `rewardIds` (các lỗi `reward_*`, `price_changed`).
 
 ## 8. Ghi chú cho client
 
@@ -373,3 +398,595 @@ Cả hai header hợp lệ **và** phiên bản < `minVersion` của nền tản
 - Được kiểm **trước** xác thực: access token hết hạn trên bản cũ vẫn nhận `426`, không phải `401`.
 - Thiếu hoặc sai định dạng header → đi tiếp như bình thường (bản app phát hành trước khi có header không bị ảnh hưởng; muốn chặn được thì bản phát hành phải gửi header ngay từ bây giờ).
 - Không bao giờ chặn: `/health/*`, `/admin*`, `/v1/app-config`, `/v1/heartbeat`, `/images/*`. **Heartbeat không bao giờ nhận `426`** (dashboard vẫn đếm được bản cũ sau khi nâng mức tối thiểu); app biết phải cập nhật qua các request khác và `/v1/app-config`.
+
+## 13. Tính năng bật/tắt (Phase 3, đợt 0)
+
+### 13.1. `GET /v1/features`
+
+```json
+{
+  "features": {
+    "credit_balance": true,
+    "event_tracking": true,
+    "cross_platform_demo": false,
+    "quiz": false,
+    "chatbot": false,
+    "rewards": false,
+    "collection": false,
+    "topup": false,
+    "subscription": false,
+    "appearance": false,
+    "inapp": false
+  }
+}
+```
+
+- Luôn trả đủ mọi key đã khai báo trong code của server. `Cache-Control: private, no-store`.
+- Không có Bearer: xét theo `X-Installation-Id`. Có Bearer: xét theo user. Bearer sai / hết hạn: `401` như bình thường.
+- Kết quả có thể đổi sau khi đăng nhập hoặc đăng xuất.
+
+### 13.2. Thứ tự xét ở server
+
+1. Tắt chung → `false`.
+2. Nền tảng không được bật, phiên bản app thấp hơn mức tối thiểu, hoặc thiếu header nền tảng / phiên bản → `false`.
+3. User nằm trong danh sách bật riêng → `true`.
+4. Tỉ lệ mở: lấy 4 byte đầu (big-endian, không dấu) của `SHA-256("<key>:<user id hoặc installation id>")`, chia lấy dư cho 100. Nhỏ hơn tỉ lệ → `true`. Không có ID nào → chỉ `true` khi tỉ lệ là 100.
+
+### 13.3. Client
+
+- Gọi lúc khởi động, ngay sau đăng nhập / đăng xuất, và khi vào foreground nếu lần thành công gần nhất cách đây từ 5 phút.
+- Lưu bản gần nhất. Lỗi mạng: dùng bản đã lưu. Chưa có bản nào: mọi tính năng là tắt.
+- Key không có trong response là tắt. Key lạ thì bỏ qua. Không chặn giao diện để chờ.
+- Nhận `403 feature_disabled` ở một API do user thao tác: coi tính năng đó là tắt, tải lại `/v1/features`, hiện "Tính năng tạm dừng" và rời màn. Ở API chạy nền (`/v1/events`): chỉ coi là tắt, không hiện gì.
+
+### 13.4. Cờ nào chặn API nào
+
+| Key | API trả `403 feature_disabled` khi tắt |
+|---|---|
+| `credit_balance` | Không chặn: chỉ ẩn dòng credit trong app |
+| `event_tracking` | `POST /v1/events` |
+| `cross_platform_demo` | Không có API |
+| `quiz` | `/v1/quizzes/*` |
+| `chatbot` | `/v1/chat*` |
+| `rewards` | `/v1/rewards`, `/v1/me/cart*`, `/v1/me/checkout` |
+| `collection` | `GET /v1/me/rewards` |
+| `topup`, `subscription` | `POST /v1/payments` cho loại sản phẩm tương ứng; `subscription` chặn thêm `plan-change`. `GET /v1/store` trả danh sách rỗng cho loại đang tắt |
+| `appearance` | `PUT /v1/me/appearance` |
+| `inapp` | Không trả 403: `GET /v1/me/inapp-messages` trả rỗng và không gắn `X-InApp-Pending` |
+
+Xem gói hiện tại, hủy / nối lại gia hạn, xem thanh toán và lịch sử giao dịch **không bao giờ bị chặn**: tắt bán không ảnh hưởng gói đã mua.
+
+## 14. Credit (Phase 3, đợt 0)
+
+### 14.1. `GET /v1/me/credit`
+
+```json
+{ "balance": 20, "updatedAt": "2026-12-28T08:00:00Z" }
+```
+
+Tài khoản chưa có credit được tặng 20 ở lần đầu server đụng tới credit của user đó (endpoint này, quiz, chat, đổi quà, nạp), chỉ một lần. Áp dụng cho cả tài khoản có từ trước.
+
+### 14.2. `GET /v1/me/credit/entries?cursor=&limit=20`
+
+`limit` 1..50, mặc định 20. Mới nhất trước.
+
+```json
+{
+  "items": [
+    { "id": 42, "amount": 50, "balanceAfter": 70, "reason": "admin_adjust", "createdAt": "2026-12-28T09:00:00Z" },
+    { "id": 17, "amount": 20, "balanceAfter": 20, "reason": "welcome", "createdAt": "2026-12-28T08:00:00Z" }
+  ],
+  "nextCursor": null
+}
+```
+
+- `amount` dương là cộng, âm là trừ, không bao giờ bằng 0.
+- `nextCursor` là chuỗi mờ, `null` khi hết. Cursor hoặc limit sai → `400 invalid_parameter`. Mọi danh sách có cursor ở Phase 3 theo đúng quy ước này.
+- `reason`: `welcome`, `admin_adjust` (đợt 0); `quiz_correct`, `quiz_retry_correct` (1); `chat_question` (2); `reward_redeem` (3); `topup`, `refund` (4). **Client gặp giá trị lạ thì hiện "Khác".**
+- Không trả ghi chú và tên admin.
+
+### 14.3. Client
+
+- Số dư luôn lấy từ server, không tự cộng trừ. Response có `creditBalance` thì dùng luôn giá trị đó.
+- Tải khi mở màn Me và sau thao tác đổi credit mà response không có `creditBalance`.
+- Mất mạng: hiện số đã lưu gần nhất kèm dấu hiệu "chưa cập nhật". Xóa khi đăng xuất.
+
+## 15. Sự kiện (Phase 3, đợt 0)
+
+### 15.1. `POST /v1/events`
+
+```json
+{
+  "events": [
+    {
+      "id": "7d0b6c1e-2f7e-4a0b-8a53-0c5b1f3f9a10",
+      "name": "app_opened",
+      "sessionId": "c1a5f0c2-6a52-4c39-9a7a-4f1d2b8e7f33",
+      "seq": 1,
+      "occurredAt": "2026-12-28T08:00:00.120Z",
+      "properties": {}
+    },
+    {
+      "id": "0e9f4b57-9a0c-4b39-b0f7-6d2f7d1c5e21",
+      "name": "screen_viewed",
+      "sessionId": "c1a5f0c2-6a52-4c39-9a7a-4f1d2b8e7f33",
+      "seq": 2,
+      "occurredAt": "2026-12-28T08:00:00.480Z",
+      "properties": { "screen": "home" }
+    }
+  ]
+}
+```
+
+Response `200` cho ví dụ trên: `{ "accepted": 2, "duplicates": 0, "rejected": [] }`. Khi có sự kiện bị từ chối:
+
+```json
+{ "accepted": 1, "duplicates": 0, "rejected": [ { "id": "0e9f4b57-9a0c-4b39-b0f7-6d2f7d1c5e21", "reason": "unknown_event" } ] }
+```
+
+- Bắt buộc có `X-Installation-Id` hợp lệ, thiếu → `400 invalid_parameter`.
+- 1 đến 30 sự kiện mỗi lần, body tối đa 16 KB. Sai cấu trúc chung → `400 invalid_body`.
+- Một sự kiện sai không làm hỏng cả nhóm: nó nằm trong `rejected`. `reason`: `unknown_event`, `invalid_properties` (thiếu, lạ hoặc sai kiểu), `too_old` (quá 7 ngày).
+- Trùng `id`: tính vào `duplicates`, không ghi lại.
+- `occurredAt` ở tương lai quá 5 phút so với giờ server: server thay bằng giờ nhận.
+- **Gắn user:** có Bearer → gắn user đó vào sự kiện và vào các sự kiện chưa có user của **cùng phiên, cùng bản cài**. Không có Bearer nhưng phiên + bản cài đó đã thuộc một user → gắn user đó. Không bao giờ đổi user đã gắn.
+- Bearer sai / hết hạn → `401` như API khác (khác heartbeat): client refresh rồi gửi lại, sự kiện vẫn còn trong hàng chờ.
+- Cờ `event_tracking` tắt: `403 feature_disabled`. Client xóa hàng chờ và ngừng ghi cho đến khi cờ bật lại.
+
+### 15.2. Phiên và thứ tự
+
+- Phiên mới khi: khởi động app, vào foreground sau từ 30 phút ở nền, **hoặc sau khi đăng xuất**. Vì vậy một phiên thuộc nhiều nhất một user.
+- `seq` bắt đầu từ 1 trong mỗi phiên, tăng 1 mỗi sự kiện.
+- "Phiên" ở đây là phiên sử dụng, không liên quan phiên đăng nhập (`/v1/me/sessions`).
+
+### 15.3. Sự kiện client gửi
+
+| `name` | Thuộc tính | Khi nào | Đợt |
+|---|---|---|---|
+| `app_opened` | – | Bắt đầu phiên mới | 0 |
+| `screen_viewed` | `screen` (bắt buộc), `pokemonId` (số, chỉ `details`) | Màn hiện ra. Quay lại cùng màn từ nền không tính | 0 |
+| `push_opened` | `topic` (push Pokémon ngẫu nhiên) **hoặc** `messageId` (push CRM, §21.4) | Bấm notification | 0, 5 |
+
+`screen`: đợt 0 `onboarding`, `login`, `home`, `details`, `favourite`, `profile`, `sessions`, `credit_history`, `cross_platform_demo`; đợt 1 `explore`, `quiz`; đợt 2 `chat`; đợt 3 `rewards`, `cart`, `collection`; đợt 4 `store`, `subscription`, `transactions`, `appearance`.
+
+Tên và danh sách màn khai báo ở server. Thêm mới phải sửa bảng này trước.
+
+### 15.4. Sự kiện server tự ghi
+
+Ghi cùng transaction với hành động, lấy phiên từ `X-Session-Id` nếu có. Client không gửi được các tên này (`unknown_event`).
+
+| Đợt | Sự kiện | Thuộc tính |
+|---|---|---|
+| 0 | `user_registered`, `logged_in` | – |
+| 1 | `quiz_answered` | `result`, `credit` |
+| 2 | `chat_asked` · `credit_depleted` (số dư vừa về 0) | `intent` · – |
+| 3 | `cart_added` · `reward_redeemed` | `rewardId`, `price` |
+| 4 | `payment_succeeded`, `payment_failed` · `subscription_started`, `subscription_renewed`, `subscription_expired` | `kind`, `productId`, `failureCode` · `planId` |
+| 5 | `inapp_shown`, `inapp_clicked`, `inapp_dismissed` | `messageId`, `campaignId` |
+
+### 15.5. Client gửi
+
+- Lưu hàng chờ trên máy, tối đa 500 sự kiện, đầy thì bỏ cái cũ nhất.
+- Gửi khi đủ 20 sự kiện, mỗi 30 giây khi đang mở app, và khi xuống nền. Chỉ một lần gửi tại một thời điểm.
+- Xóa khỏi hàng chờ khi nhận `200` (kể cả sự kiện bị từ chối) hoặc `400` (gửi lại cũng vẫn sai). Lỗi mạng, `401`, `429`, `5xx`: giữ lại, thử ở lần sau.
+- Mỗi sự kiện nhớ user lúc xảy ra. Chỉ gửi kèm Bearer những sự kiện của user đang đăng nhập và sự kiện chưa có user của phiên hiện tại; sự kiện của user khác gửi riêng, **không kèm Bearer**.
+- User tắt theo dõi trong màn Me: xóa hàng chờ, ngừng ghi, bỏ header `X-Session-Id`. Sự kiện server (§15.4) vẫn ghi vì cần cho vận hành.
+- **Không gửi:** email, tên, từ khóa tìm kiếm, nội dung user nhập.
+
+## 16. Quiz (Phase 3, đợt 1)
+
+Mọi endpoint cần Bearer và cờ `quiz`.
+
+### 16.1. `GET /v1/quizzes/random?limit=10`
+
+`limit` 1..10, mặc định 10. Quiz đang làm dở (đã sai, còn lượt) đứng trước, sau đó là quiz chưa trả lời, ngẫu nhiên. Số quiz mới trả về không vượt lượt còn lại trong ngày.
+
+```json
+{
+  "items": [
+    {
+      "id": 101,
+      "imageUrl": "https://dev.pokepoke-khang.duckdns.org/images/quiz/3f9c0a7be21d4c55.png",
+      "options": [
+        { "id": 1, "name": "raichu" }, { "id": 2, "name": "pikachu" },
+        { "id": 3, "name": "eevee" }, { "id": 4, "name": "jolteon" }
+      ],
+      "attemptsLeft": 1,
+      "wrongOptionIds": []
+    }
+  ],
+  "daily": { "limit": 10, "used": 3, "resetsAt": "2026-12-28T17:00:00Z" },
+  "emptyReason": null
+}
+```
+
+- `items` rỗng thì `emptyReason` là `daily_limit` (hết lượt hôm nay, hiện đếm ngược tới `resetsAt`) hoặc `no_quiz` (đã làm hết quiz đang có).
+- `attemptsLeft`: số lần được chọn còn lại, đã gồm lượt thử lại của gói (§19.3).
+- `name` là key tiếng Anh như `PokemonItem.name`; client tự định dạng.
+- Response không chứa đáp án; tên file bóng đen là chuỗi ngẫu nhiên.
+- Ngày tính theo giờ Việt Nam (UTC+7).
+
+### 16.2. `POST /v1/quizzes/{id}/answer`
+
+`{ "optionId": 2 }` → `200`:
+
+```json
+{
+  "result": "correct",
+  "attemptsLeft": 0,
+  "correctOptionId": 2,
+  "pokemon": { "id": 25, "name": "pikachu", "imageUrl": "https://dev.pokepoke-khang.duckdns.org/images/artwork/25.png",
+               "thumbnailUrl": "https://dev.pokepoke-khang.duckdns.org/images/thumb/25.png", "types": ["electric"] },
+  "creditEarned": 10,
+  "creditBalance": 30,
+  "daily": { "limit": 10, "used": 4, "resetsAt": "2026-12-28T17:00:00Z" }
+}
+```
+
+| `result` | Nghĩa | `correctOptionId`, `pokemon` |
+|---|---|---|
+| `correct` | Đúng. `creditEarned` 10, hoặc 5 nếu đúng ở lượt thử lại | có |
+| `wrong_retry` | Sai, còn lượt. Khóa lựa chọn này, chưa lộ đáp án | `null` |
+| `wrong` | Sai, hết lượt | có |
+
+- **Gửi lại cùng `optionId`** của một quiz (mạng lỗi, bấm hai lần) → trả đúng kết quả lần trước, không tính thêm lượt hay credit. Vì vậy không cần mã chống trùng.
+- Lần trả lời đầu tiên của một quiz trừ 1 lượt trong ngày, đúng hay sai. Lượt thử lại không trừ lượt ngày, và chốt theo gói tại lần trả lời đầu.
+- Lỗi: `404 not_found` (không có / đã tắt), `400 invalid_parameter` (`optionId` không thuộc quiz), `409 quiz_already_answered` (đã xong, gửi lựa chọn khác), `409 quiz_daily_limit` (kèm `resetsAt`).
+
+## 17. Chatbot (Phase 3, đợt 2)
+
+Mọi endpoint cần Bearer và cờ `chatbot`. Chạy theo mẫu câu, không dùng AI. Bản đầu chỉ hiểu và trả lời tiếng Việt.
+
+### 17.1. `GET /v1/chat/intro`
+
+Gọi khi mở màn chat.
+
+```json
+{
+  "bubbles": [ { "type": "text", "text": "Chào bạn! Mình là trợ lý Pokémon." } ],
+  "suggestions": ["Pikachu hệ gì?", "So sánh Pikachu và Raichu", "Pokémon hệ lửa", "Pokémon ngẫu nhiên"],
+  "creditCost": 1,
+  "creditBalance": 20
+}
+```
+
+### 17.2. `POST /v1/chat`
+
+```json
+{ "messageId": "b7c1d9a2-54b7-4b7e-9a53-1f0f7a1d2c33", "text": "Pikachu tiến hóa thành gì", "context": null }
+```
+
+- `messageId`: UUID client sinh cho mỗi câu. **Gửi lại cùng `messageId` không bị trừ hai lần**; trong 24 giờ trả đúng câu trả lời cũ.
+- `text`: 1..200 ký tự sau trim. Sai → `400 invalid_body`.
+- `context`: giá trị `context` của response ngay trước, `null` ở câu đầu. Dùng để hiểu câu nối tiếp ("còn chỉ số"). Chuỗi mờ ≤ 512 ký tự; hỏng thì server bỏ qua, không báo lỗi. Server không lưu hội thoại.
+
+```json
+{
+  "intent": "evolution",
+  "bubbles": [
+    { "type": "text", "text": "Chuỗi tiến hóa của Pikachu:" },
+    { "type": "evolution_chain", "fallbackText": "Pichu → Pikachu → Raichu",
+      "chain": { "pokemon": { "id": 172, "name": "pichu", "imageUrl": "...", "thumbnailUrl": "...", "types": ["electric"] },
+                 "condition": null, "evolvesTo": [] } }
+  ],
+  "suggestions": ["Chỉ số Pikachu", "So sánh Pikachu và Raichu"],
+  "actions": [],
+  "context": "eyJwIjoyNX0",
+  "creditCost": 1,
+  "creditBalance": 19
+}
+```
+
+(Ví dụ rút gọn: `chain` thật có đủ `evolvesTo` như §3.2.)
+
+- `suggestions`: bấm thì gửi nguyên văn như user gõ. Server bảo đảm mỗi gợi ý khớp một mẫu.
+- `actions`: nút mở màn của app: `open_quiz`, `open_topup`. Giá trị lạ hoặc tính năng đang tắt thì client ẩn nút.
+- `intent` chỉ để debug và thống kê; client không rẽ nhánh theo nó.
+
+**Tính credit**
+
+| Trường hợp | `creditCost` |
+|---|---|
+| Câu hỏi về Pokémon được trả lời | 1 |
+| Không khớp, ngoài chủ đề, chưa có dữ liệu, hỏi lại "Pokémon nào?" | 0 |
+| Chào hỏi, cảm ơn, trợ giúp | 0 |
+| Hết credit | 0 |
+
+Hết credit **không phải lỗi HTTP**: `200` với `intent: "insufficient_credit"`, bubble chữ "Bạn đã hết credit" và `actions: ["open_quiz", "open_topup"]`. Các câu miễn phí vẫn dùng được.
+
+### 17.3. Loại bubble
+
+Mọi bubble khác `text` có `fallbackText`. **Client gặp `type` lạ thì hiện `fallbackText`.** Bubble mang đủ dữ liệu, client không phải gọi thêm API.
+
+| `type` | Field | Hiển thị |
+|---|---|---|
+| `text` | `text` | Đoạn chữ |
+| `image` | `pokemonId`, `imageUrl` | Một ảnh lớn |
+| `pokemon_card` | `pokemon` (PokemonItem) | Ảnh, tên, hệ; bấm mở chi tiết |
+| `pokemon_list` | `items` (1..10 PokemonItem) | Danh sách ngang |
+| `stats` | `pokemon`, `stats` (như §3.2), `total` | Thanh chỉ số |
+| `evolution_chain` | `chain` (đúng hình dạng `evolutionChain` §3.2) | Chuỗi ảnh kèm điều kiện |
+| `compare` | `left`, `right`: mỗi bên `{ "pokemon", "stats", "total", "heightDecimeters", "weightHectograms" }` | Hai Pokémon cạnh nhau, không nói con nào thắng |
+
+## 18. Kho quà (Phase 3, đợt 3)
+
+Mọi endpoint cần Bearer. §18.1–18.3 cần cờ `rewards`, §18.4 cần cờ `collection`. App chính gọi thay cho trang CMP / Flutter qua `HostApi`.
+
+```jsonc
+// Reward
+{ "id": 7, "name": "Charizard", "rarity": "ultra_rare",           // common | rare | ultra_rare; lạ → hiện như common
+  "imageUrl": "https://dev.pokepoke-khang.duckdns.org/images/cards/a81c.png",
+  "price": 500, "finalPrice": 475,                                 // finalPrice = giá sau giảm của gói (bằng price khi không có gói)
+  "stock": 3, "available": true,                                   // false: đã tắt trên dashboard
+  "owned": false, "inCart": true }
+```
+
+### 18.1. `GET /v1/rewards`
+
+`200 { "items": [ /* Reward */ ], "discountPercent": 5, "creditBalance": 520 }`. Không phân trang. Quà hết hàng vẫn trả (`stock: 0`).
+
+### 18.2. Giỏ hàng
+
+| Endpoint | Kết quả |
+|---|---|
+| `GET /v1/me/cart` | `200` Cart |
+| `PUT /v1/me/cart/items/{rewardId}` | `200` Cart. Có rồi vẫn `200`. Lỗi: `404 not_found`, `409 reward_owned`, `409 cart_full` (tối đa 20 món) |
+| `DELETE /v1/me/cart/items/{rewardId}` | `200` Cart. Không có vẫn `200` |
+
+```json
+{ "items": [ { "reward": { "id": 7, "...": "Reward" }, "addedAt": "2027-01-10T08:00:00Z" } ],
+  "totalPrice": 500, "totalFinalPrice": 475, "discountPercent": 5, "creditBalance": 520 }
+```
+
+- **Giỏ không giữ chỗ.** Giá và `stock` luôn là mới nhất lúc gọi.
+- Tổng chỉ tính món đổi được (`available`, còn hàng, chưa sở hữu); món khác client làm mờ, user tự bỏ ra.
+- Giảm giá tính từng món, làm tròn xuống: `price * (100 - discountPercent) / 100`.
+
+### 18.3. `POST /v1/me/checkout`
+
+```json
+{ "checkoutId": "5b7f3c0e-0d0a-4d0e-8a53-7a1d2c33b7c1", "items": [ { "rewardId": 7, "finalPrice": 475 } ] }
+```
+
+`200`: `{ "orderId": 31, "items": [ { "rewardId": 7, "finalPrice": 475 } ], "totalFinalPrice": 475, "creditBalance": 45 }`
+
+- `items`: các món user đang thấy và muốn đổi (1..20, không trùng), kèm giá đang hiện. **Tất cả hoặc không gì cả**: một món lỗi thì không trừ gì. Món đổi xong được bỏ khỏi giỏ.
+- `checkoutId`: UUID cho mỗi lần bấm. Gửi lại cùng mã sau khi thành công → trả đúng kết quả cũ. Sau khi lỗi, dùng lại mã cũ được.
+
+| Lỗi | Field phụ | Client |
+|---|---|---|
+| `409 reward_out_of_stock` | `rewardIds` | Báo món nào hết, tải lại giỏ |
+| `409 reward_unavailable` | `rewardIds` | Như trên |
+| `409 reward_owned` | `rewardIds` | Như trên |
+| `409 price_changed` | `rewardIds` | Tải lại giỏ, hỏi user xác nhận giá mới |
+| `409 insufficient_credit` | `balance`, `required` | Hiện nút nạp credit |
+
+Nhiều lỗi cùng lúc thì trả lỗi đứng trước trong bảng.
+
+### 18.4. `GET /v1/me/rewards`
+
+`200 { "items": [ { "reward": { /* Reward */ }, "redeemedAt": "2027-01-10T08:05:00Z" } ] }`, mới nhất trước. Thẻ đã đổi vẫn còn dù quà bị tắt.
+
+## 19. Thanh toán và gói (Phase 3, đợt 4)
+
+**Mô phỏng hoàn toàn**, không có tiền thật. Mọi endpoint JSON cần Bearer.
+
+### 19.1. `GET /v1/store`
+
+```json
+{
+  "creditPacks": [
+    { "id": "credit_100", "credits": 100, "priceVnd": 10000 },
+    { "id": "credit_300", "credits": 300, "priceVnd": 25000 },
+    { "id": "credit_1000", "credits": 1000, "priceVnd": 70000 }
+  ],
+  "plans": [
+    { "id": "monthly", "period": "month", "priceVnd": 99000 },
+    { "id": "yearly", "period": "year", "priceVnd": 990000 }
+  ],
+  "benefits": [
+    { "key": "reward_discount_percent", "platforms": ["android", "ios"], "values": { "free": 0, "monthly": 5, "yearly": 10 } },
+    { "key": "quiz_retries", "platforms": ["android", "ios"], "values": { "free": 0, "monthly": 1, "yearly": 2 } },
+    { "key": "avatar_frames", "platforms": ["android", "ios"], "values": { "free": 0, "monthly": 1, "yearly": -1 } },
+    { "key": "themes", "platforms": ["android", "ios"], "values": { "free": 0, "monthly": 3, "yearly": -1 } },
+    { "key": "app_icons", "platforms": ["ios"], "values": { "free": 0, "monthly": 2, "yearly": -1 } }
+  ]
+}
+```
+
+- `values`: `0` = không có, `-1` = tất cả. `platforms` không có nền tảng của app → làm mờ dòng đó, ghi "Not available". `key` lạ → bỏ qua dòng.
+- Tên gói và quyền lợi do client dịch theo `id` / `key`.
+
+### 19.2. Thanh toán
+
+**`POST /v1/payments`** `{ "requestId": "<uuid>", "productId": "monthly" }` → `201` (gửi lại cùng `requestId` → `200`, cùng giao dịch):
+
+```json
+{ "payment": { "id": "0193f1c2-5a70-7e1b-9d2c-0f5b6a7c8d9e", "productId": "monthly", "amountVnd": 99000, "status": "pending",
+               "lastFailureCode": null, "creditBalance": null, "createdAt": "2027-01-20T08:00:00Z", "expiresAt": "2027-01-20T08:15:00Z" },
+  "checkoutUrl": "https://dev.pokepoke-khang.duckdns.org/pay/Jk3v..." }
+```
+
+- App gửi mã sản phẩm, **không gửi giá**.
+- `checkoutUrl` chứa mã ngẫu nhiên, hết hạn sau 15 phút, không chứa token đăng nhập. Mở bằng Custom Tab / SFSafariViewController, **không dùng webview**.
+- Lỗi: `400 invalid_parameter` (sản phẩm lạ), `403 feature_disabled`, `409 subscription_exists` (bảng dưới).
+
+**`GET /v1/payments/{id}`** → `200 { "payment": { ... } }`; của user khác → `404 not_found`.
+
+| `status` | Nghĩa |
+|---|---|
+| `pending` | Chờ user nhập thẻ. Thẻ lỗi thì vẫn `pending` (thử thẻ khác ngay trên trang), lý do ở `lastFailureCode` |
+| `processing` | Thẻ xử lý chậm. Client hỏi lại mỗi 3 giây, tối đa 60 giây, rồi để user tự làm mới |
+| `succeeded` | Xong; `creditBalance` là số dư mới nếu là nạp credit |
+| `canceled` | User bấm hủy, hoặc thử sai quá 10 lần |
+| `expired` | Quá 15 phút |
+
+`lastFailureCode`, `failureCode`: `card_declined`, `insufficient_funds`, `card_expired`, `otp_failed`. Lạ → "Thanh toán không thành công".
+
+**Quay lại app:** trang thanh toán **không biết gì về app** (không deeplink, không scheme). Chỉ app biết `checkoutUrl`. Trang hiện kết quả và "Bạn có thể đóng trang này để quay lại ứng dụng". App nhớ `payment.id` đang chờ và tự gọi `GET /v1/payments/{id}`:
+- khi user đóng trang: app có nhận sự kiện (Android `ON_RESUME`, iOS `onDismiss` của sheet) nhưng sự kiện không cho biết kết quả;
+- khi mở lại app mà còn thanh toán đang chờ (app bị tắt giữa chừng);
+- iOS: mỗi 3 giây khi SFSafariViewController đang mở, thấy trạng thái cuối thì app tự đóng trang. Android: Custom Tab do user đóng.
+
+**Mua gói khi đang có gói**
+
+| Hiện tại | Mua `monthly` | Mua `yearly` |
+|---|---|---|
+| Không có / `expired` | Bắt đầu gói | Bắt đầu gói |
+| `monthly` `active` / `canceled` | `409 subscription_exists` | Đổi ngay sang năm, không hoàn phần còn lại |
+| `yearly` `active` / `canceled` | `409` (dùng `plan-change`) | `409` |
+| `past_due` | Cùng gói: thu lại kỳ đang nợ bằng thẻ mới. Khác gói: như dòng `active` | như bên trái |
+
+### 19.3. Gói hiện tại
+
+**`GET /v1/me/subscription`** → `200`:
+
+```json
+{
+  "subscription": {
+    "planId": "monthly", "status": "active",
+    "currentPeriodStart": "2027-01-20T08:01:00Z", "currentPeriodEnd": "2027-02-20T08:01:00Z",
+    "graceEndsAt": null, "nextPlanId": null, "cardLast4": "0103", "testMode": false
+  },
+  "entitlements": { "rewardDiscountPercent": 5, "quizRetries": 1 }
+}
+```
+
+Chưa từng mua: `subscription: null`, `entitlements` toàn 0. Đã hết: `status: "expired"`.
+
+| `status` | Nghĩa | Còn quyền lợi |
+|---|---|---|
+| `active` | Đang dùng, tự gia hạn lúc `currentPeriodEnd` | Có |
+| `canceled` | Đã hủy gia hạn, dùng đến `currentPeriodEnd` | Có |
+| `past_due` | Gia hạn lỗi, chờ đến `graceEndsAt` | Có |
+| `expired` | Đã hết | Không |
+
+| Endpoint | Việc |
+|---|---|
+| `POST /v1/me/subscription/cancel` | Hủy gia hạn. `200` như GET. Đã hủy vẫn `200` |
+| `POST /v1/me/subscription/resume` | Bật lại gia hạn khi đang `canceled`. `200` như GET |
+| `POST /v1/me/subscription/plan-change` | `{ "planId": "monthly" }`: từ năm về tháng, áp dụng khi hết năm (`nextPlanId`). Gửi lại gói hiện tại để bỏ thay đổi. `200` như GET. Từ tháng lên năm → `409 payment_required` (mua qua §19.2) |
+
+Không có gói phù hợp để thao tác → `409 no_active_subscription`.
+
+`testMode: true` (tài khoản test): 1 tháng = 3 phút, 1 năm = 10 phút, thời gian chờ 1 phút, gia hạn 6 lần rồi tự hủy. Client hiện "Chế độ test" và giờ gia hạn đủ giây.
+
+### 19.4. `GET /v1/me/transactions?cursor=&limit=20`
+
+```json
+{
+  "items": [
+    { "id": "0193f1c9-...", "kind": "subscription_renewal", "productId": "monthly", "amountVnd": 99000,
+      "status": "failed", "failureCode": "insufficient_funds", "cardLast4": "0806", "credits": null,
+      "periodStart": "2027-02-20T08:01:00Z", "periodEnd": "2027-03-20T08:01:00Z", "createdAt": "2027-02-20T08:01:05Z" }
+  ],
+  "nextCursor": null
+}
+```
+
+- `kind`: `topup`, `subscription_purchase`, `subscription_renewal`, `refund`. `status`: `succeeded`, `failed`. Refund có `amountVnd` âm.
+- Mỗi lần thu tiền một dòng, kể cả thất bại.
+
+### 19.5. Trang web `/pay/{mã}`
+
+HTML responsive, không thuộc hợp đồng JSON của client: nhập thẻ, OTP, kết quả. Ghi rõ "Mô phỏng, không nhập thẻ thật". Mô tả: plan.md §13.6.
+
+## 20. Avatar, khung, giao diện, icon (Phase 3, đợt 4)
+
+### 20.1. `GET /v1/me/appearance`
+
+```json
+{
+  "selected": { "avatarPokemonId": 25, "frameId": "basic", "themeId": "fire", "iconId": null },
+  "effective": { "avatarPokemonId": 25, "frameId": "basic", "themeId": "fire", "iconId": null },
+  "avatarImageUrl": "https://dev.pokepoke-khang.duckdns.org/images/thumb/25.png",
+  "options": {
+    "frames": [ { "id": "basic", "requiredPlan": "monthly" }, { "id": "gold", "requiredPlan": "yearly" } ],
+    "themes": [
+      { "id": "fire", "requiredPlan": "monthly" }, { "id": "water", "requiredPlan": "monthly" }, { "id": "grass", "requiredPlan": "monthly" },
+      { "id": "electric", "requiredPlan": "yearly" }, { "id": "psychic", "requiredPlan": "yearly" }, { "id": "dragon", "requiredPlan": "yearly" }
+    ],
+    "icons": [
+      { "id": "fire", "requiredPlan": "monthly" }, { "id": "water", "requiredPlan": "monthly" },
+      { "id": "electric", "requiredPlan": "yearly" }, { "id": "dragon", "requiredPlan": "yearly" }
+    ]
+  }
+}
+```
+
+- `selected` là lựa chọn đã lưu; `effective` là phần đang được hưởng (hết gói thì khung / giao diện / icon về `null`). **Client vẽ theo `effective`.** Mua lại gói thì lựa chọn cũ có hiệu lực lại.
+- `null` = mặc định (avatar: chữ cái đầu của tên). `requiredPlan: "monthly"` thì gói năm cũng dùng được.
+- Màu, khung, icon đóng gói sẵn trong app. App không có `id` đó → coi như mặc định và không liệt kê.
+- Lưu bản gần nhất để vẽ ngay khi mở app; xóa khi đăng xuất.
+
+### 20.2. `PUT /v1/me/appearance`
+
+Body là cả bốn field của `selected`, `200` như GET. Lỗi: `400 invalid_body` (id lạ, thiếu field), `404 pokemon_not_found`, `403 plan_required` (kèm `requiredPlan`) khi **đổi sang** một mục cao hơn gói hiện tại; giữ nguyên lựa chọn cũ thì không lỗi.
+
+## 21. Tin CRM: in-app và push theo user (Phase 3, đợt 5)
+
+Push Pokémon ngẫu nhiên (§10) giữ nguyên, không liên quan mục này.
+
+### 21.1. `GET /v1/me/inapp-messages`
+
+```json
+{
+  "items": [
+    {
+      "id": "0194a0b1-3c5d-7a10-8b1e-2f3a4b5c6d7e",
+      "category": "promotion", "template": "popup",
+      "title": "Hết credit rồi", "body": "Chơi quiz để kiếm thêm nhé.",
+      "imageUrl": null, "buttonText": "Chơi quiz", "link": "quiz",
+      "expiresAt": "2027-02-11T08:00:00Z"
+    }
+  ]
+}
+```
+
+- Tối đa 5 tin còn hạn, thứ tự ưu tiên giảm dần (`service` trước `promotion`). `template`: `popup`, `banner`; lạ → bỏ qua tin.
+- `link`: phần sau `://` của deeplink (`quiz`, `rewards/cart`, `pokemon/25`), client tự ghép scheme của mình. `null` → nút chỉ đóng. Không mở được → chỉ đóng.
+- Gọi khi vào foreground (đã đăng nhập, cờ `inapp` bật) và khi thấy header `X-InApp-Pending: 1` ở response của API bất kỳ.
+
+### 21.2. `POST /v1/me/inapp-messages/{id}/actions`
+
+`{ "action": "shown" | "clicked" | "dismissed" }` → `204`, idempotent. Tin lạ hoặc của user khác → `404 not_found`.
+
+- Gửi **kể cả khi user tắt theo dõi hành vi**: đây là trạng thái của tin, nếu không gửi thì tin hiện lại mãi. Server tự ghi sự kiện `inapp_*`; client không gửi chúng qua `/v1/events`.
+- Mất mạng: client nhớ id đã hiện, không hiện lại, gửi bù sau.
+
+**Luật hiện ở client:** tối đa 1 tin mỗi lần mở app; tải xong ảnh mới hiện (ảnh lỗi thì hiện không ảnh); không hiện ở onboarding, đăng nhập, checkout, thanh toán, đang trả lời quiz (chờ tới màn được phép); quá `expiresAt` thì bỏ.
+
+### 21.3. `GET` · `PUT /v1/me/message-preferences`
+
+`{ "promotions": true }`, mặc định `true`. Tắt thì không nhận tin `promotion` (push và in-app); tin `service` vẫn nhận.
+
+### 21.4. Push theo user (chỉ Android)
+
+- `PUT /v1/me/devices/{installationId}/push-token` `{ "token": "<FCM token>" }` → `204`. `installationId` trùng `X-Installation-Id`. Một bản cài thuộc nhiều nhất một user: đăng ký lại thì chuyển sang user mới.
+- `DELETE` cùng đường dẫn → `204`. Gọi **trước** khi đăng xuất. Server cũng tự gỡ khi phiên đăng nhập bị xóa hoặc FCM báo token hỏng.
+- Gọi PUT sau đăng nhập, khi FCM đổi token, và khi mở app nếu token hoặc user khác lần gửi thành công gần nhất.
+
+Tin FCM chỉ có `data`, mọi giá trị là chuỗi:
+
+```json
+{ "type": "crm_message", "messageId": "0194a0b1-...", "category": "promotion", "title": "Quà vẫn chờ bạn",
+  "body": "Thẻ trong giỏ sắp hết.", "imageUrl": "", "link": "rewards/cart" }
+```
+
+App cũ bỏ qua `type` này (§10.3). Client bỏ qua nếu chưa đăng nhập. Bấm → mở `link` và ghi `push_opened` với `messageId`. Notification channel riêng: `crm_promotion`, `crm_service`.
+
+## 22. Deeplink dùng chung (Phase 3)
+
+Phần sau `<scheme>://`. Server chỉ dùng các đường dẫn trong bảng này và các đường dẫn đã có (`home`, `favourite`, `me`, `pokemon/{id}`).
+
+| Đường dẫn | Màn | Cờ | Đợt |
+|---|---|---|---|
+| `me/credit` | Lịch sử credit | `credit_balance` | 0 |
+| `explore` | Tab Explore (**không cần đăng nhập**) | – | 1 |
+| `quiz` | Quiz | `quiz` | 1 |
+| `chat` | Chatbot | `chatbot` | 2 |
+| `rewards`, `rewards/cart` | Kho quà, giỏ | `rewards` | 3 |
+| `collection` | Bộ sưu tập | `collection` | 3b |
+| `store`, `store/subscription` | Nạp credit, gói | `topup`, `subscription` | 4 |
+
+Tất cả cần đăng nhập, trừ `explore`. Cờ đang tắt → mở Home và báo "Tính năng tạm dừng".
