@@ -233,3 +233,4 @@
 | 2026-12-25 | Docs Phase 3 | Gói, giá, quyền lợi là hằng số Go, không phải bảng `plan` / `credit_pack` | Ít đổi, có test; không cần thêm trang admin |
 | 2026-12-25 | Docs Phase 3 | Giao diện theo hệ bản đầu 6 mẫu (tháng: fire, water, grass; năm thêm electric, psychic, dragon); 2 khung; 4 icon iOS | Đề xuất để có danh sách `id` cố định; mỗi mẫu phải kiểm tương phản sáng / tối |
 | 2026-12-25 | Docs Phase 3 | Thêm màn và deeplink `explore` (tab mới của app, xem được khi chưa đăng nhập) | User chốt: Explore giới thiệu và dẫn vào quiz, kho quà; nạp / mua gói ở tab Me |
+| 2026-12-25 | CI (theo yêu cầu) | Tạm tắt bước kiểm của `ci.yml` cho PR vào `main` và deploy dev bằng `CI_SKIP`; giữ nguyên cho nhánh `release`. Bật lại: đổi `CI_SKIP` thành `"false"` | CI gần 2 phút mỗi PR, thêm một lượt khi deploy dev. Agent chạy `make ci` ở local thay thế; dev có smoke test + tự rollback; qa / prod vẫn qua đủ kiểm tra |

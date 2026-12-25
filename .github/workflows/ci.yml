@@ -9,20 +9,38 @@ on:
 permissions:
   contents: read
 
+# ⏸ TẠM TẮT CI cho main (theo yêu cầu user, 2026-12-25): PR vào main và deploy dev bỏ qua mọi bước kiểm, job `ci`
+# vẫn chạy và báo xanh vì là check bắt buộc của ruleset. Nhánh release (PR vào release, release.yml trước khi
+# deploy qa / prod) VẪN kiểm đầy đủ. Bật lại: đổi cả biểu thức thành "false".
+# Trong lúc tắt, bắt buộc chạy `make ci` ở local trước khi push (CLAUDE.md).
+env:
+  CI_SKIP: ${{ github.ref_name != 'release' && github.base_ref != 'release' }}
+
 jobs:
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: CI skipped
+        if: env.CI_SKIP == 'true'
+        run: echo "CI đang tạm tắt cho main, không kiểm gì. Xem đầu file ci.yml."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.CI_SKIP != 'true'
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: env.CI_SKIP != 'true'
         with:
           go-version-file: go.mod
       # Same checks as `make ci` (tools are pinned by `tool` in go.mod).
       - run: go vet ./...
+        if: env.CI_SKIP != 'true'
       - run: go tool golangci-lint run
+        if: env.CI_SKIP != 'true'
       - run: go tool sqlc diff
+        if: env.CI_SKIP != 'true'
       - run: go test -race -cover ./...
+        if: env.CI_SKIP != 'true'
       - run: go tool govulncheck ./...
+        if: env.CI_SKIP != 'true'
       # Script deploy/ (shellcheck + sqlite3 có sẵn trên ubuntu-latest; plutil chỉ có trên macOS nên bước plist tự bỏ qua).
       - run: deploy/test/run.sh
+        if: env.CI_SKIP != 'true'

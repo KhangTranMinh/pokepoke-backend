@@ -28,7 +28,7 @@ Backend của app Poke Poke (Go + SQLite, chạy trên VPS). Tài liệu: [`docs
   1. Bắt đầu: `git switch main && git pull --ff-only`, rồi `git switch -c task/Bxx-<slug>` hoặc `task/Dxx-<slug>` (vd. `task/B01-skeleton`). Commit docs-only: branch `docs/<slug>`.
   2. Implement → DoD xanh ở local (lệnh "Giống CI" bên dưới) → tick `[x]` trong `docs/tasks.md` → commit (quy tắc bên dưới).
   3. `git push -u origin <branch>` → tạo PR vào `main` bằng `gh pr create` (token theo mục trên). Tiêu đề PR = dòng đầu commit; body: tóm tắt, kết quả DoD, quyết định đã ghi vào `docs/decisions.md`, việc user cần làm trên VPS (nếu có), cuối body có dòng attribution theo quy định của harness.
-  4. Chờ CI (khi đã có `ci.yml`, từ B01): `gh pr checks <số PR> --watch`. CI đỏ → sửa trên branch đó (quy tắc fixup bên dưới), push lại, chờ tới khi xanh.
+  4. Chờ CI (khi đã có `ci.yml`, từ B01): `gh pr checks <số PR> --watch`. ⏸ CI cho `main` đang **tạm tắt** (`CI_SKIP` trong `ci.yml`): check `ci` xanh ngay nên **bắt buộc** chạy `make ci` ở local trước khi push và ghi kết quả vào body PR. Nhánh `release` vẫn kiểm đầy đủ. CI đỏ → sửa trên branch đó (quy tắc fixup bên dưới), push lại, chờ tới khi xanh.
   5. **Dừng lại**: báo user link PR + tóm tắt + kết quả DoD / CI + quyết định + việc user cần làm. **Không merge.** Chờ user merge và yêu cầu task tiếp theo.
 - Task `Dxx`: agent viết file trong `deploy/` + hướng dẫn, chạy thử được phần nào ở local (`caddy validate`, `shellcheck`, `systemd-analyze verify` nếu có công cụ); DoD trên VPS do user xác nhận. Ghi rõ trong PR các lệnh user cần chạy.
 - **Mỗi task = đúng 1 commit** (bắt buộc):
