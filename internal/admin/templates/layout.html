@@ -29,6 +29,7 @@
       <a href="/admin/chat"{{if eq .Active "chat"}} class="active" aria-current="page"{{end}}>Chat</a>
       <a href="/admin/rewards"{{if eq .Active "rewards"}} class="active" aria-current="page"{{end}}>Rewards</a>
       <a href="/admin/cards"{{if eq .Active "cards"}} class="active" aria-current="page"{{end}}>Cards</a>
+      <a href="/admin/transactions"{{if eq .Active "transactions"}} class="active" aria-current="page"{{end}}>Transactions</a>
     </nav>
     <form method="post" action="/admin/logout" class="logout"><button type="submit" class="ghost">Log out</button></form>
     {{end}}

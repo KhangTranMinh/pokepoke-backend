@@ -330,3 +330,10 @@
 | 2026-12-25 | B35 | `payment_transactions` đủ cột cho B36 / B37 (`seq` làm cursor, `kind`, kỳ gói, `order_ref`); ghi từ B35 cả dòng thất bại | Migration chỉ thêm; B36 chỉ cần đọc và thêm dòng hoàn |
 | 2026-12-25 | B35 | Caddy: lọc `format filter` + `handle_errors` (body rỗng, giữ status) | Thử bằng Caddy 2.11.4: log lỗi 502 ghi URI đầy đủ vào journald, bộ lọc của site không áp |
 | 2026-12-25 | B35 | (Fix B34) `TestSecretsAreNotPrintedOrLogged` bỏ trường `time` trước khi tìm số bí mật | Test hỏng ngẫu nhiên khi micro giây chứa `567` |
+| 2026-12-25 | B36 | Hoàn tiền luôn toàn bộ, chỉ cho dòng thu thành công; một đơn một lần, chống trùng bằng chỉ mục (`order_ref`, `kind`); hoàn lại lần nữa trả dòng hoàn cũ | Không cần migration; `Gateway.Refund` đã hoàn toàn bộ đơn |
+| 2026-12-25 | B36 | Tài khoản đã xóa: không hoàn (`ErrAccountGone`); lần đã hoàn trước khi xóa vẫn hiện là đã hoàn | Credit đã mất cùng tài khoản nên không thu lại được, giống luật "không đủ credit thì không hoàn" |
+| 2026-12-25 | B36 | Dòng `refund` có `amountVnd` và `credits` âm, chép `productId`, kỳ gói, `order_ref`; không có trường trỏ về dòng gốc trong API | Hợp đồng §19.4 không có trường đó; app chỉ cần hiện lịch sử |
+| 2026-12-25 | B36 | Trừ credit: `reason` = `refund`, mã `refund:<id dòng gốc>`, `note` = "Refund of transaction <id>", `actor` = admin | Trang Credit nhận ra dòng hoàn; app không thấy `note` / `actor` |
+| 2026-12-25 | B36 | Không ghi sự kiện server khi hoàn tiền | api.md §15.4 không có sự kiện này |
+| 2026-12-25 | B36 | User đã xóa mà token còn hạn gọi `GET /v1/me/transactions` → `200` danh sách rỗng | Không còn dòng nào thuộc user đó; không cần thêm truy vấn kiểm tài khoản |
+| 2026-12-25 | B36 | `/admin/transactions` phân trang bằng cursor `?before=` (không số trang) | Vị trí không trôi khi có giao dịch mới; giống trang Cards |

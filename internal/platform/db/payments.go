@@ -40,6 +40,7 @@ type Payment struct {
 
 // PaymentTransaction is one charge or refund as the user's history shows it.
 type PaymentTransaction struct {
+	Seq         int64 // order of the history; set by the database
 	ID          string
 	UserID      string // "" = none
 	Kind        string

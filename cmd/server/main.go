@@ -326,7 +326,7 @@ func run() error {
 		dash, err := admin.New(admin.Config{
 			Username: cfg.AdminUsername, PasswordHash: cfg.AdminPasswordHash,
 			Env: cfg.Env, Version: version, BaseURL: cfg.PublicBaseURL, DBPath: cfg.DBPath,
-			StartedAt: startedAt, PushTopics: adminTopics, Apps: apps, Flags: features, Credits: credits, Quizzes: quizzes, Rewards: shop, Cards: gateway, Chat: chatEngine, ChatCost: cfg.ChatCreditCost, TrustProxy: cfg.TrustedProxy,
+			StartedAt: startedAt, PushTopics: adminTopics, Apps: apps, Flags: features, Credits: credits, Quizzes: quizzes, Rewards: shop, Cards: gateway, Transactions: payments, Chat: chatEngine, ChatCost: cfg.ChatCreditCost, TrustProxy: cfg.TrustedProxy,
 			Source: database, Jobs: jobs, Logs: logs, Traffic: requests,
 			Machine: machine.System{DBPath: cfg.DBPath, BackupStatusFile: cfg.BackupStatusFile}, Clock: clock.System{}, Log: logger,
 		})

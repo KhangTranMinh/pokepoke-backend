@@ -943,8 +943,16 @@ Không có gói phù hợp để thao tác → `409 no_active_subscription`.
 }
 ```
 
-- `kind`: `topup`, `subscription_purchase`, `subscription_renewal`, `refund`. `status`: `succeeded`, `failed`. Refund có `amountVnd` âm.
-- Mỗi lần thu tiền một dòng, kể cả thất bại.
+- `kind`: `topup`, `subscription_purchase`, `subscription_renewal`, `refund`. `status`: `succeeded`, `failed`. Refund có `amountVnd` âm. `kind` lạ → client hiện "Khác".
+- Mỗi lần thu tiền một dòng, kể cả thất bại. Thẻ OTP / chậm chưa có kết quả thì chưa có dòng; gõ sai thông tin thẻ, bấm hủy hay hết hạn tự chúng không tạo dòng.
+- Mới nhất trước. Cursor, `limit` (1..50, mặc định 20) và lỗi `400 invalid_parameter` như §14.2. `no-store`. Không cờ nào chặn (§13.4). Chỉ trả dòng của user đang đăng nhập.
+- Mọi trường luôn có mặt. `failureCode` chỉ khác `null` khi `failed` (mã như §19.2). `credits`: số credit dòng này cộng (+) hoặc trừ lại (âm, ở dòng `refund`); `null` khi không phải nạp; dòng nạp `failed` vẫn có số credit của gói định mua (chưa cộng). `periodStart`, `periodEnd`: `null` khi không phải gói.
+- **Hoàn tiền** (người vận hành làm ở `/admin/transactions`, app không có API): thêm một dòng `kind: "refund"`, `status: "succeeded"`, `productId` và `cardLast4` của lần thu được hoàn, `amountVnd` và `credits` âm, kỳ gói chép từ dòng gốc. Dòng gốc giữ nguyên `succeeded`, không có trường nào trỏ giữa hai dòng. Credit bị trừ lại, có dòng `reason: "refund"` ở §14.2. `GET /v1/payments/{id}` của thanh toán đó vẫn `succeeded`. Không có push hay sự kiện.
+
+| Dòng nạp đã hoàn | `kind` | `amountVnd` | `credits` |
+|---|---|---|---|
+| Dòng hoàn | `refund` | `-25000` | `-300` |
+| Dòng gốc | `topup` | `25000` | `300` |
 
 ### 19.5. Trang web `/pay/{mã}`
 

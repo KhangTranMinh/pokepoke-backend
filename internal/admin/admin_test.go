@@ -115,9 +115,12 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 	}
 	e.cards = &fakeCards{art: testArtwork(t, true)}
 	shop := rewards.NewService(d, credits, events.NewService(d, clk), rewards.NoEntitlements{}, e.cards, e.images, baseURL+"/images", clk, logger)
+	gateway := payment.NewFake(d, clk, logger)
 	cfg := Config{
-		Rewards:  shop,
-		Cards:    payment.NewFake(d, clk, logger),
+		Rewards: shop,
+		Cards:   gateway,
+		Transactions: payment.NewService(d, gateway, credits, events.NewService(d, clk),
+			payment.Config{BaseURL: baseURL, LinkSecret: []byte("0123456789abcdef0123456789abcdef")}, clk, logger),
 		Chat:     engine,
 		ChatCost: 1,
 		Username: "admin", PasswordHash: hashOf(t, testPass), Env: "dev", Version: "abc1234",

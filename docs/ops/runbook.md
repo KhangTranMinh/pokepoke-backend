@@ -435,6 +435,12 @@ deploy/scripts/provision.sh pokepoke --from bootstrap --to bootstrap
 
 Kiểm: `curl -s -o /dev/null -w '%{http_code}\n' https://dev.pokepoke-khang.duckdns.org/pay/thu-log` → `404`; `ssh -t pokepoke 'sudo grep -c thu-log /var/log/caddy/pokepoke-dev.access.log'` → `0`.
 
+### 5.12. Giao dịch và hoàn tiền (thanh toán giả lập)
+
+`https://<tên miền của env>/admin/transactions`: mọi lần thu tiền (kể cả thất bại) và hoàn tiền, mới nhất trước. Lọc theo trạng thái, hoặc nhập đúng email của một tài khoản. Không cần làm gì trên VPS.
+
+Hoàn tiền (trên **[TRÌNH DUYỆT]**): bấm thời điểm của giao dịch → **Review refund** → **Confirm refund**. Toàn bộ số tiền về đúng thẻ đã trả, credit đã bán bị trừ lại, thêm một dòng mới; **không hoàn tác được**. Không hoàn được khi: giao dịch thất bại, đã hoàn, số dư credit của user nhỏ hơn số đã bán (trang báo số dư và số cần), hoặc tài khoản đã xóa.
+
 ---
 
 ## 6. CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI
