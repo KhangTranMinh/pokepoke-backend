@@ -9,7 +9,7 @@ import (
 	"regexp"
 )
 
-var servable = regexp.MustCompile(`^(placeholder\.png|(artwork|thumb)/[0-9]+\.png|quiz/[0-9a-f]{16}\.png)$`)
+var servable = regexp.MustCompile(`^(placeholder\.png|(artwork|thumb)/[0-9]+\.png|(quiz|cards)/[0-9a-f]{16}\.png)$`)
 
 // Handler serves the image directory (SERVE_IMAGES=true, local development;
 // on the VPS Caddy serves /images directly). Only the known file shapes

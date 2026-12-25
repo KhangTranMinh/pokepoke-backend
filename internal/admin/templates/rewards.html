@@ -1,0 +1,204 @@
+{{define "content"}}
+{{with .Data}}
+<div class="page-head">
+  <h1>Rewards</h1>
+  <p class="subtitle">Trading cards users redeem with credit in this environment. A reward is never deleted: switch it off. Stock is only added to or removed from, so checkouts in between are not undone.</p>
+</div>
+{{if not .Ready}}<p class="banner" role="alert">The image cache is off (IMAGE_DIR not set), so no reward can be added here.</p>{{end}}
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="banner" role="alert">{{.Error}}</p>{{end}}
+
+{{if .Confirm}}
+{{with .Confirm}}
+<div class="card confirm">
+  <h2>{{.Title}}</h2>
+  <div class="scroll">
+    <table class="data">
+      <thead><tr><th scope="col">What</th><th scope="col">Now</th><th scope="col">New</th></tr></thead>
+      <tbody>
+      {{range .Changes}}<tr><td>{{.Name}}</td><td class="change">{{.Old}}</td><td class="change"><strong>{{.New}}</strong></td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  <p class="banner" role="alert">{{.Note}}</p>
+  <div class="actions">
+    <form method="post" action="{{.Action}}">
+      <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+      {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+      <button type="submit">Confirm</button>
+    </form>
+    <a class="button ghost" href="/admin/rewards">Cancel</a>
+  </div>
+</div>
+{{end}}
+
+{{else if .Draft}}
+{{with .Draft}}
+<p class="back"><a href="/admin/rewards">&larr; All rewards</a></p>
+<section class="card app-card" aria-labelledby="h-new">
+  <h3 id="h-new">New reward: {{.Name}}</h3>
+  {{if .Error}}<p class="banner" role="alert">{{.Error}}</p>{{end}}
+  {{if .RewardID}}<p class="banner">This card already is <a href="/admin/rewards?id={{.RewardID}}">reward #{{.RewardID}}</a>.</p>{{end}}
+  {{if .Image}}<img class="card-art large" src="{{.Image}}" alt="Card {{.Name}}" width="245" height="337" referrerpolicy="no-referrer">{{end}}
+  <p class="muted">TCGdex card {{.CardID}}{{if .Set}}, set {{.Set}}{{end}}{{if .TCGdexRarity}}, TCGdex rarity “{{.TCGdexRarity}}”{{end}}.</p>
+  <form method="post" action="/admin/rewards" class="app-form">
+    <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+    <input type="hidden" name="card" value="{{.CardID}}">
+    <label>Name shown in the app
+      <input name="name" value="{{.Form.Name}}" maxlength="80" required>
+    </label>
+    <label>Rarity
+      <select name="rarity">{{$rarity := .Form.Rarity}}{{range $.Data.Rarities}}<option value="{{.}}"{{if eq . $rarity}} selected{{end}}>{{.}}</option>{{end}}</select>
+      <small>Suggested from the TCGdex rarity. Change it if you see fit.</small>
+    </label>
+    <label>Price in credit
+      <input name="price" type="number" min="1" max="100000" value="{{.Form.Price}}" required>
+    </label>
+    <label>Stock
+      <input name="stock" type="number" min="0" max="100000" value="{{.Form.Stock}}" required>
+    </label>
+    <button type="submit">Review reward</button>
+  </form>
+</section>
+{{end}}
+
+{{else if .Detail}}
+<p class="back"><a href="/admin/rewards">&larr; All rewards</a></p>
+{{with .Detail}}
+<section class="card app-card" aria-labelledby="h-reward">
+  <h3 id="h-reward">Reward #{{.ID}}: {{.Name}} {{template "pill" .State}}</h3>
+  <img class="card-art large" src="{{.Image}}" alt="Card {{.Name}}" width="245" height="337">
+  <p>{{.Rarity}}, {{.Price}} credit, <strong>{{.Stock}} in stock</strong>, redeemed {{.Redeemed}} times.</p>
+  <p class="muted">TCGdex card {{.CardID}}, set {{.CardSet}}.</p>
+  <form method="post" action="/admin/rewards/switch" class="toolbar end">
+    <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+    <input type="hidden" name="id" value="{{.ID}}">
+    {{if .Enabled}}<button type="submit" name="to" value="off" class="ghost">Switch off</button>{{else}}<button type="submit" name="to" value="on">Switch on</button>{{end}}
+  </form>
+</section>
+<div class="app-forms">
+  <section class="card app-card" aria-labelledby="h-stock">
+    <h3 id="h-stock">Stock</h3>
+    <form method="post" action="/admin/rewards/stock" class="app-form">
+      <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+      <input type="hidden" name="id" value="{{.ID}}">
+      <label>Change
+        <select name="operation"><option value="add">Add</option><option value="remove">Remove</option></select>
+      </label>
+      <label>Amount
+        <input name="amount" type="number" min="1" max="10000" required>
+      </label>
+      <button type="submit">Review stock change</button>
+    </form>
+  </section>
+  <section class="card app-card" aria-labelledby="h-edit">
+    <h3 id="h-edit">Name, rarity, price</h3>
+    <form method="post" action="/admin/rewards/edit" class="app-form">
+      <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+      <input type="hidden" name="id" value="{{.ID}}">
+      <label>Name
+        <input name="name" value="{{$.Data.Edit.Name}}" maxlength="80" required>
+      </label>
+      <label>Rarity
+        <select name="rarity">{{range $.Data.Rarities}}<option value="{{.}}"{{if eq . $.Data.Edit.Rarity}} selected{{end}}>{{.}}</option>{{end}}</select>
+      </label>
+      <label>Price in credit
+        <input name="price" type="number" min="1" max="100000" value="{{$.Data.Edit.Price}}" required>
+      </label>
+      <button type="submit">Review change</button>
+    </form>
+  </section>
+</div>
+{{end}}
+
+{{else}}
+{{if .Ready}}
+<section class="card app-card" aria-labelledby="h-search">
+  <h3 id="h-search">Add a reward</h3>
+  <form method="get" action="/admin/rewards" class="app-form">
+    <label>Card name (English), searched on TCGdex
+      <input name="q" value="{{.Query}}" maxlength="50" required>
+    </label>
+    <button type="submit">Search cards</button>
+  </form>
+</section>
+{{end}}
+
+{{if .Searched}}
+<h2>Cards found</h2>
+{{if .Found}}
+<ul class="card-grid">
+  {{range .Found}}
+  <li>
+    <img class="card-art" src="{{.Image}}" alt="" width="245" height="337" loading="lazy" referrerpolicy="no-referrer">
+    <strong>{{.Name}}</strong>
+    <small class="muted">{{.ID}}</small>
+    {{if .RewardID}}<a href="/admin/rewards?id={{.RewardID}}">Reward #{{.RewardID}}</a>{{else}}<a class="button" href="/admin/rewards?card={{.ID}}">Choose<span class="sr-only"> {{.Name}} {{.ID}}</span></a>{{end}}
+  </li>
+  {{end}}
+</ul>
+{{else}}<p class="empty">No card with an image has this in its name.</p>{{end}}
+<nav class="pager" aria-label="Search pages">
+  {{if .Prev}}<a class="button ghost" href="{{.Prev}}">&larr; Previous cards</a>{{end}}
+  {{if .Next}}<a class="button ghost" href="{{.Next}}">More cards &rarr;</a>{{end}}
+</nav>
+{{end}}
+
+<h2>All rewards</h2>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "rewards")}}
+      <tbody>
+      {{range .Rows}}
+      <tr>
+        <td><a href="/admin/rewards?id={{.ID}}">#{{.ID}}</a></td>
+        <td class="nowrap"><img class="card-art small" src="{{.Image}}" alt="" width="52" height="72" loading="lazy">{{.Name}}<small class="abs">{{.CardSet}} · {{.CardID}}</small></td>
+        <td>{{.Rarity}}</td>
+        <td>{{.Price}}</td>
+        <td>{{.Stock}}</td>
+        <td>{{.Redeemed}}</td>
+        <td>{{template "pill" .State}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="7" class="empty">No rewards yet.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "rewards")}}
+</div>
+<nav class="pager" aria-label="Reward pages">
+  {{if .Newer}}<a class="button ghost" href="{{.Newer}}">&larr; Newest</a>{{end}}
+  {{if .Older}}<a class="button ghost" href="{{.Older}}">Older &rarr;</a>{{end}}
+</nav>
+
+<h2>Redeemed orders</h2>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      {{template "thead" (cols "rewardOrders")}}
+      <tbody>
+      {{range .Orders}}
+      <tr>
+        <td>#{{.ID}}</td>
+        <td>{{.User}}</td>
+        <td>{{range $i, $it := .Items}}{{if $i}}, {{end}}<a href="/admin/rewards?id={{$it.RewardID}}">{{$it.Name}}</a> ({{$it.Price}}){{end}}</td>
+        <td>{{.Total}}</td>
+        <td class="nowrap">{{abs .At}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="5" class="empty">Nothing was redeemed yet.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "rewardOrders")}}
+</div>
+<nav class="pager" aria-label="Order pages">
+  {{if .NewestOrders}}<a class="button ghost" href="{{.NewestOrders}}">&larr; Newest orders</a>{{end}}
+  {{if .OlderOrders}}<a class="button ghost" href="{{.OlderOrders}}">Older orders &rarr;</a>{{end}}
+</nav>
+{{end}}
+{{end}}
+{{end}}

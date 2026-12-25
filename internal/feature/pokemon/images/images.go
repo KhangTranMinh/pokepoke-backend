@@ -125,14 +125,14 @@ func Thumbnail(src []byte) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// Store writes files under Dir: artwork/{id}.png, thumb/{id}.png, placeholder.png
-// and quiz/{random}.png (quiz silhouettes).
+// Store writes files under Dir: artwork/{id}.png, thumb/{id}.png, placeholder.png,
+// quiz/{random}.png (quiz silhouettes) and cards/{random}.png (reward cards).
 // Files are 0644 and directories 0755 so the web server (Caddy) can read them.
 type Store struct{ Dir string }
 
 // EnsurePlaceholder creates the directories and writes placeholder.png if absent.
 func (s Store) EnsurePlaceholder() error {
-	for _, d := range []string{s.Dir, filepath.Join(s.Dir, "artwork"), filepath.Join(s.Dir, "thumb"), filepath.Join(s.Dir, quizDir)} {
+	for _, d := range []string{s.Dir, filepath.Join(s.Dir, "artwork"), filepath.Join(s.Dir, "thumb"), filepath.Join(s.Dir, quizDir), filepath.Join(s.Dir, cardDir)} {
 		err := os.MkdirAll(d, 0o755) //nolint:gosec // Caddy must be able to traverse these directories
 		if err != nil {
 			return fmt.Errorf("create %s: %w", d, err)
@@ -198,6 +198,34 @@ func (s Store) RemoveSilhouette(name string) error {
 	err := os.Remove(filepath.Join(s.Dir, quizDir, filepath.Base(name)))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("remove silhouette: %w", err)
+	}
+	return nil
+}
+
+// cardDir holds the card images of the rewards.
+const cardDir = "cards"
+
+// SaveCard writes cards/{name}; name is a plain file name.
+func (s Store) SaveCard(name string, data []byte) error {
+	dir := filepath.Join(s.Dir, cardDir)
+	err := os.MkdirAll(dir, 0o755) //nolint:gosec // Caddy must be able to traverse it
+	if err != nil {
+		return fmt.Errorf("create %s: %w", dir, err)
+	}
+	return writeAtomic(filepath.Join(dir, filepath.Base(name)), data)
+}
+
+// HasCard reports whether cards/{name} exists.
+func (s Store) HasCard(name string) bool {
+	st, err := os.Stat(filepath.Join(s.Dir, cardDir, filepath.Base(name)))
+	return err == nil && st.Mode().IsRegular()
+}
+
+// RemoveCard deletes cards/{name}, if it is there.
+func (s Store) RemoveCard(name string) error {
+	err := os.Remove(filepath.Join(s.Dir, cardDir, filepath.Base(name)))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove card image: %w", err)
 	}
 	return nil
 }

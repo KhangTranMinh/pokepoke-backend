@@ -28,6 +28,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/quiz"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/server"
@@ -61,6 +62,7 @@ type env struct {
 	reqs   *traffic.Recorder
 	host   *fakeMachine
 	images images.Store
+	cards  *fakeCards
 }
 
 type fakeMachine struct{ info machine.Info }
@@ -110,7 +112,10 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	e.cards = &fakeCards{art: testArtwork(t, true)}
+	shop := rewards.NewService(d, credits, rewards.NoEntitlements{}, e.cards, e.images, baseURL+"/images", clk, logger)
 	cfg := Config{
+		Rewards:  shop,
 		Chat:     engine,
 		ChatCost: 1,
 		Username: "admin", PasswordHash: hashOf(t, testPass), Env: "dev", Version: "abc1234",

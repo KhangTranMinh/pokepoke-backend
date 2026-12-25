@@ -31,6 +31,12 @@ type AppConfigHistory struct {
 	RequestID        string
 }
 
+type CartItem struct {
+	UserID   string
+	RewardID int64
+	AddedAt  int64
+}
+
 type ChatReply struct {
 	UserID    string
 	MessageID string
@@ -172,6 +178,37 @@ type QuizOption struct {
 	QuizID  int64
 	Name    string
 	Correct int64
+}
+
+type Reward struct {
+	ID        int64
+	CardID    string
+	CardSet   string
+	CardImage string
+	ImageFile string
+	Name      string
+	Rarity    string
+	Price     int64
+	Stock     int64
+	Enabled   int64
+	CreatedAt int64
+	UpdatedAt int64
+}
+
+type RewardOrder struct {
+	ID           int64
+	UserID       string
+	CheckoutID   string
+	Total        int64
+	BalanceAfter int64
+	CreatedAt    int64
+}
+
+type RewardOrderItem struct {
+	OrderID  int64
+	UserID   string
+	RewardID int64
+	Price    int64
 }
 
 type Session struct {
