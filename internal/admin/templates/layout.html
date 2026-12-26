@@ -30,7 +30,7 @@
 {{if .Error}}<p class="banner" role="alert" data-dialog-also>{{.Error}}</p>{{end}}
 {{template "content" .}}
 </main>
-{{if .LoggedIn}}<footer>Version {{.Version}} · {{if eq .Active "journeys"}}times on this page are Vietnam time (UTC+7){{else}}times are UTC (hover or read the small print){{end}} · page rendered {{abs .Now}}</footer>{{end}}
+{{if .LoggedIn}}<footer>Version {{.Version}} · {{if or (eq .Active "journeys") (eq .Active "campaigns")}}times on this page are Vietnam time (UTC+7){{else}}times are UTC (hover or read the small print){{end}} · page rendered {{abs .Now}}</footer>{{end}}
 </body>
 </html>{{end}}
 

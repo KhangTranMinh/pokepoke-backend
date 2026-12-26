@@ -34,7 +34,7 @@ func TestMenu_GroupsAndTheActivePageOnEveryPage(t *testing.T) {
 	groups := map[string][]string{
 		"Monitor":  {"Overview", "Traffic", "Log", "Push"},
 		"Users":    {"Users", "Devices"},
-		"CRM":      {"Events", "Journeys", "Segments"},
+		"CRM":      {"Events", "Journeys", "Segments", "Campaigns"},
 		"Features": {"Feature flags", "App versions", "Quizzes", "Chat", "Rewards"},
 		"Money":    {"Credit", "Transactions", "Subscriptions", "Test cards"},
 	}
@@ -61,7 +61,7 @@ func TestMenu_GroupsAndTheActivePageOnEveryPage(t *testing.T) {
 					active = append(active, m[3])
 				}
 			}
-			if len(all) != 18 || !slices.Equal(active, []string{item.Label}) {
+			if len(all) != 19 || !slices.Equal(active, []string{item.Label}) {
 				t.Errorf("%s: %d menu entries, active %v", item.Path, len(all), active)
 			}
 			for _, title := range order {
@@ -122,6 +122,9 @@ func (e *env) seedDialogs(t *testing.T, c *http.Cookie) {
 	segment.Set("nonce", e.nonce(t, c, "/admin/segments", segment))
 	body, _ := e.send(t, c, "/admin/segments", segment, http.StatusOK)
 	e.send(t, c, "/admin/segments/apply", formOf(t, body, "/admin/segments/apply"), http.StatusSeeOther)
+
+	body, _ = e.send(t, c, "/admin/campaigns", campaignFields(c), http.StatusOK)
+	e.send(t, c, "/admin/campaigns/apply", formOf(t, body, "/admin/campaigns/apply"), http.StatusSeeOther)
 }
 
 func TestDialogs_EveryTargetHasTheMarkedPartAndAPolicyThatAllowsItsImages(t *testing.T) {
@@ -129,7 +132,7 @@ func TestDialogs_EveryTargetHasTheMarkedPartAndAPolicyThatAllowsItsImages(t *tes
 	c := e.login(t)
 	e.seedDialogs(t, c)
 	lists := []string{"/admin/features", "/admin/quizzes", "/admin/rewards", "/admin/rewards?q=char", "/admin/cards", "/admin/transactions",
-		"/admin/subscriptions", "/admin/logs", "/admin/segments"}
+		"/admin/subscriptions", "/admin/logs", "/admin/segments", "/admin/campaigns"}
 	images := regexp.MustCompile(`<img[^>]* src="(https?://[^/"]+)`)
 	for _, list := range lists {
 		page := e.do(http.MethodGet, list, nil, cookie(c))

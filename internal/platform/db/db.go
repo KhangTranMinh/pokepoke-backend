@@ -112,6 +112,10 @@ func Open(ctx context.Context, path string) (*DB, error) {
 	return &DB{Write: w, Read: r, WriteQ: sqlc.New(w), ReadQ: sqlc.New(r)}, nil
 }
 
+// Reading returns the queries of the read pool, for packages that use the sqlc
+// queries directly.
+func (d *DB) Reading() *sqlc.Queries { return d.ReadQ }
+
 // Close closes both pools.
 func (d *DB) Close() error {
 	return errors.Join(d.Write.Close(), d.Read.Close())

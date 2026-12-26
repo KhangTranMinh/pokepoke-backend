@@ -28,6 +28,7 @@ var navigation = []navGroup{
 		{"events", "Events", eventsPath},
 		{"journeys", "Journeys", journeysPath},
 		{"segments", "Segments", segmentsPath},
+		{"campaigns", "Campaigns", campaignsPath},
 	}},
 	{"Features", []navItem{
 		{"features", "Feature flags", featuresPath},

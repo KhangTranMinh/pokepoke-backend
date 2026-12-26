@@ -21,6 +21,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/machine"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/traffic"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/campaign"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/chat"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/events"
@@ -55,17 +56,18 @@ func (c *fakeClock) Advance(d time.Duration) {
 }
 
 type env struct {
-	h      http.Handler
-	dash   *Handler
-	clk    *fakeClock
-	db     *db.DB
-	logs   *logbuf.Buffer
-	jobs   *jobstatus.Registry
-	stdout *bytes.Buffer
-	reqs   *traffic.Recorder
-	host   *fakeMachine
-	images images.Store
-	cards  *fakeCards
+	campaigns *campaign.Service
+	h         http.Handler
+	dash      *Handler
+	clk       *fakeClock
+	db        *db.DB
+	logs      *logbuf.Buffer
+	jobs      *jobstatus.Registry
+	stdout    *bytes.Buffer
+	reqs      *traffic.Recorder
+	host      *fakeMachine
+	images    images.Store
+	cards     *fakeCards
 }
 
 type fakeMachine struct{ info machine.Info }
@@ -120,7 +122,14 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 	gateway := payment.NewFake(d, clk, logger)
 	plans := payment.NewService(d, gateway, credits, events.NewService(d, clk),
 		payment.Config{BaseURL: baseURL, LinkSecret: []byte("0123456789abcdef0123456789abcdef")}, clk, logger)
+	segments := segment.NewService(d, clk, segment.WithUsage(campaign.SegmentUsage))
+	campaigns, err := campaign.NewService(t.Context(), d, segments, events.NewService(d, clk), clk, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.campaigns = campaigns
 	cfg := Config{
+		Campaigns:     campaigns,
 		Rewards:       shop,
 		Cards:         gateway,
 		Transactions:  plans,
@@ -133,7 +142,7 @@ func newEnv(t *testing.T, mutate ...func(*Config)) *env {
 		Credits:    credits,
 		Quizzes:    quizzes,
 		Journeys:   journey.NewService(d, clk),
-		Segments:   segment.NewService(d, clk),
+		Segments:   segments,
 		Source:     d, Apps: apps, Flags: features, Jobs: e.jobs, Logs: e.logs, Traffic: e.reqs, Machine: e.host, Clock: clk, Log: logger,
 	}
 	for _, m := range mutate {

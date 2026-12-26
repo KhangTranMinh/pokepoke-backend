@@ -29,6 +29,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appearance"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/auth"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/campaign"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/chat"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/events"
@@ -302,6 +303,24 @@ func run() error {
 		logger.Info("image cache disabled (IMAGE_DIR not set): responses use the placeholder URL")
 	}
 
+	// Chiến dịch CRM: GET / POST /v1/me/inapp-messages*, message-preferences, header X-InApp-Pending, và job 30 giây.
+	// Sửa ở /admin/campaigns. Nhóm đang được chiến dịch dùng thì không xóa được.
+	segments := segment.NewService(database, clock.System{}, segment.WithUsage(campaign.SegmentUsage))
+	campaigns, err := campaign.NewService(ctx, database, segments, eventSvc, clock.System{}, logger)
+	if err != nil {
+		return err
+	}
+	// Sự kiện của một request có thể tạo tin ngay (chờ 0 phút).
+	eventSvc.Listen(campaigns.Noted)
+	routes = append(routes, campaign.NewHandler(campaigns, authSvc, features, logger).Register)
+	campaignJob := &campaign.Job{Service: campaigns, Interval: campaign.DefaultJobInterval, Log: logger, Status: jobs}
+	campaignDone := make(chan struct{})
+	go func() { defer close(campaignDone); campaignJob.Run(jobCtx) }()
+	defer func() {
+		stopJob()
+		<-campaignDone
+	}()
+
 	// Push chỉ bật khi env có PUSH_TOPICS; chạy local mặc định là tắt.
 	if len(cfg.PushTopics) > 0 {
 		creds, err := push.CredentialOptions(cfg.FCMCredentialsFile, os.Getenv("CREDENTIALS_DIRECTORY"))
@@ -341,7 +360,7 @@ func run() error {
 			Username: cfg.AdminUsername, PasswordHash: cfg.AdminPasswordHash,
 			Env: cfg.Env, Version: version, BaseURL: cfg.PublicBaseURL, DBPath: cfg.DBPath,
 			StartedAt: startedAt, PushTopics: adminTopics, Apps: apps, Flags: features, Credits: credits, Quizzes: quizzes, Rewards: shop, Cards: gateway, Transactions: payments, Subscriptions: payments, Chat: chatEngine, ChatCost: cfg.ChatCreditCost, TrustProxy: cfg.TrustedProxy,
-			Source: database, Journeys: journey.NewService(database, clock.System{}), Segments: segment.NewService(database, clock.System{}), Jobs: jobs, Logs: logs, Traffic: requests,
+			Source: database, Journeys: journey.NewService(database, clock.System{}), Segments: segments, Campaigns: campaigns, Jobs: jobs, Logs: logs, Traffic: requests,
 			Machine: machine.System{DBPath: cfg.DBPath, BackupStatusFile: cfg.BackupStatusFile}, Clock: clock.System{}, Log: logger,
 		})
 		if err != nil {
@@ -363,8 +382,8 @@ func run() error {
 	logger.Info("starting", "version", version, "addr", ln.Addr().String())
 
 	// Dòng này CHẶN tới khi server dừng. Khi nó trả về, các defer phía trên chạy: dừng job rồi đóng DB.
-	// Thứ tự middleware thêm vào: đếm request -> giới hạn tần suất -> chặn app cũ -> router.
-	if err := server.Serve(ctx, ln, server.NewHandlerWith(logger, database, []func(http.Handler) http.Handler{requests.Middleware, limiter.Middleware, gate.Middleware}, routes...), server.ShutdownTimeout, logger); err != nil {
+	// Thứ tự middleware thêm vào: đếm request -> giới hạn tần suất -> chặn app cũ -> header tin chờ -> router.
+	if err := server.Serve(ctx, ln, server.NewHandlerWith(logger, database, []func(http.Handler) http.Handler{requests.Middleware, limiter.Middleware, gate.Middleware, campaigns.Middleware(features)}, routes...), server.ShutdownTimeout, logger); err != nil {
 		return err
 	}
 	logger.Info("stopped")

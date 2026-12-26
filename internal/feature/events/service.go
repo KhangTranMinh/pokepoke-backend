@@ -51,12 +51,24 @@ type Store interface {
 
 // Service records events.
 type Service struct {
-	store Store
-	clk   clock.Clock
+	store    Store
+	clk      clock.Clock
+	listener func(ctx context.Context, userID, name string)
 }
 
 // NewService builds the service.
 func NewService(store Store, clk clock.Clock) *Service { return &Service{store: store, clk: clk} }
+
+// Listen calls f for every event of a known user, with the context of whoever
+// recorded it. f runs inside the transaction of Record: it must not use the
+// database. Set it before serving.
+func (s *Service) Listen(f func(ctx context.Context, userID, name string)) { s.listener = f }
+
+func (s *Service) heard(ctx context.Context, userID, name string) {
+	if s.listener != nil && userID != "" {
+		s.listener(ctx, userID, name)
+	}
+}
 
 // Event is what server code records.
 type Event struct {
@@ -91,6 +103,7 @@ func (s *Service) Record(ctx context.Context, tx *sql.Tx, e Event) error {
 	}); err != nil {
 		return err
 	}
+	s.heard(ctx, owner, e.Name)
 	return owners.attribute(ctx, e.SessionID)
 }
 
@@ -187,6 +200,7 @@ func (s *Service) Ingest(ctx context.Context, userID, installationID string, bat
 				return err
 			}
 			if inserted {
+				s.heard(ctx, row.UserID, row.Name)
 				res.Accepted++
 			} else {
 				res.Duplicates++

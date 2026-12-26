@@ -10,6 +10,18 @@ type column struct{ Name, Help string }
 
 // tableColumns explains every column of every table, by table id.
 var tableColumns = map[string][]column{
+	"campaigns": {
+		{"Campaign", "Its name and category."},
+		{"When", "What sends it, and to which segment."},
+		{"Status", "draft, running, paused or ended."},
+		{"Waiting", "Eligible, not decided yet (the wait is not over)."},
+		{"Sent", "A message was created for them."},
+		{"Control", "Held back to compare with (10% of a promotion)."},
+		{"Blocked", "Not sent: goal reached, preference off, expired, trigger repeated, or no longer in the segment."},
+		{"Shown", "Messages the app showed. Test messages are in no number."},
+		{"Clicked", "Messages whose button was pressed."},
+		{"Actions", "Preview fills the text; Test sends it to a test account; Start, Pause and End ask first."},
+	},
 	"segments": {
 		{"Name", "Opens the editor: conditions, count and history."},
 		{"Conditions", "In words. AND = all of them, OR = any of them; brackets are groups."},
