@@ -64,6 +64,26 @@ func (f *fixture) device(user, install, platform, version, locale string, push b
 	f.t.Helper()
 	f.exec(`INSERT INTO client_installations (installation_id, platform, flavor, app_version, build_number, os_version, device_model, locale, push_enabled, user_id, first_seen_at, last_seen_at)
 		VALUES (?, ?, 'dev', ?, 1, '1', 'm', ?, ?, ?, 1, ?)`, install, platform, version, locale, push, user, seen.UnixMilli())
+	if platform == "android" {
+		f.token(user, install)
+	}
+}
+
+// token registers a push token in a session of the account; demo accounts can
+// have neither.
+func (f *fixture) token(user, install string) {
+	f.t.Helper()
+	var demo bool
+	if err := f.db.Read.QueryRowContext(context.Background(), "SELECT demo FROM users WHERE id = ?", user).Scan(&demo); err != nil {
+		f.t.Fatal(err)
+	}
+	if demo {
+		return
+	}
+	f.exec(`INSERT INTO sessions (id, user_id, token_hash, created_at, last_used_at, expires_at) VALUES (?, ?, randomblob(32), 0, 0, ?)`,
+		"s-"+install, user, now.Add(30*day).UnixMilli())
+	f.exec(`INSERT INTO device_tokens (installation_id, user_id, session_id, token, created_at, updated_at) VALUES (?, ?, ?, ?, 0, 0)`,
+		install, user, "s-"+install, "token-"+install)
 }
 
 var eventSeq int

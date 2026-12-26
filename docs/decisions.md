@@ -397,3 +397,13 @@
 | 2026-12-26 | B41 | Cờ `inapp` chỉ chặn việc giao tin và header, không chặn tạo tin | Cờ tính theo request (nền tảng, phiên bản), job không có request |
 | 2026-12-26 | B41 | Nhóm không đọc được: entry giữ `waiting`, job báo lỗi ở Overview | `Segment.Err` không được gửi; sửa nhóm xong thì chạy tiếp nếu chưa hết hạn |
 | 2026-12-26 | B41 | Trang admin tiếng Anh như các trang khác; xem trước không tải ảnh ngoài, chỉ có link mở tab mới | plan.md §13.3; không nới CSP |
+| 2026-12-26 | B42 | Push theo user không thuộc cờ nào (kể cả `inapp`): kênh của chiến dịch, đăng ký token của app, dừng khẩn cấp và `promotions` là đủ để tắt | Hợp đồng không khai cờ cho push; `inapp` mô tả là tin trong app, và cờ tính theo request mà job không có |
+| 2026-12-26 | B42 | Token gắn khóa ngoại vào phiên (`ON DELETE CASCADE`); token hỏng thì xóa dòng, không có cột trạng thái | Mọi đường xóa phiên tự gỡ token, không phải nhớ gọi |
+| 2026-12-26 | B42 | `PUT` token đòi `X-App-Platform: android`; 10 máy mỗi user | iOS không có push; chặn đăng ký vô hạn |
+| 2026-12-26 | B42 | Push nhiều nhất một lần mỗi máy: chỉ thử lại khi 429 / 503 / không kết nối được; 500, đứt kết nối, restart giữa chừng → `unknown`, không gửi lại | Thà mất còn hơn hiện hai lần |
+| 2026-12-26 | B42 | Giới hạn 2 / 24 giờ, 5 / 7 × 24 giờ (trượt), chỉ `promotion`, quá thì bỏ; tin không rõ kết quả vẫn tính | Đơn giản, đúng ở mọi múi giờ; xếp hàng sẽ gửi tin đã cũ |
+| 2026-12-26 | B42 | Giờ yên lặng theo giờ VN, áp cho mọi push (kể cả `service`), tài khoản test được bỏ qua | idea-crm §6; admin đã dùng giờ VN |
+| 2026-12-26 | B42 | Thấy / bấm / đóng in-app thì bỏ push chưa gửi; `push_opened` thì bỏ in-app chưa hiện; đạt đích thì bỏ cả hai lúc giao | Không nhắc hai lần cùng một việc |
+| 2026-12-26 | B42 | Đang tạm dừng không đổi được kênh; chiến dịch chỉ push không cần chữ nút | Số liệu theo kênh giữ một nghĩa; push không có nút |
+| 2026-12-26 | B42 | `push_opened` ghi vào `clicked_at` của tin push (chỉ của đúng user) | B43 đếm mở từ một chỗ |
+| 2026-12-26 | B42 | Không có FCM thì sender chỉ ghi log và tin tính là đã gửi | Local / CI chạy được cả luồng; env thật đã có FCM vì `PUSH_TOPICS` |

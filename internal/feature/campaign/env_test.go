@@ -90,6 +90,7 @@ func (e *env) restart() {
 	}
 	e.svc = svc
 	e.events.Listen(svc.Noted)
+	e.events.OnPushOpened(svc.PushOpened)
 	// POST /do/{event} is a stand-in for any action that records an event.
 	action := func(mux *http.ServeMux) {
 		mux.HandleFunc("POST /do/{event}", auth.Require(fakeAuth{}, e.log, func(w http.ResponseWriter, r *http.Request) {
@@ -196,7 +197,7 @@ func (e *env) run() {
 // message so that no one is held back.
 func behaviour(name string) campaign.Definition {
 	return campaign.Definition{Name: name, Kind: campaign.KindBehaviour, Trigger: events.CartAdded, Wait: 30 * time.Minute,
-		Goal: events.RewardRedeemed, Category: campaign.CategoryService, Template: campaign.TemplatePopup,
+		Goal: events.RewardRedeemed, Category: campaign.CategoryService, Template: campaign.TemplatePopup, InApp: true,
 		Link: "rewards/cart", Expiry: campaign.DefaultExpiry,
 		Content: campaign.Content{VI: campaign.Text{Title: "Quà vẫn chờ", Body: "Chào {ten}, còn {so_credit} credit", Button: "Xem",
 			Fallbacks: map[string]string{campaign.VarName: "bạn", campaign.VarCredit: "vài"}}}}

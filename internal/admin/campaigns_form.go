@@ -15,7 +15,12 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
 )
 
-const sendAtLayout = "2006-01-02T15:04"
+const (
+	sendAtLayout = "2006-01-02T15:04"
+	// The two channel checkboxes; their problem is campaign.FieldChannel.
+	fieldInApp = "channel_inapp"
+	fieldPush  = "channel_push"
+)
 
 type campaignOption struct {
 	Value, Label string
@@ -45,7 +50,7 @@ type campaignForm struct {
 var formFields = func() []string {
 	out := []string{campaign.FieldName, campaign.FieldKind, campaign.FieldSegment, campaign.FieldSendAt, campaign.FieldTrigger,
 		campaign.FieldWait, campaign.FieldGoal, campaign.FieldCategory, campaign.FieldTemplate, campaign.FieldLink,
-		campaign.FieldImage, campaign.FieldExpiry, campaign.FieldChannel}
+		campaign.FieldImage, campaign.FieldExpiry, fieldInApp, fieldPush}
 	for _, l := range []string{campaign.LangVI, campaign.LangEN} {
 		out = append(out, l+"_title", l+"_body", l+"_button")
 		for _, v := range campaign.Variables() {
@@ -80,6 +85,12 @@ func valuesOf(d campaign.Definition) map[string]string {
 		campaign.FieldCategory: d.Category, campaign.FieldTemplate: d.Template, campaign.FieldLink: d.Link,
 		campaign.FieldImage: d.ImageURL, campaign.FieldExpiry: strconv.FormatInt(int64(d.Expiry/time.Hour), 10),
 	}
+	if d.InApp {
+		v[fieldInApp] = "on"
+	}
+	if d.Push {
+		v[fieldPush] = "on"
+	}
 	if !d.SendAt.IsZero() {
 		v[campaign.FieldSendAt] = d.SendAt.In(journey.Zone).Format(sendAtLayout)
 	}
@@ -107,7 +118,7 @@ func definition(v map[string]string) (campaign.Definition, campaign.ValidationEr
 	d := campaign.Definition{
 		Name: v[campaign.FieldName], Kind: v[campaign.FieldKind], Trigger: v[campaign.FieldTrigger], Goal: v[campaign.FieldGoal],
 		Category: v[campaign.FieldCategory], Template: v[campaign.FieldTemplate], Link: strings.TrimSpace(v[campaign.FieldLink]),
-		ImageURL: v[campaign.FieldImage], Push: v[campaign.FieldChannel] != "",
+		ImageURL: v[campaign.FieldImage], InApp: v[fieldInApp] != "", Push: v[fieldPush] != "",
 		Wait: number(campaign.FieldWait, time.Minute), Expiry: number(campaign.FieldExpiry, time.Hour),
 		Content: campaign.Content{VI: textOf(v, campaign.LangVI), EN: textOf(v, campaign.LangEN)},
 	}
@@ -177,7 +188,7 @@ func (h *Handler) renderCampaignForm(w http.ResponseWriter, r *http.Request, sta
 
 func (h *Handler) campaignNew(w http.ResponseWriter, r *http.Request) {
 	v := valuesOf(campaign.Definition{Kind: campaign.KindBehaviour, Category: campaign.CategoryPromotion, Template: campaign.TemplatePopup,
-		Wait: 30 * time.Minute, Expiry: campaign.DefaultExpiry})
+		Wait: 30 * time.Minute, Expiry: campaign.DefaultExpiry, InApp: true})
 	h.renderCampaignForm(w, r, http.StatusOK, &campaignForm{V: v})
 }
 
@@ -214,6 +225,16 @@ func (h *Handler) postedCampaign(w http.ResponseWriter, r *http.Request) (*campa
 	return f, true
 }
 
+func channelWords(d campaign.Definition) string {
+	switch {
+	case d.InApp && d.Push:
+		return "in-app and push"
+	case d.Push:
+		return "push"
+	}
+	return "in-app"
+}
+
 // review rows of a definition: label and words.
 func (h *Handler) describe(r *http.Request, d campaign.Definition) []appChange {
 	var errs []string
@@ -233,7 +254,7 @@ func (h *Handler) describe(r *http.Request, d campaign.Definition) []appChange {
 	return []appChange{
 		{"Name", "", d.Name}, {"Audience", "", audienceWords(d.SegmentID, names)}, {"When", "", campaignWhen(d)},
 		{"Category", "", d.Category}, {"Template", "", d.Template}, {"Vietnamese", "", words(d.Content.VI)}, {"English", "", words(d.Content.EN)},
-		{"Link", "", d.Link}, {"Image", "", d.ImageURL}, {"Expires after", "", humanDuration(d.Expiry)}, {"Channel", "", "in-app"},
+		{"Link", "", d.Link}, {"Image", "", d.ImageURL}, {"Expires after", "", humanDuration(d.Expiry)}, {"Channel", "", channelWords(d)},
 	}
 }
 

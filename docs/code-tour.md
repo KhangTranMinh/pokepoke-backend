@@ -210,6 +210,7 @@ Chạy trong cùng process với HTTP server, mỗi job một goroutine:
 | Push | Theo `PUSH_TOPICS`, mốc tính từ 00:00 UTC | `internal/feature/push/job.go` |
 | Dọn session hết hạn, thiết bị im lặng 90 ngày | Lúc khởi động, rồi mỗi 24 giờ | `internal/feature/auth/job.go` |
 | Chiến dịch: ghi danh, quyết định, tạo tin in-app | Mỗi 30 giây | `internal/feature/campaign/job.go` |
+| Chiến dịch: gửi push theo user | Mỗi 30 giây | `internal/feature/campaign/pushjob.go` |
 
 Trạng thái từng job xem ở trang đầu của `/admin`.
 

@@ -53,6 +53,14 @@ func TestSegments_NeedALoginAndTheCSRFToken(t *testing.T) {
 func TestSegments_CountSaveEditDuplicateDelete(t *testing.T) {
 	e := newEnv(t)
 	e.seedJourney(t) // walker: android with push on, added a card to the cart
+	for _, q := range []string{
+		"INSERT INTO sessions (id, user_id, token_hash, created_at, last_used_at, expires_at) VALUES ('s1', '" + journeyUser + "', x'01', 0, 0, 9999999999999)",
+		"INSERT INTO device_tokens (installation_id, user_id, session_id, token, created_at, updated_at) VALUES ('inst-1', '" + journeyUser + "', 's1', 'tok', 0, 0)",
+	} {
+		if _, err := e.db.Write.ExecContext(t.Context(), q); err != nil {
+			t.Fatal(err)
+		}
+	}
 	c := e.login(t)
 
 	mustContain(t, e.get(t, c, "/admin/segments"), `aria-current="page">Segments</a>`, "No segment yet.")

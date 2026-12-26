@@ -30,7 +30,8 @@ type Campaigns interface {
 	Stopped(ctx context.Context) (campaign.Stop, error)
 	SetStopped(ctx context.Context, on bool, actor string) error
 	Preview(ctx context.Context, id int64, userID string) (campaign.Preview, error)
-	SendTest(ctx context.Context, id int64, userID string) error
+	SendTest(ctx context.Context, id int64, userID string, inApp, push bool) error
+	Devices(ctx context.Context) (devices, accounts int64, err error)
 }
 
 type campaignRow struct {
@@ -40,12 +41,14 @@ type campaignRow struct {
 	Numbers                      campaign.Numbers
 	CanEdit, CanStart, CanPause  bool
 	CanEnd, Resume, Broken       bool
+	InApp, Push                  bool
 	EditURL, PreviewURL, TestURL string
 }
 
 type campaignsData struct {
 	CSRF, Notice, Message string // Message: why nothing was done
 	FlagOff               bool
+	Devices, Accounts     int64 // registered for push
 	Stop                  campaign.Stop
 	Rows                  []campaignRow
 
@@ -62,7 +65,7 @@ var campaignNotices = map[string]string{
 	"ended":     "Ended. Nothing of it will be delivered.",
 	"stopped":   "Emergency stop on. Waiting messages were cancelled.",
 	"released":  "Emergency stop off.",
-	"tested":    "Test sent. Open or resume the app with that account.",
+	"tested":    "Test sent. A push leaves within 30 seconds; open or resume the app for an in-app message.",
 	"duplicate": "This form had already been sent, so nothing was done a second time.",
 }
 
@@ -149,6 +152,9 @@ func (h *Handler) listData(r *http.Request, errs *[]string) campaignsData {
 		settings, users := h.cfg.Flags.Settings(flags.InApp)
 		d.FlagOff = !settings.Enabled || settings.Percent == 0 && users == 0
 	}
+	if d.Devices, d.Accounts, err = h.cfg.Campaigns.Devices(r.Context()); err != nil {
+		h.loadErr(r, "push devices", err, errs)
+	}
 	list, err := h.cfg.Campaigns.List(r.Context())
 	if err != nil {
 		h.loadErr(r, "campaigns", err, errs)
@@ -158,7 +164,7 @@ func (h *Handler) listData(r *http.Request, errs *[]string) campaignsData {
 		id := "?id=" + strconv.FormatInt(c.ID, 10)
 		row := campaignRow{
 			ID: c.ID, Revision: c.Revision, Name: c.Name, Kind: c.Category, When: campaignWhen(c.Definition),
-			Audience: audienceWords(c.SegmentID, names), State: pill{c.Status, campaignStates[c.Status]}, Numbers: c.Numbers,
+			Audience: audienceWords(c.SegmentID, names), InApp: c.InApp, Push: c.Push, State: pill{c.Status, campaignStates[c.Status]}, Numbers: c.Numbers,
 			Broken:  c.Err != nil,
 			CanEdit: c.Status == campaign.StatusDraft || c.Status == campaign.StatusPaused,
 			EditURL: campaignsPath + "/edit" + id, PreviewURL: campaignsPath + "/preview" + id, TestURL: campaignsPath + "/test" + id,
@@ -263,6 +269,10 @@ func campaignRefusal(err error) (int, string) {
 		return http.StatusConflict, "Nothing was sent: the emergency stop is on."
 	case errors.Is(err, campaign.ErrNotTestAccount):
 		return http.StatusBadRequest, "Nothing was sent: that account is not a test account."
+	case errors.Is(err, campaign.ErrNoDevice):
+		return http.StatusConflict, "Nothing was sent: that account has no registered device to push to (sign in on the Android app with notifications on)."
+	case errors.Is(err, campaign.ErrChannel):
+		return http.StatusConflict, "Nothing was sent: the campaign does not have that channel."
 	case errors.As(err, &invalid):
 		return http.StatusConflict, "Nothing was done. " + invalid.Error()
 	}

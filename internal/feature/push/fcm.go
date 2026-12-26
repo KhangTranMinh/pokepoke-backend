@@ -7,12 +7,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 
 	"google.golang.org/api/fcm/v1"
-	"google.golang.org/api/googleapi"
 	"google.golang.org/api/option"
 )
 
@@ -65,11 +63,11 @@ func CredentialOptions(file, credentialsDir string) ([]option.ClientOption, erro
 	}, nil
 }
 
-// Send implements Sender. 4xx answers other than 429 are ErrPermanent;
-// 5xx, 429 and network errors are returned as they are (the job retries them).
+// Send implements Sender; see classify for the errors.
 func (s *FCMSender) Send(ctx context.Context, m Message) (string, error) {
 	req := &fcm.SendMessageRequest{Message: &fcm.Message{
 		Topic: m.Topic,
+		Token: m.Token,
 		Data:  m.Data,
 		Android: &fcm.AndroidConfig{
 			Priority:    "HIGH",
@@ -79,11 +77,7 @@ func (s *FCMSender) Send(ctx context.Context, m Message) (string, error) {
 	}}
 	res, err := s.svc.Send("projects/"+s.project, req).Context(ctx).Do()
 	if err != nil {
-		var gerr *googleapi.Error
-		if errors.As(err, &gerr) && gerr.Code >= 400 && gerr.Code < 500 && gerr.Code != http.StatusTooManyRequests {
-			return "", fmt.Errorf("fcm answered %d: %w: %w", gerr.Code, ErrPermanent, err)
-		}
-		return "", fmt.Errorf("fcm send: %w", err)
+		return "", classify(err, m.Token != "")
 	}
 	return res.Name, nil
 }

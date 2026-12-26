@@ -57,7 +57,8 @@ type Definition struct {
 	Link      string
 	ImageURL  string
 	Expiry    time.Duration
-	Push      bool // not possible before B42
+	InApp     bool // at least one of the two channels
+	Push      bool
 }
 
 // ValidationError holds one message per rejected field.
@@ -160,10 +161,10 @@ func (d Definition) Validate() error {
 	if d.Expiry < time.Hour || d.Expiry > MaxExpiry {
 		e[FieldExpiry] = "from 1 to 720 hours"
 	}
-	if d.Push {
-		e[FieldChannel] = "push is not available yet"
+	if !d.InApp && !d.Push {
+		e[FieldChannel] = "choose in-app, push or both"
 	}
-	d.Content.validate(e)
+	d.Content.validate(e, d.InApp)
 	if len(e) > 0 {
 		return e
 	}

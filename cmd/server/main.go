@@ -312,7 +312,9 @@ func run() error {
 	}
 	// Sự kiện của một request có thể tạo tin ngay (chờ 0 phút).
 	eventSvc.Listen(campaigns.Noted)
-	routes = append(routes, campaign.NewHandler(campaigns, authSvc, features, logger).Register)
+	eventSvc.OnPushOpened(campaigns.PushOpened)
+	routes = append(routes, campaign.NewHandler(campaigns, authSvc, features, logger).Register,
+		push.NewHandler(push.NewTokens(database, clock.System{}), authSvc, logger).Register)
 	campaignJob := &campaign.Job{Service: campaigns, Interval: campaign.DefaultJobInterval, Log: logger, Status: jobs}
 	campaignDone := make(chan struct{})
 	go func() { defer close(campaignDone); campaignJob.Run(jobCtx) }()
@@ -321,16 +323,21 @@ func run() error {
 		<-campaignDone
 	}()
 
-	// Push chỉ bật khi env có PUSH_TOPICS; chạy local mặc định là tắt.
+	// Không có cấu hình FCM (local, CI): sender chỉ ghi log. Có PUSH_TOPICS thì FCM bắt buộc phải chạy được.
+	sender, err := pushSender(ctx, cfg, logger)
+	if err != nil {
+		return err
+	}
+	userPush := &campaign.PushJob{Service: campaigns, Sender: sender, Interval: campaign.DefaultJobInterval, Log: logger, Status: jobs}
+	userPushDone := make(chan struct{})
+	go func() { defer close(userPushDone); userPush.Run(jobCtx) }()
+	defer func() {
+		stopJob()
+		<-userPushDone
+	}()
+
+	// Push topic chỉ bật khi env có PUSH_TOPICS; chạy local mặc định là tắt.
 	if len(cfg.PushTopics) > 0 {
-		creds, err := push.CredentialOptions(cfg.FCMCredentialsFile, os.Getenv("CREDENTIALS_DIRECTORY"))
-		if err != nil {
-			return err
-		}
-		sender, err := push.NewFCMSender(ctx, cfg.FCMProjectID, creds...)
-		if err != nil {
-			return err
-		}
 		topics := make([]push.Topic, len(cfg.PushTopics))
 		for i, t := range cfg.PushTopics {
 			topics[i] = push.Topic{Name: t.Name, Interval: t.Interval}
@@ -388,4 +395,23 @@ func run() error {
 	}
 	logger.Info("stopped")
 	return nil
+}
+
+// pushSender talks to FCM when FCM_PROJECT_ID and its key are there. Without
+// them the process still runs and only logs what it would have sent, unless
+// PUSH_TOPICS asks for real pushes.
+func pushSender(ctx context.Context, cfg config.Config, logger *slog.Logger) (push.Sender, error) {
+	if cfg.FCMProjectID != "" {
+		creds, err := push.CredentialOptions(cfg.FCMCredentialsFile, os.Getenv("CREDENTIALS_DIRECTORY"))
+		if err == nil {
+			return push.NewFCMSender(ctx, cfg.FCMProjectID, creds...)
+		}
+		if len(cfg.PushTopics) > 0 {
+			return nil, err
+		}
+		logger.Warn("FCM not usable: campaign pushes are only logged", "error", err)
+		return push.LogSender{Log: logger}, nil
+	}
+	logger.Info("FCM not configured: campaign pushes are only logged")
+	return push.LogSender{Log: logger}, nil
 }

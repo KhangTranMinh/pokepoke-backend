@@ -30,7 +30,7 @@ UPDATE campaign_messages SET cancelled_at = sqlc.arg(at), cancel_reason = sqlc.a
 WHERE id = sqlc.arg(id) AND shown_at = 0 AND clicked_at = 0 AND dismissed_at = 0 AND cancelled_at = 0;
 
 -- name: GetUserMessage :one
-SELECT id, campaign_id FROM campaign_messages WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id) AND channel = 'inapp';
+SELECT id, campaign_id, entry_id FROM campaign_messages WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id) AND channel = 'inapp';
 
 -- name: MarkMessageShown :execrows
 UPDATE campaign_messages SET shown_at = sqlc.arg(at) WHERE id = sqlc.arg(id) AND shown_at = 0;

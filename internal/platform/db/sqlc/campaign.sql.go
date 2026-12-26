@@ -37,8 +37,12 @@ func (q *Queries) CampaignNamesUsingSegment(ctx context.Context, segmentID int64
 }
 
 const cancelAllMessages = `-- name: CancelAllMessages :exec
-UPDATE campaign_messages SET cancelled_at = ?1, cancel_reason = ?2
+UPDATE campaign_messages SET
+  cancelled_at = CASE WHEN sent_at = 0 THEN ?1 ELSE 0 END,
+  cancel_reason = CASE WHEN sent_at = 0 THEN CAST(?2 AS TEXT) ELSE '' END,
+  send_state = CASE WHEN send_state = '' THEN '' ELSE 'done' END
 WHERE shown_at = 0 AND clicked_at = 0 AND dismissed_at = 0 AND cancelled_at = 0
+  AND (channel = 'inapp' OR send_state IN ('queued', 'sending'))
 `
 
 type CancelAllMessagesParams struct {
@@ -52,8 +56,12 @@ func (q *Queries) CancelAllMessages(ctx context.Context, arg CancelAllMessagesPa
 }
 
 const cancelCampaignMessages = `-- name: CancelCampaignMessages :exec
-UPDATE campaign_messages SET cancelled_at = ?1, cancel_reason = ?2
+UPDATE campaign_messages SET
+  cancelled_at = CASE WHEN sent_at = 0 THEN ?1 ELSE 0 END,
+  cancel_reason = CASE WHEN sent_at = 0 THEN CAST(?2 AS TEXT) ELSE '' END,
+  send_state = CASE WHEN send_state = '' THEN '' ELSE 'done' END
 WHERE campaign_id = ?3 AND shown_at = 0 AND clicked_at = 0 AND dismissed_at = 0 AND cancelled_at = 0
+  AND (channel = 'inapp' OR send_state IN ('queued', 'sending'))
 `
 
 type CancelCampaignMessagesParams struct {
@@ -62,6 +70,7 @@ type CancelCampaignMessagesParams struct {
 	CampaignID int64
 }
 
+// What was not seen yet: a push that already went out stays "sent".
 func (q *Queries) CancelCampaignMessages(ctx context.Context, arg CancelCampaignMessagesParams) error {
 	_, err := q.db.ExecContext(ctx, cancelCampaignMessages, arg.At, arg.Reason, arg.CampaignID)
 	return err
@@ -144,7 +153,12 @@ func (q *Queries) CountEntriesByState(ctx context.Context) ([]CountEntriesByStat
 }
 
 const countMessageActions = `-- name: CountMessageActions :many
-SELECT campaign_id, CAST(SUM(shown_at > 0) AS INTEGER) AS shown, CAST(SUM(clicked_at > 0) AS INTEGER) AS clicked
+SELECT campaign_id,
+  CAST(SUM(channel = 'inapp' AND shown_at > 0) AS INTEGER) AS shown,
+  CAST(SUM(channel = 'inapp' AND clicked_at > 0) AS INTEGER) AS clicked,
+  CAST(SUM(channel = 'push' AND sent_at > 0) AS INTEGER) AS pushed,
+  CAST(SUM(channel = 'push' AND clicked_at > 0) AS INTEGER) AS opened,
+  CAST(SUM(channel = 'push' AND cancelled_at > 0) AS INTEGER) AS dropped
 FROM campaign_messages WHERE test = 0 GROUP BY campaign_id
 `
 
@@ -152,6 +166,9 @@ type CountMessageActionsRow struct {
 	CampaignID int64
 	Shown      int64
 	Clicked    int64
+	Pushed     int64
+	Opened     int64
+	Dropped    int64
 }
 
 func (q *Queries) CountMessageActions(ctx context.Context) ([]CountMessageActionsRow, error) {
@@ -163,7 +180,14 @@ func (q *Queries) CountMessageActions(ctx context.Context) ([]CountMessageAction
 	var items []CountMessageActionsRow
 	for rows.Next() {
 		var i CountMessageActionsRow
-		if err := rows.Scan(&i.CampaignID, &i.Shown, &i.Clicked); err != nil {
+		if err := rows.Scan(
+			&i.CampaignID,
+			&i.Shown,
+			&i.Clicked,
+			&i.Pushed,
+			&i.Opened,
+			&i.Dropped,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -254,10 +278,10 @@ func (q *Queries) GetCrmState(ctx context.Context) (CrmState, error) {
 
 const insertCampaign = `-- name: InsertCampaign :one
 INSERT INTO campaigns (name, kind, segment_id, send_at, trigger_event, wait_seconds, goal_event, category, template,
-  content, link, image_url, expiry_seconds, created_at, created_by, updated_at, updated_by)
+  content, link, image_url, expiry_seconds, channel_inapp, channel_push, created_at, created_by, updated_at, updated_by)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6,
   ?7, ?8, ?9, ?10, ?11, ?12,
-  ?13, ?14, ?15, ?14, ?15)
+  ?13, ?14, ?15, ?16, ?17, ?16, ?17)
 RETURNING id
 `
 
@@ -275,6 +299,8 @@ type InsertCampaignParams struct {
 	Link          string
 	ImageUrl      string
 	ExpirySeconds int64
+	ChannelInapp  int64
+	ChannelPush   int64
 	At            int64
 	Actor         string
 }
@@ -294,6 +320,8 @@ func (q *Queries) InsertCampaign(ctx context.Context, arg InsertCampaignParams) 
 		arg.Link,
 		arg.ImageUrl,
 		arg.ExpirySeconds,
+		arg.ChannelInapp,
+		arg.ChannelPush,
 		arg.At,
 		arg.Actor,
 	)
@@ -493,9 +521,10 @@ const updateCampaign = `-- name: UpdateCampaign :exec
 UPDATE campaigns SET name = ?1, kind = ?2, segment_id = ?3, send_at = ?4,
   trigger_event = ?5, wait_seconds = ?6, goal_event = ?7,
   category = ?8, template = ?9, content = ?10, link = ?11,
-  image_url = ?12, expiry_seconds = ?13, revision = revision + 1,
-  updated_at = ?14, updated_by = ?15
-WHERE id = ?16
+  image_url = ?12, expiry_seconds = ?13,
+  channel_inapp = ?14, channel_push = ?15, revision = revision + 1,
+  updated_at = ?16, updated_by = ?17
+WHERE id = ?18
 `
 
 type UpdateCampaignParams struct {
@@ -512,6 +541,8 @@ type UpdateCampaignParams struct {
 	Link          string
 	ImageUrl      string
 	ExpirySeconds int64
+	ChannelInapp  int64
+	ChannelPush   int64
 	At            int64
 	Actor         string
 	ID            int64
@@ -532,6 +563,8 @@ func (q *Queries) UpdateCampaign(ctx context.Context, arg UpdateCampaignParams) 
 		arg.Link,
 		arg.ImageUrl,
 		arg.ExpirySeconds,
+		arg.ChannelInapp,
+		arg.ChannelPush,
 		arg.At,
 		arg.Actor,
 		arg.ID,

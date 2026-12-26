@@ -470,15 +470,16 @@ Thử bằng dữ liệu giả (chỉ **local / dev**): cuối trang **Demo data
 
 "Can receive a push" hiện là: tài khoản thật có máy Android đang bật thông báo (chưa gửi push riêng từng user; B42 mới đăng ký token). Thử bằng dữ liệu giả (5.15): số giả hiện ở ô **Demo accounts** riêng.
 
-### 5.17. Chiến dịch in-app
+### 5.17. Chiến dịch (in-app và push)
 
-`https://<tên miền của env>/admin/campaigns`. Không phải làm gì trên VPS (migration `020` tự chạy khi deploy).
+`https://<tên miền của env>/admin/campaigns`. Không phải làm gì trên VPS (migration `020`, `021` tự chạy khi deploy; push dùng chung khóa FCM của push Pokémon).
 
 1. Bật cờ `inapp` ở `/admin/features` (hoặc thêm tài khoản test vào cờ).
 2. **New campaign** → điền → **Review** → **Confirm** (đang là `draft`, chưa gửi gì).
 3. **Preview** (giá trị mẫu hoặc của một tài khoản test) và **Test** (gửi thử cho tài khoản test; tài khoản đánh dấu ở `/admin/subscriptions`, 5.13).
 4. **Start**. Job chạy mỗi 30 giây; tài khoản test chờ ngắn 60 lần (30 phút → 30 giây).
-5. Sự cố: **Stop all** (đầu trang) hủy mọi tin đang chờ và dừng mọi chiến dịch tới khi **Release**.
+5. Kênh **Push** (Android): người nhận phải đăng nhập trên app bản có đăng ký token (T56) và bật thông báo; số máy đã đăng ký ghi cạnh nút **New campaign**. Giờ yên lặng 22:00–08:00, tin khuyến khích tối đa 2 / ngày, 5 / tuần (tài khoản test không bị giờ yên lặng). Job `campaign push` báo lỗi ở Overview = FCM từ chối (khóa / project), tin được giữ lại.
+6. Sự cố: **Stop all** (đầu trang) hủy mọi tin đang chờ và dừng mọi chiến dịch tới khi **Release**.
 
 ---
 

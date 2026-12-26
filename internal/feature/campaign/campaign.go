@@ -1,10 +1,11 @@
 // Package campaign sends the CRM messages of docs/plan.md §13.8 (idea-crm.md §5,
 // §6): campaigns that enter users, decide who gets a message and hand it to the
-// app as an in-app message (docs/api.md §21).
+// app as an in-app message, a push, or both (docs/api.md §21).
 package campaign
 
 // Đọc theo thứ tự: definition.go (một chiến dịch gồm gì) → enroll.go (ai đủ điều kiện) → decide.go (gửi, đối chứng
 // hay chặn) → job.go → inbox.go + http.go (app lấy tin) → middleware.go + pending.go (header X-InApp-Pending).
+// Push: pushjob.go → pushrules.go (giờ yên lặng, giới hạn) → pushsend.go (gọi FCM, ghi kết quả); pushopened.go.
 // manage.go là phần /admin gọi: lưu, chạy, tạm dừng, dừng khẩn cấp.
 
 import (
@@ -63,10 +64,20 @@ const (
 	ReasonAlreadyWaiting = "already_waiting"
 	ReasonEnded          = "ended"
 	ReasonStopped        = "stopped"
+
+	// Push only (of a message; no_device also of a push-only entry).
+	ReasonNoDevice   = "no_device"       // no Android device that can be reached
+	ReasonFrequency  = "frequency_limit" // 2 a day, 5 a week
+	ReasonQuietHours = "quiet_hours"     // it would expire before 08:00
+	ReasonSeenInApp  = "seen_inapp"      // the in-app one reached the user first
+	ReasonOpenedPush = "opened_push"     // of the in-app one
 )
 
 const (
 	channelInApp = "inapp"
+	channelPush  = "push"
+
+	sendQueued = "queued" // campaign_messages.send_state of a push not tried yet
 	// MaxCampaigns is the most campaigns that can exist.
 	MaxCampaigns = 200
 )
@@ -82,6 +93,8 @@ var (
 	ErrStopped        = errors.New("campaign: the emergency stop is on")
 	ErrNotTestAccount = errors.New("campaign: not a test account")
 	ErrUnknownUser    = errors.New("campaign: unknown user")
+	ErrNoDevice       = errors.New("campaign: no device to push to")
+	ErrChannel        = errors.New("campaign: the campaign has no such channel")
 )
 
 // Store is the persistence of the package (implemented by *db.DB).

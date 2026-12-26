@@ -1073,6 +1073,9 @@ Push Pokémon ngẫu nhiên (§10) giữ nguyên, không liên quan mục này.
 - `PUT /v1/me/devices/{installationId}/push-token` `{ "token": "<FCM token>" }` → `204`. `installationId` trùng `X-Installation-Id`. Một bản cài thuộc nhiều nhất một user: đăng ký lại thì chuyển sang user mới.
 - `DELETE` cùng đường dẫn → `204`. Gọi **trước** khi đăng xuất. Server cũng tự gỡ khi phiên đăng nhập bị xóa hoặc FCM báo token hỏng.
 - Gọi PUT sau đăng nhập, khi FCM đổi token, và khi mở app nếu token hoặc user khác lần gửi thành công gần nhất.
+- Cả hai cần Bearer. `installationId` không phải UUID hoặc khác `X-Installation-Id` → `400 invalid_parameter` (`fields: ["installationId"]`). `PUT` cần `X-App-Platform: android`, khác → `400 invalid_parameter` (`fields: ["X-App-Platform"]`). `token`: 1–4096 ký tự ASCII in được, không khoảng trắng; sai → `400 invalid_body` (`fields: ["token"]`). Phiên đăng nhập của access token không còn → `401`.
+- Một token cũng chỉ thuộc một bản cài: xuất hiện ở bản cài khác thì chuyển sang đó. Mỗi user tối đa 10 bản cài có token, quá thì bỏ cái cũ nhất.
+- `DELETE` chỉ gỡ token của chính user đó; không có gì để gỡ vẫn `204`. Phiên bị xóa theo cách nào (đăng xuất, thu hồi, refresh bị dùng lại, hết hạn, xóa tài khoản) token cũng đi theo: đăng nhập lại phải `PUT` lại.
 
 Tin FCM chỉ có `data`, mọi giá trị là chuỗi:
 
@@ -1082,6 +1085,11 @@ Tin FCM chỉ có `data`, mọi giá trị là chuỗi:
 ```
 
 App cũ bỏ qua `type` này (§10.3). Client bỏ qua nếu chưa đăng nhập. Bấm → mở `link` và ghi `push_opened` với `messageId`. Notification channel riêng: `crm_promotion`, `crm_service`.
+
+- Luôn đủ 7 khóa; `imageUrl` / `link` rỗng nghĩa là không có (link rỗng: mở app). `category` chọn notification channel. Chữ đã thay biến, theo ngôn ngữ như §21.1. Không có nút.
+- `android.priority = HIGH`, `ttl` = thời gian còn lại của tin, không collapse key. Client bỏ qua tin trùng `messageId`.
+- `messageId` của push **khác** `id` của tin in-app (nếu chiến dịch dùng cả hai kênh). Tin đã hiện / bấm / đóng trong app thì không push nữa; `push_opened` thì tin in-app cùng lần gửi không hiện nữa. Server nhận ra `push_opened` chỉ khi sự kiện gửi kèm user đó (§15.5) và cờ `event_tracking` cho phép; `messageId` của user khác bị bỏ qua.
+- **Luật gửi** (chỉ push): giờ yên lặng 22:00–08:00 giờ VN (chờ tới 08:00, quá hạn thì bỏ); tin `promotion` tối đa 2 trong 24 giờ và 5 trong 7 ngày (cửa sổ trượt) cho một user; mỗi máy nhiều nhất một lần. Push **không** phụ thuộc cờ `inapp`.
 
 ## 22. Deeplink dùng chung (Phase 3)
 
