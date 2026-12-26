@@ -29,6 +29,9 @@
   function create() {
     if (dialog) return;
     dialog = el('dialog', 'modal');
+    // Opening puts the focus on the dialog, not in a field: Escape, Tab and a
+    // screen reader start from there.
+    dialog.tabIndex = -1;
     const close = el('button', 'ghost modal-close', '\u00d7');
     close.type = 'button';
     close.setAttribute('data-close', '');
@@ -68,6 +71,7 @@
     back = [];
     dirty = false;
     dialog.showModal();
+    dialog.focus({ preventScroll: true });
   }
 
   function closed() {
@@ -131,9 +135,9 @@
     dirty = status >= 400; // a refused form shows what was typed
     dialog.scrollTop = 0;
     name(view);
-    const focus = view.querySelector('[aria-invalid]') || view.querySelector('input:not([type=hidden]):not([type=checkbox]), select, textarea') ||
-      view.querySelector('a[data-cancel]') || dialog.querySelector('.modal-close');
-    if (focus) focus.focus({ preventScroll: true });
+    // Only a refused form moves the focus into a field: the first wrong one.
+    const invalid = status >= 400 && view.querySelector('[aria-invalid]');
+    (invalid || dialog).focus({ preventScroll: true });
   }
 
   // clearLoading drops the "Loading" line; for a page it offers to open it.
@@ -232,6 +236,7 @@
         name(body);
         report('');
         dirty = true; // the form is as it was typed
+        dialog.focus({ preventScroll: true });
         return;
       }
     }

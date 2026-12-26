@@ -69,20 +69,7 @@ func (h *Page) featureReview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	old := d.Current
-	var changes []ui.Change
-	for _, c := range []ui.Change{
-		{Name: "Switched", Old: onOff(old.Enabled), New: onOff(s.Enabled)},
-		{Name: "Android", Old: onOff(old.Android), New: onOff(s.Android)},
-		{Name: "Android minimum version", Old: old.MinAndroid, New: s.MinAndroid},
-		{Name: "iOS", Old: onOff(old.IOS), New: onOff(s.IOS)},
-		{Name: "iOS minimum version", Old: old.MinIOS, New: s.MinIOS},
-		{Name: "Rollout %", Old: strconv.Itoa(old.Percent), New: strconv.Itoa(s.Percent)},
-	} {
-		if c.Old != c.New {
-			changes = append(changes, c)
-		}
-	}
+	changes := changedValues(d.Current, s)
 	if len(changes) == 0 {
 		d.Message = "Nothing to change: these values are already in effect."
 		h.renderFeatures(w, r, http.StatusOK, d, "")

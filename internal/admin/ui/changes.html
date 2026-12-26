@@ -1,0 +1,8 @@
+{{/* What a change did or will do: one short line per changed field, old muted, new strong. */}}
+{{define "changes"}}<ul class="changes">
+{{- range .}}<li><span class="change-name">{{.Name}}</span> {{if .Switch -}}
+<span class="pill neutral was">{{.Old}}</span> &rarr; <span class="pill {{if eq .New "on"}}ok{{else}}neutral{{end}}">{{.New}}</span>
+{{- else -}}
+<span class="was">{{or .Old "not set"}}</span> &rarr; <strong class="change">{{or .New "not set"}}</strong>
+{{- end}}</li>{{end -}}
+</ul>{{end}}

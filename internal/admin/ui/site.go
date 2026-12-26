@@ -25,7 +25,7 @@ import (
 // images of another origin add an img-src to it.
 const ContentPolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'"
 
-//go:embed layout.html chart.html static/style.css static/admin.js
+//go:embed layout.html chart.html changes.html static/style.css static/admin.js
 var assets embed.FS
 
 // Session is what a page needs to know about the sign-in (implemented by
@@ -60,7 +60,7 @@ type Site struct {
 
 // NewSite parses the layout.
 func NewSite(cfg Config) (*Site, error) {
-	base, err := template.New("").Funcs(funcs()).ParseFS(assets, "layout.html", "chart.html")
+	base, err := template.New("").Funcs(funcs()).ParseFS(assets, "layout.html", "chart.html", "changes.html")
 	if err != nil {
 		return nil, fmt.Errorf("parse admin layout: %w", err)
 	}

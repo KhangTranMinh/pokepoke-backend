@@ -165,10 +165,9 @@
         <td>{{.Stock}}</td>
         <td>{{.Redeemed}}</td>
         <td>{{template "pill" .State}}</td>
-        <td class="row-actions"><a class="button ghost small" href="/admin/rewards?id={{.ID}}" data-dialog>Edit<span class="sr-only"> {{.Name}}</span></a></td>
       </tr>
       {{else}}
-      <tr><td colspan="8" class="empty">No rewards yet.</td></tr>
+      <tr><td colspan="7" class="empty">No rewards yet.</td></tr>
       {{end}}
       </tbody>
     </table>

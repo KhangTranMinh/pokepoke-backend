@@ -1,6 +1,7 @@
 package server
 
 import (
+	"html"
 	"regexp"
 	"strings"
 	"testing"
@@ -45,3 +46,12 @@ func MustContain(t *testing.T, body string, want ...string) {
 
 // WrongInput finds the wrong names of a quiz form.
 var WrongInput = regexp.MustCompile(`name="wrong[123]" value="([a-z-]+)"`)
+
+var tags = regexp.MustCompile(`<[^>]*>`)
+
+// Text is what a reader sees of body: no tags, entities decoded, runs of white
+// space as one space. A list item or a table cell ends a word.
+func Text(body string) string {
+	body = strings.NewReplacer("</li>", " ", "</dd>", "; ", "</dt>", ": ", "</td>", " ").Replace(body)
+	return strings.Join(strings.Fields(html.UnescapeString(tags.ReplaceAllString(body, ""))), " ")
+}

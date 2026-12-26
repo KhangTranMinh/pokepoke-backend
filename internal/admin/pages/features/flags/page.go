@@ -19,7 +19,12 @@ import (
 //go:embed *.html
 var files embed.FS
 
-const historyRows = 20
+// historyRows are shown; historyScan are read, to tell the first save of a flag
+// from a later return to the defaults.
+const (
+	historyRows = 20
+	historyScan = 500
+)
 
 // Flags edits the feature flags (implemented by *flags.Service).
 type Flags interface {
@@ -91,12 +96,17 @@ type flagDetail struct {
 	Unseen     string // see flagRow
 }
 
+// flagHistoryRow is one line of the change history. A settings change has
+// Changes, First or Raw; all three empty = a save that changed nothing.
 type flagHistoryRow struct {
 	At         time.Time
 	Key, Who   string
-	Old, New   string // settings change
-	UserAction string // "added" / "removed"
-	User       string // masked email, "" = account deleted
+	Changes    []ui.Change
+	First      string     // the first save of the flag, in one line
+	All        []ui.Field // the settings after the change
+	Raw        string     // a stored line that can not be read, as it is
+	UserAction string     // "Added" / "Removed"
+	User       string     // masked email, "" = account deleted
 }
 
 type featuresData struct {
@@ -157,23 +167,12 @@ func (h *Page) renderFeatures(w http.ResponseWriter, r *http.Request, status int
 			d.Rows = append(d.Rows, flagRow{Definition: def, Settings: s, Users: n, Unseen: unseen(s, n)})
 		}
 	}
-	history, err := h.flags.History(r.Context(), key, historyRows)
+	history, err := h.flags.History(r.Context(), key, historyScan)
 	if err != nil {
 		h.LoadErr(r, "change history", err, &errs)
 	}
-	for _, e := range history {
-		row := flagHistoryRow{At: ui.MsTime(e.ChangedAt), Key: e.Key, Who: e.ChangedBy, Old: e.Old, New: e.New}
-		if e.Action != db.FlagUpdated {
-			row.UserAction = "added"
-			if e.Action == db.FlagUserRemoved {
-				row.UserAction = "removed"
-			}
-			if e.UserEmail != "" {
-				row.User = ui.MaskEmail(e.UserEmail)
-			}
-		}
-		d.History = append(d.History, row)
-	}
+	rows := historyRowsOf(history)
+	d.History = rows[:min(len(rows), historyRows)]
 	h.Render(w, r, status, h.WithErrors(h.View(r, "features", d), errs))
 }
 

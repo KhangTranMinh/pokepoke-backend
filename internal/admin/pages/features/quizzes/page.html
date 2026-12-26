@@ -143,10 +143,9 @@
           <td>{{template "pill" .StatePillValue}}</td>
           <td class="nowrap">{{.Rate}}</td>
           <td class="nowrap">{{abs .At}}</td>
-          <td class="row-actions"><a class="button ghost small" href="/admin/quizzes?id={{.ID}}" data-dialog>Open<span class="sr-only"> quiz {{.ID}}</span></a></td>
         </tr>
         {{else}}
-        <tr><td colspan="8" class="empty">No quizzes.</td></tr>
+        <tr><td colspan="7" class="empty">No quizzes.</td></tr>
         {{end}}
         </tbody>
       </table>

@@ -81,12 +81,11 @@
       {{range .History}}
       <tr>
         <td class="nowrap">{{abs (changed .)}}</td><td>{{.Platform}}</td><td>{{.ChangedBy}}</td>
-        <td class="nowrap">{{.Old.MinVersion}} → {{.New.MinVersion}}</td>
-        <td class="nowrap">{{or .Old.LatestVersion "not set"}} → {{or .New.LatestVersion "not set"}}</td>
-        <td class="change">{{or .Old.UpdateURL "not set"}} → {{or .New.UpdateURL "not set"}}</td>
+        <td>{{with changes .}}{{template "changes" .}}{{else}}<span class="muted">Saved, nothing changed</span>{{end}}
+          <details class="all-settings"><summary>All settings after</summary><dl><dt>Minimum version</dt><dd>{{version .New.MinVersion}}</dd><dt>Latest version</dt><dd>{{or .New.LatestVersion "not set"}}</dd><dt>Update URL</dt><dd class="change">{{or .New.UpdateURL "not set"}}</dd></dl></details></td>
       </tr>
       {{else}}
-      <tr><td colspan="6" class="empty">No changes yet.</td></tr>
+      <tr><td colspan="4" class="empty">No changes yet.</td></tr>
       {{end}}
       </tbody>
     </table>

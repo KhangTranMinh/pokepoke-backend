@@ -34,7 +34,9 @@ func TestApp_RendersCurrentValuesAndTheNavigation(t *testing.T) {
 	server.MustContain(t, body,
 		`value="1.2.0"`, `value="1.3.0"`, `value="https://example.com/ios"`,
 		"1 active device(s) (seen in the last 30 days) use a version older than 1.2.0.",
-		"0.0.0 → 1.2.0", "not set → 1.3.0", "2026-12-15 10:00:02 UTC", "<td>admin</td>")
+		"2026-12-15 10:00:02 UTC", "<td>admin</td>")
+	server.MustContain(t, server.Text(body), "Minimum version any version → 1.2.0", "Latest version not set → 1.3.0",
+		"Update URL not set → https://example.com/ios", "Minimum version: 1.2.0;")
 }
 
 func TestApp_ReviewShowsTheDeviceCountAndDiffWithoutSaving(t *testing.T) {

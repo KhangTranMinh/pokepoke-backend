@@ -226,6 +226,8 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 - [x] **B45: Tách `internal/admin` thành thư mục.** Xong 2026-12-26. Chỉ đổi cấu trúc: `auth/`, `ui/`, `pages/<nhóm menu>/<trang>/` (code, template, test ở một chỗ), `tests/`, `testsupport/`; bộ thu số liệu chuyển sang `internal/platform/monitor/`. HTML, URL, header, cookie giữ nguyên (plan.md §3).
 
+- [x] **B46: Lịch sử thay đổi đọc được + hai điểm giao diện.** Xong 2026-12-27. Lịch sử và bước xác nhận chỉ ghi cái đã đổi (plan.md §8b); bỏ cột Actions chỉ lặp link tên; mở hộp thoại không đưa con trỏ vào ô nhập.
+
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
 
 Hoãn lại sau Phase 3 (2026-12-25), trừ D15.

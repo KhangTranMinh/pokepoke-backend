@@ -15,7 +15,6 @@ func Columns() map[string][]ui.Column {
 			{Name: "Card", Help: "Last 4 digits of the virtual card the renewals are taken from."},
 			{Name: "Periods", Help: "test = the running period is a short one; test account = marked now."},
 			{Name: "Started", Help: "When this run of the plan began (UTC)."},
-			{Name: "Actions", Help: "Open the account: plan, periods and the test switch."},
 		},
 		"testAccounts": {
 			{Name: "Account", Help: "Email masked."},
