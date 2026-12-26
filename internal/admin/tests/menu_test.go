@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/server"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 )
 
 func TestMenu_GroupsAndTheActivePageOnEveryPage(t *testing.T) {
@@ -21,7 +21,7 @@ func TestMenu_GroupsAndTheActivePageOnEveryPage(t *testing.T) {
 		"Money":    {"Credit", "Transactions", "Subscriptions", "Test cards"},
 	}
 	order := []string{"Monitor", "Users", "CRM", "Features", "Money"}
-	navigation := ui.Navigation()
+	navigation := menu.Navigation()
 	if len(navigation) != len(order) {
 		t.Fatalf("%d groups", len(navigation))
 	}

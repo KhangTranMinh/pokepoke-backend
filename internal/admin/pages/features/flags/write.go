@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	featureflags "github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -27,7 +29,7 @@ func checked(b bool) string {
 	return ""
 }
 
-func (h *Page) renderConfirm(w http.ResponseWriter, r *http.Request, c *ui.Confirm) {
+func (h *Page) renderConfirm(w http.ResponseWriter, r *http.Request, c *form.Confirm) {
 	h.Render(w, r, http.StatusOK, h.View(r, "features", featuresData{CSRF: h.SessionCSRF(r), Confirm: c}))
 }
 
@@ -76,11 +78,11 @@ func (h *Page) featureReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, users := h.flags.Settings(d.Key)
-	h.renderConfirm(w, r, &ui.Confirm{
-		Key: d.Key, Title: "Confirm the change for " + d.Key, Action: ui.PathFeatures + "/apply", Changes: changes,
+	h.renderConfirm(w, r, &form.Confirm{
+		Key: d.Key, Title: "Confirm the change for " + d.Key, Action: menu.PathFeatures + "/apply", Changes: changes,
 		Warning: unseen(s, users),
 		Note:    "The change applies at once. Apps notice it the next time they ask for the features (at start, sign-in, or within about 5 minutes).",
-		Fields: []ui.Field{
+		Fields: []form.Field{
 			{Name: "enabled", Value: checked(s.Enabled)}, {Name: "android", Value: checked(s.Android)}, {Name: "ios", Value: checked(s.IOS)},
 			{Name: featureflags.FieldMinAndroid, Value: s.MinAndroid}, {Name: featureflags.FieldMinIOS, Value: s.MinIOS}, {Name: featureflags.FieldPercent, Value: strconv.Itoa(s.Percent)},
 		},
@@ -93,7 +95,7 @@ func (h *Page) saveFailed(w http.ResponseWriter, r *http.Request, key string, er
 }
 
 func redirectFeature(w http.ResponseWriter, r *http.Request, key, done string) {
-	http.Redirect(w, r, ui.PathFeatures+"?"+url.Values{"key": {key}, "done": {done}}.Encode(), http.StatusSeeOther)
+	http.Redirect(w, r, menu.PathFeatures+"?"+url.Values{"key": {key}, "done": {done}}.Encode(), http.StatusSeeOther)
 }
 
 func (h *Page) featureApply(w http.ResponseWriter, r *http.Request) {
@@ -139,10 +141,10 @@ func (h *Page) featureUserRemove(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Page) confirmUser(w http.ResponseWriter, r *http.Request, key string, u db.User, title, action, note string) {
-	h.renderConfirm(w, r, &ui.Confirm{
-		Key: key, Title: title, Action: ui.PathFeatures + action,
-		Note:   u.DisplayName + " (" + ui.MaskEmail(u.Email) + "). " + note,
-		Fields: []ui.Field{{Name: "user_id", Value: u.ID}},
+	h.renderConfirm(w, r, &form.Confirm{
+		Key: key, Title: title, Action: menu.PathFeatures + action,
+		Note:   u.DisplayName + " (" + format.MaskEmail(u.Email) + "). " + note,
+		Fields: []form.Field{{Name: "user_id", Value: u.ID}},
 	})
 }
 

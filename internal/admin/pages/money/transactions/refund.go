@@ -6,7 +6,10 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	ledger "github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -51,28 +54,28 @@ func (h *Page) refundReview(w http.ResponseWriter, r *http.Request) {
 		h.transactionsFailed(w, r, errors.Join(err, payment.ErrUnknownCard))
 		return
 	}
-	nonce, err := ui.NewNonce()
+	nonce, err := form.NewNonce()
 	if err != nil {
 		h.transactionsFailed(w, r, err)
 		return
 	}
-	bought := ui.Change{Name: "Credit", Old: strconv.FormatInt(a.Balance, 10), New: strconv.FormatInt(a.Balance-t.Line.Credits, 10)}
+	bought := widget.Change{Name: "Credit", Old: strconv.FormatInt(a.Balance, 10), New: strconv.FormatInt(a.Balance-t.Line.Credits, 10)}
 	if t.Line.Kind != payment.KindTopUpPurchase {
-		bought = ui.Change{Name: "Plan", Old: "not the running period", New: "unchanged"}
+		bought = widget.Change{Name: "Plan", Old: "not the running period", New: "unchanged"}
 		if t.EndsPlan {
-			bought = ui.Change{Name: "Plan", Old: "running", New: "ends now"}
+			bought = widget.Change{Name: "Plan", Old: "running", New: "ends now"}
 		}
 	}
-	h.renderTransactions(w, r, http.StatusOK, transactionsData{View: v, Confirm: &ui.Confirm{
-		Title:  "Refund " + ui.VND(t.Line.AmountVND) + " (" + t.Line.ProductID + ")",
-		Action: ui.PathTransactions + "/apply",
+	h.renderTransactions(w, r, http.StatusOK, transactionsData{View: v, Confirm: &form.Confirm{
+		Title:  "Refund " + format.VND(t.Line.AmountVND) + " (" + t.Line.ProductID + ")",
+		Action: menu.PathTransactions + "/apply",
 		Key:    v.url("id", t.Line.ID), // of the Cancel button
-		Changes: []ui.Change{
-			{Name: "Card ending " + t.Line.CardLast4, Old: ui.VND(card.Balance), New: ui.VND(card.Balance + t.Line.AmountVND)},
+		Changes: []widget.Change{
+			{Name: "Card ending " + t.Line.CardLast4, Old: format.VND(card.Balance), New: format.VND(card.Balance + t.Line.AmountVND)},
 			bought,
 		},
-		Note:   ui.MaskEmail(t.Line.Email) + ". The whole amount goes back and a new line is added; no line is changed. This can not be undone.",
-		Fields: append(v.fields(), ui.Field{Name: "id", Value: t.Line.ID}, ui.Field{Name: "nonce", Value: nonce}),
+		Note:   format.MaskEmail(t.Line.Email) + ". The whole amount goes back and a new line is added; no line is changed. This can not be undone.",
+		Fields: append(v.fields(), form.Field{Name: "id", Value: t.Line.ID}, form.Field{Name: "nonce", Value: nonce}),
 	}}, nil)
 }
 
@@ -83,7 +86,7 @@ func (h *Page) refundApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	nonce := r.PostFormValue("nonce")
-	if !ui.ValidNonce(nonce) {
+	if !form.ValidNonce(nonce) {
 		http.Error(w, "bad form, start again from the transaction page", http.StatusBadRequest)
 		return
 	}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
@@ -71,8 +72,8 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathOverview, h.overview)
-	handle("GET "+ui.PathOverview+"/{$}", h.overview)
+	handle("GET "+menu.PathOverview, h.overview)
+	handle("GET "+menu.PathOverview+"/{$}", h.overview)
 }
 
 type overviewData struct {

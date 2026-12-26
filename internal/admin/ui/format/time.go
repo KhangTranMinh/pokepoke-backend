@@ -1,18 +1,13 @@
-package ui
-
-// Hàm định dạng để hiển thị (thời gian, số tiền, dung lượng...), không có I/O.
+// Package format turns values into the words the pages of /admin show. No I/O.
+package format
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
 )
-
-// ---- times ----
 
 // ago describes t relative to now ("3 min ago", "in 12 min"); "-" for a zero t.
 func ago(now, t time.Time) string {
@@ -43,7 +38,8 @@ func ago(now, t time.Time) string {
 	return s + " ago"
 }
 
-func absTime(t time.Time) string {
+// Abs is the absolute time in UTC; "-" for a zero t.
+func Abs(t time.Time) string {
 	if t.IsZero() {
 		return "-"
 	}
@@ -81,17 +77,18 @@ func HumanDuration(d time.Duration) string {
 	return strings.Join(parts[:min(len(parts), 2)], " ")
 }
 
-// moment is what the "when" template shows: a relative time plus the absolute one.
-type moment struct {
+// Moment is what the "when" template shows: a relative time plus the absolute one.
+type Moment struct {
 	Zero          bool
 	Rel, Abs, ISO string
 }
 
-func newMoment(now, t time.Time) moment {
+// NewMoment is t seen from now.
+func NewMoment(now, t time.Time) Moment {
 	if t.IsZero() {
-		return moment{Zero: true}
+		return Moment{Zero: true}
 	}
-	return moment{Rel: ago(now, t), Abs: absTime(t), ISO: t.UTC().Format(time.RFC3339)}
+	return Moment{Rel: ago(now, t), Abs: Abs(t), ISO: t.UTC().Format(time.RFC3339)}
 }
 
 // MsTime turns stored epoch millis into a time (zero for 0 = "never").
@@ -102,9 +99,9 @@ func MsTime(ms int64) time.Time {
 	return time.UnixMilli(ms)
 }
 
-// nextMoment is newMoment for a scheduled time: one already past is "due now".
-func nextMoment(now, t time.Time) moment {
-	m := newMoment(now, t)
+// NextMoment is NewMoment for a scheduled time: one already past is "due now".
+func NextMoment(now, t time.Time) Moment {
+	m := NewMoment(now, t)
 	if !m.Zero && !t.After(now) {
 		m.Rel = "due now"
 	}
@@ -117,48 +114,4 @@ func VNTime(t time.Time, layout string) string {
 		return "-"
 	}
 	return t.In(journey.Zone).Format(layout)
-}
-
-// byteSize formats a size with binary units.
-func byteSize(n uint64) string {
-	const unit = 1024
-	if n < unit {
-		return fmt.Sprintf("%d B", n)
-	}
-	f, i := float64(n)/unit, 0
-	for f >= unit && i < 3 {
-		f /= unit
-		i++
-	}
-	return fmt.Sprintf("%.1f %ciB", f, "KMGT"[i])
-}
-
-// VND writes whole VND grouped: -99.000đ.
-func VND(n int64) string {
-	sign, s := "", strconv.FormatInt(n, 10)
-	if s[0] == '-' {
-		sign, s = "-", s[1:]
-	}
-	for i := len(s) - 3; i > 0; i -= 3 {
-		s = s[:i] + "." + s[i:]
-	}
-	return sign + s + "đ"
-}
-
-// MaskEmail keeps the first character and the domain: a***@example.com.
-func MaskEmail(email string) string {
-	at := strings.LastIndexByte(email, '@')
-	if at <= 0 {
-		return "***"
-	}
-	_, size := utf8.DecodeRuneInString(email)
-	return email[:size] + "***" + email[at:]
-}
-
-// ShortID is enough of a UUID to tell rows apart.
-func ShortID(id string) string {
-	if len(id) > 8 {
-		return id[:8]
-	}
-	return id
 }

@@ -1,12 +1,12 @@
 package flags
 
 import (
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 )
 
 // Columns explains every column of the tables of this page, by table id.
-func Columns() map[string][]ui.Column {
-	return map[string][]ui.Column{
+func Columns() map[string][]table.Column {
+	return map[string][]table.Column{
 		"features": {
 			{Name: "Feature", Help: "Key the apps receive from /v1/features, and what switching it off does. Click it to change it."},
 			{Name: "Switched", Help: "Master switch. off = nobody gets the feature."},

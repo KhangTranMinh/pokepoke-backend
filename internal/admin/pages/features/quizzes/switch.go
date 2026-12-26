@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -29,9 +31,9 @@ func (h *Page) quizSwitch(apply bool) http.HandlerFunc {
 			h.renderQuizList(w, r, http.StatusBadRequest, quizzesData{FormError: "Tick at least one quiz first."})
 			return
 		}
-		var changes []ui.Change
+		var changes []widget.Change
 		var targets []int64
-		var fields []ui.Field
+		var fields []form.Field
 		for _, raw := range ids {
 			id, err := strconv.ParseInt(raw, 10, 64)
 			if err != nil || id < 1 {
@@ -45,19 +47,19 @@ func (h *Page) quizSwitch(apply bool) http.HandlerFunc {
 			}
 			// "off" on a quiz waiting for review is a change too: it rejects it.
 			if s.State() != to {
-				changes = append(changes, ui.Change{Name: "#" + raw + " " + s.PokemonName, Old: quizStatePill(s.State()).Text, New: to})
-				targets, fields = append(targets, id), append(fields, ui.Field{Name: "id", Value: raw})
+				changes = append(changes, widget.Change{Name: "#" + raw + " " + s.PokemonName, Old: quizStatePill(s.State()).Text, New: to})
+				targets, fields = append(targets, id), append(fields, form.Field{Name: "id", Value: raw})
 			}
 		}
-		back := ui.PathQuizzes
+		back := menu.PathQuizzes
 		if len(ids) == 1 {
 			back += "?" + url.Values{"id": {ids[0]}}.Encode()
 		}
 		if !apply && len(changes) > 0 {
-			h.renderQuizzes(w, r, http.StatusOK, quizzesData{Confirm: &ui.Confirm{
-				Title: fmt.Sprintf("Switch %d quizzes %s", len(changes), to), Action: ui.PathQuizzes + "/switch/apply", Changes: changes,
+			h.renderQuizzes(w, r, http.StatusOK, quizzesData{Confirm: &form.Confirm{
+				Title: fmt.Sprintf("Switch %d quizzes %s", len(changes), to), Action: menu.PathQuizzes + "/switch/apply", Changes: changes,
 				Note:   "The change applies at once.",
-				Fields: append(fields, ui.Field{Name: "to", Value: to}),
+				Fields: append(fields, form.Field{Name: "to", Value: to}),
 			}}, nil)
 			return
 		}

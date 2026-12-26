@@ -1,12 +1,12 @@
 package overview
 
 import (
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 )
 
 // Columns explains every column of the tables of this page, by table id.
-func Columns() map[string][]ui.Column {
-	return map[string][]ui.Column{
+func Columns() map[string][]table.Column {
+	return map[string][]table.Column{
 		"jobs": {
 			{Name: "Job", Help: "Name of a background task inside this server process, with what it does."},
 			{Name: "State", Help: "running = in progress now; idle = the last finished run succeeded; error = the last finished run failed; not run yet = no run has finished since the server started."},

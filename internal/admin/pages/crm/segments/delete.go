@@ -8,7 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -36,7 +38,7 @@ func (h *Page) segmentDelete(w http.ResponseWriter, r *http.Request) {
 		h.renderSegments(w, r, http.StatusConflict, d, nil)
 		return
 	}
-	nonce, err := ui.NewNonce()
+	nonce, err := form.NewNonce()
 	if err != nil {
 		h.segmentsFailed(w, r, err)
 		return
@@ -45,11 +47,11 @@ func (h *Page) segmentDelete(w http.ResponseWriter, r *http.Request) {
 	if s.Err == nil {
 		words = segment.Describe(s.Definition.Root)
 	}
-	h.renderSegments(w, r, http.StatusOK, segmentsData{Confirm: &ui.Confirm{
-		Key: segmentURL(ui.PathSegments+"/edit", s.ID, "id"), Title: "Delete segment “" + s.Name + "”", Action: ui.PathSegments + "/delete/apply",
-		Changes: []ui.Change{{Name: "Name", Old: s.Name, New: ""}, {Name: "Conditions", Old: words, New: ""}},
+	h.renderSegments(w, r, http.StatusOK, segmentsData{Confirm: &form.Confirm{
+		Key: segmentURL(menu.PathSegments+"/edit", s.ID, "id"), Title: "Delete segment “" + s.Name + "”", Action: menu.PathSegments + "/delete/apply",
+		Changes: []widget.Change{{Name: "Name", Old: s.Name, New: ""}, {Name: "Conditions", Old: words, New: ""}},
 		Note:    "The accounts are not touched. The history keeps what the segment was.",
-		Fields:  []ui.Field{{Name: "id", Value: strconv.FormatInt(s.ID, 10)}, {Name: "revision", Value: strconv.FormatInt(s.Revision, 10)}, {Name: "nonce", Value: nonce}},
+		Fields:  []form.Field{{Name: "id", Value: strconv.FormatInt(s.ID, 10)}, {Name: "revision", Value: strconv.FormatInt(s.Revision, 10)}, {Name: "nonce", Value: nonce}},
 	}}, nil)
 }
 
@@ -58,9 +60,9 @@ func (h *Page) segmentDeleteApply(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}
-	id, revision, ok := ui.PostedIDs(r)
+	id, revision, ok := form.PostedIDs(r)
 	nonce := r.PostFormValue("nonce")
-	if !ok || !ui.ValidNonce(nonce) {
+	if !ok || !form.ValidNonce(nonce) {
 		badSegmentForm(w)
 		return
 	}
@@ -95,6 +97,6 @@ func (h *Page) segmentDeleteApply(w http.ResponseWriter, r *http.Request) {
 		if !first {
 			done = "duplicate"
 		}
-		http.Redirect(w, r, ui.PathSegments+"?done="+done, http.StatusSeeOther)
+		http.Redirect(w, r, menu.PathSegments+"?done="+done, http.StatusSeeOther)
 	}
 }

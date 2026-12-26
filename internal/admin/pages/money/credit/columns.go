@@ -1,12 +1,12 @@
 package credit
 
 import (
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 )
 
 // Columns explains every column of the tables of this page, by table id.
-func Columns() map[string][]ui.Column {
-	return map[string][]ui.Column{
+func Columns() map[string][]table.Column {
+	return map[string][]table.Column{
 		"creditEntries": {
 			{Name: "Time", Help: "When the entry was written (UTC)."},
 			{Name: "Amount", Help: "Credit added (+) or spent (-)."},

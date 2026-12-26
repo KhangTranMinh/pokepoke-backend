@@ -12,6 +12,10 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	featureflags "github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
@@ -59,13 +63,13 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathFeatures, h.features)
-	handle("POST "+ui.PathFeatures, h.featureReview)
-	handle("POST "+ui.PathFeatures+"/apply", h.featureApply)
-	handle("POST "+ui.PathFeatures+"/users", h.featureUserAdd)
-	handle("POST "+ui.PathFeatures+"/users/apply", h.featureUserAddApply)
-	handle("POST "+ui.PathFeatures+"/users/remove", h.featureUserRemove)
-	handle("POST "+ui.PathFeatures+"/users/remove/apply", h.featureUserRemoveApply)
+	handle("GET "+menu.PathFeatures, h.features)
+	handle("POST "+menu.PathFeatures, h.featureReview)
+	handle("POST "+menu.PathFeatures+"/apply", h.featureApply)
+	handle("POST "+menu.PathFeatures+"/users", h.featureUserAdd)
+	handle("POST "+menu.PathFeatures+"/users/apply", h.featureUserAddApply)
+	handle("POST "+menu.PathFeatures+"/users/remove", h.featureUserRemove)
+	handle("POST "+menu.PathFeatures+"/users/remove/apply", h.featureUserRemoveApply)
 }
 
 // flagRow is one flag in the list.
@@ -101,20 +105,20 @@ type flagDetail struct {
 type flagHistoryRow struct {
 	At         time.Time
 	Key, Who   string
-	Changes    []ui.Change
-	First      string     // the first save of the flag, in one line
-	All        []ui.Field // the settings after the change
-	Raw        string     // a stored line that can not be read, as it is
-	UserAction string     // "Added" / "Removed"
-	User       string     // masked email, "" = account deleted
+	Changes    []widget.Change
+	First      string       // the first save of the flag, in one line
+	All        []form.Field // the settings after the change
+	Raw        string       // a stored line that can not be read, as it is
+	UserAction string       // "Added" / "Removed"
+	User       string       // masked email, "" = account deleted
 }
 
 type featuresData struct {
 	CSRF    string
 	Notice  string
-	Rows    []flagRow   // the list
-	Detail  *flagDetail // one flag
-	Confirm *ui.Confirm // step one of a write
+	Rows    []flagRow     // the list
+	Detail  *flagDetail   // one flag
+	Confirm *form.Confirm // step one of a write
 	History []flagHistoryRow
 }
 
@@ -159,7 +163,7 @@ func (h *Page) renderFeatures(w http.ResponseWriter, r *http.Request, status int
 			h.LoadErr(r, "users", err, &errs)
 		}
 		for _, u := range users {
-			detail.Users = append(detail.Users, flagUserRow{ID: u.ID, Name: u.DisplayName, Email: ui.MaskEmail(u.Email), AddedAt: ui.MsTime(u.AddedAt), AddedBy: u.AddedBy})
+			detail.Users = append(detail.Users, flagUserRow{ID: u.ID, Name: u.DisplayName, Email: format.MaskEmail(u.Email), AddedAt: format.MsTime(u.AddedAt), AddedBy: u.AddedBy})
 		}
 	} else {
 		for _, def := range featureflags.Definitions() {

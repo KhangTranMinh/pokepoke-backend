@@ -1,12 +1,12 @@
 package logs
 
 import (
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 )
 
 // Columns explains every column of the tables of this page, by table id.
-func Columns() map[string][]ui.Column {
-	return map[string][]ui.Column{
+func Columns() map[string][]table.Column {
+	return map[string][]table.Column{
 		"logs": {
 			{Name: "Time", Help: "When the line was written."},
 			{Name: "Level", Help: "INFO = normal activity; WARN = something unusual that was handled; ERROR = something failed and may need attention."},

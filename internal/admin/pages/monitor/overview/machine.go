@@ -3,7 +3,7 @@ package overview
 import (
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/machine"
 )
 
@@ -46,7 +46,7 @@ func newMeter(free, total uint64, warnPct, badPct int) meter {
 type machineData struct {
 	machine.Info
 	Memory, Disk meter
-	Status       ui.Pill // of the latest backup
+	Status       widget.Pill // of the latest backup
 }
 
 func newMachineData(now time.Time, in machine.Info) machineData {
@@ -58,16 +58,16 @@ func newMachineData(now time.Time, in machine.Info) machineData {
 	}
 }
 
-func backupPill(now time.Time, b machine.Backup) ui.Pill {
+func backupPill(now time.Time, b machine.Backup) widget.Pill {
 	switch age := now.Sub(b.FinishedAt); {
 	case !b.Configured:
-		return ui.Pill{}
+		return widget.Pill{}
 	case b.Error != "":
-		return ui.Pill{Text: "unknown", Tone: "bad"}
+		return widget.Pill{Text: "unknown", Tone: "bad"}
 	case age > backupStaleAge:
-		return ui.Pill{Text: "stale", Tone: "bad"}
+		return widget.Pill{Text: "stale", Tone: "bad"}
 	case age > backupLateAge:
-		return ui.Pill{Text: "late", Tone: "warn"}
+		return widget.Pill{Text: "late", Tone: "warn"}
 	}
-	return ui.Pill{Text: "fresh", Tone: "ok"}
+	return widget.Pill{Text: "fresh", Tone: "ok"}
 }

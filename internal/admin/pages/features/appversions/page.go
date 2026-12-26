@@ -13,6 +13,9 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -61,9 +64,9 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathApp, h.app)
-	handle("POST "+ui.PathApp, h.appReview)
-	handle("POST "+ui.PathApp+"/apply", h.appApply)
+	handle("GET "+menu.PathApp, h.app)
+	handle("POST "+menu.PathApp, h.appReview)
+	handle("POST "+menu.PathApp+"/apply", h.appApply)
 }
 
 // appCard is the current rules of one platform and its edit form.
@@ -80,7 +83,7 @@ type appCard struct {
 type appConfirm struct {
 	Platform   string
 	Form       appconfig.Settings
-	Changes    []ui.Change
+	Changes    []widget.Change
 	Blocked    int64 // active devices older than the new minimum
 	CountKnown bool
 }
@@ -122,7 +125,7 @@ func currentSettings(info appconfig.Info) appconfig.Settings {
 // renderApp renders the form page; edit, when not nil, replaces the card of its platform.
 func (h *Page) renderApp(w http.ResponseWriter, r *http.Request, status int, edit *appCard) {
 	var errs []string
-	d := appData{CSRF: h.SessionCSRF(r), Saved: ui.OneOf(r.URL.Query().Get("saved"), platforms...)}
+	d := appData{CSRF: h.SessionCSRF(r), Saved: table.OneOf(r.URL.Query().Get("saved"), platforms...)}
 	devices, err := h.source.InstallationBreakdown(r.Context(), h.Clock.Now())
 	if err != nil {
 		h.LoadErr(r, "device counts", err, &errs)
@@ -179,7 +182,7 @@ func (h *Page) appReview(w http.ResponseWriter, r *http.Request) {
 	info, _ := h.apps.Policy().Info(platform)
 	old := currentSettings(info)
 	c := &appConfirm{Platform: platform, Form: s}
-	for _, f := range []ui.Change{
+	for _, f := range []widget.Change{
 		{Name: "Minimum version", Old: old.MinVersion, New: s.MinVersion},
 		{Name: "Latest version", Old: old.LatestVersion, New: s.LatestVersion},
 		{Name: "Update URL", Old: old.UpdateURL, New: s.UpdateURL},
@@ -216,7 +219,7 @@ func (h *Page) appApply(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not save, nothing was changed (see the log page)", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, ui.PathApp+"?saved="+platform, http.StatusSeeOther) //nolint:gosec // G710: a path of this dashboard, the values are encoded or checked above
+	http.Redirect(w, r, menu.PathApp+"?saved="+platform, http.StatusSeeOther) //nolint:gosec // G710: a path of this dashboard, the values are encoded or checked above
 }
 
 // changedAt is the time of a history entry.

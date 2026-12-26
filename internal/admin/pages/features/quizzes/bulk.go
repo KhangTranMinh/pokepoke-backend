@@ -9,7 +9,9 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/quiz"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -73,7 +75,7 @@ func (h *Page) quizBulkReview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	nonce, err := ui.NewNonce()
+	nonce, err := form.NewNonce()
 	if err != nil {
 		h.quizFailed(w, r, err)
 		return
@@ -82,11 +84,11 @@ func (h *Page) quizBulkReview(w http.ResponseWriter, r *http.Request) {
 	if n == 0 {
 		what, n = "picked at random", b.count
 	}
-	h.renderQuizzes(w, r, http.StatusOK, quizzesData{Confirm: &ui.Confirm{
-		Title: "Create " + strconv.Itoa(n) + " quizzes", Action: ui.PathQuizzes + "/bulk/apply",
-		Changes: []ui.Change{{Name: "Pokémon", Old: "-", New: what}},
+	h.renderQuizzes(w, r, http.StatusOK, quizzesData{Confirm: &form.Confirm{
+		Title: "Create " + strconv.Itoa(n) + " quizzes", Action: menu.PathQuizzes + "/bulk/apply",
+		Changes: []widget.Change{{Name: "Pokémon", Old: "-", New: what}},
 		Note:    "They are created switched off, with suggested wrong names, for you to review. This can take a few seconds.",
-		Fields:  []ui.Field{{Name: "count", Value: strconv.Itoa(b.count)}, {Name: "list", Value: strings.Join(b.names, " ")}, {Name: "nonce", Value: nonce}},
+		Fields:  []form.Field{{Name: "count", Value: strconv.Itoa(b.count)}, {Name: "list", Value: strings.Join(b.names, " ")}, {Name: "nonce", Value: nonce}},
 	}}, nil)
 }
 
@@ -97,7 +99,7 @@ func (h *Page) quizBulk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	nonce := r.PostFormValue("nonce")
-	if !ui.ValidNonce(nonce) {
+	if !form.ValidNonce(nonce) {
 		http.Error(w, "bad form, start again", http.StatusBadRequest)
 		return
 	}
@@ -128,5 +130,5 @@ func (h *Page) quizBulk(w http.ResponseWriter, r *http.Request) {
 	if !first {
 		done.Set("done", "duplicate")
 	}
-	http.Redirect(w, r, ui.PathQuizzes+"?"+done.Encode(), http.StatusSeeOther)
+	http.Redirect(w, r, menu.PathQuizzes+"?"+done.Encode(), http.StatusSeeOther)
 }

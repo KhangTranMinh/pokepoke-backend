@@ -1,4 +1,6 @@
-package ui
+// Package widget is what the pages of /admin draw besides tables and forms:
+// status pills, the bar chart and the old → new lines of a change.
+package widget
 
 // Nhãn màu trạng thái.
 

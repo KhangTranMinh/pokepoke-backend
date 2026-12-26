@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 
@@ -40,9 +42,9 @@ func version(v string) string {
 }
 
 // changedValues is one line per setting that differs, in the words of the form.
-func changedValues(old, v db.FlagValues) []ui.Change {
-	var out []ui.Change
-	for _, c := range []ui.Change{
+func changedValues(old, v db.FlagValues) []widget.Change {
+	var out []widget.Change
+	for _, c := range []widget.Change{
 		{Name: "Feature", Old: onOff(old.Enabled), New: onOff(v.Enabled)},
 		{Name: "Android", Old: onOff(old.Android), New: onOff(v.Android)},
 		{Name: "Android minimum version", Old: version(old.MinAndroid), New: version(v.MinAndroid)},
@@ -85,9 +87,9 @@ func firstSetup(v db.FlagValues) string {
 }
 
 // allSettings is the full state, for the folded part of a history line.
-func allSettings(v db.FlagValues) []ui.Field {
+func allSettings(v db.FlagValues) []form.Field {
 	platform := func(on bool, from string) string { return onOff(on) + ", " + version(from) }
-	return []ui.Field{
+	return []form.Field{
 		{Name: "Feature", Value: onOff(v.Enabled)},
 		{Name: "Android", Value: platform(v.Android, v.MinAndroid)},
 		{Name: "iOS", Value: platform(v.IOS, v.MinIOS)},
@@ -103,14 +105,14 @@ func historyRowsOf(entries []db.FlagHistoryEntry) []flagHistoryRow {
 	seen := map[string]bool{}
 	for i := len(entries) - 1; i >= 0; i-- {
 		e := entries[i]
-		row := flagHistoryRow{At: ui.MsTime(e.ChangedAt), Key: e.Key, Who: e.ChangedBy}
+		row := flagHistoryRow{At: format.MsTime(e.ChangedAt), Key: e.Key, Who: e.ChangedBy}
 		if e.Action != db.FlagUpdated {
 			row.UserAction = "Added"
 			if e.Action == db.FlagUserRemoved {
 				row.UserAction = "Removed"
 			}
 			if e.UserEmail != "" {
-				row.User = ui.MaskEmail(e.UserEmail)
+				row.User = format.MaskEmail(e.UserEmail)
 			}
 			rows[i] = row
 			continue

@@ -16,7 +16,7 @@ package admin
 // Trả HTML dựng sẵn ở server (template của từng trang), không phải JSON. Chỉ có một script tự viết
 // (ui/static/admin.js, mở hộp thoại); không có nó thì mọi link và form vẫn chạy như trang thường.
 //
-// Thêm một trang = một thư mục trong pages/<nhóm>/, một dòng ở ui/nav.go, một dòng ở Register bên dưới.
+// Thêm một trang = một thư mục trong pages/<nhóm>/, một dòng ở ui/menu/menu.go, một dòng ở Register bên dưới.
 
 import (
 	"fmt"
@@ -48,6 +48,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/users/accounts"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/users/devices"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/logbuf"
@@ -61,7 +62,7 @@ const (
 	// LoginAttemptsPerMinute is the POST /admin/login limit per IP.
 	LoginAttemptsPerMinute = auth.LoginAttemptsPerMinute
 	// PageSize is the number of rows per table page.
-	PageSize = ui.PageSize
+	PageSize = table.PageSize
 )
 
 // What the pages need, put together from what each page declares. The services

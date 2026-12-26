@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 	pushfeature "github.com/KhangTranMinh/pokepoke-backend/internal/feature/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
@@ -57,7 +59,7 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathPush, h.push)
+	handle("GET "+menu.PathPush, h.push)
 }
 
 type topicRow struct {
@@ -79,7 +81,7 @@ type pushData struct {
 	Topic, Status  string
 	TopicOptions   []string
 	StatusOptions  []string
-	Pager          ui.Pager
+	Pager          table.Pager
 	PushConfigured bool
 }
 
@@ -92,8 +94,8 @@ func (h *Page) push(w http.ResponseWriter, r *http.Request) {
 		topicNames[i] = t.Name
 	}
 	d.TopicOptions = topicNames
-	d.Topic = ui.OneOf(q.Get("topic"), topicNames...)
-	d.Status = ui.OneOf(q.Get("status"), d.StatusOptions...)
+	d.Topic = table.OneOf(q.Get("topic"), topicNames...)
+	d.Status = table.OneOf(q.Get("status"), d.StatusOptions...)
 
 	var errs []string
 	last, err := h.source.LastPushSends(ctx)
@@ -118,8 +120,8 @@ func (h *Page) push(w http.ResponseWriter, r *http.Request) {
 		d.Sent7d, d.Failed7d, d.Pending7d = pc.Sent, pc.Failed, pc.Pending
 	}
 	d.SuccessRate = successRate(d.Sent7d, d.Failed7d)
-	pg := ui.PageParam(r)
-	rows, total, err := h.source.ListPushSends(ctx, d.Topic, d.Status, ui.PageSize, (pg-1)*ui.PageSize)
+	pg := table.PageParam(r)
+	rows, total, err := h.source.ListPushSends(ctx, d.Topic, d.Status, table.PageSize, (pg-1)*table.PageSize)
 	if err != nil {
 		h.LoadErr(r, "push sends", err, &errs)
 	}
@@ -131,7 +133,7 @@ func (h *Page) push(w http.ResponseWriter, r *http.Request) {
 	if d.Status != "" {
 		fq.Set("status", d.Status)
 	}
-	d.Pager = ui.NewPager(ui.PathPush, fq, pg, total)
+	d.Pager = table.NewPager(menu.PathPush, fq, pg, total)
 	h.Render(w, r, http.StatusOK, h.WithErrors(h.View(r, "push", d), errs))
 }
 

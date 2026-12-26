@@ -1,12 +1,12 @@
 package journeys
 
 import (
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 )
 
 // Columns explains every column of the tables of this page, by table id.
-func Columns() map[string][]ui.Column {
-	return map[string][]ui.Column{
+func Columns() map[string][]table.Column {
+	return map[string][]table.Column{
 		"journeyLinks": {
 			{Name: "Step", Help: "Which move of the diagram: how far after (or before) the chosen step the later (or earlier) box is."},
 			{Name: "From", Help: "What happened first. “Visit started” = nothing before it."},

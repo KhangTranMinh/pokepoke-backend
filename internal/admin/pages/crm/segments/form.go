@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
 )
@@ -28,7 +28,7 @@ type segNode struct {
 	Path                             string
 	Errors                           []string
 	Label                            string
-	Ops, Values, Events, Matches, Ad []ui.Option
+	Ops, Values, Events, Matches, Ad []form.Option
 	CanGroup, Root                   bool
 }
 
@@ -248,10 +248,10 @@ func (n *segNode) change(do string, form url.Values) string {
 	return ""
 }
 
-func segOptions(list []segment.Choice, selected string) []ui.Option {
-	out := make([]ui.Option, len(list))
+func segOptions(list []segment.Choice, selected string) []form.Option {
+	out := make([]form.Option, len(list))
 	for i, c := range list {
-		out[i] = ui.Option{Value: c.Value, Label: c.Label, Selected: c.Value == selected}
+		out[i] = form.Option{Value: c.Value, Label: c.Label, Selected: c.Value == selected}
 	}
 	return out
 }
@@ -265,7 +265,7 @@ func (n *segNode) prepare(path string, problems segment.ValidationError) {
 		}
 	}
 	if n.IsGroup() {
-		n.Matches = ui.Choices(n.Match, [2]string{segment.MatchAll, "all of these (AND)"}, [2]string{segment.MatchAny, "any of these (OR)"})
+		n.Matches = form.Choices(n.Match, [2]string{segment.MatchAll, "all of these (AND)"}, [2]string{segment.MatchAny, "any of these (OR)"})
 		n.Ad = segOptions(segment.Types(), "")
 		n.CanGroup = strings.Count(path, ".")+2 <= segment.MaxDepth
 		for i, item := range n.Items {
@@ -281,9 +281,9 @@ func (n *segNode) prepare(path string, problems segment.ValidationError) {
 	n.Ops = segOptions(segment.Ops(n.Type), n.Op)
 	n.Values = segOptions(segment.Values(n.Type), n.Value)
 	if n.Type == segment.TypeDid || n.Type == segment.TypeNotDone {
-		n.Events = ui.StepOptions(n.Event, "")
+		n.Events = form.StepOptions(n.Event, "")
 		if !slices.Contains(journey.Steps(), n.Event) {
-			n.Events = append([]ui.Option{{Label: "(choose)", Selected: true}}, n.Events...)
+			n.Events = append([]form.Option{{Label: "(choose)", Selected: true}}, n.Events...)
 		}
 	}
 }

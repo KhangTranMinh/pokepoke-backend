@@ -1,12 +1,12 @@
 package accounts
 
 import (
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 )
 
 // Columns explains every column of the tables of this page, by table id.
-func Columns() map[string][]ui.Column {
-	return map[string][]ui.Column{
+func Columns() map[string][]table.Column {
+	return map[string][]table.Column{
 		"favourites": {
 			{Name: "Id", Help: "Pokémon number in PokeAPI."},
 			{Name: "Pokémon", Help: "Name of the Pokémon."},

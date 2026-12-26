@@ -13,6 +13,10 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -47,7 +51,7 @@ type Deps struct {
 type Page struct {
 	*ui.Screen
 	svc  Segments
-	runs ui.OnceRuns // one run per confirmed save or delete
+	runs form.OnceRuns // one run per confirmed save or delete
 }
 
 // New parses the templates of the page.
@@ -61,13 +65,13 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathSegments, h.segments)
-	handle("GET "+ui.PathSegments+"/new", h.segmentNew)
-	handle("GET "+ui.PathSegments+"/edit", h.segmentEdit)
-	handle("POST "+ui.PathSegments, h.segmentPost)
-	handle("POST "+ui.PathSegments+"/apply", h.segmentApply)
-	handle("POST "+ui.PathSegments+"/delete", h.segmentDelete)
-	handle("POST "+ui.PathSegments+"/delete/apply", h.segmentDeleteApply)
+	handle("GET "+menu.PathSegments, h.segments)
+	handle("GET "+menu.PathSegments+"/new", h.segmentNew)
+	handle("GET "+menu.PathSegments+"/edit", h.segmentEdit)
+	handle("POST "+menu.PathSegments, h.segmentPost)
+	handle("POST "+menu.PathSegments+"/apply", h.segmentApply)
+	handle("POST "+menu.PathSegments+"/delete", h.segmentDelete)
+	handle("POST "+menu.PathSegments+"/delete/apply", h.segmentDeleteApply)
 }
 
 type segmentRow struct {
@@ -102,8 +106,8 @@ type segmentHistoryRow struct {
 	At                time.Time
 	Who, What         string
 	Name, Old, New    string
-	URL               string      // "" for a deleted segment
-	Changes           []ui.Change // of the conditions, when a save changed them
+	URL               string          // "" for a deleted segment
+	Changes           []widget.Change // of the conditions, when a save changed them
 	OldName, Renaming string
 }
 
@@ -113,8 +117,8 @@ type segmentsData struct {
 	Rows         []segmentRow
 	Form         *segmentForm
 	Count        *segmentCount
-	Confirm      *ui.Confirm
-	Back         []ui.Field // the form to return to from a confirmation
+	Confirm      *form.Confirm
+	Back         []form.Field // the form to return to from a confirmation
 	Unreadable   *segmentRow
 	Revision, ID int64
 	History      []segmentHistoryRow
@@ -156,7 +160,7 @@ func (h *Page) renderSegments(w http.ResponseWriter, r *http.Request, status int
 			h.LoadErr(r, "change history", err, &errs)
 		}
 		for _, c := range history {
-			row := segmentHistoryRow{At: ui.MsTime(c.ChangedAt), Who: c.ChangedBy, What: map[string]string{
+			row := segmentHistoryRow{At: format.MsTime(c.ChangedAt), Who: c.ChangedBy, What: map[string]string{
 				db.SegmentCreated: "created", db.SegmentUpdated: "changed", db.SegmentDeleted: "deleted"}[c.Action],
 				Name: c.NewName, Old: describeStored(c.OldValue), New: describeStored(c.NewValue)}
 			if c.Action == db.SegmentDeleted {
@@ -165,7 +169,7 @@ func (h *Page) renderSegments(w http.ResponseWriter, r *http.Request, status int
 				row.OldName = c.OldName
 			}
 			if c.Action == db.SegmentUpdated && row.Old != row.New {
-				row.Changes = []ui.Change{{Name: "Conditions", Old: row.Old, New: row.New}}
+				row.Changes = []widget.Change{{Name: "Conditions", Old: row.Old, New: row.New}}
 			}
 			d.History = append(d.History, row)
 		}
@@ -181,8 +185,8 @@ func (h *Page) segments(w http.ResponseWriter, r *http.Request) {
 		h.LoadErr(r, "segments", err, &errs)
 	}
 	for _, s := range list {
-		row := segmentRow{ID: s.ID, Name: s.Name, Updated: ui.MsTime(s.UpdatedAt), By: s.UpdatedBy, Words: "(can not be read)", Broken: s.Err != nil,
-			EditURL: segmentURL(ui.PathSegments+"/edit", s.ID, "id"), CopyURL: segmentURL(ui.PathSegments+"/new", s.ID, "from")}
+		row := segmentRow{ID: s.ID, Name: s.Name, Updated: format.MsTime(s.UpdatedAt), By: s.UpdatedBy, Words: "(can not be read)", Broken: s.Err != nil,
+			EditURL: segmentURL(menu.PathSegments+"/edit", s.ID, "id"), CopyURL: segmentURL(menu.PathSegments+"/new", s.ID, "from")}
 		if s.Err == nil {
 			row.Words = segment.Describe(s.Definition.Root)
 		}
@@ -211,8 +215,8 @@ func (h *Page) countSegment(r *http.Request, def segment.Definition) *segmentCou
 		return failed(err)
 	}
 	for _, m := range sample {
-		out.Sample = append(out.Sample, sampleRow{Name: m.DisplayName, Email: ui.MaskEmail(m.Email), Demo: m.Demo, Push: m.Push,
-			URL: ui.PathJourneys + "?" + url.Values{"view": {"user"}, "user": {m.ID}}.Encode()})
+		out.Sample = append(out.Sample, sampleRow{Name: m.DisplayName, Email: format.MaskEmail(m.Email), Demo: m.Demo, Push: m.Push,
+			URL: menu.PathJourneys + "?" + url.Values{"view": {"user"}, "user": {m.ID}}.Encode()})
 	}
 	return out
 }
@@ -258,7 +262,7 @@ func (h *Page) editData(r *http.Request, s segment.Segment, message string) segm
 		return d
 	}
 	d.Form = &segmentForm{ID: s.ID, Revision: s.Revision, Name: s.Name, Root: formNode(s.Definition.Root), Message: message,
-		CopyURL: segmentURL(ui.PathSegments+"/new", s.ID, "from")}
+		CopyURL: segmentURL(menu.PathSegments+"/new", s.ID, "from")}
 	d.Form.Root.prepare(segRoot, nil)
 	d.Count = h.countSegment(r, s.Definition)
 	return d

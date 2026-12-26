@@ -1,12 +1,12 @@
 package subscriptions
 
 import (
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 )
 
 // Columns explains every column of the tables of this page, by table id.
-func Columns() map[string][]ui.Column {
-	return map[string][]ui.Column{
+func Columns() map[string][]table.Column {
+	return map[string][]table.Column{
 		"subscriptions": {
 			{Name: "Account", Help: "Email masked. Click it for the plan, its periods and the test switch."},
 			{Name: "Plan", Help: "Plan of the running period; an arrow = what it changes to at the next renewal."},

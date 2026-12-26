@@ -1,12 +1,12 @@
 package campaigns
 
 import (
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 )
 
 // Columns explains every column of the tables of this page, by table id.
-func Columns() map[string][]ui.Column {
-	return map[string][]ui.Column{
+func Columns() map[string][]table.Column {
+	return map[string][]table.Column{
 		"campaigns": {
 			{Name: "Campaign", Help: "Its name and category."},
 			{Name: "When", Help: "What sends it, and to which segment."},

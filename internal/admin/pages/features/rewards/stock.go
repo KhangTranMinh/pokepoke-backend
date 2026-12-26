@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	cardshop "github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -62,7 +64,7 @@ func (h *Page) rewardStockReview(w http.ResponseWriter, r *http.Request) {
 		h.renderReward(w, r, http.StatusBadRequest, c.reward, nil, rewardsData{Error: stockRefused(c.reward.Stock)})
 		return
 	}
-	nonce, err := ui.NewNonce()
+	nonce, err := form.NewNonce()
 	if err != nil {
 		h.rewardFailed(w, r, err)
 		return
@@ -72,11 +74,11 @@ func (h *Page) rewardStockReview(w http.ResponseWriter, r *http.Request) {
 	if c.op == stockRemove {
 		title = "Remove " + amount + " from the stock of " + c.reward.Name
 	}
-	h.renderRewards(w, r, http.StatusOK, rewardsData{Confirm: &ui.Confirm{
-		Title: title, Action: ui.PathRewards + "/stock/apply",
-		Changes: []ui.Change{{Name: "Stock", Old: strconv.FormatInt(c.reward.Stock, 10), New: strconv.FormatInt(next, 10)}},
+	h.renderRewards(w, r, http.StatusOK, rewardsData{Confirm: &form.Confirm{
+		Title: title, Action: menu.PathRewards + "/stock/apply",
+		Changes: []widget.Change{{Name: "Stock", Old: strconv.FormatInt(c.reward.Stock, 10), New: strconv.FormatInt(next, 10)}},
 		Note:    "The amount is added to whatever the stock is when you confirm, so a checkout in between is not undone.",
-		Fields:  []ui.Field{{Name: "id", Value: id}, {Name: "operation", Value: c.op}, {Name: "amount", Value: amount}, {Name: "nonce", Value: nonce}},
+		Fields:  []form.Field{{Name: "id", Value: id}, {Name: "operation", Value: c.op}, {Name: "amount", Value: amount}, {Name: "nonce", Value: nonce}},
 	}}, nil)
 }
 
@@ -87,7 +89,7 @@ func (h *Page) rewardStock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	nonce := r.PostFormValue("nonce")
-	if !ui.ValidNonce(nonce) {
+	if !form.ValidNonce(nonce) {
 		http.Error(w, "bad form, start again", http.StatusBadRequest)
 		return
 	}

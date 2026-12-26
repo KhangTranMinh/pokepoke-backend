@@ -15,6 +15,10 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	cardshop "github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards/tcgdex"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
@@ -59,7 +63,7 @@ type Deps struct {
 type Page struct {
 	*ui.Screen
 	shop Rewards
-	runs ui.OnceRuns // one run per submitted add or stock form
+	runs form.OnceRuns // one run per submitted add or stock form
 }
 
 // New parses the templates of the page.
@@ -73,21 +77,21 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathRewards, h.rewards)
-	handle("POST "+ui.PathRewards, h.rewardCreateReview)
-	handle("POST "+ui.PathRewards+"/apply", h.rewardCreate)
-	handle("POST "+ui.PathRewards+"/edit", h.rewardEdit(false))
-	handle("POST "+ui.PathRewards+"/edit/apply", h.rewardEdit(true))
-	handle("POST "+ui.PathRewards+"/stock", h.rewardStockReview)
-	handle("POST "+ui.PathRewards+"/stock/apply", h.rewardStock)
-	handle("POST "+ui.PathRewards+"/switch", h.rewardSwitch(false))
-	handle("POST "+ui.PathRewards+"/switch/apply", h.rewardSwitch(true))
+	handle("GET "+menu.PathRewards, h.rewards)
+	handle("POST "+menu.PathRewards, h.rewardCreateReview)
+	handle("POST "+menu.PathRewards+"/apply", h.rewardCreate)
+	handle("POST "+menu.PathRewards+"/edit", h.rewardEdit(false))
+	handle("POST "+menu.PathRewards+"/edit/apply", h.rewardEdit(true))
+	handle("POST "+menu.PathRewards+"/stock", h.rewardStockReview)
+	handle("POST "+menu.PathRewards+"/stock/apply", h.rewardStock)
+	handle("POST "+menu.PathRewards+"/switch", h.rewardSwitch(false))
+	handle("POST "+menu.PathRewards+"/switch/apply", h.rewardSwitch(true))
 }
 
 type rewardView struct {
 	db.RewardStats
 	Image string
-	State ui.Pill
+	State widget.Pill
 }
 
 // rewardForm is the name, rarity, price and stock as typed.
@@ -113,7 +117,7 @@ type rewardsData struct {
 	Error    string
 	Rarities []string
 
-	Confirm *ui.Confirm
+	Confirm *form.Confirm
 	Draft   *rewardDraft
 	Detail  *rewardView
 	Edit    rewardForm // of Detail
@@ -135,11 +139,11 @@ var rewardNotices = map[string]string{
 	"saved":     "Saved. It is in effect now.",
 }
 
-func rewardStatePill(enabled bool) ui.Pill {
+func rewardStatePill(enabled bool) widget.Pill {
 	if enabled {
-		return ui.Pill{Tone: "ok", Text: "on"}
+		return widget.Pill{Tone: "ok", Text: "on"}
 	}
-	return ui.Pill{Text: "off"}
+	return widget.Pill{Text: "off"}
 }
 
 func (h *Page) rewardView(s db.RewardStats) rewardView {
@@ -178,10 +182,10 @@ func (h *Page) renderRewardList(w http.ResponseWriter, r *http.Request, status i
 	}
 	if len(rows) > rewardRows {
 		rows = rows[:rewardRows]
-		d.Older = ui.PathRewards + "?before=" + strconv.FormatInt(rows[len(rows)-1].ID, 10)
+		d.Older = menu.PathRewards + "?before=" + strconv.FormatInt(rows[len(rows)-1].ID, 10)
 	}
 	if before > 0 {
-		d.Newer = ui.PathRewards
+		d.Newer = menu.PathRewards
 	}
 	for _, s := range rows {
 		d.Rows = append(d.Rows, h.rewardView(s))
@@ -193,13 +197,13 @@ func (h *Page) renderRewardList(w http.ResponseWriter, r *http.Request, status i
 	}
 	if len(orders) > rewardOrders {
 		orders = orders[:rewardOrders]
-		d.OlderOrders = ui.PathRewards + "?orders=" + strconv.FormatInt(orders[len(orders)-1].ID, 10)
+		d.OlderOrders = menu.PathRewards + "?orders=" + strconv.FormatInt(orders[len(orders)-1].ID, 10)
 	}
 	if beforeOrder > 0 {
-		d.NewestOrders = ui.PathRewards
+		d.NewestOrders = menu.PathRewards
 	}
 	for _, o := range orders {
-		d.Orders = append(d.Orders, rewardOrderView{RewardOrder: o, User: ui.MaskEmail(o.Email), At: ui.MsTime(o.CreatedAt)})
+		d.Orders = append(d.Orders, rewardOrderView{RewardOrder: o, User: format.MaskEmail(o.Email), At: format.MsTime(o.CreatedAt)})
 	}
 	h.renderRewards(w, r, status, d, errs)
 }
@@ -294,7 +298,7 @@ func (h *Page) rewards(w http.ResponseWriter, r *http.Request) {
 				d.Found = append(d.Found, rewardFound{ID: f.ID, Name: f.Name, Image: f.Image + "/low.webp", RewardID: f.RewardID})
 			}
 			link := func(p int) string {
-				return ui.PathRewards + "?" + url.Values{"q": {d.Query}, "page": {strconv.Itoa(p)}}.Encode()
+				return menu.PathRewards + "?" + url.Values{"q": {d.Query}, "page": {strconv.Itoa(p)}}.Encode()
 			}
 			if page > 1 {
 				d.Prev = link(page - 1)

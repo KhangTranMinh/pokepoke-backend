@@ -1,4 +1,4 @@
-package ui
+package table
 
 import (
 	"net/http"
@@ -52,14 +52,4 @@ func NewPager(path string, q url.Values, page int, total int64) Pager {
 		pg.NextURL = link(page + 1)
 	}
 	return pg
-}
-
-// OneOf returns v when it is one of allowed, else "".
-func OneOf(v string, allowed ...string) string {
-	for _, a := range allowed {
-		if v == a {
-			return v
-		}
-	}
-	return ""
 }

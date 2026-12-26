@@ -17,6 +17,11 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -43,7 +48,7 @@ type Deps struct {
 type Page struct {
 	*ui.Screen
 	svc  Cards
-	runs ui.OnceRuns // one run per submitted balance form
+	runs form.OnceRuns // one run per submitted balance form
 }
 
 // New parses the templates of the page.
@@ -57,9 +62,9 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathCards, h.cards)
-	handle("POST "+ui.PathCards, h.cardReview)
-	handle("POST "+ui.PathCards+"/apply", h.cardApply)
+	handle("GET "+menu.PathCards, h.cards)
+	handle("POST "+menu.PathCards, h.cardReview)
+	handle("POST "+menu.PathCards+"/apply", h.cardApply)
 }
 
 const (
@@ -97,12 +102,12 @@ type cardLine struct {
 	At       time.Time
 	What     string
 	User     string // masked email
-	State    ui.Pill
+	State    widget.Pill
 	Declined bool
 }
 
 func newCardLine(e db.VirtualCardEntry) cardLine {
-	l := cardLine{VirtualCardEntry: e, At: ui.MsTime(e.CreatedAt), State: ui.Pill{Tone: "ok", Text: "succeeded"}}
+	l := cardLine{VirtualCardEntry: e, At: format.MsTime(e.CreatedAt), State: widget.Pill{Tone: "ok", Text: "succeeded"}}
 	switch e.Kind {
 	case payment.KindOpening:
 		l.What = "Initial balance"
@@ -112,7 +117,7 @@ func newCardLine(e db.VirtualCardEntry) cardLine {
 		l.What = "Balance set back by " + e.Actor
 	case payment.KindRefund:
 		l.What = "Refund " + e.Product
-		l.State = ui.Pill{Tone: "info", Text: "refund"}
+		l.State = widget.Pill{Tone: "info", Text: "refund"}
 	case payment.KindCharge:
 		l.What = "Payment " + e.Product
 		if e.Renewal {
@@ -120,17 +125,17 @@ func newCardLine(e db.VirtualCardEntry) cardLine {
 		}
 	}
 	if e.Email != "" {
-		l.User = ui.MaskEmail(e.Email)
+		l.User = format.MaskEmail(e.Email)
 	}
 	if e.Status == string(payment.StatusDeclined) {
-		l.Declined, l.State = true, ui.Pill{Tone: "bad", Text: e.FailureCode}
+		l.Declined, l.State = true, widget.Pill{Tone: "bad", Text: e.FailureCode}
 	}
 	return l
 }
 
 type cardsData struct {
 	CSRF, Notice, Error string
-	Confirm             *ui.Confirm
+	Confirm             *form.Confirm
 	Rows                []cardView
 	Detail              *cardView
 	Lines               []cardLine
@@ -154,7 +159,7 @@ func (h *Page) renderCard(w http.ResponseWriter, r *http.Request, status int, c 
 	var errs []string
 	v := newCardView(c)
 	d.Detail, d.Paged = &v, before > 0
-	rows, next, err := h.svc.History(r.Context(), c.ID, before, ui.PageSize)
+	rows, next, err := h.svc.History(r.Context(), c.ID, before, table.PageSize)
 	if err != nil {
 		h.LoadErr(r, "card history", err, &errs)
 	}
@@ -235,7 +240,7 @@ func (h *Page) cardForm(w http.ResponseWriter, r *http.Request) (cardChange, boo
 		typed := strings.TrimSpace(r.PostFormValue("amount"))
 		n, err := strconv.ParseInt(typed, 10, 64)
 		if err != nil || n < 1 || n > payment.MaxTopUp {
-			h.renderCard(w, r, http.StatusBadRequest, card, 0, cardsData{Amount: typed, Error: "Amount must be a whole number of VND from 1 to " + ui.VND(payment.MaxTopUp) + "."})
+			h.renderCard(w, r, http.StatusBadRequest, card, 0, cardsData{Amount: typed, Error: "Amount must be a whole number of VND from 1 to " + format.VND(payment.MaxTopUp) + "."})
 			return c, false
 		}
 		c.amount = n
@@ -247,7 +252,7 @@ func (h *Page) cardForm(w http.ResponseWriter, r *http.Request) (cardChange, boo
 }
 
 func cardTooHigh() string {
-	return "Nothing was changed: a card holds at most " + ui.VND(payment.MaxBalance) + "."
+	return "Nothing was changed: a card holds at most " + format.VND(payment.MaxBalance) + "."
 }
 
 const cardNothingToReset = "Nothing to change: the balance already is the initial one."
@@ -260,7 +265,7 @@ func (h *Page) cardReview(w http.ResponseWriter, r *http.Request) {
 	}
 	id := strconv.FormatInt(c.card.ID, 10)
 	next := c.card.Balance + c.amount
-	title := "Top up card ending " + c.card.Last4() + " with " + ui.VND(c.amount)
+	title := "Top up card ending " + c.card.Last4() + " with " + format.VND(c.amount)
 	note := "The amount is added to whatever the balance is when you confirm."
 	if c.op == cardReset {
 		if c.card.Balance == c.card.InitialBalance {
@@ -268,23 +273,23 @@ func (h *Page) cardReview(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		next = c.card.InitialBalance
-		title = "Set card ending " + c.card.Last4() + " back to " + ui.VND(next)
+		title = "Set card ending " + c.card.Last4() + " back to " + format.VND(next)
 		note = "A new line is added to the history; no line is changed. The balance ends at the initial one even if it moves before you confirm."
 	}
 	if next > payment.MaxBalance {
 		h.renderCard(w, r, http.StatusBadRequest, c.card, 0, cardsData{Error: cardTooHigh()})
 		return
 	}
-	nonce, err := ui.NewNonce()
+	nonce, err := form.NewNonce()
 	if err != nil {
 		h.cardFailed(w, r, err)
 		return
 	}
-	h.renderCards(w, r, http.StatusOK, cardsData{Confirm: &ui.Confirm{
-		Key: id, Title: title, Action: ui.PathCards + "/apply",
-		Changes: []ui.Change{{Name: "Balance", Old: ui.VND(c.card.Balance), New: ui.VND(next)}},
+	h.renderCards(w, r, http.StatusOK, cardsData{Confirm: &form.Confirm{
+		Key: id, Title: title, Action: menu.PathCards + "/apply",
+		Changes: []widget.Change{{Name: "Balance", Old: format.VND(c.card.Balance), New: format.VND(next)}},
 		Note:    note,
-		Fields: []ui.Field{
+		Fields: []form.Field{
 			{Name: "id", Value: id}, {Name: "operation", Value: c.op}, {Name: "amount", Value: strconv.FormatInt(c.amount, 10)}, {Name: "nonce", Value: nonce},
 		},
 	}}, nil)
@@ -297,7 +302,7 @@ func (h *Page) cardApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	nonce := r.PostFormValue("nonce")
-	if !ui.ValidNonce(nonce) {
+	if !form.ValidNonce(nonce) {
 		http.Error(w, "bad form, start again from the card page", http.StatusBadRequest)
 		return
 	}
@@ -324,5 +329,5 @@ func (h *Page) cardApply(w http.ResponseWriter, r *http.Request) {
 	if change, _ := res.(payment.Change); !first || change.Duplicate {
 		done = "duplicate"
 	}
-	http.Redirect(w, r, ui.PathCards+"?"+url.Values{"id": {strconv.FormatInt(c.card.ID, 10)}, "done": {done}}.Encode(), http.StatusSeeOther)
+	http.Redirect(w, r, menu.PathCards+"?"+url.Values{"id": {strconv.FormatInt(c.card.ID, 10)}, "done": {done}}.Encode(), http.StatusSeeOther)
 }

@@ -5,7 +5,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/campaign"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
@@ -14,7 +17,7 @@ import (
 type campaignRow struct {
 	ID, Revision                 int64
 	Name, Kind, When, Audience   string
-	State                        ui.Pill
+	State                        widget.Pill
 	Numbers                      campaign.Numbers
 	CanEdit, CanStart, CanPause  bool
 	CanEnd, Resume, Broken       bool
@@ -30,7 +33,7 @@ type campaignsData struct {
 	Stop                  campaign.Stop
 	Rows                  []campaignRow
 
-	Confirm *ui.Confirm
+	Confirm *form.Confirm
 	Form    *campaignForm
 	Preview *campaignPreview
 	Test    *campaignTest
@@ -67,7 +70,7 @@ func waitWords(d time.Duration) string {
 	if d == 0 {
 		return "0 min"
 	}
-	return ui.HumanDuration(d)
+	return format.HumanDuration(d)
 }
 
 // segmentNames of the saved segments by id.
@@ -122,15 +125,15 @@ func (h *Page) listData(r *http.Request, errs *[]string) campaignsData {
 		id := "?id=" + strconv.FormatInt(c.ID, 10)
 		row := campaignRow{
 			ID: c.ID, Revision: c.Revision, Name: c.Name, Kind: c.Category, When: campaignWhen(c.Definition),
-			Audience: audienceWords(c.SegmentID, names), InApp: c.InApp, Push: c.Push, State: ui.Pill{Text: c.Status, Tone: campaignStates[c.Status]}, Numbers: c.Numbers,
+			Audience: audienceWords(c.SegmentID, names), InApp: c.InApp, Push: c.Push, State: widget.Pill{Text: c.Status, Tone: campaignStates[c.Status]}, Numbers: c.Numbers,
 			Broken:  c.Err != nil,
 			CanEdit: c.Status == campaign.StatusDraft || c.Status == campaign.StatusPaused,
-			EditURL: ui.PathCampaigns + "/edit" + id, PreviewURL: ui.PathCampaigns + "/preview" + id, TestURL: ui.PathCampaigns + "/test" + id,
+			EditURL: menu.PathCampaigns + "/edit" + id, PreviewURL: menu.PathCampaigns + "/preview" + id, TestURL: menu.PathCampaigns + "/test" + id,
 			CanStart: c.Status == campaign.StatusDraft || c.Status == campaign.StatusPaused, Resume: c.Status == campaign.StatusPaused,
 			CanPause: c.Status == campaign.StatusRunning, CanEnd: c.Status != campaign.StatusEnded,
 		}
 		if c.Status != campaign.StatusDraft {
-			row.ReportURL = ui.PathCampaigns + "/report" + id
+			row.ReportURL = menu.PathCampaigns + "/report" + id
 		}
 		d.Rows = append(d.Rows, row)
 	}

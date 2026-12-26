@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	recorder "github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/traffic"
 )
 
@@ -41,7 +43,7 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathTraffic, h.traffic)
+	handle("GET "+menu.PathTraffic, h.traffic)
 }
 
 type routeRow struct {
@@ -55,7 +57,7 @@ type trafficData struct {
 	Rate5xx, Rate4xx string
 	Bad5xx           bool
 	Peak             int64
-	Chart            []ui.ChartBar
+	Chart            []widget.ChartBar
 	Rows             []routeRow
 }
 
@@ -86,9 +88,9 @@ func (h *Page) traffic(w http.ResponseWriter, r *http.Request) {
 		d.Peak = max(d.Peak, hr.Count)
 	}
 	for _, hr := range s.Hourly {
-		b := ui.ChartBar{
+		b := widget.ChartBar{
 			Title: fmt.Sprintf("%s–%s UTC: %d requests, %d 4xx, %d 5xx", hr.Start.Format("Jan 2 15:00"), hr.Start.Add(time.Hour).Format("15:00"), hr.Count, hr.C4xx, hr.C5xx),
-			Pct:   ui.PercentOf(hr.Count, d.Peak), BadPct: ui.PercentOf(hr.C5xx, hr.Count),
+			Pct:   widget.PercentOf(hr.Count, d.Peak), BadPct: widget.PercentOf(hr.C5xx, hr.Count),
 		}
 		if hr.Start.Hour()%3 == 0 {
 			b.Label = hr.Start.Format("15:00")

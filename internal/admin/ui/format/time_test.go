@@ -1,11 +1,8 @@
-package ui
+package format
 
 import (
 	"testing"
 	"time"
-
-	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 )
 
 func TestAgo(t *testing.T) {
@@ -61,53 +58,20 @@ func TestHumanDuration(t *testing.T) {
 
 func TestMoments(t *testing.T) {
 	now := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
-	if m := newMoment(now, MsTime(0)); !m.Zero || absTime(time.Time{}) != "-" {
+	if m := NewMoment(now, MsTime(0)); !m.Zero || Abs(time.Time{}) != "-" {
 		t.Errorf("zero moment = %+v", m)
 	}
-	m := newMoment(now, MsTime(now.Add(-time.Hour).UnixMilli()))
+	m := NewMoment(now, MsTime(now.Add(-time.Hour).UnixMilli()))
 	if m.Rel != "1 h ago" || m.Abs != "2026-12-15 09:00:00 UTC" || m.ISO != "2026-12-15T09:00:00Z" {
 		t.Errorf("moment = %+v", m)
 	}
-	if got := nextMoment(now, now.Add(-time.Minute)).Rel; got != "due now" {
+	if got := NextMoment(now, now.Add(-time.Minute)).Rel; got != "due now" {
 		t.Errorf("past next run = %q", got)
 	}
-	if got := nextMoment(now, now.Add(time.Hour)).Rel; got != "in 1 h" {
+	if got := NextMoment(now, now.Add(time.Hour)).Rel; got != "in 1 h" {
 		t.Errorf("future next run = %q", got)
 	}
-	if !nextMoment(now, time.Time{}).Zero {
+	if !NextMoment(now, time.Time{}).Zero {
 		t.Error("unknown next run is not zero")
-	}
-}
-
-func TestPills(t *testing.T) {
-	tests := []struct {
-		name string
-		got  Pill
-		want Pill
-	}{
-		{"running wins over error", JobPill(jobstatus.Job{Running: true, LastError: "x"}), Pill{"running", "info"}},
-		{"failed job", JobPill(jobstatus.Job{Runs: 1, LastError: "x"}), Pill{"error", "bad"}},
-		{"idle job", JobPill(jobstatus.Job{Runs: 1}), Pill{"idle", "ok"}},
-		{"new job", JobPill(jobstatus.Job{}), Pill{"not run yet", "neutral"}},
-		{"pending push", PushPill(db.PushPending), Pill{"pending", "warn"}},
-		{"unknown push", PushPill("other"), Pill{"other", "neutral"}},
-		{"warn level", LevelPill("WARN"), Pill{"WARN", "warn"}},
-		{"debug level", LevelPill("DEBUG"), Pill{"DEBUG", "neutral"}},
-		{"yes", YesNoPill(true), Pill{"yes", "ok"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if tt.got != tt.want {
-				t.Fatalf("pill = %+v, want %+v", tt.got, tt.want)
-			}
-		})
-	}
-}
-
-func TestVND(t *testing.T) {
-	for n, want := range map[int64]string{0: "0đ", 5: "5đ", 999: "999đ", 1000: "1.000đ", -99000: "-99.000đ", 100000000: "100.000.000đ"} {
-		if got := VND(n); got != want {
-			t.Errorf("vnd(%d) = %q, want %q", n, got, want)
-		}
 	}
 }

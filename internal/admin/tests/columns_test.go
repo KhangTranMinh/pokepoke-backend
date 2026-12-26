@@ -15,7 +15,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/users/devices"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/seed"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/server"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/logbuf"
 )
 
@@ -24,8 +24,8 @@ func TestPages_DescribeEveryColumnAndMetric(t *testing.T) {
 	seed.Activity(t, e)
 	slog.New(logbuf.NewHandler(slog.NewJSONHandler(io.Discard, nil), e.Logs)).Warn("hello", "requestId", "req-1")
 	c := e.Login(t)
-	columns := map[string][]ui.Column{}
-	for _, m := range []map[string][]ui.Column{overview.Columns(), devices.Columns(), push.Columns(), logs.Columns(), accounts.Columns(), traffic.Columns()} {
+	columns := map[string][]table.Column{}
+	for _, m := range []map[string][]table.Column{overview.Columns(), devices.Columns(), push.Columns(), logs.Columns(), accounts.Columns(), traffic.Columns()} {
 		maps.Copy(columns, m)
 	}
 	pages := map[string][]string{

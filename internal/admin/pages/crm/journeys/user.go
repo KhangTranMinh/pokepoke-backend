@@ -6,7 +6,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
@@ -62,8 +63,8 @@ func (h *Page) userView(r *http.Request, v journeyView, errs *[]string) userView
 	}
 	query := url.Values{"user": {u.ID}}.Encode()
 	p := &profile{
-		User: u, Email: ui.MaskEmail(u.Email), Created: ui.MsTime(u.CreatedAt), Plan: "none", Balance: "no credit account yet",
-		CreditURL: ui.PathCredit + "?" + query, TransactionsURL: ui.PathTransactions + "?" + query, SubscriptionsURL: ui.PathSubscriptions + "?" + query,
+		User: u, Email: format.MaskEmail(u.Email), Created: format.MsTime(u.CreatedAt), Plan: "none", Balance: "no credit account yet",
+		CreditURL: menu.PathCredit + "?" + query, TransactionsURL: menu.PathTransactions + "?" + query, SubscriptionsURL: menu.PathSubscriptions + "?" + query,
 	}
 	if plan, err := h.plans.AccountPlan(ctx, u.ID); err != nil {
 		h.LoadErr(r, "plan", err, errs)
@@ -85,7 +86,7 @@ func (h *Page) userView(r *http.Request, v journeyView, errs *[]string) userView
 	p.LastOpen = activity.LastOpen
 	android, on := false, false
 	for _, dev := range activity.Devices {
-		row := deviceRow{UserDevice: dev, Seen: ui.MsTime(dev.LastSeenAt), ShortID: ui.ShortID(dev.InstallationID), Push: "Not available"}
+		row := deviceRow{UserDevice: dev, Seen: format.MsTime(dev.LastSeenAt), ShortID: format.ShortID(dev.InstallationID), Push: "Not available"}
 		if dev.Platform == "android" {
 			android = true
 			row.Push = "off"

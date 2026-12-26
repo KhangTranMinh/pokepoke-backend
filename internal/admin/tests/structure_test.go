@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 )
 
 const (
@@ -24,7 +24,7 @@ const (
 // menuFolders are the folders the menu asks for: <group>/<page>.
 func menuFolders() []string {
 	var out []string
-	for _, g := range ui.Navigation() {
+	for _, g := range menu.Navigation() {
 		for _, item := range g.Items {
 			out = append(out, strings.ToLower(g.Title)+"/"+item.Dir)
 		}
@@ -98,6 +98,21 @@ func TestStructure_OnlyTheWiringLiesBesideAdminGo(t *testing.T) {
 	}
 }
 
+func TestStructure_OnlyTheScreenLiesInTheRootOfUI(t *testing.T) {
+	files, err := filepath.Glob("../ui/*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, f := range files {
+		names = append(names, filepath.Base(f))
+	}
+	want := []string{"form", "format", "funcs.go", "menu", "screen.go", "site.go", "static", "table", "templates", "widget"}
+	if !slices.Equal(names, want) {
+		t.Errorf("internal/admin/ui holds %v, want %v: what pages put on a screen goes to the folder of its kind", names, want)
+	}
+}
+
 func TestStructure_WhoMayImportWhom(t *testing.T) {
 	for _, f := range goFiles(t, "../..") {
 		rel := strings.TrimPrefix(f, "../../")
@@ -117,8 +132,8 @@ func TestStructure_WhoMayImportWhom(t *testing.T) {
 			if other, ok := strings.CutPrefix(imp, pagesPkg); ok && page != "" && other != page {
 				t.Errorf("%s: a page does not import another page (%s)", rel, other)
 			}
-			if strings.HasPrefix(rel, "admin/ui/") && strings.HasPrefix(imp, adminPkg) {
-				t.Errorf("%s: ui knows nothing of the rest of the dashboard (%s)", rel, imp)
+			if strings.HasPrefix(rel, "admin/ui/") && strings.HasPrefix(imp, adminPkg) && !strings.HasPrefix(imp, adminPkg+"/ui/") {
+				t.Errorf("%s: ui knows nothing of the rest of the dashboard, its folders nothing of ui itself (%s)", rel, imp)
 			}
 			if strings.HasPrefix(rel, "admin/auth/") && strings.HasPrefix(imp, pagesPkg) {
 				t.Errorf("%s: auth knows no page (%s)", rel, imp)

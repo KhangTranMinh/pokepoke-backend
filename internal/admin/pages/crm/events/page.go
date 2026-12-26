@@ -10,6 +10,9 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 	eventlog "github.com/KhangTranMinh/pokepoke-backend/internal/feature/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
@@ -45,7 +48,7 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathEvents, h.events)
+	handle("GET "+menu.PathEvents, h.events)
 }
 
 type eventRow struct {
@@ -67,7 +70,7 @@ func (h *Page) events(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	sources := []string{eventlog.SourceClient, eventlog.SourceServer}
 	d := eventsData{Names: eventlog.Names(), Sources: sources, Limit: eventsRows}
-	d.Name, d.Source = ui.OneOf(q.Get("name"), d.Names...), ui.OneOf(q.Get("source"), sources...)
+	d.Name, d.Source = table.OneOf(q.Get("name"), d.Names...), table.OneOf(q.Get("source"), sources...)
 	var errs []string
 	now := h.Clock.Now()
 	counts, err := h.source.EventCounts(r.Context(), now.Add(-24*time.Hour).UnixMilli(), now.Add(-7*24*time.Hour).UnixMilli())
@@ -80,9 +83,9 @@ func (h *Page) events(w http.ResponseWriter, r *http.Request) {
 		h.LoadErr(r, "events", err, &errs)
 	}
 	for _, e := range rows {
-		row := eventRow{EventRow: e, At: ui.MsTime(e.OccurredAt), Received: ui.MsTime(e.ReceivedAt), Installation: ui.ShortID(e.InstallationID), Visit: ui.ShortID(e.SessionID)}
+		row := eventRow{EventRow: e, At: format.MsTime(e.OccurredAt), Received: format.MsTime(e.ReceivedAt), Installation: format.ShortID(e.InstallationID), Visit: format.ShortID(e.SessionID)}
 		if e.Email != "" {
-			row.User = ui.MaskEmail(e.Email)
+			row.User = format.MaskEmail(e.Email)
 		}
 		d.Rows = append(d.Rows, row)
 	}
