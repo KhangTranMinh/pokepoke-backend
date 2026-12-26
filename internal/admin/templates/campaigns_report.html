@@ -1,0 +1,45 @@
+{{define "campaignReport"}}
+<p class="back"><a href="/admin/campaigns">&larr; All campaigns</a></p>
+<div class="card confirm report" data-dialog-content>
+  <h2>Report “{{.Name}}”</h2>
+  <p class="muted">{{.Status}} · {{.When}}. Numbers are people; test accounts and test messages are left out.</p>
+
+  <h3>Who was eligible</h3>
+  <table class="data">
+    <thead><tr><th scope="col">Step</th><th scope="col">People</th><th scope="col">Of eligible</th></tr></thead>
+    <tbody>{{range .Funnel}}<tr><td>{{.Label}}</td><td>{{.People}}</td><td>{{.Rate}}</td></tr>{{end}}</tbody>
+  </table>
+  {{if .Blocked}}
+  <ul class="reasons">{{range .Blocked}}<li>{{.People}} · {{.Label}}</li>{{end}}</ul>
+  {{end}}
+
+  <h3>Delivery to the sent group</h3>
+  <table class="data">
+    <thead><tr><th scope="col">Step</th>{{range .Channels}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
+    <tbody>{{range .ChannelRows}}<tr><td>{{.Label}}</td>{{range .Cells}}<td>{{.People}} <small class="muted">{{.Rate}}</small></td>{{end}}</tr>{{end}}</tbody>
+  </table>
+  <p class="muted">Each percentage is of the line above; the first one is of the people chosen to send. “Accepted by FCM” does not mean the phone showed it. Opens are counted only with usage tracking on.</p>
+  {{range .Lost}}<p class="muted">Not delivered, {{.Channel}}:</p><ul class="reasons">{{range .Lines}}<li>{{.People}} · {{.Label}}</li>{{end}}</ul>{{end}}
+  {{if .Waiting}}<p class="muted">Not delivered yet: {{.Waiting}}.</p>{{end}}
+  {{if .Unknown}}<p class="muted">Push with no answer from FCM (may or may not have arrived): {{.Unknown}}.</p>{{end}}
+
+  <h3>Conversion</h3>
+  {{if .Goal}}
+  <p>Did <strong>{{.Goal}}</strong> within {{.Window}} hours of being chosen or held back.</p>
+  <table class="data">
+    <thead><tr><th scope="col">Group</th><th scope="col">People</th><th scope="col">Measured</th><th scope="col">Converted</th><th scope="col">Rate</th></tr></thead>
+    <tbody>{{range .Groups}}<tr><td>{{.Name}}</td><td>{{.People}}</td><td>{{.Measured}}</td><td>{{.Converted}}</td><td><strong>{{.Rate}}</strong></td></tr>{{end}}</tbody>
+  </table>
+  {{if .Service}}<p>A service campaign has no control group, so there is nothing to compare with.</p>
+  {{else}}
+    {{if .Difference}}<p>Difference: <strong>{{.Difference}} percentage points</strong> (sent minus control).</p>{{else}}<p>No difference yet: one of the groups has nobody measured.</p>{{end}}
+    {{if .Small}}<p class="banner" role="alert">A group has fewer than 100 measured people: the difference may well be chance.</p>{{end}}
+    <p class="muted">The control group is drawn before quiet hours, push limits and dropped messages, so everybody chosen to send is compared, whether the message reached them or not.</p>
+  {{end}}
+  {{if .Open}}<p class="muted">{{.Open}} not measured yet: their {{.Window}} hours are not over.</p>{{end}}
+  {{if .Old}}<p class="banner" role="alert">{{.Old}} left out: chosen more than 90 days ago, and events are only kept that long.</p>{{end}}
+  {{else}}
+  <p>No goal event was chosen for this campaign, so conversion can not be measured.</p>
+  {{end}}
+</div>
+{{end}}

@@ -18,7 +18,7 @@ Giống module `feature/*` bên Android. Phần lớn có `handler` (nhận HTTP
 | `heartbeat` | App báo đang hoạt động | `POST /v1/heartbeat` |
 | `journey` | Hành trình user cho `/admin/journeys`: luồng, phễu, dòng thời gian; dữ liệu giả ở local / dev | (chỉ admin) |
 | `segment` | Nhóm user theo điều kiện VÀ / HOẶC cho `/admin/segments` và chiến dịch | (chỉ admin) |
-| `campaign` | Chiến dịch CRM: tin in-app và push theo user, `/admin/campaigns`, header `X-InApp-Pending` | `/v1/me/inapp-messages`, `/v1/me/message-preferences`, job `campaigns`, `campaign push` (30 giây) |
+| `campaign` | Chiến dịch CRM: tin in-app và push theo user, `/admin/campaigns` (kể cả báo cáo), header `X-InApp-Pending` | `/v1/me/inapp-messages`, `/v1/me/message-preferences`, job `campaigns`, `campaign push` (30 giây) |
 | `appconfig` | Phiên bản app tối thiểu; app quá cũ nhận 426 | `GET /v1/app-config` |
 | `events` | Sự kiện sử dụng: nhận từ app, server tự ghi cùng transaction, giữ 90 ngày | `POST /v1/events` |
 | `credit` | Sổ credit: số dư, lịch sử, tặng lần đầu | `GET /v1/me/credit...` |

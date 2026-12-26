@@ -258,6 +258,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+campaignsPath+"/edit", h.secured(h.authed(h.campaignEdit)))
 	mux.HandleFunc("GET "+campaignsPath+"/preview", h.secured(h.authed(h.campaignPreview)))
 	mux.HandleFunc("GET "+campaignsPath+"/test", h.secured(h.authed(h.campaignTestForm)))
+	mux.HandleFunc("GET "+campaignsPath+"/report", h.secured(h.authed(h.campaignReport)))
 	mux.HandleFunc("POST "+campaignsPath, h.secured(h.authed(h.campaignReview)))
 	mux.HandleFunc("POST "+campaignsPath+"/apply", h.secured(h.authed(h.campaignApply)))
 	mux.HandleFunc("POST "+campaignsPath+"/status", h.secured(h.authed(h.campaignStatus)))

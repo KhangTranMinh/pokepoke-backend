@@ -78,7 +78,11 @@ func parseTemplates() (map[string]*template.Template, error) {
 		if err != nil {
 			return nil, fmt.Errorf("clone admin layout: %w", err)
 		}
-		if out[n], err = c.ParseFS(assets, "templates/"+n+".html"); err != nil {
+		files := []string{"templates/" + n + ".html"}
+		if n == "campaigns" {
+			files = append(files, "templates/campaigns_report.html")
+		}
+		if out[n], err = c.ParseFS(assets, files...); err != nil {
 			return nil, fmt.Errorf("parse admin page %s: %w", n, err)
 		}
 	}

@@ -147,6 +147,9 @@
 </div>
 {{end}}
 
+{{else if .Report}}
+{{template "campaignReport" .Report}}
+
 {{else if .Test}}
 <p class="back"><a href="/admin/campaigns">&larr; All campaigns</a></p>
 <div class="card confirm" data-dialog-content>
@@ -174,7 +177,7 @@
 </section>
 {{if .FlagOff}}<p class="banner">The <a href="/admin/features">inapp feature flag</a> is off or at 0%: apps fetch no in-app message (accounts added to the flag still do). Push does not depend on it.</p>{{end}}
 <p class="toolbar"><a class="button" href="/admin/campaigns/new" data-dialog>New campaign</a>
-  <span class="muted">Registered for push: {{.Devices}} devices of {{.Accounts}} accounts.</span></p>
+  <span class="muted">Registered for push: {{.Devices}} {{if eq .Devices 1}}device{{else}}devices{{end}} of {{.Accounts}} {{if eq .Accounts 1}}account{{else}}accounts{{end}}.</span></p>
 <div class="card flush">
   <div class="scroll">
     <table class="data campaigns">
@@ -192,6 +195,7 @@
         <td class="nums">{{if .InApp}}{{.Numbers.Shown}} · {{.Numbers.Clicked}}{{else}}–{{end}}</td>
         <td class="nums">{{if .Push}}{{.Numbers.Pushed}} · {{.Numbers.Opened}} · {{.Numbers.Dropped}}{{else}}–{{end}}</td>
         <td class="row-actions">
+          {{if .ReportURL}}<a class="button ghost small" href="{{.ReportURL}}" data-dialog>Report<span class="sr-only"> {{.Name}}</span></a>{{end}}
           {{if .CanEdit}}<a class="button ghost small" href="{{.EditURL}}" data-dialog>Edit<span class="sr-only"> {{.Name}}</span></a>{{end}}
           <a class="button ghost small" href="{{.PreviewURL}}" data-dialog>Preview<span class="sr-only"> {{.Name}}</span></a>
           <a class="button ghost small" href="{{.TestURL}}" data-dialog>Test<span class="sr-only"> {{.Name}}</span></a>

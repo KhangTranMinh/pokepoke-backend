@@ -227,7 +227,7 @@ func TestCampaigns_PushChannel(t *testing.T) {
 		t.Fatal(loc)
 	}
 	body = e.get(t, c, "/admin/campaigns")
-	mustContain(t, body, "Registered for push: 1 devices of 1 accounts.")
+	mustContain(t, body, "Registered for push: 1 device of 1 account.")
 	if strings.Contains(body, "very-secret-token") {
 		t.Fatal("a token is shown")
 	}

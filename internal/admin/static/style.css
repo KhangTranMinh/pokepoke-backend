@@ -331,7 +331,8 @@ button.danger { background:var(--bad); border-color:var(--bad); color:var(--card
 .stop-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; margin-bottom:12px; }
 .stop-bar.on { border-color:var(--bad); background:var(--bad-bg); color:var(--bad); }
 .stop-bar form { margin:0; }
-.campaigns .row-actions { white-space:normal; width:auto; min-width:170px; }
+.campaigns th, .campaigns td { padding-left:8px; padding-right:8px; }
+.campaigns .row-actions { white-space:normal; width:auto; min-width:160px; }
 .campaigns .row-actions form { display:inline; }
 .campaigns .row-actions .button, .campaigns .row-actions button { margin:0 2px 4px 0; }
 .campaigns td:first-child { min-width:120px; }
@@ -345,6 +346,8 @@ button.danger { background:var(--bad); border-color:var(--bad); color:var(--card
 .campaign-form .app-form label { max-width:25ch; }
 .campaign-form .app-form label.wide, .campaign-form .app-form label.grow { max-width:100%; }
 .campaign-form .app-form .section-intro { flex-basis:100%; margin:0; }
+.report h3 { margin:14px 0 6px; }
+.report .reasons { margin:6px 0; color:var(--muted); }
 .previews { display:flex; flex-wrap:wrap; gap:16px; margin:12px 0; }
 .previews figure { margin:0; }
 .previews figcaption { color:var(--muted); font-size:12px; margin-bottom:4px; }
