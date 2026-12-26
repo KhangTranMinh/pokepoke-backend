@@ -31,6 +31,65 @@ type AppConfigHistory struct {
 	RequestID        string
 }
 
+type Campaign struct {
+	ID            int64
+	Name          string
+	Kind          string
+	Status        string
+	SegmentID     int64
+	SendAt        int64
+	TriggerEvent  string
+	WaitSeconds   int64
+	GoalEvent     string
+	Category      string
+	Template      string
+	Content       string
+	Link          string
+	ImageUrl      string
+	ExpirySeconds int64
+	ChannelInapp  int64
+	ChannelPush   int64
+	Revision      int64
+	StartedAt     int64
+	ScannedUntil  int64
+	MemberCursor  string
+	EnrolledAt    int64
+	CreatedAt     int64
+	CreatedBy     string
+	UpdatedAt     int64
+	UpdatedBy     string
+}
+
+type CampaignEntry struct {
+	ID         int64
+	CampaignID int64
+	UserID     string
+	Occurrence string
+	OccurredAt int64
+	DueAt      int64
+	State      string
+	Reason     string
+	Test       int64
+	DecidedAt  int64
+	CreatedAt  int64
+}
+
+type CampaignMessage struct {
+	ID           string
+	EntryID      int64
+	CampaignID   int64
+	UserID       string
+	Channel      string
+	Test         int64
+	CreatedAt    int64
+	ExpiresAt    int64
+	ShownAt      int64
+	ClickedAt    int64
+	DismissedAt  int64
+	CancelledAt  int64
+	CancelReason string
+}
+
 type CartItem struct {
 	UserID   string
 	RewardID int64
@@ -76,6 +135,13 @@ type CreditEntry struct {
 	Note           string
 	Actor          string
 	CreatedAt      int64
+}
+
+type CrmState struct {
+	ID        int64
+	Stopped   int64
+	ChangedAt int64
+	ChangedBy string
 }
 
 type Event struct {
@@ -127,6 +193,12 @@ type FeatureFlagUser struct {
 	UserID  string
 	AddedAt int64
 	AddedBy string
+}
+
+type MessagePreference struct {
+	UserID     string
+	Promotions int64
+	UpdatedAt  int64
 }
 
 type Payment struct {

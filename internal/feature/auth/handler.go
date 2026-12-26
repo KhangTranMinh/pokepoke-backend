@@ -47,6 +47,25 @@ func Unauthorized(w http.ResponseWriter, r *http.Request) {
 	writeUnauthorized(w, r, httpx.CodeUnauthorized, "Missing or invalid token")
 }
 
+// Seen tells a middleware outside the router who the request turned out to be:
+// the Principal lives in a context the middleware never sees.
+type Seen struct{ UserID string }
+
+type seenKey struct{}
+
+// WithSeen returns ctx in which Require notes the user, and where to read it.
+func WithSeen(ctx context.Context) (context.Context, *Seen) {
+	s := &Seen{}
+	return context.WithValue(ctx, seenKey{}, s), s
+}
+
+// Saw notes userID; for handlers that check a token themselves (heartbeat).
+func Saw(ctx context.Context, userID string) {
+	if s, ok := ctx.Value(seenKey{}).(*Seen); ok {
+		s.UserID = userID
+	}
+}
+
 // Require wraps next so it only runs for a valid access token and finds the
 // Principal in its context. Otherwise it answers 401 token_expired (refresh and
 // retry) or 401 unauthorized, both with WWW-Authenticate.
@@ -71,6 +90,7 @@ func Require(a Authenticator, log *slog.Logger, next http.HandlerFunc) http.Hand
 			httpx.WriteError(w, r, http.StatusInternalServerError, httpx.CodeInternalError, "Internal server error")
 			return
 		}
+		Saw(r.Context(), p.UserID)
 		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, p)))
 	}
 }

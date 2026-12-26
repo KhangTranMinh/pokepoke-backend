@@ -211,8 +211,11 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 - [x] **B44: Làm lại giao diện `/admin`.** Xong 2026-12-26. Chỉ đổi website (plan.md §8b): sidebar năm nhóm, header một hàng, form gọn, hộp thoại (`static/admin.js`) thay cho đi sâu vào từng trang, tab cùng tài khoản giữa các trang Money. Không đổi `/v1`, DB, luật nghiệp vụ, CSP.
   - B41–B43 dùng sẵn: trang mới là một dòng trong `internal/admin/nav.go` (nhóm **CRM**, cạnh Segments); danh sách mở / sửa mục bằng `data-dialog` + `data-dialog-content`, thông báo `data-flash data-dialog-also`, link Cancel của bước xem lại có `data-cancel`; có cột Actions.
 
-- [ ] **B41: Chiến dịch + in-app.** idea-crm.md §5, §6; api.md §21.1–21.3. Hai kiểu chiến dịch, trạng thái, xem trước, gửi thử, dừng khẩn cấp; job 30 giây; header `X-InApp-Pending`; chế độ test cho tài khoản test.
+- [x] **B41: Chiến dịch + in-app.** idea-crm.md §5, §6; api.md §21.1–21.3. Hai kiểu chiến dịch, trạng thái, xem trước, gửi thử, dừng khẩn cấp; job 30 giây; header `X-InApp-Pending`; chế độ test cho tài khoản test.
   Test: không trùng khi job chạy lại; đã đạt đích thì không gửi; `shown` hai lần; hết hạn; `promotions: false`; nhóm đối chứng ổn định; dừng khẩn cấp; biến thiếu giá trị dùng giá trị thay thế.
+  - B42 dùng sẵn: thêm kênh vào `campaign_messages` (một dòng mỗi entry + kênh; thêm cột trạng thái gửi), index `(user_id, channel, created_at)` để đếm giới hạn tần suất; luật chặn thêm ở `verdict()` (`internal/feature/campaign/decide.go`), giờ yên lặng có thể dời `due_at`; bật `Definition.Push` + ô trong form; bổ sung `pushReachable`.
+  - B43 dùng sẵn: `campaign_entries` (`state`, `reason`, `decided_at`; `control` là nhóm đối chứng), `campaign_messages` (`shown_at`, `clicked_at`, `dismissed_at`), đích = `campaigns.goal_event` tính từ `occurred_at`; bỏ `test = 1`.
+
 - [ ] **B42: Push theo user (Android).** api.md §21.4. Đăng ký / gỡ token, FCM theo token (dùng lại `Sender` của B13), giới hạn tần suất, giờ yên lặng.
   Test: đổi user trên cùng máy; token hỏng bị gỡ; xóa phiên thì gỡ token; giờ yên lặng qua nửa đêm; giới hạn 2 / ngày, 5 / tuần; tin quá hạn bị bỏ.
 - [ ] **B43: Báo cáo chiến dịch.** idea-crm.md §7. Đủ điều kiện → bị chặn (lý do) → đã gửi → mở → chuyển đổi 24 giờ, so với nhóm đối chứng, cảnh báo mẫu nhỏ (< 100 mỗi nhóm).

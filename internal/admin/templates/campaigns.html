@@ -1,0 +1,201 @@
+{{define "content"}}
+{{with .Data}}
+<div class="page-head">
+  <h1>Campaigns</h1>
+  <p class="subtitle">In-app messages sent to a segment at a time, or after something a user did. Times here are Vietnam time (UTC+7).</p>
+</div>
+{{if .Notice}}<p class="notice" role="status" data-flash data-dialog-also>{{.Notice}}</p>{{end}}
+{{if .Message}}<p class="banner" role="alert" data-dialog-also>{{.Message}}</p>{{end}}
+
+{{if .Confirm}}
+<div class="card confirm" data-dialog-content>
+  <h2>{{.Confirm.Title}}</h2>
+  <div class="scroll">
+    <table class="data">
+      <thead><tr><th scope="col">What</th><th scope="col">Now</th><th scope="col">New</th></tr></thead>
+      <tbody>{{range .Confirm.Changes}}<tr><td>{{.Name}}</td><td class="change">{{.Old}}</td><td class="change"><strong>{{.New}}</strong></td></tr>{{end}}</tbody>
+    </table>
+  </div>
+  <p class="banner" role="alert">{{.Confirm.Note}}</p>
+  <div class="actions">
+    <form method="post" action="{{.Confirm.Action}}">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      {{range .Confirm.Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+      <button type="submit">Confirm</button>
+    </form>
+    <a class="button ghost" href="{{.Confirm.Key}}" data-cancel>Cancel</a>
+  </div>
+</div>
+
+{{else if .Form}}
+<p class="back"><a href="/admin/campaigns">&larr; All campaigns</a></p>
+{{$f := .Form}}
+<div class="card confirm campaign-form" data-dialog-content>
+  <h2>{{if $f.ID}}Edit campaign{{else}}New campaign{{end}}</h2>
+  {{if $f.Message}}<p class="banner" role="alert">{{$f.Message}}</p>{{end}}
+  {{if $f.Started}}<p class="section-intro">This campaign has started: type, audience, timing, goal and category stay as they are. To change them, end it and make a new one.</p>{{end}}
+  <form method="post" action="/admin/campaigns" class="app-form" novalidate>
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="id" value="{{$f.ID}}">
+    <input type="hidden" name="revision" value="{{$f.Revision}}">
+
+    <label class="wide">Name <input name="name" maxlength="80" autocomplete="off" value="{{index $f.V "name"}}">
+      <small>Only for you.</small>{{template "problem" (index $f.E "name")}}</label>
+
+    <fieldset>
+      <legend>Who and when</legend>
+      <label>Type <select name="kind">{{template "options" $f.Kinds}}</select>
+        <small>After a behaviour: something happens, wait, send if the goal has not happened. One-off: one segment, one time.</small>{{template "problem" (index $f.E "kind")}}</label>
+      <label>Segment <select name="segment">{{template "options" $f.Segments}}</select>
+        <small>One-off needs one. Segments are made on the Segments page.</small>{{template "problem" (index $f.E "segment")}}</label>
+      <label>Send at (one-off) <input type="datetime-local" name="send_at" value="{{index $f.V "send_at"}}">
+        <small>Vietnam time. Empty = as soon as it is started.</small>{{template "problem" (index $f.E "send_at")}}</label>
+      <span class="break"></span>
+      <label>Trigger event (behaviour) <select name="trigger">{{template "options" $f.Triggers}}</select>
+        <small>What starts the wait, such as cart_added.</small>{{template "problem" (index $f.E "trigger")}}</label>
+      <label>Wait, minutes (behaviour) <input type="number" name="wait" min="0" max="43200" value="{{index $f.V "wait"}}">
+        <small>0 = at once. If the trigger happens again, the wait starts again. Test accounts wait 60× shorter: 30 minutes are 30 seconds.</small>{{template "problem" (index $f.E "wait")}}</label>
+      <label>Goal event <select name="goal">{{template "options" $f.Goals}}</select>
+        <small>Who did it since the trigger (one-off: since the send time) gets nothing. It is also the conversion.</small>{{template "problem" (index $f.E "goal")}}</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Delivery</legend>
+      <label>Category <select name="category">{{template "options" $f.Categories}}</select>
+        <small>Promotion: users can switch it off, and 10% are held back as the control group. Service: about their account, always delivered.</small>{{template "problem" (index $f.E "category")}}</label>
+      <label>Template <select name="template">{{template "options" $f.Templates}}</select>
+        <small>Popup in the middle, or a banner on top.</small>{{template "problem" (index $f.E "template")}}</label>
+      <label>Expires after, hours <input type="number" name="expiry" min="1" max="720" value="{{index $f.V "expiry"}}">
+        <small>Counted from the moment it is due. Later than that it is dropped.</small>{{template "problem" (index $f.E "expiry")}}</label>
+      <label>Opens (deeplink) <input name="link" list="campaign-links" autocomplete="off" value="{{index $f.V "link"}}">
+        <small>Empty = the button only closes. Also pokemon/25.</small>{{template "problem" (index $f.E "link")}}</label>
+      <datalist id="campaign-links">{{range $f.Links}}<option value="{{.}}">{{end}}</datalist>
+      <label class="grow">Image URL <input name="image_url" maxlength="500" autocomplete="off" value="{{index $f.V "image_url"}}">
+        <small>Optional, https only.</small>{{template "problem" (index $f.E "image_url")}}</label>
+      <label class="check"><input type="checkbox" checked disabled> In-app
+        <small>Push to one account is not available yet.</small>{{template "problem" (index $f.E "channel")}}</label>
+    </fieldset>
+
+    <p class="section-intro">Variables: <code>{ten}</code> display name, <code>{so_credit}</code> credit balance, <code>{ten_qua}</code> newest reward in the cart. Each one you use needs the text shown when the account has no value.</p>
+    {{range $f.Languages}}
+    {{if .Optional}}<details class="campaign-lang"{{if .Open}} open{{end}}><summary>{{.Title}}</summary>{{else}}<fieldset class="campaign-lang"><legend>{{.Title}}</legend>{{end}}
+      {{$l := .Lang}}
+      <label class="wide">Title <input name="{{$l}}_title" maxlength="80" value="{{index $f.V (print $l "_title")}}">{{template "problem" (index $f.E (print $l "_title"))}}</label>
+      <label class="wide">Body <textarea name="{{$l}}_body" maxlength="300" rows="3">{{index $f.V (print $l "_body")}}</textarea>{{template "problem" (index $f.E (print $l "_body"))}}</label>
+      <label>Button <input name="{{$l}}_button" maxlength="30" value="{{index $f.V (print $l "_button")}}">{{template "problem" (index $f.E (print $l "_button"))}}</label>
+      <span class="break"></span>
+      {{range $f.Variables}}{{$n := print $l "_fallback_" .}}
+      <label>If no {{print "{" . "}"}} <input name="{{$n}}" maxlength="40" value="{{index $f.V $n}}">{{template "problem" (index $f.E $n)}}</label>
+      {{end}}
+    {{if .Optional}}</details>{{else}}</fieldset>{{end}}
+    {{end}}
+    <div class="actions">
+      <button type="submit">Review</button>
+      <a class="button ghost" href="/admin/campaigns" data-close>Cancel</a>
+    </div>
+  </form>
+</div>
+
+{{else if .Preview}}
+<p class="back"><a href="/admin/campaigns">&larr; All campaigns</a></p>
+{{with .Preview}}
+<div class="card confirm" data-dialog-content>
+  <h2>Preview “{{.Campaign.Name}}”</h2>
+  <form method="get" action="/admin/campaigns/preview" class="filters" data-dialog>
+    <input type="hidden" name="id" value="{{.ID}}">
+    <label>Values of <select name="account"><option value="">sample values</option>{{template "options" .Accounts}}</select></label>
+    <button type="submit" class="ghost">Show</button>
+  </form>
+  {{if .Campaign.Err}}<p class="banner" role="alert">The saved text can not be read.</p>{{end}}
+  <div class="previews">
+    {{$c := .Campaign}}
+    {{range .Texts}}
+    <figure>
+      <figcaption>{{if eq .Lang "vi"}}Vietnamese{{else}}English{{end}} · {{$c.Template}} · {{$c.Category}}</figcaption>
+      <div class="phone">
+        <div class="inapp {{$c.Template}}">
+          {{if $c.ImageURL}}<div class="inapp-image">image</div>{{end}}
+          <strong>{{.Title}}</strong>
+          <p>{{.Body}}</p>
+          <span class="inapp-button">{{.Button}}</span>
+        </div>
+      </div>
+    </figure>
+    {{end}}
+  </div>
+  <p class="muted">Opens: {{if .Link}}<code>{{.Link}}</code>{{else}}nothing, the button closes{{end}}.
+    {{if .Image}}Image: <a href="{{.Image}}" target="_blank" rel="noreferrer noopener">open in a new tab</a> (not loaded here).{{end}}
+    {{if .Empty}}No value for this account, so the fallback is shown: {{.Empty}}.{{end}}</p>
+</div>
+{{end}}
+
+{{else if .Test}}
+<p class="back"><a href="/admin/campaigns">&larr; All campaigns</a></p>
+<div class="card confirm" data-dialog-content>
+  <h2>Send a test of “{{.Test.Name}}”</h2>
+  {{if .Test.Accounts}}
+  <form method="post" action="/admin/campaigns/test" class="app-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="id" value="{{.Test.ID}}">
+    <label>Test account <select name="account">{{template "options" .Test.Accounts}}</select></label>
+    <div class="actions"><button type="submit">Review</button></div>
+  </form>
+  {{else}}<p>No test account yet. Mark one on <a href="/admin/subscriptions">Subscriptions</a>.</p>{{end}}
+</div>
+
+{{else}}
+<section class="card stop-bar{{if .Stop.On}} on{{end}}" aria-label="Emergency stop">
+  {{if .Stop.On}}
+  <p><strong>Everything is stopped</strong> since {{abs .Stop.At}} by {{.Stop.By}}. Nothing is sent or delivered.</p>
+  {{else}}<p>Emergency stop is off.</p>{{end}}
+  <form method="post" action="/admin/campaigns/stop" data-dialog>
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{if .Stop.On}}<button type="submit" name="to" value="off">Release</button>{{else}}<button type="submit" name="to" value="on" class="danger">Stop all</button>{{end}}
+  </form>
+</section>
+{{if .FlagOff}}<p class="banner">The <a href="/admin/features">inapp feature flag</a> is off or at 0%: apps fetch nothing (accounts added to the flag still do).</p>{{end}}
+<p class="toolbar"><a class="button" href="/admin/campaigns/new" data-dialog>New campaign</a></p>
+<div class="card flush">
+  <div class="scroll">
+    <table class="data campaigns">
+      {{template "thead" (cols "campaigns")}}
+      <tbody>
+      {{range .Rows}}
+      <tr>
+        <td>{{.Name}}<small class="abs">{{.Kind}}</small></td>
+        <td>{{.When}}<small class="abs">{{.Audience}}</small></td>
+        <td>{{template "pill" .State}}{{if .Broken}} <span class="pill bad">unreadable</span>{{end}}</td>
+        <td>{{.Numbers.Waiting}}</td>
+        <td>{{.Numbers.Sent}}</td>
+        <td>{{.Numbers.Control}}</td>
+        <td>{{.Numbers.Blocked}}</td>
+        <td>{{.Numbers.Shown}}</td>
+        <td>{{.Numbers.Clicked}}</td>
+        <td class="row-actions">
+          {{if .CanEdit}}<a class="button ghost small" href="{{.EditURL}}" data-dialog>Edit<span class="sr-only"> {{.Name}}</span></a>{{end}}
+          <a class="button ghost small" href="{{.PreviewURL}}" data-dialog>Preview<span class="sr-only"> {{.Name}}</span></a>
+          <a class="button ghost small" href="{{.TestURL}}" data-dialog>Test<span class="sr-only"> {{.Name}}</span></a>
+          {{if or .CanStart .CanPause .CanEnd}}
+          <form method="post" action="/admin/campaigns/status" data-dialog>
+            <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+            <input type="hidden" name="id" value="{{.ID}}">
+            {{if .CanStart}}<button type="submit" name="do" value="start" class="small">{{if .Resume}}Resume{{else}}Start{{end}}</button>{{end}}
+            {{if .CanPause}}<button type="submit" name="do" value="pause" class="ghost small">Pause</button>{{end}}
+            {{if .CanEnd}}<button type="submit" name="do" value="end" class="ghost small">End</button>{{end}}
+          </form>
+          {{end}}
+        </td>
+      </tr>
+      {{else}}
+      <tr><td colspan="10" class="empty">No campaign yet.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "legend" (cols "campaigns")}}
+</div>
+{{end}}
+{{end}}
+{{end}}
+
+{{define "problem"}}{{if .}}<span class="field-error" role="alert">{{.}}</span>{{end}}{{end}}

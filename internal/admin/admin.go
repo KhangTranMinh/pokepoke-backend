@@ -1,11 +1,11 @@
 // Package admin serves the monitoring dashboard at /admin (docs/plan.md §8b):
 // one account (ADMIN_USERNAME + a bcrypt ADMIN_PASSWORD_HASH), in-memory
-// sessions, and eighteen server-rendered pages (overview, devices, users, push,
+// sessions, and nineteen server-rendered pages (overview, devices, users, push,
 // traffic, log, app, features, credit, events, quizzes, chat, rewards, cards,
-// transactions, subscriptions, journeys, segments). Only the app, features, credit, quizzes,
-// rewards, cards, transactions, subscriptions and segments pages change data (the version
+// transactions, subscriptions, journeys, segments, campaigns). Only the app, features, credit, quizzes,
+// rewards, cards, transactions, subscriptions, segments and campaigns pages change data (the version
 // gate, the feature flags, credit balances, quizzes, rewards, virtual card
-// balances, refunds, test accounts and segments).
+// balances, refunds, test accounts, segments and campaigns).
 // Without a password hash the dashboard is off: no /admin route is registered,
 // so every /admin* path answers the router's 404.
 package admin
@@ -144,13 +144,15 @@ type Config struct {
 	Journeys Journeys
 	// Segments are the user groups of the Segments page.
 	Segments Segments
-	Source   Source
-	Traffic  Traffic
-	Machine  Machine
-	Jobs     *jobstatus.Registry
-	Logs     *logbuf.Buffer
-	Clock    clock.Clock
-	Log      *slog.Logger
+	// Campaigns are the CRM campaigns of the Campaigns page.
+	Campaigns Campaigns
+	Source    Source
+	Traffic   Traffic
+	Machine   Machine
+	Jobs      *jobstatus.Registry
+	Logs      *logbuf.Buffer
+	Clock     clock.Clock
+	Log       *slog.Logger
 }
 
 // Handler is the dashboard.
@@ -171,6 +173,8 @@ type Handler struct {
 	demoRuns   onceRuns // one run per confirmed demo data form
 	// segmentRuns: one run per confirmed save or delete of a segment.
 	segmentRuns onceRuns
+	// campaignRuns: one run per confirmed campaign form.
+	campaignRuns onceRuns
 }
 
 // Validate checks that hash is a usable bcrypt hash.
@@ -249,6 +253,19 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+segmentsPath+"/apply", h.secured(h.authed(h.segmentApply)))
 	mux.HandleFunc("POST "+segmentsPath+"/delete", h.secured(h.authed(h.segmentDelete)))
 	mux.HandleFunc("POST "+segmentsPath+"/delete/apply", h.secured(h.authed(h.segmentDeleteApply)))
+	mux.HandleFunc("GET "+campaignsPath, h.secured(h.authed(h.campaigns)))
+	mux.HandleFunc("GET "+campaignsPath+"/new", h.secured(h.authed(h.campaignNew)))
+	mux.HandleFunc("GET "+campaignsPath+"/edit", h.secured(h.authed(h.campaignEdit)))
+	mux.HandleFunc("GET "+campaignsPath+"/preview", h.secured(h.authed(h.campaignPreview)))
+	mux.HandleFunc("GET "+campaignsPath+"/test", h.secured(h.authed(h.campaignTestForm)))
+	mux.HandleFunc("POST "+campaignsPath, h.secured(h.authed(h.campaignReview)))
+	mux.HandleFunc("POST "+campaignsPath+"/apply", h.secured(h.authed(h.campaignApply)))
+	mux.HandleFunc("POST "+campaignsPath+"/status", h.secured(h.authed(h.campaignStatus)))
+	mux.HandleFunc("POST "+campaignsPath+"/status/apply", h.secured(h.authed(h.campaignStatusApply)))
+	mux.HandleFunc("POST "+campaignsPath+"/stop", h.secured(h.authed(h.campaignStop)))
+	mux.HandleFunc("POST "+campaignsPath+"/stop/apply", h.secured(h.authed(h.campaignStopApply)))
+	mux.HandleFunc("POST "+campaignsPath+"/test", h.secured(h.authed(h.campaignTestReview)))
+	mux.HandleFunc("POST "+campaignsPath+"/test/apply", h.secured(h.authed(h.campaignTestApply)))
 	mux.HandleFunc("GET "+chatPath, h.secured(h.authed(h.chat)))
 	mux.HandleFunc("POST "+chatPath, h.secured(h.authed(h.chatTry)))
 	mux.HandleFunc("GET "+creditPath, h.secured(h.authed(h.credit)))

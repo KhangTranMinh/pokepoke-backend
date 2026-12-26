@@ -1,0 +1,124 @@
+// Package campaign sends the CRM messages of docs/plan.md §13.8 (idea-crm.md §5,
+// §6): campaigns that enter users, decide who gets a message and hand it to the
+// app as an in-app message (docs/api.md §21).
+package campaign
+
+// Đọc theo thứ tự: definition.go (một chiến dịch gồm gì) → enroll.go (ai đủ điều kiện) → decide.go (gửi, đối chứng
+// hay chặn) → job.go → inbox.go + http.go (app lấy tin) → middleware.go + pending.go (header X-InApp-Pending).
+// manage.go là phần /admin gọi: lưu, chạy, tạm dừng, dừng khẩn cấp.
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"log/slog"
+	"time"
+
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/events"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db/sqlc"
+)
+
+// Kinds of campaign.
+const (
+	KindOnce      = "once"
+	KindBehaviour = "behaviour"
+)
+
+// Statuses of a campaign.
+const (
+	StatusDraft   = "draft"
+	StatusRunning = "running"
+	StatusPaused  = "paused"
+	StatusEnded   = "ended"
+)
+
+// Categories and templates of a message (api.md §21.1).
+const (
+	CategoryPromotion = "promotion"
+	CategoryService   = "service"
+
+	TemplatePopup  = "popup"
+	TemplateBanner = "banner"
+)
+
+// States of an entry.
+const (
+	StateWaiting = "waiting"
+	StateSent    = "sent"
+	StateControl = "control"
+	StateBlocked = "blocked"
+)
+
+// Reasons of a blocked entry (and of a cancelled message).
+const (
+	ReasonExpired        = "expired"
+	ReasonUser           = "user"       // not a real account
+	ReasonSegment        = "segment"    // no longer in the segment
+	ReasonGoal           = "goal"       // already did the goal step
+	ReasonPreference     = "preference" // promotions switched off
+	ReasonSuperseded     = "superseded" // the trigger happened again: the newest one counts
+	ReasonAlreadyWaiting = "already_waiting"
+	ReasonEnded          = "ended"
+	ReasonStopped        = "stopped"
+)
+
+const (
+	channelInApp = "inapp"
+	// MaxCampaigns is the most campaigns that can exist.
+	MaxCampaigns = 200
+)
+
+// Errors of the service.
+var (
+	ErrNotFound       = errors.New("campaign: not found")
+	ErrNameTaken      = errors.New("campaign: another campaign has this name")
+	ErrStale          = errors.New("campaign: changed since the form was opened")
+	ErrTooMany        = errors.New("campaign: too many campaigns")
+	ErrStatus         = errors.New("campaign: not possible in this status")
+	ErrTooLate        = errors.New("campaign: the send time and the expiry have passed")
+	ErrStopped        = errors.New("campaign: the emergency stop is on")
+	ErrNotTestAccount = errors.New("campaign: not a test account")
+	ErrUnknownUser    = errors.New("campaign: unknown user")
+)
+
+// Store is the persistence of the package (implemented by *db.DB).
+type Store interface {
+	InTx(ctx context.Context, fn func(tx *sql.Tx) error) error
+	Reading() *sqlc.Queries
+}
+
+// Segments says who is in a segment (implemented by *segment.Service).
+type Segments interface {
+	Get(ctx context.Context, id int64) (segment.Segment, error)
+	Members(ctx context.Context, d segment.Definition, at time.Time, after string, limit int) ([]db.SegmentMember, error)
+	IsMember(ctx context.Context, d segment.Definition, userID string) (bool, error)
+}
+
+// Recorder writes server events (implemented by *events.Service).
+type Recorder interface {
+	Record(ctx context.Context, tx *sql.Tx, e events.Event) error
+}
+
+// Service keeps campaigns and delivers their messages.
+type Service struct {
+	store    Store
+	segments Segments
+	recorder Recorder
+	clk      clock.Clock
+	log      *slog.Logger
+	pending  pending
+}
+
+// NewService builds the service and loads who has a message waiting.
+func NewService(ctx context.Context, store Store, segments Segments, recorder Recorder, clk clock.Clock, log *slog.Logger) (*Service, error) {
+	s := &Service{store: store, segments: segments, recorder: recorder, clk: clk, log: log}
+	if err := s.reload(ctx); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+func millis(t time.Time) int64 { return t.UnixMilli() }

@@ -209,6 +209,7 @@ Chạy trong cùng process với HTTP server, mỗi job một goroutine:
 | Tải ảnh còn `pending` | Mỗi phút, lỗi thì 5 phút | `internal/feature/pokemon/images/job.go` |
 | Push | Theo `PUSH_TOPICS`, mốc tính từ 00:00 UTC | `internal/feature/push/job.go` |
 | Dọn session hết hạn, thiết bị im lặng 90 ngày | Lúc khởi động, rồi mỗi 24 giờ | `internal/feature/auth/job.go` |
+| Chiến dịch: ghi danh, quyết định, tạo tin in-app | Mỗi 30 giây | `internal/feature/campaign/job.go` |
 
 Trạng thái từng job xem ở trang đầu của `/admin`.
 

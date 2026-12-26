@@ -384,3 +384,16 @@
 | 2026-12-26 | B44 | Vẫn là trang: trình soạn nhóm (đếm, thêm / bớt điều kiện, Review and save), sơ đồ Journeys, thử câu Chat, tìm tài khoản bằng email (Credit / Transactions / Subscriptions) | Là chỗ làm việc, hoặc kết quả tìm cần tab của Money trên trang |
 | 2026-12-26 | B44 | Credit và App versions giữ form ngay trên trang, chỉ bước xem lại mở hộp thoại | Bớt một lần bấm; không cần URL mới |
 | 2026-12-26 | B44 | Danh sách Segments thêm Members (phần "Who matches now" của trang sửa) và Delete (hai bước như cũ); các bảng khác thêm cột Actions, giải thích ở `help.go` | Dùng route sẵn có; nhìn là biết làm được gì |
+| 2026-12-26 | B41 | Package tên `internal/feature/campaign` (không phải `crm`); bảng tin là `campaign_messages` có cột `channel` | Nhóm user đã ở `segment`; B42 dùng chung bảng cho push |
+| 2026-12-26 | B41 | Cờ chờ tin giữ trong RAM (user → hạn muộn nhất), mỗi request đã xác thực chỉ tra map + đọc cờ trong RAM | plan.md §13.8; không thêm truy vấn mỗi request |
+| 2026-12-26 | B41 | Chờ 0 phút: `events.Service` báo cho `campaign` sự kiện của request, middleware tạo tin trước khi ghi response | Câu dùng hết credit phải mang header ngay (idea-crm §5); sự kiện ngoài request chờ job |
+| 2026-12-26 | B41 | Không gắn `X-InApp-Pending` vào `GET /v1/me/inapp-messages` | App thấy header là gọi danh sách: gắn ở đó thành vòng lặp |
+| 2026-12-26 | B41 | Sự kiện đến muộn: quét theo `received_at` (lùi 1 phút), đến hạn = lúc xảy ra + T, quá hạn thì bỏ; sự kiện trước lần Start đầu bỏ qua; sự kiện chỉ được gắn user sau đó (trước đăng nhập) có thể sót | Không gửi trễ vô hạn, không quét lại cả bảng |
+| 2026-12-26 | B41 | A lặp lại: chỉ lần mới nhất tính; mỗi chiến dịch một tin chưa hiện mỗi user | Tránh dồn tin sau khi server dừng hoặc user làm A nhiều lần |
+| 2026-12-26 | B41 | Đích B đếm từ lúc A xảy ra (`once`: từ giờ gửi); đích không bắt buộc ở cả hai loại; A và B dùng từ vựng bước của Journeys, trừ `inapp_*` | Một từ vựng cho admin; `inapp_*` làm chiến dịch tự kích hoạt nhau |
+| 2026-12-26 | B41 | Nhóm đối chứng chỉ với `promotion`; tài khoản test không bao giờ vào và chờ ngắn 60 lần | plan.md §13.8; người test cần thấy tin chắc chắn |
+| 2026-12-26 | B41 | Tạm dừng giữ tin, kết thúc hủy, dừng khẩn cấp hủy hẳn; chữ điền lúc app lấy tin theo nội dung hiện tại | Sửa lỗi chữ khi đang tạm dừng có tác dụng ngay; dừng khẩn cấp không tự sống lại |
+| 2026-12-26 | B41 | Đang tạm dừng không sửa được loại, nhóm, giờ, A, T, B, category; không xóa chiến dịch; `once` tự kết thúc khi qua giờ gửi + hạn và không còn gì chờ; nhóm chỉ bị chặn xóa bởi chiến dịch chưa kết thúc | Số liệu B43 không lẫn hai định nghĩa; kết thúc là giải phóng nhóm |
+| 2026-12-26 | B41 | Cờ `inapp` chỉ chặn việc giao tin và header, không chặn tạo tin | Cờ tính theo request (nền tảng, phiên bản), job không có request |
+| 2026-12-26 | B41 | Nhóm không đọc được: entry giữ `waiting`, job báo lỗi ở Overview | `Segment.Err` không được gửi; sửa nhóm xong thì chạy tiếp nếu chưa hết hạn |
+| 2026-12-26 | B41 | Trang admin tiếng Anh như các trang khác; xem trước không tải ảnh ngoài, chỉ có link mở tab mới | plan.md §13.3; không nới CSP |
