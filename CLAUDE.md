@@ -46,7 +46,7 @@ Backend của app Poke Poke (Go + SQLite, chạy trên VPS). Tài liệu: [`docs
 
 ## Quy ước code
 
-- Cấu trúc theo `docs/plan.md` §3: `cmd/server` (chỉ wiring), `internal/feature/<module>` (phục vụ app), `internal/admin` (trang `/admin`), `internal/platform` (nền dùng chung); chọn nhóm và chiều import theo `internal/README.md`. Phân lớp **handler → service → store (sqlc)**: handler chỉ parse / validate / map lỗi sang api.md §7; service chứa nghiệp vụ, nhận **interface** (store, `Clock`, `GoogleVerifier`, PokeAPI client) để test bằng fake; store là code sqlc sinh ra.
+- Cấu trúc theo `docs/plan.md` §3: `cmd/server` (chỉ wiring), `internal/feature/<module>` (phục vụ app), `internal/admin` (trang `/admin`: mỗi trang một thư mục `pages/<nhóm menu>/<trang>/`, plan.md §3), `internal/platform` (nền dùng chung); chọn nhóm và chiều import theo `internal/README.md`. Phân lớp **handler → service → store (sqlc)**: handler chỉ parse / validate / map lỗi sang api.md §7; service chứa nghiệp vụ, nhận **interface** (store, `Clock`, `GoogleVerifier`, PokeAPI client) để test bằng fake; store là code sqlc sinh ra.
 - Lỗi: trả `error`, bọc ngữ cảnh bằng `fmt.Errorf("...: %w", err)`; lỗi nghiệp vụ là giá trị / sentinel (`errors.Is` / `errors.As`), handler map sang `code` của api.md §7. Không `panic` cho lỗi thường (middleware recover chỉ là lưới an toàn). Không bỏ qua `error` (trừ khi ghi chú lý do).
 - `context.Context` là tham số đầu cho mọi hàm có I/O; job nền dừng theo `context` khi shutdown. Không goroutine "mồ côi": mọi goroutine có cách dừng.
 - Thời gian: luôn qua interface `Clock` (không gọi `time.Now()` trực tiếp trong service); lưu epoch millis UTC; JSON ISO-8601 UTC.

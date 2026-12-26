@@ -90,17 +90,24 @@ pokepoke-backend/
       push/                    ← (1b) Sender (FCM HTTP v1), RandomPokemonJob, lịch theo mốc UTC
       heartbeat/               ← (1c) handler + service + dọn bản ghi cũ
       appconfig/               ← (B23) phiên bản app tối thiểu: handler /v1/app-config, middleware 426
-    admin/                     ← (1c) dashboard /admin: đăng nhập, trang HTML (html/template + embed)
-      traffic/                 ← (B20) middleware đếm request theo route
-      logbuf/                  ← (1c) slog handler giữ N dòng log gần nhất trong RAM
-      machine/                 ← (B21) bộ nhớ, đĩa, trạng thái backup
+    admin/                     ← (1c) dashboard /admin; admin.go chỉ nối các phần (B45)
+      auth/                    ← đăng nhập, phiên, CSRF, giới hạn số lần đăng nhập
+      ui/                      ← layout, menu, biểu đồ, hộp thoại, định dạng giờ / tiền / dung lượng, static/
+      pages/<nhóm>/<trang>/    ← mỗi trang một thư mục = một package: code Go, *.html, test
+        monitor/ users/ crm/ features/ money/   ← đúng năm nhóm của menu
+      tests/                   ← test nhìn cả dashboard: menu, hộp thoại, file tĩnh, cột, cấu trúc
+      testsupport/             ← server/ (dựng dashboard, gửi request), seed/ (dữ liệu mẫu), fakes/; chỉ test được import
     platform/                  ← nền dùng chung, không biết nghiệp vụ
       config/                  ← Config struct + Load() từ env
       server/                  ← router, health, graceful shutdown
       httpx/                   ← middleware, writeJSON, writeError (api.md §7), parse/validate query
       db/                      ← Open(), migrations/*.sql (embed), queries/*.sql, sqlc output (db/sqlc)
       clock/                   ← interface Clock (test được thời gian)
-      jobstatus/               ← (1c) registry trạng thái job nền (lần chạy / lỗi gần nhất) cho dashboard
+      monitor/                 ← bộ thu số liệu cho dashboard, không import admin / feature
+        jobstatus/             ← (1c) registry trạng thái job nền (lần chạy / lỗi gần nhất)
+        logbuf/                ← (1c) slog handler giữ N dòng log gần nhất trong RAM
+        machine/               ← (B21) bộ nhớ, đĩa, trạng thái backup
+        traffic/               ← (B20) middleware đếm request theo route
   deploy/scripts/              ← deploy.sh, smoke.sh, provision.sh, bootstrap.sh, restore.sh, backup-prod.sh, pull-backup.sh...
   deploy/config/               ← caddy/, systemd/, env/<env>.env.example, launchd/; (P2) litestream.yml
   deploy/test/run.sh           ← kiểm script (make deploy-check)
@@ -395,11 +402,11 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 
 **Heartbeat client** (`internal/feature/heartbeat`, hợp đồng api.md §11): validate → upsert `client_installations` theo `installation_id` (giữ `first_seen_at`); Bearer hợp lệ → gắn `user_id`, sai → bỏ qua (không 401). Job dọn hằng ngày xóa hàng có `last_seen_at` cũ hơn 90 ngày.
 
-**Heartbeat backend** (`internal/platform/jobstatus`): mỗi job nền (catalog sync, warmup, image cache, push theo từng topic, dọn dẹp) báo `Start` / `Finish(err)` vào một registry trong RAM; dashboard hiện lần chạy gần nhất, thời lượng, lỗi gần nhất, lần chạy kế (nếu job biết). Không lưu DB (restart thì reset, có ghi thời điểm khởi động).
+**Heartbeat backend** (`internal/platform/monitor/jobstatus`): mỗi job nền (catalog sync, warmup, image cache, push theo từng topic, dọn dẹp) báo `Start` / `Finish(err)` vào một registry trong RAM; dashboard hiện lần chạy gần nhất, thời lượng, lỗi gần nhất, lần chạy kế (nếu job biết). Không lưu DB (restart thì reset, có ghi thời điểm khởi động).
 
-**Log gần nhất** (`internal/admin/logbuf`): `slog.Handler` bọc handler JSON hiện có, ghi thêm mỗi record vào ring buffer **2.000 dòng** trong RAM (mất khi restart; lịch sử đầy đủ vẫn ở `journalctl`). Lý do không đọc journald: user `pokepoke` không có quyền đọc journal, cấp quyền thì đọc được log của cả máy. Log vốn không chứa secret (§7.7) nên hiển thị được nguyên văn. (B19) Request `/admin` và `/admin/*` có status < 400 **không** ghi log `request` (trang Tổng quan tự tải lại 30 s sẽ đẩy log thật khỏi buffer); 4xx / 5xx và log sự kiện của dashboard vẫn ghi, Caddy access log vẫn có mọi request.
+**Log gần nhất** (`internal/platform/monitor/logbuf`): `slog.Handler` bọc handler JSON hiện có, ghi thêm mỗi record vào ring buffer **2.000 dòng** trong RAM (mất khi restart; lịch sử đầy đủ vẫn ở `journalctl`). Lý do không đọc journald: user `pokepoke` không có quyền đọc journal, cấp quyền thì đọc được log của cả máy. Log vốn không chứa secret (§7.7) nên hiển thị được nguyên văn. (B19) Request `/admin` và `/admin/*` có status < 400 **không** ghi log `request` (trang Tổng quan tự tải lại 30 s sẽ đẩy log thật khỏi buffer); 4xx / 5xx và log sự kiện của dashboard vẫn ghi, Caddy access log vẫn có mọi request.
 
-**Đăng nhập** (`internal/admin`):
+**Đăng nhập** (`internal/admin/auth`):
 - Một tài khoản: `ADMIN_USERNAME` (mặc định `admin`) + `ADMIN_PASSWORD_HASH` (bcrypt, tạo bằng `deploy/scripts/secrets.sh gen-admin <env>` trên Mac, deploy.md §6b). `ADMIN_PASSWORD_HASH` rỗng → mọi path `/admin*` trả 404 (tắt dashboard). Chưa có phân quyền.
 - `GET /admin/login` (form) · `POST /admin/login` (form `username`, `password`; so sánh bằng `bcrypt.CompareHashAndPassword`, username so sánh hằng thời gian; sai → cùng thông báo cho sai username / mật khẩu) · `POST /admin/logout`.
 - Phiên: token ngẫu nhiên 32 byte trong cookie `pp_admin` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/admin`), lưu **trong RAM** (map token-hash → hạn), hạn 12 giờ tuyệt đối. Restart = đăng xuất hết (chấp nhận được với một admin).
@@ -408,9 +415,9 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 
 **Trang** (HTML render ở server bằng `html/template`, CSS nhúng, một script nhỏ tự viết, không thư viện JS; bảng có phân trang đơn giản bằng query `?page=`):
 
-**Trình bày** (B18, B44): chữ trên giao diện bằng tiếng Anh, CSS thuần + `<details>` + `title`, một script nhỏ tự viết (`static/admin.js`, không thư viện), hỗ trợ dark mode (`prefers-color-scheme`). Làm cho **desktop trước** (1280–1920 px); cửa sổ hẹp chỉ cần không vỡ. **Mỗi chỉ số** có một dòng mô tả luôn hiện dưới giá trị (đo cái gì, cửa sổ thời gian, nguồn, khi nào là có vấn đề); mỗi mục có câu giới thiệu; **mỗi cột** của mọi bảng có giải thích (`title` trên `<th>` + khối "What do these columns mean?" dưới bảng, nguồn chung `internal/admin/help.go`). Thời gian hiện dạng tương đối ("3 min ago", "in 12 min", tính theo `Clock`) kèm UTC tuyệt đối. Màu nhấn theo env: dev xanh dương, qa hổ phách, prod đỏ.
+**Trình bày** (B18, B44): chữ trên giao diện bằng tiếng Anh, CSS thuần + `<details>` + `title`, một script nhỏ tự viết (`ui/static/admin.js`, không thư viện), hỗ trợ dark mode (`prefers-color-scheme`). Làm cho **desktop trước** (1280–1920 px); cửa sổ hẹp chỉ cần không vỡ. **Mỗi chỉ số** có một dòng mô tả luôn hiện dưới giá trị (đo cái gì, cửa sổ thời gian, nguồn, khi nào là có vấn đề); mỗi mục có câu giới thiệu; **mỗi cột** của mọi bảng có giải thích (`title` trên `<th>` + khối "What do these columns mean?" dưới bảng, chữ giải thích nằm ở `columns.go` của từng trang (`internal/admin/pages/<nhóm>/<trang>`)). Thời gian hiện dạng tương đối ("3 min ago", "in 12 min", tính theo `Clock`) kèm UTC tuyệt đối. Màu nhấn theo env: dev xanh dương, qa hổ phách, prod đỏ.
 
-**Menu** (B44): sidebar trái cố định, năm nhóm, khai một chỗ ở `internal/admin/nav.go` (trang mới = một dòng); URL không đổi:
+**Menu** (B44): sidebar trái cố định, năm nhóm, khai một chỗ ở `internal/admin/ui/nav.go`; URL không đổi. Trang mới = một thư mục `pages/<nhóm>/<trang>/` + một dòng menu + một dòng ở `admin.go`; test `tests/structure_test.go` báo lỗi khi thư mục và menu lệch nhau hoặc một trang import trang khác (B45):
 
 | Nhóm | Trang |
 |---|---|
@@ -422,7 +429,7 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 
 Header một hàng mảnh (tên, nhãn env, Log out) với dải màu env. Ba trang Credit / Transactions / Subscriptions có tab sang cùng tài khoản khi đã chọn một user (URL chỉ mang id).
 
-**Hộp thoại** (B44, `static/admin.js`): mở và sửa một mục ngay trên danh sách, không rời trang. Một cơ chế chung, không có code riêng cho trang nào:
+**Hộp thoại** (B44, `ui/static/admin.js`): mở và sửa một mục ngay trên danh sách, không rời trang. Một cơ chế chung, không có code riêng cho trang nào:
 
 - `data-dialog` trên link / form: trang đích (URL vẫn như cũ) được `fetch`, phần `data-dialog-content` hiện trong `<dialog>`; lỗi và thông báo (`data-dialog-also`) hiện phía trên.
 - Trong hộp thoại mọi form gửi bằng `fetch`: lỗi nhập, bước xem lại và kết quả đều ở trong hộp. POST được server trả redirect = đã đổi xong: đóng hộp, đọc lại trang bên dưới tại chỗ (giữ vị trí cuộn, bộ lọc), giữ thông báo (`data-flash`) trên màn hình.
@@ -437,7 +444,7 @@ Header một hàng mảnh (tên, nhãn env, Log out) với dải màu env. Ba tr
 | `/admin/devices` | **Thiết bị** (heartbeat client): đếm theo nền tảng × flavor × phiên bản trong 24 giờ / 7 ngày / 30 ngày; bảng các bản cài (lọc `platform`, `flavor`; sắp theo `last_seen_at`): model, OS, phiên bản, ngôn ngữ, push bật / tắt, đã đăng nhập (chỉ hiện có / không, không hiện email), lần đầu / gần nhất; (B23) bản cài có phiên bản thấp hơn mức tối thiểu mang nhãn "below min" |
 | `/admin/users` | **Users** (B22, tab riêng để Tổng quan không quá dài): tổng user, user mới 24 giờ / 7 ngày / 30 ngày, phiên còn hạn và user đang đăng nhập (`sessions.expires_at`), tổng favourite, user có ≥ 1 favourite, trung bình mỗi user; top 10 Pokémon được thích (id, tên, số user); biểu đồ 30 ngày (ngày UTC) user mới (`users.created_at`) và bản cài mới (`client_installations.first_seen_at`). Không hiện tên / email. Không có lịch sử thiết bị hoạt động theo ngày (chỉ lưu `last_seen_at`), không thêm bảng / migration |
 | `/admin/push` | **Push**: mỗi topic trong `PUSH_TOPICS` (interval, mốc kế tiếp, kết quả mốc gần nhất); bảng `push_sends` gần nhất (topic, mốc, Pokémon, trạng thái, `message_id`), lọc theo topic / trạng thái; đếm sent / failed 7 ngày |
-| `/admin/traffic` | **Traffic** (B20): request 24 giờ gần nhất (giờ UTC hiện tại + 23 giờ trước), đếm trong RAM bởi `internal/admin/traffic` (middleware), gom theo **mẫu route** của `ServeMux` (không theo path thô; không khớp route → `(unmatched)`), bỏ `/admin*`, tính cả `/health/*`: tổng 24 giờ / 60 phút, tỉ lệ 4xx / 5xx, p95; biểu đồ cột theo giờ (CSS); bảng theo route (4xx, 5xx, % lỗi = 5xx / request, p50, p95 = cận trên của bucket histogram 5–5000 ms) |
+| `/admin/traffic` | **Traffic** (B20): request 24 giờ gần nhất (giờ UTC hiện tại + 23 giờ trước), đếm trong RAM bởi `internal/platform/monitor/traffic` (middleware), gom theo **mẫu route** của `ServeMux` (không theo path thô; không khớp route → `(unmatched)`), bỏ `/admin*`, tính cả `/health/*`: tổng 24 giờ / 60 phút, tỉ lệ 4xx / 5xx, p95; biểu đồ cột theo giờ (CSS); bảng theo route (4xx, 5xx, % lỗi = 5xx / request, p50, p95 = cận trên của bucket histogram 5–5000 ms) |
 | `/admin/app` | **App** (B24, sửa dữ liệu): mỗi nền tảng hiện giá trị đang dùng, form sửa min / latest / update URL (`MAJOR.MINOR.PATCH`, min ≤ latest, URL `https://` ≤ 512 ký tự) và cảnh báo số thiết bị hoạt động 30 ngày thấp hơn mức tối thiểu. Lưu hai bước: `POST /admin/app` hiện tóm tắt (diff cũ → mới, số thiết bị sẽ bị chặn), `POST /admin/app/apply` mới ghi. Cả hai cần token CSRF của phiên (HMAC, so hằng thời gian) cộng kiểm `Origin` / `Sec-Fetch-Site` sẵn có → 403. Dưới form: 10 thay đổi gần nhất |
 | `/admin/features` | **Features** (B25): mọi cờ khai báo trong code (bật chung, Android / iOS + phiên bản tối thiểu, tỉ lệ mở, số user bật riêng); cờ bật mà chưa ai thấy (0% và không có user riêng, hoặc tắt cả hai nền tảng) thì cảnh báo; `?key=` để sửa một cờ, thêm user bằng email chính xác (gửi qua POST), gỡ user; 20 thay đổi gần nhất. Mọi lần ghi hai bước + CSRF, email hiện dạng che. Cờ giữ trong RAM (`flags.Service`, một process mỗi env nên không nạp lại định kỳ: sửa tay DB thì phải restart); bảng ở migration `008` |
 | `/admin/credit` | **Credit** (B26): tìm tài khoản bằng email chính xác (POST), số dư + lịch sử (50 dòng mỗi trang, `?user=&before=`), cộng / trừ 1–10.000 kèm ghi chú bắt buộc; lưu hai bước + CSRF, form xác nhận mang mã dùng một lần (`admin:<nonce>`) nên gửi hai lần chỉ ghi một lần. Xem trang không tạo tài khoản credit; bảng ở migration `009` |

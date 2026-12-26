@@ -413,3 +413,8 @@
 | 2026-12-26 | B43 | Cảnh báo mẫu nhỏ tính trên số người được đo (< 100) | Tỉ lệ tính trên số đó |
 | 2026-12-26 | B43 | Bỏ tài khoản test khỏi báo cáo, kể cả lần gửi thật; theo đánh dấu hiện tại | Không bao giờ vào đối chứng, lại được chờ ngắn 60 lần: làm lệch so sánh |
 | 2026-12-26 | B43 | Báo cáo là một câu SELECT viết tay ngoài sqlc | sqlc không đọc được `AS MATERIALIZED`; không có nó kiểm đích lặp lại cho mỗi lần dùng CTE. Một câu nên mọi số cùng thời điểm |
+| 2026-12-26 | B45 | Mỗi trang admin một package, khai interface nhỏ của riêng nó; `admin.Config` giữ nguyên, ghép interface từ các trang | `main` không đổi; không trang nào thấy cả Config |
+| 2026-12-26 | B45 | Ba trang Money không dùng chung package riêng: phần chung (tab, form) nằm ở `ui` | Ít code nhất; trang không import trang |
+| 2026-12-26 | B45 | Bộ thu số liệu (`logbuf`, `machine`, `traffic`, `jobstatus`) ở `internal/platform/monitor/`, không import admin hay feature | Feature ghi job vào đó; chúng không thuộc trang web |
+| 2026-12-26 | B45 | `testsupport/{server,seed,fakes}` thay cho một package chung; test nhìn cả dashboard ở `tests/`; test cấu trúc giữ luật thư mục và import | Tên nói đúng việc; thêm trang sai chỗ thì test báo |
+| 2026-12-26 | B45 | Test cần khởi động lại để quên lần gửi form nay dựng lại dashboard rồi đăng nhập lại, thay vì gán vào field riêng | Test nằm ngoài package; giống restart thật hơn |

@@ -1,0 +1,158 @@
+// Package server dựng dashboard trên database tạm cho test, đăng nhập và gửi request, form.
+package server
+
+import (
+	"bytes"
+	"log/slog"
+	"net/http"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/fakes"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/campaign"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/chat"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/events"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/quiz"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/logbuf"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/traffic"
+	httpserver "github.com/KhangTranMinh/pokepoke-backend/internal/platform/server"
+)
+
+const (
+	// TestPass is the password of the account "admin".
+	TestPass = "correct horse battery staple"
+	// BaseURL is the public address the dashboard is configured with.
+	BaseURL = "https://pokepoke-dev.duckdns.org"
+)
+
+// TestWelcome is the welcome credit of a new account.
+const TestWelcome = 20
+
+// Env is one dashboard over a fresh database, and what is behind it.
+type Env struct {
+	Cfg       admin.Config // what Dash was built from
+	Campaigns *campaign.Service
+	H         http.Handler
+	Dash      *admin.Handler
+	Clk       *fakes.Clock
+	DB        *db.DB
+	Logs      *logbuf.Buffer
+	Jobs      *jobstatus.Registry
+	Stdout    *bytes.Buffer
+	Reqs      *traffic.Recorder
+	Host      *fakes.Machine
+	Images    images.Store
+	Cards     *fakes.Cards
+}
+
+// HashOf returns the bcrypt hash of pass.
+func HashOf(t *testing.T, pass string) string {
+	t.Helper()
+	h, err := bcrypt.GenerateFromPassword([]byte(pass), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(h)
+}
+
+// New builds a dashboard over a fresh database; mutate changes its configuration first.
+func New(t *testing.T, mutate ...func(*admin.Config)) *Env {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "t.db")
+	d, err := db.Open(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	if err := d.Migrate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	clk := fakes.NewClock(time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC))
+	e := &Env{Clk: clk, DB: d, Logs: logbuf.New(logbuf.DefaultCapacity), Jobs: jobstatus.New(clk), Stdout: &bytes.Buffer{}}
+	logger := slog.New(logbuf.NewHandler(slog.NewJSONHandler(e.Stdout, nil), e.Logs))
+	e.Reqs = traffic.New(clk)
+	e.Host = &fakes.Machine{}
+	apps, err := appconfig.NewService(t.Context(), d, clk, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	features, err := flags.NewService(t.Context(), d, clk, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Images = images.Store{Dir: t.TempDir()}
+	credits := credit.NewService(d, TestWelcome, clk, logger)
+	quizzes := quiz.NewService(d, credits, events.NewService(d, clk), quiz.NoEntitlements{}, e.Images,
+		quiz.Config{DailyLimit: 10, Credit: 10, RetryCredit: 5, ImageBaseURL: BaseURL + "/images"}, clk, logger)
+	engine, err := chat.NewEngine(d, clk, BaseURL+"/images", nil, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Cards = fakes.NewCards(fakes.Artwork(t, true))
+	shop := rewards.NewService(d, credits, events.NewService(d, clk), rewards.NoEntitlements{}, e.Cards, e.Images, BaseURL+"/images", clk, logger)
+	gateway := payment.NewFake(d, clk, logger)
+	plans := payment.NewService(d, gateway, credits, events.NewService(d, clk),
+		payment.Config{BaseURL: BaseURL, LinkSecret: []byte("0123456789abcdef0123456789abcdef")}, clk, logger)
+	segments := segment.NewService(d, clk, segment.WithUsage(campaign.SegmentUsage))
+	campaigns, err := campaign.NewService(t.Context(), d, segments, events.NewService(d, clk), clk, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Campaigns = campaigns
+	cfg := admin.Config{
+		Campaigns:     campaigns,
+		Rewards:       shop,
+		Cards:         gateway,
+		Transactions:  plans,
+		Subscriptions: plans,
+		Chat:          engine,
+		ChatCost:      1,
+		Username:      "admin", PasswordHash: HashOf(t, TestPass), Env: "dev", Version: "abc1234",
+		BaseURL: BaseURL + "/", DBPath: path, StartedAt: clk.Now().Add(-90 * time.Minute),
+		PushTopics: []admin.Topic{{Name: "random-pokemon-dev", Interval: 12 * time.Hour}},
+		Credits:    credits,
+		Quizzes:    quizzes,
+		Journeys:   journey.NewService(d, clk),
+		Segments:   segments,
+		Source:     d, Apps: apps, Flags: features, Jobs: e.Jobs, Logs: e.Logs, Traffic: e.Reqs, Machine: e.Host, Clock: clk, Log: logger,
+	}
+	for _, m := range mutate {
+		m(&cfg)
+	}
+	e.Cfg = cfg
+	e.Dash, err = admin.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.serve()
+	return e
+}
+
+func (e *Env) serve() {
+	e.H = httpserver.NewHandlerWith(e.Cfg.Log, e.DB, []func(http.Handler) http.Handler{e.Reqs.Middleware}, e.Dash.Register)
+}
+
+// Restart builds the dashboard again from the same configuration, as a restart
+// of the server does: sessions and the runs of submitted forms are forgotten.
+func (e *Env) Restart(t *testing.T) {
+	t.Helper()
+	var err error
+	if e.Dash, err = admin.New(e.Cfg); err != nil {
+		t.Fatal(err)
+	}
+	e.serve()
+}

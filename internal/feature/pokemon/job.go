@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/jobstatus"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 )
 
 // Job timing defaults (plan.md §5.1: every 24 h).
@@ -19,7 +19,7 @@ const (
 	DefaultRetryInterval = 5 * time.Minute
 )
 
-// Job names shown on the /admin dashboard (internal/platform/jobstatus).
+// Job names shown on the /admin dashboard (internal/platform/monitor/jobstatus).
 const (
 	JobSync   = "catalog sync"
 	JobWarmup = "detail warmup"
