@@ -32,6 +32,7 @@ type Campaigns interface {
 	Preview(ctx context.Context, id int64, userID string) (campaign.Preview, error)
 	SendTest(ctx context.Context, id int64, userID string, inApp, push bool) error
 	Devices(ctx context.Context) (devices, accounts int64, err error)
+	Report(ctx context.Context, id int64) (campaign.Report, error)
 }
 
 type campaignRow struct {
@@ -43,6 +44,7 @@ type campaignRow struct {
 	CanEnd, Resume, Broken       bool
 	InApp, Push                  bool
 	EditURL, PreviewURL, TestURL string
+	ReportURL                    string // "" for a draft: nothing to count
 }
 
 type campaignsData struct {
@@ -56,6 +58,7 @@ type campaignsData struct {
 	Form    *campaignForm
 	Preview *campaignPreview
 	Test    *campaignTest
+	Report  *campaignReport
 }
 
 var campaignNotices = map[string]string{
@@ -170,6 +173,9 @@ func (h *Handler) listData(r *http.Request, errs *[]string) campaignsData {
 			EditURL: campaignsPath + "/edit" + id, PreviewURL: campaignsPath + "/preview" + id, TestURL: campaignsPath + "/test" + id,
 			CanStart: c.Status == campaign.StatusDraft || c.Status == campaign.StatusPaused, Resume: c.Status == campaign.StatusPaused,
 			CanPause: c.Status == campaign.StatusRunning, CanEnd: c.Status != campaign.StatusEnded,
+		}
+		if c.Status != campaign.StatusDraft {
+			row.ReportURL = campaignsPath + "/report" + id
 		}
 		d.Rows = append(d.Rows, row)
 	}

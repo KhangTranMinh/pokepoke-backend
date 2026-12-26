@@ -479,7 +479,8 @@ Thử bằng dữ liệu giả (chỉ **local / dev**): cuối trang **Demo data
 3. **Preview** (giá trị mẫu hoặc của một tài khoản test) và **Test** (gửi thử cho tài khoản test; tài khoản đánh dấu ở `/admin/subscriptions`, 5.13).
 4. **Start**. Job chạy mỗi 30 giây; tài khoản test chờ ngắn 60 lần (30 phút → 30 giây).
 5. Kênh **Push** (Android): người nhận phải đăng nhập trên app bản có đăng ký token (T56) và bật thông báo; số máy đã đăng ký ghi cạnh nút **New campaign**. Giờ yên lặng 22:00–08:00, tin khuyến khích tối đa 2 / ngày, 5 / tuần (tài khoản test không bị giờ yên lặng). Job `campaign push` báo lỗi ở Overview = FCM từ chối (khóa / project), tin được giữ lại.
-6. Sự cố: **Stop all** (đầu trang) hủy mọi tin đang chờ và dừng mọi chiến dịch tới khi **Release**.
+6. **Report** (ở dòng chiến dịch): người đủ điều kiện, giao tin, chuyển đổi 24 giờ so với đối chứng. Chỉ đáng tin khi đã qua 24 giờ và mỗi nhóm ≥ 100 người; sự kiện bị xóa sau 90 ngày nên lần gửi cũ hơn không còn được đo.
+7. Sự cố: **Stop all** (đầu trang) hủy mọi tin đang chờ và dừng mọi chiến dịch tới khi **Release**.
 
 ---
 

@@ -211,6 +211,7 @@ Chạy trong cùng process với HTTP server, mỗi job một goroutine:
 | Dọn session hết hạn, thiết bị im lặng 90 ngày | Lúc khởi động, rồi mỗi 24 giờ | `internal/feature/auth/job.go` |
 | Chiến dịch: ghi danh, quyết định, tạo tin in-app | Mỗi 30 giây | `internal/feature/campaign/job.go` |
 | Chiến dịch: gửi push theo user | Mỗi 30 giây | `internal/feature/campaign/pushjob.go` |
+| Chiến dịch: báo cáo | Mở **Report** ở `/admin/campaigns` | `internal/feature/campaign/report.go` |
 
 Trạng thái từng job xem ở trang đầu của `/admin`.
 

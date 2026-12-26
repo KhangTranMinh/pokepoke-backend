@@ -221,7 +221,7 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
   - Android T56: `PUT` / `DELETE` token và payload `crm_message` theo api.md §21.4 (đọc kỹ các gạch đầu dòng: phiên mới phải `PUT` lại, `push_opened` gửi kèm Bearer).
   - B43 dùng sẵn: `campaign_messages` kênh `push`: `sent_at` (FCM nhận), `clicked_at` (mở), `cancelled_at` + `cancel_reason` (không gửi), `push_error = 'unknown'` (không rõ); `campaign_push_deliveries` theo máy.
 
-- [ ] **B43: Báo cáo chiến dịch.** idea-crm.md §7. Đủ điều kiện → bị chặn (lý do) → đã gửi → mở → chuyển đổi 24 giờ, so với nhóm đối chứng, cảnh báo mẫu nhỏ (< 100 mỗi nhóm).
+- [x] **B43: Báo cáo chiến dịch.** idea-crm.md §7. Đủ điều kiện → bị chặn (lý do) → đã gửi → mở → chuyển đổi 24 giờ, so với nhóm đối chứng, cảnh báo mẫu nhỏ (< 100 mỗi nhóm).
   Test: số liệu với dữ liệu dựng sẵn; chia cho 0; chuyển đổi đúng mốc 24 giờ.
 
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động

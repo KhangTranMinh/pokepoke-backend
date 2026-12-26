@@ -20,7 +20,7 @@ var tableColumns = map[string][]column{
 		{"Blocked", "Not eligible when due: goal reached, preference off, expired, trigger repeated, left the segment, or push only and no device."},
 		{"In-app", "Messages the app showed · whose button was pressed. Test messages are in no number."},
 		{"Push", "Pushes FCM accepted · opened (needs usage tracking on) · never sent (no device, limit, quiet hours, goal reached, seen in the app...)."},
-		{"Actions", "Preview fills the text; Test sends it to a test account; Start, Pause and End ask first."},
+		{"Actions", "Report counts eligible, delivered and converted people; Preview fills the text; Test sends it to a test account; Start, Pause and End ask first."},
 	},
 	"segments": {
 		{"Name", "Opens the editor: conditions, count and history."},

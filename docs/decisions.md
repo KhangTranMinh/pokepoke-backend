@@ -407,3 +407,9 @@
 | 2026-12-26 | B42 | Đang tạm dừng không đổi được kênh; chiến dịch chỉ push không cần chữ nút | Số liệu theo kênh giữ một nghĩa; push không có nút |
 | 2026-12-26 | B42 | `push_opened` ghi vào `clicked_at` của tin push (chỉ của đúng user) | B43 đếm mở từ một chỗ |
 | 2026-12-26 | B42 | Không có FCM thì sender chỉ ghi log và tin tính là đã gửi | Local / CI chạy được cả luồng; env thật đã có FCM vì `PUSH_TOPICS` |
+| 2026-12-26 | B43 | Báo cáo đếm người, theo lần gửi / đối chứng đầu tiên của mỗi người | Behaviour vào nhiều lần; một phễu một đơn vị, người làm nhiều không nặng hơn |
+| 2026-12-26 | B43 | Chuyển đổi trong `[decided_at, decided_at + 24 giờ]`, cả hai nhóm, so intention to treat | Đối chứng không có giờ gửi; đối chứng được rút trước giờ yên lặng / giới hạn / tin bị bỏ |
+| 2026-12-26 | B43 | Chưa đủ 24 giờ hoặc quyết định cũ hơn 90 ngày thì không vào tỉ lệ, báo cáo ghi số người | Không để tỉ lệ thấp giả vì chưa tới lúc hoặc sự kiện đã xóa |
+| 2026-12-26 | B43 | Cảnh báo mẫu nhỏ tính trên số người được đo (< 100) | Tỉ lệ tính trên số đó |
+| 2026-12-26 | B43 | Bỏ tài khoản test khỏi báo cáo, kể cả lần gửi thật; theo đánh dấu hiện tại | Không bao giờ vào đối chứng, lại được chờ ngắn 60 lần: làm lệch so sánh |
+| 2026-12-26 | B43 | Báo cáo là một câu SELECT viết tay ngoài sqlc | sqlc không đọc được `AS MATERIALIZED`; không có nó kiểm đích lặp lại cho mỗi lần dùng CTE. Một câu nên mọi số cùng thời điểm |
