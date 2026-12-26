@@ -4,7 +4,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -31,10 +33,10 @@ func (h *Page) rewardEdit(apply bool) http.HandlerFunc {
 			h.renderReward(w, r, http.StatusBadRequest, s, &f, rewardsData{Error: msg})
 			return
 		}
-		var changes []ui.Change
+		var changes []widget.Change
 		add := func(name, from, to string) {
 			if from != to {
-				changes = append(changes, ui.Change{Name: name, Old: from, New: to})
+				changes = append(changes, widget.Change{Name: name, Old: from, New: to})
 			}
 		}
 		price := strconv.FormatInt(d.Price, 10)
@@ -47,10 +49,10 @@ func (h *Page) rewardEdit(apply bool) http.HandlerFunc {
 		}
 		id := strconv.FormatInt(s.ID, 10)
 		if !apply {
-			h.renderRewards(w, r, http.StatusOK, rewardsData{Confirm: &ui.Confirm{
-				Title: "Change reward #" + id + " " + s.Name, Action: ui.PathRewards + "/edit/apply", Changes: changes,
+			h.renderRewards(w, r, http.StatusOK, rewardsData{Confirm: &form.Confirm{
+				Title: "Change reward #" + id + " " + s.Name, Action: menu.PathRewards + "/edit/apply", Changes: changes,
 				Note:   "The change applies at once. Who has another price on screen is asked to confirm it at checkout.",
-				Fields: []ui.Field{{Name: "id", Value: id}, {Name: "name", Value: d.Name}, {Name: "rarity", Value: d.Rarity}, {Name: "price", Value: price}},
+				Fields: []form.Field{{Name: "id", Value: id}, {Name: "name", Value: d.Name}, {Name: "rarity", Value: d.Rarity}, {Name: "price", Value: price}},
 			}}, nil)
 			return
 		}
@@ -82,10 +84,10 @@ func (h *Page) rewardSwitch(apply bool) http.HandlerFunc {
 			if to == "off" {
 				note = "The card leaves the shop and cannot be redeemed. Users who have it keep it in their collection."
 			}
-			h.renderRewards(w, r, http.StatusOK, rewardsData{Confirm: &ui.Confirm{
-				Title: "Switch " + s.Name + " " + to, Action: ui.PathRewards + "/switch/apply",
-				Changes: []ui.Change{{Name: "State", Old: rewardStatePill(s.Enabled).Text, New: to}},
-				Note:    note, Fields: []ui.Field{{Name: "id", Value: id}, {Name: "to", Value: to}},
+			h.renderRewards(w, r, http.StatusOK, rewardsData{Confirm: &form.Confirm{
+				Title: "Switch " + s.Name + " " + to, Action: menu.PathRewards + "/switch/apply",
+				Changes: []widget.Change{{Name: "State", Old: rewardStatePill(s.Enabled).Text, New: to}},
+				Note:    note, Fields: []form.Field{{Name: "id", Value: id}, {Name: "to", Value: to}},
 			}}, nil)
 			return
 		}

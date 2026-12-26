@@ -1,12 +1,12 @@
 package traffic
 
 import (
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 )
 
 // Columns explains every column of the tables of this page, by table id.
-func Columns() map[string][]ui.Column {
-	return map[string][]ui.Column{
+func Columns() map[string][]table.Column {
+	return map[string][]table.Column{
 		"routes": {
 			{Name: "Route", Help: "Method and path pattern of the router; {…} stands for any value. “(unmatched)” = unknown paths and requests refused before routing (rate limit, app version too old)."},
 			{Name: "Requests", Help: "Requests finished in the last 24 hours."},

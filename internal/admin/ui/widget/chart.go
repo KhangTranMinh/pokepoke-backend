@@ -1,4 +1,4 @@
-package ui
+package widget
 
 // Biểu đồ cột vẽ bằng CSS, chiều cao tính sẵn theo phần trăm ở server.
 

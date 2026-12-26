@@ -9,7 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/campaign"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
 )
@@ -212,7 +215,7 @@ func (h *Page) postedCampaign(w http.ResponseWriter, r *http.Request) (*campaign
 	if !h.CSRFForm(w, r) {
 		return nil, false
 	}
-	id, revision, ok := ui.PostedIDs(r)
+	id, revision, ok := form.PostedIDs(r)
 	if !ok {
 		http.Error(w, "bad form, start again from the Campaigns page", http.StatusBadRequest)
 		return nil, false
@@ -235,7 +238,7 @@ func channelWords(d campaign.Definition) string {
 }
 
 // review rows of a definition: label and words.
-func (h *Page) describe(r *http.Request, d campaign.Definition) []ui.Change {
+func (h *Page) describe(r *http.Request, d campaign.Definition) []widget.Change {
 	var errs []string
 	names, _ := h.segmentNames(r, &errs)
 	words := func(t campaign.Text) string {
@@ -250,10 +253,10 @@ func (h *Page) describe(r *http.Request, d campaign.Definition) []ui.Change {
 		}
 		return s
 	}
-	return []ui.Change{
+	return []widget.Change{
 		{Name: "Name", Old: "", New: d.Name}, {Name: "Audience", Old: "", New: audienceWords(d.SegmentID, names)}, {Name: "When", Old: "", New: campaignWhen(d)},
 		{Name: "Category", Old: "", New: d.Category}, {Name: "Template", Old: "", New: d.Template}, {Name: "Vietnamese", Old: "", New: words(d.Content.VI)}, {Name: "English", Old: "", New: words(d.Content.EN)},
-		{Name: "Link", Old: "", New: d.Link}, {Name: "Image", Old: "", New: d.ImageURL}, {Name: "Expires after", Old: "", New: ui.HumanDuration(d.Expiry)}, {Name: "Channel", Old: "", New: channelWords(d)},
+		{Name: "Link", Old: "", New: d.Link}, {Name: "Image", Old: "", New: d.ImageURL}, {Name: "Expires after", Old: "", New: format.HumanDuration(d.Expiry)}, {Name: "Channel", Old: "", New: channelWords(d)},
 	}
 }
 
@@ -282,10 +285,10 @@ func (h *Page) campaignReview(w http.ResponseWriter, r *http.Request) {
 	if old != nil {
 		title = "Save changes to “" + old.Name + "”"
 		before := h.describe(r, old.Definition)
-		var changed []ui.Change
+		var changed []widget.Change
 		for i, c := range changes {
 			if before[i].New != c.New {
-				changed = append(changed, ui.Change{Name: c.Name, Old: before[i].New, New: c.New})
+				changed = append(changed, widget.Change{Name: c.Name, Old: before[i].New, New: c.New})
 			}
 		}
 		changes = changed
@@ -305,15 +308,15 @@ func (h *Page) campaignReview(w http.ResponseWriter, r *http.Request) {
 	if f.Started {
 		note = "The campaign stays paused. Messages not yet shown get the new content when you resume."
 	}
-	fields := []ui.Field{{Name: "id", Value: strconv.FormatInt(f.ID, 10)}, {Name: "revision", Value: strconv.FormatInt(f.Revision, 10)}}
+	fields := []form.Field{{Name: "id", Value: strconv.FormatInt(f.ID, 10)}, {Name: "revision", Value: strconv.FormatInt(f.Revision, 10)}}
 	values := url.Values{}
 	for _, name := range formFields {
 		if v := f.V[name]; v != "" || name == campaign.FieldSegment {
 			values.Set(name, v)
-			fields = append(fields, ui.Field{Name: name, Value: v})
+			fields = append(fields, form.Field{Name: name, Value: v})
 		}
 	}
-	h.confirmCampaign(w, r, &ui.Confirm{Title: title, Action: ui.PathCampaigns + "/apply", Changes: kept, Note: note, Fields: fields})
+	h.confirmCampaign(w, r, &form.Confirm{Title: title, Action: menu.PathCampaigns + "/apply", Changes: kept, Note: note, Fields: fields})
 }
 
 // campaignApply is step two of saving.

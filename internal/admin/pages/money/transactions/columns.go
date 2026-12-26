@@ -1,12 +1,12 @@
 package transactions
 
 import (
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 )
 
 // Columns explains every column of the tables of this page, by table id.
-func Columns() map[string][]ui.Column {
-	return map[string][]ui.Column{
+func Columns() map[string][]table.Column {
+	return map[string][]table.Column{
 		"transactions": {
 			{Name: "Time", Help: "When the line was written (UTC). Click it for the detail and the refund."},
 			{Name: "Kind", Help: "topup = credit bought; subscription_purchase / subscription_renewal = a period of a plan; refund = money given back."},

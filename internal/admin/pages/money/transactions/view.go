@@ -5,7 +5,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
@@ -20,7 +24,7 @@ func newTxView(get func(string) string) txView {
 	before, _ := strconv.ParseInt(get("before"), 10, 64) // missing or bad = newest
 	return txView{
 		UserID: get("user"), Before: max(before, 0),
-		Status: ui.OneOf(get("status"), payment.TransactionSucceeded, payment.TransactionFailed),
+		Status: table.OneOf(get("status"), payment.TransactionSucceeded, payment.TransactionFailed),
 	}
 }
 
@@ -40,40 +44,40 @@ func (v txView) url(extra ...string) string {
 		q.Set(extra[i], extra[i+1])
 	}
 	if len(q) == 0 {
-		return ui.PathTransactions
+		return menu.PathTransactions
 	}
-	return ui.PathTransactions + "?" + q.Encode()
+	return menu.PathTransactions + "?" + q.Encode()
 }
 
 // fields is this view as the hidden fields of a form.
-func (v txView) fields() []ui.Field {
+func (v txView) fields() []form.Field {
 	before := ""
 	if v.Before > 0 {
 		before = strconv.FormatInt(v.Before, 10)
 	}
-	return []ui.Field{{Name: "user", Value: v.UserID}, {Name: "status", Value: v.Status}, {Name: "before", Value: before}}
+	return []form.Field{{Name: "user", Value: v.UserID}, {Name: "status", Value: v.Status}, {Name: "before", Value: before}}
 }
 
 type txRow struct {
 	db.AdminTransaction
 	At    time.Time
 	User  string // masked email, or "deleted account"
-	State ui.Pill
+	State widget.Pill
 	URL   string // its detail
 }
 
 func newTxRow(t db.AdminTransaction, v txView) txRow {
-	row := txRow{AdminTransaction: t, At: ui.MsTime(t.CreatedAt), User: "deleted account", URL: v.url("id", t.ID), State: ui.Pill{Tone: "ok", Text: "succeeded"}}
+	row := txRow{AdminTransaction: t, At: format.MsTime(t.CreatedAt), User: "deleted account", URL: v.url("id", t.ID), State: widget.Pill{Tone: "ok", Text: "succeeded"}}
 	if t.Email != "" {
-		row.User = ui.MaskEmail(t.Email)
+		row.User = format.MaskEmail(t.Email)
 	}
 	switch {
 	case t.Status == payment.TransactionFailed:
-		row.State = ui.Pill{Tone: "bad", Text: t.FailureCode}
+		row.State = widget.Pill{Tone: "bad", Text: t.FailureCode}
 	case t.Kind == payment.KindRefund:
-		row.State = ui.Pill{Tone: "info", Text: "refund"}
+		row.State = widget.Pill{Tone: "info", Text: "refund"}
 	case t.Refunded:
-		row.State = ui.Pill{Tone: "warn", Text: "refunded"}
+		row.State = widget.Pill{Tone: "warn", Text: "refunded"}
 	}
 	return row
 }

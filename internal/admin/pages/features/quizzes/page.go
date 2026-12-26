@@ -15,6 +15,11 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/quiz"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -53,7 +58,7 @@ type Deps struct {
 type Page struct {
 	*ui.Screen
 	svc  Quizzes
-	runs ui.OnceRuns // one run per submitted creation form
+	runs form.OnceRuns // one run per submitted creation form
 }
 
 // New parses the templates of the page.
@@ -67,14 +72,14 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathQuizzes, h.quizzes)
-	handle("GET "+ui.PathQuizzes+"/new", h.quizNew)
-	handle("POST "+ui.PathQuizzes, h.quizCreateReview)
-	handle("POST "+ui.PathQuizzes+"/apply", h.quizCreate)
-	handle("POST "+ui.PathQuizzes+"/bulk", h.quizBulkReview)
-	handle("POST "+ui.PathQuizzes+"/bulk/apply", h.quizBulk)
-	handle("POST "+ui.PathQuizzes+"/switch", h.quizSwitch(false))
-	handle("POST "+ui.PathQuizzes+"/switch/apply", h.quizSwitch(true))
+	handle("GET "+menu.PathQuizzes, h.quizzes)
+	handle("GET "+menu.PathQuizzes+"/new", h.quizNew)
+	handle("POST "+menu.PathQuizzes, h.quizCreateReview)
+	handle("POST "+menu.PathQuizzes+"/apply", h.quizCreate)
+	handle("POST "+menu.PathQuizzes+"/bulk", h.quizBulkReview)
+	handle("POST "+menu.PathQuizzes+"/bulk/apply", h.quizBulk)
+	handle("POST "+menu.PathQuizzes+"/switch", h.quizSwitch(false))
+	handle("POST "+menu.PathQuizzes+"/switch/apply", h.quizSwitch(true))
 }
 
 type quizView struct {
@@ -85,7 +90,7 @@ type quizView struct {
 	Rate           string
 	State          string
 	Checked        bool
-	StatePillValue ui.Pill
+	StatePillValue widget.Pill
 }
 
 type quizFilter struct{ Value, Label string }
@@ -99,7 +104,7 @@ type quizzesData struct {
 
 	Draft   *quizDraft
 	Detail  *quizView
-	Confirm *ui.Confirm
+	Confirm *form.Confirm
 
 	// bulk form as typed
 	Count, List, FormError string
@@ -121,14 +126,14 @@ var quizNotices = map[string]string{
 
 var quizFilters = []quizFilter{{"", "All"}, {db.QuizNew, "Waiting for review"}, {db.QuizOn, "On"}, {db.QuizOff, "Switched off"}}
 
-func quizStatePill(state string) ui.Pill {
+func quizStatePill(state string) widget.Pill {
 	switch state {
 	case db.QuizOn:
-		return ui.Pill{Tone: "ok", Text: "on"}
+		return widget.Pill{Tone: "ok", Text: "on"}
 	case db.QuizNew:
-		return ui.Pill{Tone: "warn", Text: "waiting for review"}
+		return widget.Pill{Tone: "warn", Text: "waiting for review"}
 	}
-	return ui.Pill{Text: "off"}
+	return widget.Pill{Text: "off"}
 }
 
 // correctRate is the share of the players who got the quiz right.
@@ -155,7 +160,7 @@ func (h *Page) quizView(r *http.Request, s db.QuizStats) (quizView, error) {
 		return quizView{}, err
 	}
 	return quizView{
-		QuizStats: s, At: ui.MsTime(s.CreatedAt), Options: options, Rate: correctRate(s.Answered, s.Correct),
+		QuizStats: s, At: format.MsTime(s.CreatedAt), Options: options, Rate: correctRate(s.Answered, s.Correct),
 		Image: h.svc.ImageURL(s.Quiz), Thumb: h.svc.ThumbURL(s.PokemonID),
 		State: s.State(), StatePillValue: quizStatePill(s.State()),
 	}, nil
@@ -183,7 +188,7 @@ func (h *Page) renderQuizList(w http.ResponseWriter, r *http.Request, status int
 	q := r.URL.Query()
 	var errs []string
 	d.Filters = quizFilters
-	d.StateFilter = ui.OneOf(q.Get("state"), db.QuizNew, db.QuizOn, db.QuizOff)
+	d.StateFilter = table.OneOf(q.Get("state"), db.QuizNew, db.QuizOn, db.QuizOff)
 	d.CheckAll = q.Get("check") == "all"
 	if d.Count == "" {
 		d.Count = "20"
@@ -199,10 +204,10 @@ func (h *Page) renderQuizList(w http.ResponseWriter, r *http.Request, status int
 		if d.StateFilter != "" {
 			next.Set("state", d.StateFilter)
 		}
-		d.Older = ui.PathQuizzes + "?" + next.Encode()
+		d.Older = menu.PathQuizzes + "?" + next.Encode()
 	}
 	if before > 0 {
-		d.Newer = ui.PathQuizzes
+		d.Newer = menu.PathQuizzes
 		if d.StateFilter != "" {
 			d.Newer += "?state=" + d.StateFilter
 		}
@@ -214,7 +219,7 @@ func (h *Page) renderQuizList(w http.ResponseWriter, r *http.Request, status int
 	if d.StateFilter != "" {
 		tick.Set("state", d.StateFilter)
 	}
-	d.TickAll = ui.PathQuizzes + "?" + tick.Encode()
+	d.TickAll = menu.PathQuizzes + "?" + tick.Encode()
 	for _, s := range rows {
 		v, err := h.quizView(r, s)
 		if err != nil {

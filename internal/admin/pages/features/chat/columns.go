@@ -1,12 +1,12 @@
 package chat
 
 import (
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 )
 
 // Columns explains every column of the tables of this page, by table id.
-func Columns() map[string][]ui.Column {
-	return map[string][]ui.Column{
+func Columns() map[string][]table.Column {
+	return map[string][]table.Column{
 		"chatIntents": {
 			{Name: "Intent", Help: "Which kind of answer the app got: a rule below, askPokemon, notUnderstood, outOfScope or insufficient_credit."},
 			{Name: "24 hours", Help: "Messages answered with it in the last 24 hours. A message sent again is not counted twice, unless it could not be paid for."},

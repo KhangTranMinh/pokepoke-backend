@@ -4,7 +4,11 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -15,7 +19,7 @@ func (h *Page) testForm(w http.ResponseWriter, r *http.Request) (u db.User, v su
 		return u, v, false, false
 	}
 	v = newSubView(r.PostFormValue)
-	value := ui.OneOf(r.PostFormValue("value"), "on", "off")
+	value := table.OneOf(r.PostFormValue("value"), "on", "off")
 	if value == "" {
 		http.Error(w, "unknown value", http.StatusBadRequest)
 		return u, v, false, false
@@ -30,14 +34,14 @@ func (h *Page) testReview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	nonce, err := ui.NewNonce()
+	nonce, err := form.NewNonce()
 	if err != nil {
 		h.subscriptionsFailed(w, r, err)
 		return
 	}
-	title, now, next, value := "Mark "+ui.MaskEmail(u.Email)+" as a test account", "normal", "test", "on"
+	title, now, next, value := "Mark "+format.MaskEmail(u.Email)+" as a test account", "normal", "test", "on"
 	if !on {
-		title, now, next, value = "Make "+ui.MaskEmail(u.Email)+" a normal account", "test", "normal", "off"
+		title, now, next, value = "Make "+format.MaskEmail(u.Email)+" a normal account", "test", "normal", "off"
 	}
 	a, err := h.svc.AccountPlan(r.Context(), u.ID)
 	if err != nil {
@@ -49,11 +53,11 @@ func (h *Page) testReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	note := "Plans bought from now on follow this. A running period keeps its end; the next one follows it."
-	h.renderSubscriptions(w, r, http.StatusOK, subscriptionsData{View: v, Confirm: &ui.Confirm{
-		Title: title, Action: ui.PathSubscriptions + "/apply", Key: v.url(), // of the Cancel button
-		Changes: []ui.Change{{Name: "Account", Old: now, New: next}},
+	h.renderSubscriptions(w, r, http.StatusOK, subscriptionsData{View: v, Confirm: &form.Confirm{
+		Title: title, Action: menu.PathSubscriptions + "/apply", Key: v.url(), // of the Cancel button
+		Changes: []widget.Change{{Name: "Account", Old: now, New: next}},
 		Note:    note,
-		Fields:  append(v.fields(), ui.Field{Name: "value", Value: value}, ui.Field{Name: "nonce", Value: nonce}),
+		Fields:  append(v.fields(), form.Field{Name: "value", Value: value}, form.Field{Name: "nonce", Value: nonce}),
 	}}, nil)
 }
 
@@ -64,7 +68,7 @@ func (h *Page) testApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	nonce := r.PostFormValue("nonce")
-	if !ui.ValidNonce(nonce) {
+	if !form.ValidNonce(nonce) {
 		http.Error(w, "bad form, start again from the account page", http.StatusBadRequest)
 		return
 	}

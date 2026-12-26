@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
@@ -65,7 +67,7 @@ type Page struct {
 	svc      Journeys
 	accounts Accounts
 	plans    Plans
-	runs     ui.OnceRuns // one run per confirmed demo data form
+	runs     form.OnceRuns // one run per confirmed demo data form
 }
 
 // New parses the templates of the page.
@@ -79,14 +81,14 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathJourneys, h.journeys)
-	handle("POST "+ui.PathJourneys+"/find", h.journeysFind)
+	handle("GET "+menu.PathJourneys, h.journeys)
+	handle("POST "+menu.PathJourneys+"/find", h.journeysFind)
 	// Not merely hidden elsewhere: in qa and prod these paths do not exist.
 	if h.demoAllowed() {
-		handle("POST "+ui.PathJourneys+"/demo", h.demoReview(false))
-		handle("POST "+ui.PathJourneys+"/demo/apply", h.demoApply(false))
-		handle("POST "+ui.PathJourneys+"/demo/remove", h.demoReview(true))
-		handle("POST "+ui.PathJourneys+"/demo/remove/apply", h.demoApply(true))
+		handle("POST "+menu.PathJourneys+"/demo", h.demoReview(false))
+		handle("POST "+menu.PathJourneys+"/demo/apply", h.demoApply(false))
+		handle("POST "+menu.PathJourneys+"/demo/remove", h.demoReview(true))
+		handle("POST "+menu.PathJourneys+"/demo/remove/apply", h.demoApply(true))
 	}
 }
 
@@ -100,15 +102,15 @@ type journeyTab struct {
 
 type journeysData struct {
 	CSRF, Notice, EmailError string
-	Confirm                  *ui.Confirm
+	Confirm                  *form.Confirm
 	View                     journeyView
 	Tabs                     []journeyTab
-	Hidden                   []ui.Field // the view without the filters, for the filter form
-	Platforms, Datas         []ui.Option
+	Hidden                   []form.Field // the view without the filters, for the filter form
+	Platforms, Datas         []form.Option
 	Flow                     *flowView
-	Starts, Directions       []ui.Option
+	Starts, Directions       []form.Option
 	Funnel                   *funnelView
-	Windows                  []ui.Option
+	Windows                  []form.Option
 	User                     userView
 	Demo                     journey.DemoData
 	DemoAllowed              bool
@@ -144,8 +146,8 @@ func (h *Page) renderJourneys(w http.ResponseWriter, r *http.Request, status int
 			d.Hidden = append(d.Hidden, f)
 		}
 	}
-	d.Platforms = ui.Choices(v.Filter.Platform, [2]string{"", "any"}, [2]string{"android", "Android"}, [2]string{"ios", "iOS"})
-	d.Datas = ui.Choices(v.Filter.Data, [2]string{"", "real and demo"}, [2]string{journey.DataReal, "real only"}, [2]string{journey.DataDemo, "demo only"})
+	d.Platforms = form.Choices(v.Filter.Platform, [2]string{"", "any"}, [2]string{"android", "Android"}, [2]string{"ios", "iOS"})
+	d.Datas = form.Choices(v.Filter.Data, [2]string{"", "real and demo"}, [2]string{journey.DataReal, "real only"}, [2]string{journey.DataDemo, "demo only"})
 	demo, err := h.svc.DemoCounts(r.Context())
 	if err != nil {
 		h.LoadErr(r, "demo data", err, &errs)
@@ -154,12 +156,12 @@ func (h *Page) renderJourneys(w http.ResponseWriter, r *http.Request, status int
 
 	switch v.View {
 	case viewFlow:
-		d.Starts = ui.StepOptions(v.Start, "")
+		d.Starts = form.StepOptions(v.Start, "")
 		dir := "next"
 		if v.Reverse {
 			dir = "back"
 		}
-		d.Directions = ui.Choices(dir, [2]string{"next", "where they go next"}, [2]string{"back", "how they got there"})
+		d.Directions = form.Choices(dir, [2]string{"next", "where they go next"}, [2]string{"back", "how they got there"})
 		res, err := h.svc.Flow(r.Context(), v.Filter, v.Start, v.Reverse)
 		if err != nil {
 			h.LoadErr(r, "flow", err, &errs)
@@ -169,7 +171,7 @@ func (h *Page) renderJourneys(w http.ResponseWriter, r *http.Request, status int
 	case viewFunnel:
 		d.Funnel = h.funnelView(r, v, &errs)
 		for _, w := range funnelWindows {
-			d.Windows = append(d.Windows, ui.Option{Value: w.Key, Label: w.Name, Selected: w.Key == v.Window.Key})
+			d.Windows = append(d.Windows, form.Option{Value: w.Key, Label: w.Name, Selected: w.Key == v.Window.Key})
 		}
 	case viewUser:
 		d.User = h.userView(r, v, &errs)

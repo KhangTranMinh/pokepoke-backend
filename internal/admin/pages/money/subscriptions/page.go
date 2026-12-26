@@ -11,6 +11,11 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -45,7 +50,7 @@ type Page struct {
 	*ui.Screen
 	svc      Subscriptions
 	accounts Accounts
-	runs     ui.OnceRuns // one run per submitted test account form
+	runs     form.OnceRuns // one run per submitted test account form
 }
 
 // New parses the templates of the page.
@@ -59,16 +64,16 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathSubscriptions, h.subscriptions)
-	handle("POST "+ui.PathSubscriptions, h.testReview)
-	handle("POST "+ui.PathSubscriptions+"/find", h.subscriptionsFind)
-	handle("POST "+ui.PathSubscriptions+"/apply", h.testApply)
+	handle("GET "+menu.PathSubscriptions, h.subscriptions)
+	handle("POST "+menu.PathSubscriptions, h.testReview)
+	handle("POST "+menu.PathSubscriptions+"/find", h.subscriptionsFind)
+	handle("POST "+menu.PathSubscriptions+"/apply", h.testApply)
 }
 
 type subRow struct {
 	db.AdminSubscription
 	User, URL       string
-	State           ui.Pill
+	State           widget.Pill
 	Ends, Since     time.Time
 	NextPlan, Cards string
 }
@@ -80,19 +85,19 @@ type testAccountRow struct {
 
 type subFilterGroup struct {
 	Name    string
-	Options []ui.Filter
+	Options []table.Filter
 }
 
 type subscriptionsData struct {
 	CSRF, Notice, EmailError string
-	Confirm                  *ui.Confirm
+	Confirm                  *form.Confirm
 	View                     subView
 	BackURL                  string
 	Detail                   *subDetail
 	Filters                  []subFilterGroup
 	Rows                     []subRow
 	Testers                  []testAccountRow
-	Pager                    ui.Pager
+	Pager                    table.Pager
 }
 
 var subNotices = map[string]string{
@@ -119,7 +124,7 @@ func (h *Page) renderSubscriptionList(w http.ResponseWriter, r *http.Request, st
 		for _, o := range options {
 			to := with(v, o[1])
 			to.Page = 1
-			g.Options = append(g.Options, ui.Filter{Name: o[0], URL: to.url(), Active: current == o[1]})
+			g.Options = append(g.Options, table.Filter{Name: o[0], URL: to.url(), Active: current == o[1]})
 		}
 		d.Filters = append(d.Filters, g)
 	}
@@ -132,7 +137,7 @@ func (h *Page) renderSubscriptionList(w http.ResponseWriter, r *http.Request, st
 		[2]string{"All", ""}, [2]string{"Test only", "1"})
 
 	f := db.SubscriptionFilter{Status: v.Status, PlanID: v.Plan, TestOnly: v.Test == "1"}
-	rows, total, err := h.svc.Subscriptions(r.Context(), f, ui.PageSize, (v.Page-1)*ui.PageSize)
+	rows, total, err := h.svc.Subscriptions(r.Context(), f, table.PageSize, (v.Page-1)*table.PageSize)
 	if err != nil {
 		h.LoadErr(r, "subscriptions", err, &errs)
 	}
@@ -140,17 +145,17 @@ func (h *Page) renderSubscriptionList(w http.ResponseWriter, r *http.Request, st
 		to := v
 		to.UserID = s.UserID
 		row := subRow{
-			AdminSubscription: s, User: ui.MaskEmail(s.Email), URL: to.url(), State: subscriptionPill(s.Status),
-			Ends: ui.MsTime(s.PeriodEnd), Since: ui.MsTime(s.CreatedAt), NextPlan: s.NextPlanID,
+			AdminSubscription: s, User: format.MaskEmail(s.Email), URL: to.url(), State: subscriptionPill(s.Status),
+			Ends: format.MsTime(s.PeriodEnd), Since: format.MsTime(s.CreatedAt), NextPlan: s.NextPlanID,
 		}
 		if s.Status == payment.SubscriptionPastDue {
-			row.Ends = ui.MsTime(s.GraceEndsAt)
+			row.Ends = format.MsTime(s.GraceEndsAt)
 		}
 		d.Rows = append(d.Rows, row)
 	}
 	to := v
 	to.Page = 1 // newPager adds the page
-	d.Pager = ui.NewPager(ui.PathSubscriptions, to.values(), v.Page, total)
+	d.Pager = table.NewPager(menu.PathSubscriptions, to.values(), v.Page, total)
 	testers, err := h.svc.TestAccounts(r.Context())
 	if err != nil {
 		h.LoadErr(r, "test accounts", err, &errs)
@@ -158,7 +163,7 @@ func (h *Page) renderSubscriptionList(w http.ResponseWriter, r *http.Request, st
 	for _, t := range testers {
 		to := v
 		to.UserID = t.UserID
-		d.Testers = append(d.Testers, testAccountRow{User: ui.MaskEmail(t.Email), URL: to.url(), By: t.MarkedBy, At: ui.MsTime(t.CreatedAt)})
+		d.Testers = append(d.Testers, testAccountRow{User: format.MaskEmail(t.Email), URL: to.url(), By: t.MarkedBy, At: format.MsTime(t.CreatedAt)})
 	}
 	h.renderSubscriptions(w, r, status, d, errs)
 }

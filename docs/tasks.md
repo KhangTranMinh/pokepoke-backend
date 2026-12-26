@@ -228,6 +228,8 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 - [x] **B46: Lịch sử thay đổi đọc được + hai điểm giao diện.** Xong 2026-12-27. Lịch sử và bước xác nhận chỉ ghi cái đã đổi (plan.md §8b); bỏ cột Actions chỉ lặp link tên; mở hộp thoại không đưa con trỏ vào ô nhập.
 
+- [x] **B47: Chia `internal/admin/ui` theo loại.** Xong 2026-12-27. Chỉ đổi cấu trúc: root của `ui` còn khung trang, phần dùng chung vào `menu/`, `table/`, `form/`, `widget/`, `format/`, HTML vào `templates/` (plan.md §3). Giao diện giữ nguyên.
+
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
 
 Hoãn lại sau Phase 3 (2026-12-25), trừ D15.

@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	cardshop "github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -84,20 +86,20 @@ func (h *Page) rewardCreateReview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	nonce, err := ui.NewNonce()
+	nonce, err := form.NewNonce()
 	if err != nil {
 		h.rewardFailed(w, r, err)
 		return
 	}
 	price, stock := strconv.FormatInt(n.details.Price, 10), strconv.FormatInt(n.stock, 10)
-	h.renderRewards(w, r, http.StatusOK, rewardsData{Confirm: &ui.Confirm{
-		Title: "Add " + n.details.Name + " as a reward", Action: ui.PathRewards + "/apply",
-		Changes: []ui.Change{
+	h.renderRewards(w, r, http.StatusOK, rewardsData{Confirm: &form.Confirm{
+		Title: "Add " + n.details.Name + " as a reward", Action: menu.PathRewards + "/apply",
+		Changes: []widget.Change{
 			{Name: "Card", Old: "-", New: n.cardID}, {Name: "Name", Old: "-", New: n.details.Name}, {Name: "Rarity", Old: "-", New: n.details.Rarity},
 			{Name: "Price", Old: "-", New: price}, {Name: "Stock", Old: "-", New: stock},
 		},
 		Note: "The image is downloaded from TCGdex now. The reward is added switched off.",
-		Fields: []ui.Field{
+		Fields: []form.Field{
 			{Name: "card", Value: n.cardID}, {Name: "name", Value: n.details.Name}, {Name: "rarity", Value: n.details.Rarity},
 			{Name: "price", Value: price}, {Name: "stock", Value: stock}, {Name: "nonce", Value: nonce},
 		},
@@ -110,7 +112,7 @@ func (h *Page) rewardCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	nonce := r.PostFormValue("nonce")
-	if !ui.ValidNonce(nonce) {
+	if !form.ValidNonce(nonce) {
 		http.Error(w, "bad form, start again", http.StatusBadRequest)
 		return
 	}
@@ -147,5 +149,5 @@ func (h *Page) rewardCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func redirectReward(w http.ResponseWriter, r *http.Request, id int64, done string) {
-	http.Redirect(w, r, ui.PathRewards+"?"+url.Values{"id": {strconv.FormatInt(id, 10)}, "done": {done}}.Encode(), http.StatusSeeOther)
+	http.Redirect(w, r, menu.PathRewards+"?"+url.Values{"id": {strconv.FormatInt(id, 10)}, "done": {done}}.Encode(), http.StatusSeeOther)
 }

@@ -7,7 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
 )
 
@@ -35,9 +37,9 @@ type journeyView struct {
 
 func newJourneyView(q url.Values, now time.Time) journeyView {
 	v := journeyView{
-		View:    ui.OneOf(q.Get("view"), viewFlow, viewFunnel, viewUser),
+		View:    table.OneOf(q.Get("view"), viewFlow, viewFunnel, viewUser),
 		Filter:  journey.NewFilter(q.Get, now),
-		Start:   ui.OneOf(q.Get("start"), journey.Steps()...),
+		Start:   table.OneOf(q.Get("start"), journey.Steps()...),
 		Reverse: q.Get("dir") == "back",
 		Window:  funnelWindows[2],
 		UserID:  q.Get("user"),
@@ -70,11 +72,11 @@ func newJourneyView(q url.Values, now time.Time) journeyView {
 }
 
 // Fields is the view as name / value pairs, for the URL and hidden inputs.
-func (v journeyView) Fields() []ui.Field {
-	out := []ui.Field{{Name: "view", Value: v.View}, {Name: "from", Value: v.Filter.From}, {Name: "to", Value: v.Filter.To}}
+func (v journeyView) Fields() []form.Field {
+	out := []form.Field{{Name: "view", Value: v.View}, {Name: "from", Value: v.Filter.From}, {Name: "to", Value: v.Filter.To}}
 	add := func(name, value string) {
 		if value != "" {
-			out = append(out, ui.Field{Name: name, Value: value})
+			out = append(out, form.Field{Name: name, Value: value})
 		}
 	}
 	add("platform", v.Filter.Platform)
@@ -107,5 +109,5 @@ func (v journeyView) url(extra ...string) string {
 	for i := 0; i+1 < len(extra); i += 2 {
 		q.Set(extra[i], extra[i+1])
 	}
-	return ui.PathJourneys + "?" + q.Encode()
+	return menu.PathJourneys + "?" + q.Encode()
 }

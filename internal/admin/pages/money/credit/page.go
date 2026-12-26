@@ -19,6 +19,11 @@ import (
 	"unicode/utf8"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	ledger "github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -59,10 +64,10 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathCredit, h.credit)
-	handle("POST "+ui.PathCredit, h.creditReview)
-	handle("POST "+ui.PathCredit+"/find", h.creditFind)
-	handle("POST "+ui.PathCredit+"/apply", h.creditApply)
+	handle("GET "+menu.PathCredit, h.credit)
+	handle("POST "+menu.PathCredit, h.creditReview)
+	handle("POST "+menu.PathCredit+"/find", h.creditFind)
+	handle("POST "+menu.PathCredit+"/apply", h.creditApply)
 }
 
 const (
@@ -102,7 +107,7 @@ type creditData struct {
 	Notice     string
 	EmailError string
 	Detail     *creditDetail
-	Confirm    *ui.Confirm // step one of an adjustment
+	Confirm    *form.Confirm // step one of an adjustment
 }
 
 var creditNotices = map[string]string{
@@ -119,7 +124,7 @@ func (h *Page) renderCredit(w http.ResponseWriter, r *http.Request, status int, 
 func (h *Page) creditAccount(r *http.Request, u db.User, before int64) (*creditDetail, []string) {
 	var errs []string
 	d := &creditDetail{
-		UserID: u.ID, Name: u.DisplayName, Email: ui.MaskEmail(u.Email), Welcome: h.svc.Welcome(),
+		UserID: u.ID, Name: u.DisplayName, Email: format.MaskEmail(u.Email), Welcome: h.svc.Welcome(),
 		Form: creditForm{Operation: creditOpAdd},
 	}
 	a, ok, err := h.svc.Account(r.Context(), u.ID)
@@ -127,12 +132,12 @@ func (h *Page) creditAccount(r *http.Request, u db.User, before int64) (*creditD
 		h.LoadErr(r, "balance", err, &errs)
 	}
 	d.HasAccount, d.Balance = ok, a.Balance
-	rows, next, err := h.svc.History(r.Context(), u.ID, before, ui.PageSize)
+	rows, next, err := h.svc.History(r.Context(), u.ID, before, table.PageSize)
 	if err != nil {
 		h.LoadErr(r, "credit history", err, &errs)
 	}
 	for _, e := range rows {
-		d.Rows = append(d.Rows, creditRow{CreditEntry: e, At: ui.MsTime(e.CreatedAt)})
+		d.Rows = append(d.Rows, creditRow{CreditEntry: e, At: format.MsTime(e.CreatedAt)})
 	}
 	if next > 0 {
 		d.Older = strconv.FormatInt(next, 10)
@@ -190,7 +195,7 @@ func (h *Page) creditFind(w http.ResponseWriter, r *http.Request) {
 		h.renderCredit(w, r, http.StatusNotFound, creditData{EmailError: "No account has exactly this email."}, nil)
 		return
 	}
-	http.Redirect(w, r, ui.PathCredit+"?"+url.Values{"user": {u.ID}}.Encode(), http.StatusSeeOther)
+	http.Redirect(w, r, menu.PathCredit+"?"+url.Values{"user": {u.ID}}.Encode(), http.StatusSeeOther)
 }
 
 // adjustment is a checked adjustment form.
@@ -280,11 +285,11 @@ func (h *Page) creditReview(w http.ResponseWriter, r *http.Request) {
 	if a.amount < 0 {
 		verb = "Take " + a.form.Amount + " credit from "
 	}
-	h.renderCredit(w, r, http.StatusOK, creditData{Confirm: &ui.Confirm{
-		Key: a.user.ID, Title: verb + a.user.DisplayName, Action: ui.PathCredit + "/apply",
-		Changes: []ui.Change{{Name: "Balance", Old: now, New: strconv.FormatInt(acc.Balance+a.amount, 10)}},
-		Note:    ui.MaskEmail(a.user.Email) + ". Note kept in the history: " + a.form.Note,
-		Fields: []ui.Field{
+	h.renderCredit(w, r, http.StatusOK, creditData{Confirm: &form.Confirm{
+		Key: a.user.ID, Title: verb + a.user.DisplayName, Action: menu.PathCredit + "/apply",
+		Changes: []widget.Change{{Name: "Balance", Old: now, New: strconv.FormatInt(acc.Balance+a.amount, 10)}},
+		Note:    format.MaskEmail(a.user.Email) + ". Note kept in the history: " + a.form.Note,
+		Fields: []form.Field{
 			{Name: "user_id", Value: a.user.ID}, {Name: "operation", Value: a.form.Operation}, {Name: "amount", Value: a.form.Amount},
 			{Name: "note", Value: a.form.Note}, {Name: "nonce", Value: hex.EncodeToString(nonce)},
 		},
@@ -298,7 +303,7 @@ func (h *Page) creditApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	nonce := r.PostFormValue("nonce")
-	if !ui.ValidNonce(nonce) {
+	if !form.ValidNonce(nonce) {
 		http.Error(w, "bad form, start again from the account page", http.StatusBadRequest)
 		return
 	}
@@ -317,5 +322,5 @@ func (h *Page) creditApply(w http.ResponseWriter, r *http.Request) {
 	if res.Duplicate {
 		done = "duplicate"
 	}
-	http.Redirect(w, r, ui.PathCredit+"?"+url.Values{"user": {a.user.ID}, "done": {done}}.Encode(), http.StatusSeeOther)
+	http.Redirect(w, r, menu.PathCredit+"?"+url.Values{"user": {a.user.ID}, "done": {done}}.Encode(), http.StatusSeeOther)
 }

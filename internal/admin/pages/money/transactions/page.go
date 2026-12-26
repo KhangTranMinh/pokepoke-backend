@@ -10,6 +10,10 @@ import (
 	"net/http"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -50,7 +54,7 @@ type Page struct {
 	svc      Transactions
 	accounts Accounts
 	cards    Cards
-	runs     ui.OnceRuns // one run per submitted refund form
+	runs     form.OnceRuns // one run per submitted refund form
 }
 
 // New parses the templates of the page.
@@ -64,20 +68,20 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathTransactions, h.transactions)
-	handle("POST "+ui.PathTransactions, h.refundReview)
-	handle("POST "+ui.PathTransactions+"/find", h.transactionsFind)
-	handle("POST "+ui.PathTransactions+"/apply", h.refundApply)
+	handle("GET "+menu.PathTransactions, h.transactions)
+	handle("POST "+menu.PathTransactions, h.refundReview)
+	handle("POST "+menu.PathTransactions+"/find", h.transactionsFind)
+	handle("POST "+menu.PathTransactions+"/apply", h.refundApply)
 }
 
 type transactionsData struct {
 	CSRF, Notice, Error, EmailError string
-	Confirm                         *ui.Confirm
+	Confirm                         *form.Confirm
 	View                            txView
 	BackURL                         string // the list as it was
 	Detail                          *txDetail
 	Account                         string // masked email of the user filter
-	Filters                         []ui.Filter
+	Filters                         []table.Filter
 	Rows                            []txRow
 	NewestURL, OlderURL             string // "" = none
 	AllURL                          string // drops the account filter
@@ -113,13 +117,13 @@ func (h *Page) renderTxList(w http.ResponseWriter, r *http.Request, status int, 
 			http.Error(w, "unknown user", http.StatusNotFound)
 			return
 		}
-		d.Account = ui.MaskEmail(u.Email)
+		d.Account = format.MaskEmail(u.Email)
 		d.AllURL = txView{Status: v.Status}.url()
 	}
 	for _, f := range []struct{ name, status string }{{"All", ""}, {"Succeeded", payment.TransactionSucceeded}, {"Failed", payment.TransactionFailed}} {
-		d.Filters = append(d.Filters, ui.Filter{Name: f.name, URL: txView{UserID: v.UserID, Status: f.status}.url(), Active: f.status == v.Status})
+		d.Filters = append(d.Filters, table.Filter{Name: f.name, URL: txView{UserID: v.UserID, Status: f.status}.url(), Active: f.status == v.Status})
 	}
-	rows, next, err := h.svc.Transactions(r.Context(), v.UserID, v.Status, v.Before, ui.PageSize)
+	rows, next, err := h.svc.Transactions(r.Context(), v.UserID, v.Status, v.Before, table.PageSize)
 	if err != nil {
 		h.LoadErr(r, "transactions", err, &errs)
 	}

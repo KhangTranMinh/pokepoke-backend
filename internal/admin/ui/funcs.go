@@ -4,6 +4,10 @@ import (
 	"html/template"
 	"time"
 
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
 )
 
@@ -11,26 +15,26 @@ import (
 // "cols" is replaced per page with the columns of its tables.
 func funcs() template.FuncMap {
 	return template.FuncMap{
-		"menu":      Navigation,
-		"title":     pageTitle,
-		"money":     moneyTabs,
-		"abs":       absTime,
+		"menu":      menu.Navigation,
+		"title":     menu.Title,
+		"money":     menu.MoneyTabs,
+		"abs":       format.Abs,
 		"inc":       func(i int) int { return i + 1 },
-		"when":      newMoment,
-		"next":      nextMoment,
-		"ms":        MsTime,
-		"vnd":       VND,
-		"cols":      func(string) []Column { return nil },
-		"state":     JobPill,
-		"push":      PushPill,
-		"level":     LevelPill,
-		"yesno":     YesNoPill,
-		"short":     ShortID,
+		"when":      format.NewMoment,
+		"next":      format.NextMoment,
+		"ms":        format.MsTime,
+		"vnd":       format.VND,
+		"cols":      func(string) []table.Column { return nil },
+		"state":     widget.JobPill,
+		"push":      widget.PushPill,
+		"level":     widget.LevelPill,
+		"yesno":     widget.YesNoPill,
+		"short":     format.ShortID,
 		"steplabel": journey.Label,
-		"vntime":    func(t time.Time) string { return VNTime(t, "2006-01-02 15:04:05") },
-		"vnclock":   func(t time.Time) string { return VNTime(t, "15:04:05") },
-		"dur":       HumanDuration,
-		"bytes":     func(n int64) string { return byteSize(uint64(max(0, n))) },
-		"ubytes":    byteSize,
+		"vntime":    func(t time.Time) string { return format.VNTime(t, "2006-01-02 15:04:05") },
+		"vnclock":   func(t time.Time) string { return format.VNTime(t, "15:04:05") },
+		"dur":       format.HumanDuration,
+		"bytes":     func(n int64) string { return format.Bytes(uint64(max(0, n))) },
+		"ubytes":    format.Bytes,
 	}
 }

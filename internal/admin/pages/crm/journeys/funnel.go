@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
 )
@@ -25,7 +27,7 @@ type funnelView struct {
 	journey.FunnelResult
 	Rows  []funnelRow
 	Ready []journeyTab
-	Picks [][]ui.Option // one select per possible step
+	Picks [][]form.Option // one select per possible step
 }
 
 func (h *Page) funnelView(r *http.Request, v journeyView, errs *[]string) *funnelView {
@@ -43,7 +45,7 @@ func (h *Page) funnelView(r *http.Request, v journeyView, errs *[]string) *funne
 		if i < journey.FunnelMinSteps {
 			empty = ""
 		}
-		out.Picks = append(out.Picks, ui.StepOptions(selected, empty))
+		out.Picks = append(out.Picks, form.StepOptions(selected, empty))
 	}
 	if len(v.Steps) < journey.FunnelMinSteps {
 		*errs = append(*errs, "funnel (choose at least 2 steps)")
@@ -71,7 +73,7 @@ func (h *Page) funnelView(r *http.Request, v journeyView, errs *[]string) *funne
 				row.SegmentURL = droppedURL(v, i, h.Clock.Now())
 			}
 			if s.Actors > 0 {
-				row.FromBefore = ui.HumanDuration(s.Median)
+				row.FromBefore = format.HumanDuration(s.Median)
 			}
 		}
 		before = s.Actors
@@ -95,5 +97,5 @@ func droppedURL(v journeyView, i int, now time.Time) string {
 			q.Add("did", s)
 		}
 	}
-	return ui.PathSegments + "/new?" + q.Encode()
+	return menu.PathSegments + "/new?" + q.Encode()
 }

@@ -7,7 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
@@ -48,11 +49,11 @@ func txNotEnough(balance, required int64) string {
 
 // txDetailOf is the detail page of t.
 func (h *Page) txDetailOf(r *http.Request, t payment.TransactionDetail, v txView, errs *[]string) *txDetail {
-	d := &txDetail{Row: newTxRow(t.Line, v), PeriodStart: ui.MsTime(t.Line.PeriodStart), PeriodEnd: ui.MsTime(t.Line.PeriodEnd),
-		CardURL:  ui.PathCards + "?id=" + strconv.FormatInt(t.Line.CardID, 10),
+	d := &txDetail{Row: newTxRow(t.Line, v), PeriodStart: format.MsTime(t.Line.PeriodStart), PeriodEnd: format.MsTime(t.Line.PeriodEnd),
+		CardURL:  menu.PathCards + "?id=" + strconv.FormatInt(t.Line.CardID, 10),
 		EndsPlan: t.EndsPlan}
 	if t.Line.UserID != "" {
-		d.UserURL = ui.PathCredit + "?" + url.Values{"user": {t.Line.UserID}}.Encode()
+		d.UserURL = menu.PathCredit + "?" + url.Values{"user": {t.Line.UserID}}.Encode()
 		a, ok, err := h.accounts.Account(r.Context(), t.Line.UserID)
 		if err != nil {
 			h.LoadErr(r, "balance", err, errs)

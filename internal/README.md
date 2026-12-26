@@ -37,7 +37,7 @@ Chỉ người vận hành mở bằng trình duyệt; app không gọi. Đọc 
 |---|---|
 | `admin` | Chỉ nối dây: dựng các trang, đăng ký route |
 | `admin/auth` | Đăng nhập, phiên, CSRF |
-| `admin/ui` | Layout, menu, biểu đồ, định dạng, form dùng chung |
+| `admin/ui` | Khung trang (layout, `Screen`); phần dùng chung theo loại: `menu/`, `table/`, `form/`, `widget/`, `format/` |
 | `admin/pages/<nhóm>/<trang>` | Mỗi trang một package (Go, `*.html`, test); nhóm trùng nhóm trên menu; trang không import trang khác |
 | `admin/tests` | Test nhìn cả dashboard (menu, hộp thoại, cấu trúc) |
 | `admin/testsupport/*` | Đồ dùng cho test: dựng server, dữ liệu mẫu, bản giả |

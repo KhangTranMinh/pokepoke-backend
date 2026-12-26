@@ -1,7 +1,7 @@
 package appversions
 
 import (
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
@@ -15,9 +15,9 @@ func version(v string) string {
 }
 
 // changedSettings is one line per setting a history entry changed.
-func changedSettings(c db.AppConfigChange) []ui.Change {
-	var out []ui.Change
-	for _, f := range []ui.Change{
+func changedSettings(c db.AppConfigChange) []widget.Change {
+	var out []widget.Change
+	for _, f := range []widget.Change{
 		{Name: "Minimum version", Old: version(c.Old.MinVersion), New: version(c.New.MinVersion)},
 		{Name: "Latest version", Old: c.Old.LatestVersion, New: c.New.LatestVersion},
 		{Name: "Update URL", Old: c.Old.UpdateURL, New: c.New.UpdateURL},

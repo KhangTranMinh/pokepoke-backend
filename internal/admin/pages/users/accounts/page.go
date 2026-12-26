@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 
@@ -45,7 +47,7 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathUsers, h.users)
+	handle("GET "+menu.PathUsers, h.users)
 }
 
 const (
@@ -60,7 +62,7 @@ type favouriteRow struct {
 
 type dailyChart struct {
 	Total, Peak int64
-	Bars        []ui.ChartBar
+	Bars        []widget.ChartBar
 }
 
 type usersData struct {
@@ -81,7 +83,7 @@ func newDailyChart(now time.Time, perDay map[int64]int64, noun string) dailyChar
 	}
 	for d := today - chartDays + 1; d <= today; d++ {
 		date := time.Unix(d*daySeconds, 0).UTC()
-		b := ui.ChartBar{Title: fmt.Sprintf("%s: %d %s", date.Format("Mon Jan 2"), perDay[d], noun), Pct: ui.PercentOf(perDay[d], c.Peak)}
+		b := widget.ChartBar{Title: fmt.Sprintf("%s: %d %s", date.Format("Mon Jan 2"), perDay[d], noun), Pct: widget.PercentOf(perDay[d], c.Peak)}
 		if (today-d)%7 == 0 {
 			b.Label = date.Format("Jan 2")
 		}
@@ -110,7 +112,7 @@ func (h *Page) users(w http.ResponseWriter, r *http.Request) {
 		h.LoadErr(r, "top favourites", err, &errs)
 	}
 	for _, p := range top {
-		d.Top = append(d.Top, favouriteRow{FavouritePokemon: p, Pct: ui.PercentOf(p.Count, top[0].Count)})
+		d.Top = append(d.Top, favouriteRow{FavouritePokemon: p, Pct: widget.PercentOf(p.Count, top[0].Count)})
 	}
 	// From the first midnight of the chart.
 	since := now.UTC().Truncate(24*time.Hour).AddDate(0, 0, -(chartDays - 1)).UnixMilli()

@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/logbuf"
 )
 
@@ -38,7 +40,7 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathLogs, h.logs)
+	handle("GET "+menu.PathLogs, h.logs)
 }
 
 type logsData struct {
@@ -51,7 +53,7 @@ type logsData struct {
 	Held      int // entries in the buffer
 	Capacity  int
 	Detail    *logDetail
-	Pager     ui.Pager
+	Pager     table.Pager
 }
 
 // logRow is a table row: the entry and the link that opens its JSON.
@@ -71,7 +73,7 @@ type logDetail struct {
 func (h *Page) logs(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	d := logsData{
-		Level:     ui.OneOf(strings.ToUpper(q.Get("level")), "DEBUG", "INFO", "WARN", "ERROR"),
+		Level:     table.OneOf(strings.ToUpper(q.Get("level")), "DEBUG", "INFO", "WARN", "ERROR"),
 		RequestID: strings.TrimSpace(q.Get("requestId")),
 		Query:     strings.TrimSpace(q.Get("q")),
 		Levels:    []string{"INFO", "WARN", "ERROR"},
@@ -85,8 +87,8 @@ func (h *Page) logs(w http.ResponseWriter, r *http.Request) {
 	}
 	all := h.buffer.Entries(logbuf.Filter{MinLevel: d.Level, RequestID: d.RequestID, Contains: d.Query})
 	d.Total = len(all)
-	pg := ui.PageParam(r)
-	lo := min((pg-1)*ui.PageSize, len(all))
+	pg := table.PageParam(r)
+	lo := min((pg-1)*table.PageSize, len(all))
 	fq := url.Values{}
 	if d.Level != "" {
 		fq.Set("level", d.Level)
@@ -97,9 +99,9 @@ func (h *Page) logs(w http.ResponseWriter, r *http.Request) {
 	if d.Query != "" {
 		fq.Set("q", d.Query)
 	}
-	d.Pager = ui.NewPager(ui.PathLogs, fq, pg, int64(len(all)))
+	d.Pager = table.NewPager(menu.PathLogs, fq, pg, int64(len(all)))
 	if d.Detail != nil {
-		d.Detail.CloseURL = ui.PathLogs
+		d.Detail.CloseURL = menu.PathLogs
 		v := url.Values{}
 		for k, vals := range fq {
 			v[k] = vals
@@ -111,7 +113,7 @@ func (h *Page) logs(w http.ResponseWriter, r *http.Request) {
 			d.Detail.CloseURL += "?" + v.Encode()
 		}
 	}
-	for _, e := range all[lo:min(lo+ui.PageSize, len(all))] {
+	for _, e := range all[lo:min(lo+table.PageSize, len(all))] {
 		v := url.Values{}
 		for k, vals := range fq {
 			v[k] = vals
@@ -120,9 +122,9 @@ func (h *Page) logs(w http.ResponseWriter, r *http.Request) {
 			v.Set("page", strconv.Itoa(pg))
 		}
 		v.Set("id", strconv.FormatUint(e.ID, 10))
-		row := logRow{Entry: e, URL: ui.PathLogs + "?" + v.Encode(), Selected: d.Detail != nil && d.Detail.ID == e.ID}
+		row := logRow{Entry: e, URL: menu.PathLogs + "?" + v.Encode(), Selected: d.Detail != nil && d.Detail.ID == e.ID}
 		if e.RequestID != "" {
-			row.RequestURL = ui.PathLogs + "?" + url.Values{"requestId": {e.RequestID}}.Encode()
+			row.RequestURL = menu.PathLogs + "?" + url.Values{"requestId": {e.RequestID}}.Encode()
 		}
 		d.Entries = append(d.Entries, row)
 	}

@@ -10,6 +10,8 @@ import (
 	"net/http"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/campaign"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
@@ -64,7 +66,7 @@ type Page struct {
 	flags   Flags
 	groups  Segments
 	testers Testers
-	runs    ui.OnceRuns // one run per confirmed campaign form
+	runs    form.OnceRuns // one run per confirmed campaign form
 }
 
 // New parses the templates of the page.
@@ -78,20 +80,20 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathCampaigns, h.campaigns)
-	handle("GET "+ui.PathCampaigns+"/new", h.campaignNew)
-	handle("GET "+ui.PathCampaigns+"/edit", h.campaignEdit)
-	handle("GET "+ui.PathCampaigns+"/preview", h.campaignPreview)
-	handle("GET "+ui.PathCampaigns+"/test", h.campaignTestForm)
-	handle("GET "+ui.PathCampaigns+"/report", h.campaignReport)
-	handle("POST "+ui.PathCampaigns, h.campaignReview)
-	handle("POST "+ui.PathCampaigns+"/apply", h.campaignApply)
-	handle("POST "+ui.PathCampaigns+"/status", h.campaignStatus)
-	handle("POST "+ui.PathCampaigns+"/status/apply", h.campaignStatusApply)
-	handle("POST "+ui.PathCampaigns+"/stop", h.campaignStop)
-	handle("POST "+ui.PathCampaigns+"/stop/apply", h.campaignStopApply)
-	handle("POST "+ui.PathCampaigns+"/test", h.campaignTestReview)
-	handle("POST "+ui.PathCampaigns+"/test/apply", h.campaignTestApply)
+	handle("GET "+menu.PathCampaigns, h.campaigns)
+	handle("GET "+menu.PathCampaigns+"/new", h.campaignNew)
+	handle("GET "+menu.PathCampaigns+"/edit", h.campaignEdit)
+	handle("GET "+menu.PathCampaigns+"/preview", h.campaignPreview)
+	handle("GET "+menu.PathCampaigns+"/test", h.campaignTestForm)
+	handle("GET "+menu.PathCampaigns+"/report", h.campaignReport)
+	handle("POST "+menu.PathCampaigns, h.campaignReview)
+	handle("POST "+menu.PathCampaigns+"/apply", h.campaignApply)
+	handle("POST "+menu.PathCampaigns+"/status", h.campaignStatus)
+	handle("POST "+menu.PathCampaigns+"/status/apply", h.campaignStatusApply)
+	handle("POST "+menu.PathCampaigns+"/stop", h.campaignStop)
+	handle("POST "+menu.PathCampaigns+"/stop/apply", h.campaignStopApply)
+	handle("POST "+menu.PathCampaigns+"/test", h.campaignTestReview)
+	handle("POST "+menu.PathCampaigns+"/test/apply", h.campaignTestApply)
 }
 
 var campaignNotices = map[string]string{

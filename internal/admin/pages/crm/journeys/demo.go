@@ -7,7 +7,9 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -23,7 +25,7 @@ func (h *Page) demoReview(remove bool) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		nonce, err := ui.NewNonce()
+		nonce, err := form.NewNonce()
 		if err != nil {
 			h.journeysFailed(w, r, err)
 			return
@@ -34,15 +36,15 @@ func (h *Page) demoReview(remove bool) http.HandlerFunc {
 			return
 		}
 		now := strconv.FormatInt(have.Users, 10)
-		c := &ui.Confirm{
-			Key: v.url(), Title: "Make " + strconv.Itoa(users) + " demo accounts", Action: ui.PathJourneys + "/demo/apply",
-			Changes: []ui.Change{{Name: "Demo accounts", Old: now, New: strconv.Itoa(users)}},
+		c := &form.Confirm{
+			Key: v.url(), Title: "Make " + strconv.Itoa(users) + " demo accounts", Action: menu.PathJourneys + "/demo/apply",
+			Changes: []widget.Change{{Name: "Demo accounts", Old: now, New: strconv.Itoa(users)}},
 			Note:    "Invented accounts, devices and events of the last 30 days. They can not sign in and never get a push.",
-			Fields:  append(v.Fields(), ui.Field{Name: "users", Value: strconv.Itoa(users)}, ui.Field{Name: "nonce", Value: nonce}),
+			Fields:  append(v.Fields(), form.Field{Name: "users", Value: strconv.Itoa(users)}, form.Field{Name: "nonce", Value: nonce}),
 		}
 		if remove {
-			c.Title, c.Action = "Remove all demo data", ui.PathJourneys+"/demo/remove/apply"
-			c.Changes = []ui.Change{{Name: "Demo accounts", Old: now, New: "0"}, {Name: "Demo events", Old: strconv.FormatInt(have.Events, 10), New: "0"}}
+			c.Title, c.Action = "Remove all demo data", menu.PathJourneys+"/demo/remove/apply"
+			c.Changes = []widget.Change{{Name: "Demo accounts", Old: now, New: "0"}, {Name: "Demo events", Old: strconv.FormatInt(have.Events, 10), New: "0"}}
 			c.Note = "Deletes every demo account, device and event. Real data is not touched."
 		}
 		h.renderJourneys(w, r, http.StatusOK, journeysData{View: v, Confirm: c})
@@ -74,7 +76,7 @@ func (h *Page) demoApply(remove bool) http.HandlerFunc {
 			return
 		}
 		nonce := r.PostFormValue("nonce")
-		if !ui.ValidNonce(nonce) {
+		if !form.ValidNonce(nonce) {
 			http.Error(w, "bad form, start again from the Journeys page", http.StatusBadRequest)
 			return
 		}

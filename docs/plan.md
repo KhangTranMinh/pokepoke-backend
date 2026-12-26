@@ -92,7 +92,12 @@ pokepoke-backend/
       appconfig/               ← (B23) phiên bản app tối thiểu: handler /v1/app-config, middleware 426
     admin/                     ← (1c) dashboard /admin; admin.go chỉ nối các phần (B45)
       auth/                    ← đăng nhập, phiên, CSRF, giới hạn số lần đăng nhập
-      ui/                      ← layout, menu, biểu đồ, hộp thoại, định dạng giờ / tiền / dung lượng, static/
+      ui/                      ← khung trang: site.go, screen.go, funcs.go (hàm cho template), templates/, static/ (B47)
+        menu/                  ← sidebar, đường dẫn các trang, tab Money
+        table/                 ← cột, bộ lọc, phân trang
+        form/                  ← bước xác nhận, ô chọn, chống gửi hai lần
+        widget/                ← nhãn trạng thái, biểu đồ, dòng "cũ → mới"
+        format/                ← chữ cho giờ, tiền, dung lượng, email che
       pages/<nhóm>/<trang>/    ← mỗi trang một thư mục = một package: code Go, *.html, test
         monitor/ users/ crm/ features/ money/   ← đúng năm nhóm của menu
       tests/                   ← test nhìn cả dashboard: menu, hộp thoại, file tĩnh, cột, cấu trúc
@@ -417,11 +422,11 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 
 **Trình bày** (B18, B44): chữ trên giao diện bằng tiếng Anh, CSS thuần + `<details>` + `title`, một script nhỏ tự viết (`ui/static/admin.js`, không thư viện), hỗ trợ dark mode (`prefers-color-scheme`). Làm cho **desktop trước** (1280–1920 px); cửa sổ hẹp chỉ cần không vỡ. **Mỗi chỉ số** có một dòng mô tả luôn hiện dưới giá trị (đo cái gì, cửa sổ thời gian, nguồn, khi nào là có vấn đề); mỗi mục có câu giới thiệu; **mỗi cột** của mọi bảng có giải thích (`title` trên `<th>` + khối "What do these columns mean?" dưới bảng, chữ giải thích nằm ở `columns.go` của từng trang (`internal/admin/pages/<nhóm>/<trang>`)). Thời gian hiện dạng tương đối ("3 min ago", "in 12 min", tính theo `Clock`) kèm UTC tuyệt đối. Màu nhấn theo env: dev xanh dương, qa hổ phách, prod đỏ.
 
-**Lịch sử thay đổi** (B46): chỉ ghi cái gì đã đổi, mỗi trường một dòng, chữ như trên form (`Rollout 0% → 100%`, `iOS minimum version 1.6.0 → 1.7.0`, `Feature off → on`; `0.0.0` đọc là "any version"), giá trị cũ mờ, mới đậm; lần lưu đầu của một flag là một câu "First set up: …"; trạng thái đầy đủ sau khi đổi nằm trong `<details>`. Dùng chung template `ui/changes.html` (flag, phiên bản app, segment). Dòng cũ trong DB giữ nguyên định dạng, dòng không đọc được thì hiện nguyên văn.
+**Lịch sử thay đổi** (B46): chỉ ghi cái gì đã đổi, mỗi trường một dòng, chữ như trên form (`Rollout 0% → 100%`, `iOS minimum version 1.6.0 → 1.7.0`, `Feature off → on`; `0.0.0` đọc là "any version"), giá trị cũ mờ, mới đậm; lần lưu đầu của một flag là một câu "First set up: …"; trạng thái đầy đủ sau khi đổi nằm trong `<details>`. Dùng chung template `ui/templates/changes.html` (flag, phiên bản app, segment). Dòng cũ trong DB giữ nguyên định dạng, dòng không đọc được thì hiện nguyên văn.
 
 Danh sách mà hành động duy nhất của một dòng là mở đúng thứ link tên đã mở thì **không có cột Actions** (B46): flags, quizzes, rewards, test cards, transactions, subscriptions.
 
-**Menu** (B44): sidebar trái cố định, năm nhóm, khai một chỗ ở `internal/admin/ui/nav.go`; URL không đổi. Trang mới = một thư mục `pages/<nhóm>/<trang>/` + một dòng menu + một dòng ở `admin.go`; test `tests/structure_test.go` báo lỗi khi thư mục và menu lệch nhau hoặc một trang import trang khác (B45):
+**Menu** (B44): sidebar trái cố định, năm nhóm, khai một chỗ ở `internal/admin/ui/menu/menu.go`; URL không đổi. Trang mới = một thư mục `pages/<nhóm>/<trang>/` + một dòng menu + một dòng ở `admin.go`; test `tests/structure_test.go` báo lỗi khi thư mục và menu lệch nhau hoặc một trang import trang khác (B45):
 
 | Nhóm | Trang |
 |---|---|

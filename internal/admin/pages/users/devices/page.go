@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
@@ -51,7 +53,7 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathDevices, h.devices)
+	handle("GET "+menu.PathDevices, h.devices)
 }
 
 // installationRow is a row of the installations table.
@@ -68,15 +70,15 @@ type devicesData struct {
 	Platform, Flavor string
 	Platforms        []string
 	Flavors          []string
-	Pager            ui.Pager
+	Pager            table.Pager
 }
 
 func (h *Page) devices(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
 	d := devicesData{
-		Platform:  ui.OneOf(q.Get("platform"), "android", "ios"),
-		Flavor:    ui.OneOf(q.Get("flavor"), "dev", "qa", "stg", "prod"),
+		Platform:  table.OneOf(q.Get("platform"), "android", "ios"),
+		Flavor:    table.OneOf(q.Get("flavor"), "dev", "qa", "stg", "prod"),
 		Platforms: []string{"android", "ios"},
 		Flavors:   []string{"dev", "qa", "stg", "prod"},
 	}
@@ -86,8 +88,8 @@ func (h *Page) devices(w http.ResponseWriter, r *http.Request) {
 		h.LoadErr(r, "device counts", err, &errs)
 	}
 	d.Totals, d.Shares = summarise(d.Breakdown)
-	pg := ui.PageParam(r)
-	rows, total, err := h.source.ListInstallations(ctx, d.Platform, d.Flavor, ui.PageSize, (pg-1)*ui.PageSize)
+	pg := table.PageParam(r)
+	rows, total, err := h.source.ListInstallations(ctx, d.Platform, d.Flavor, table.PageSize, (pg-1)*table.PageSize)
 	if err != nil {
 		h.LoadErr(r, "devices", err, &errs)
 	}
@@ -102,6 +104,6 @@ func (h *Page) devices(w http.ResponseWriter, r *http.Request) {
 	if d.Flavor != "" {
 		fq.Set("flavor", d.Flavor)
 	}
-	d.Pager = ui.NewPager(ui.PathDevices, fq, pg, total)
+	d.Pager = table.NewPager(menu.PathDevices, fq, pg, total)
 	h.Render(w, r, http.StatusOK, h.WithErrors(h.View(r, "devices", d), errs))
 }

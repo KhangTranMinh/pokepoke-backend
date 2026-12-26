@@ -8,7 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/campaign"
 )
 
@@ -50,7 +53,7 @@ func (h *Page) testAccounts(r *http.Request, selected string, errs *[]string) []
 	}
 	var out []campaignOption
 	for _, a := range list {
-		out = append(out, campaignOption{Value: a.UserID, Label: ui.MaskEmail(a.Email), Selected: a.UserID == selected})
+		out = append(out, campaignOption{Value: a.UserID, Label: format.MaskEmail(a.Email), Selected: a.UserID == selected})
 	}
 	return out
 }
@@ -138,12 +141,12 @@ func (h *Page) campaignTestReview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	h.confirmCampaign(w, r, &ui.Confirm{
-		Title: "Send a test of “" + c.Name + "”", Action: ui.PathCampaigns + "/test/apply",
-		Changes: []ui.Change{{Name: "To", Old: "", New: account.Label}, {Name: "Channel", Old: "", New: channel.Label}},
+	h.confirmCampaign(w, r, &form.Confirm{
+		Title: "Send a test of “" + c.Name + "”", Action: menu.PathCampaigns + "/test/apply",
+		Changes: []widget.Change{{Name: "To", Old: "", New: account.Label}, {Name: "Channel", Old: "", New: channel.Label}},
 		Note: "The message goes to that account now, whatever the status. It is not counted and ignores limits and quiet hours. " +
 			"In-app needs the in-app flag on for the account; a push leaves within 30 seconds.",
-		Fields: []ui.Field{{Name: "id", Value: strconv.FormatInt(c.ID, 10)}, {Name: "account", Value: account.Value}, {Name: "channel", Value: channel.Value}},
+		Fields: []form.Field{{Name: "id", Value: strconv.FormatInt(c.ID, 10)}, {Name: "account", Value: account.Value}, {Name: "channel", Value: channel.Value}},
 	})
 }
 

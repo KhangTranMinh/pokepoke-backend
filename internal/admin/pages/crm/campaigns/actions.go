@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/campaign"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -41,21 +43,21 @@ func (h *Page) storedCampaign(w http.ResponseWriter, r *http.Request, id string)
 }
 
 // confirmCampaign shows step one of a write.
-func (h *Page) confirmCampaign(w http.ResponseWriter, r *http.Request, c *ui.Confirm) {
-	nonce, err := ui.NewNonce()
+func (h *Page) confirmCampaign(w http.ResponseWriter, r *http.Request, c *form.Confirm) {
+	nonce, err := form.NewNonce()
 	if err != nil {
 		h.campaignsFailed(w, r, err)
 		return
 	}
-	c.Key = ui.PathCampaigns
-	c.Fields = append(c.Fields, ui.Field{Name: "nonce", Value: nonce})
+	c.Key = menu.PathCampaigns
+	c.Fields = append(c.Fields, form.Field{Name: "nonce", Value: nonce})
 	h.renderCampaigns(w, r, http.StatusOK, campaignsData{Confirm: c}, nil)
 }
 
 // runCampaign does the confirmed work once per nonce and redirects to the list.
 func (h *Page) runCampaign(w http.ResponseWriter, r *http.Request, done string, work func(ctx context.Context) error, refused func(error) (int, string)) {
 	nonce := r.PostFormValue("nonce")
-	if !ui.ValidNonce(nonce) {
+	if !form.ValidNonce(nonce) {
 		http.Error(w, "bad form, start again from the Campaigns page", http.StatusBadRequest)
 		return
 	}
@@ -80,7 +82,7 @@ func (h *Page) runCampaign(w http.ResponseWriter, r *http.Request, done string, 
 	if !first {
 		done = "duplicate"
 	}
-	http.Redirect(w, r, ui.PathCampaigns+"?done="+done, http.StatusSeeOther)
+	http.Redirect(w, r, menu.PathCampaigns+"?done="+done, http.StatusSeeOther)
 }
 
 // campaignRefusal explains the errors a person can act on; status 0 = not one.
@@ -130,12 +132,12 @@ func (h *Page) campaignStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	var errs []string
 	names, _ := h.segmentNames(r, &errs)
-	h.confirmCampaign(w, r, &ui.Confirm{
-		Title: a.Title + " “" + c.Name + "”", Action: ui.PathCampaigns + "/status/apply", Note: a.Note,
-		Changes: []ui.Change{{Name: "Status", Old: c.Status, New: map[string]string{campaign.ActionStart: campaign.StatusRunning,
+	h.confirmCampaign(w, r, &form.Confirm{
+		Title: a.Title + " “" + c.Name + "”", Action: menu.PathCampaigns + "/status/apply", Note: a.Note,
+		Changes: []widget.Change{{Name: "Status", Old: c.Status, New: map[string]string{campaign.ActionStart: campaign.StatusRunning,
 			campaign.ActionPause: campaign.StatusPaused, campaign.ActionEnd: campaign.StatusEnded}[r.PostFormValue("do")]},
 			{Name: "Audience", Old: "", New: audienceWords(c.SegmentID, names)}, {Name: "When", Old: "", New: campaignWhen(c.Definition)}},
-		Fields: []ui.Field{{Name: "id", Value: strconv.FormatInt(c.ID, 10)}, {Name: "revision", Value: strconv.FormatInt(c.Revision, 10)}, {Name: "do", Value: r.PostFormValue("do")}},
+		Fields: []form.Field{{Name: "id", Value: strconv.FormatInt(c.ID, 10)}, {Name: "revision", Value: strconv.FormatInt(c.Revision, 10)}, {Name: "do", Value: r.PostFormValue("do")}},
 	})
 }
 
@@ -145,7 +147,7 @@ func (h *Page) campaignStatusApply(w http.ResponseWriter, r *http.Request) {
 	}
 	action := r.PostFormValue("do")
 	a, ok := campaignActions[action]
-	id, revision, idsOK := ui.PostedIDs(r)
+	id, revision, idsOK := form.PostedIDs(r)
 	if !ok || !idsOK {
 		http.Error(w, "bad form, start again from the Campaigns page", http.StatusBadRequest)
 		return
@@ -164,12 +166,12 @@ func (h *Page) campaignStop(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown value", http.StatusBadRequest)
 		return
 	}
-	c := &ui.Confirm{Title: "Stop all campaigns", Action: ui.PathCampaigns + "/stop/apply",
-		Changes: []ui.Change{{Name: "Emergency stop", Old: "off", New: "on"}},
+	c := &form.Confirm{Title: "Stop all campaigns", Action: menu.PathCampaigns + "/stop/apply",
+		Changes: []widget.Change{{Name: "Emergency stop", Old: "off", New: "on"}},
 		Note:    "Nothing is sent or delivered while it is on. Messages that are waiting now are cancelled for good.",
-		Fields:  []ui.Field{{Name: "to", Value: to}}}
+		Fields:  []form.Field{{Name: "to", Value: to}}}
 	if to == "off" {
-		c.Title, c.Changes = "Release the emergency stop", []ui.Change{{Name: "Emergency stop", Old: "on", New: "off"}}
+		c.Title, c.Changes = "Release the emergency stop", []widget.Change{{Name: "Emergency stop", Old: "on", New: "off"}}
 		c.Note = "Running campaigns go on. What became due meanwhile is sent if it has not expired; cancelled messages stay cancelled."
 	}
 	h.confirmCampaign(w, r, c)

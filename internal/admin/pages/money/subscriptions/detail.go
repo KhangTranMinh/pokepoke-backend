@@ -6,7 +6,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
@@ -15,7 +17,7 @@ type subDetail struct {
 	UserID, User                  string
 	TestAccount                   bool
 	Plan                          *db.Subscription
-	State                         ui.Pill
+	State                         widget.Pill
 	Start, End, GraceEnds         time.Time
 	Renewals                      string
 	Periods                       []subPeriod
@@ -51,9 +53,9 @@ func (h *Page) renderSubscriptionDetail(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	out := &subDetail{
-		UserID: u.ID, User: ui.MaskEmail(u.Email), TestAccount: a.TestAccount,
-		CreditURL:       ui.PathCredit + "?" + url.Values{"user": {u.ID}}.Encode(),
-		TransactionsURL: ui.PathTransactions + "?" + url.Values{"user": {u.ID}}.Encode(),
+		UserID: u.ID, User: format.MaskEmail(u.Email), TestAccount: a.TestAccount,
+		CreditURL:       menu.PathCredit + "?" + url.Values{"user": {u.ID}}.Encode(),
+		TransactionsURL: menu.PathTransactions + "?" + url.Values{"user": {u.ID}}.Encode(),
 		TestOn:          "on", TestButton: "Review: mark as test account", TestAccountStatus: "A normal account: real months and years.",
 	}
 	if a.TestAccount {
@@ -63,19 +65,19 @@ func (h *Page) renderSubscriptionDetail(w http.ResponseWriter, r *http.Request, 
 	if a.Found {
 		s := a.Sub
 		out.Plan, out.State = &s, subscriptionPill(s.Status)
-		out.Start, out.End = ui.MsTime(s.PeriodStart), ui.MsTime(s.PeriodEnd)
+		out.Start, out.End = format.MsTime(s.PeriodStart), format.MsTime(s.PeriodEnd)
 		if s.Status == payment.SubscriptionPastDue {
-			out.GraceEnds = ui.MsTime(s.GraceEndsAt)
+			out.GraceEnds = format.MsTime(s.GraceEndsAt)
 		}
 		if s.TestMode {
 			out.Renewals = strconv.FormatInt(s.Renewals, 10) + " of " + strconv.Itoa(payment.TestRenewalLimit)
 		} else {
 			out.Renewals = strconv.FormatInt(s.Renewals, 10)
 		}
-		out.CardURL = ui.PathCards + "?id=" + strconv.FormatInt(s.CardID, 10)
+		out.CardURL = menu.PathCards + "?id=" + strconv.FormatInt(s.CardID, 10)
 	}
 	for _, p := range a.Periods {
-		out.Periods = append(out.Periods, subPeriod{SubscriptionPeriod: p, Start: ui.MsTime(p.StartsAt), End: ui.MsTime(p.EndsAt)})
+		out.Periods = append(out.Periods, subPeriod{SubscriptionPeriod: p, Start: format.MsTime(p.StartsAt), End: format.MsTime(p.EndsAt)})
 	}
 	d.Detail = out
 	h.renderSubscriptions(w, r, status, d, nil)

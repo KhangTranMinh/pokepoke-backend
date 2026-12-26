@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	bot "github.com/KhangTranMinh/pokepoke-backend/internal/feature/chat"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -59,8 +60,8 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+ui.PathChat, h.chat)
-	handle("POST "+ui.PathChat, h.chatTry)
+	handle("GET "+menu.PathChat, h.chat)
+	handle("POST "+menu.PathChat, h.chatTry)
 }
 
 // chatTried is what the engine made of one sentence.

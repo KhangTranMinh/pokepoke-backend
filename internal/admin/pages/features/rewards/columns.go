@@ -1,12 +1,12 @@
 package rewards
 
 import (
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 )
 
 // Columns explains every column of the tables of this page, by table id.
-func Columns() map[string][]ui.Column {
-	return map[string][]ui.Column{
+func Columns() map[string][]table.Column {
+	return map[string][]table.Column{
 		"rewards": {
 			{Name: "Reward", Help: "Number of the reward; click it to edit it, change its stock or switch it."},
 			{Name: "Card", Help: "The image the apps show, with the name, the set and the TCGdex card id."},

@@ -9,7 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -23,7 +25,7 @@ func (h *Page) segmentPost(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}
-	id, revision, ok := ui.PostedIDs(r)
+	id, revision, ok := form.PostedIDs(r)
 	if !ok {
 		badSegmentForm(w)
 		return
@@ -31,7 +33,7 @@ func (h *Page) segmentPost(w http.ResponseWriter, r *http.Request) {
 	do := r.PostFormValue("do")
 	f := &segmentForm{ID: id, Revision: revision, Name: r.PostFormValue("name")}
 	if id != 0 {
-		f.CopyURL = segmentURL(ui.PathSegments+"/new", id, "from")
+		f.CopyURL = segmentURL(menu.PathSegments+"/new", id, "from")
 	}
 	if do == "back" {
 		def, err := segment.Decode(r.PostFormValue("definition"))
@@ -84,7 +86,7 @@ func (h *Page) segmentReview(w http.ResponseWriter, r *http.Request, f *segmentF
 		h.segmentsFailed(w, r, err)
 		return
 	}
-	nonce, err := ui.NewNonce()
+	nonce, err := form.NewNonce()
 	if err != nil {
 		h.segmentsFailed(w, r, err)
 		return
@@ -93,7 +95,7 @@ func (h *Page) segmentReview(w http.ResponseWriter, r *http.Request, f *segmentF
 		f.Root.prepare(segRoot, nil)
 		h.renderSegments(w, r, status, segmentsData{ID: f.ID, Revision: f.Revision, Form: f}, nil)
 	}
-	c := &ui.Confirm{Title: "Create segment “" + f.Name + "”", Action: ui.PathSegments + "/apply"}
+	c := &form.Confirm{Title: "Create segment “" + f.Name + "”", Action: menu.PathSegments + "/apply"}
 	oldName, oldWords := "", ""
 	if f.ID != 0 {
 		s, ok := h.storedSegment(w, r, strconv.FormatInt(f.ID, 10))
@@ -112,7 +114,7 @@ func (h *Page) segmentReview(w http.ResponseWriter, r *http.Request, f *segmentF
 		c.Title = "Save changes to “" + s.Name + "”"
 	}
 	// Only what differs; a new segment has both.
-	for _, change := range []ui.Change{{Name: "Name", Old: oldName, New: f.Name}, {Name: "Conditions", Old: oldWords, New: segment.Describe(def.Root)}} {
+	for _, change := range []widget.Change{{Name: "Name", Old: oldName, New: f.Name}, {Name: "Conditions", Old: oldWords, New: segment.Describe(def.Root)}} {
 		if change.Old != change.New {
 			c.Changes = append(c.Changes, change)
 		}
@@ -124,9 +126,9 @@ func (h *Page) segmentReview(w http.ResponseWriter, r *http.Request, f *segmentF
 		c.Note = strconv.FormatInt(count.Real, 10) + " real accounts match now, " + strconv.FormatInt(count.Push, 10) +
 			" of them can receive a push. Demo accounts matching: " + strconv.FormatInt(count.Demo, 10) + " (never pushed)."
 	}
-	fields := []ui.Field{{Name: "id", Value: strconv.FormatInt(f.ID, 10)}, {Name: "revision", Value: strconv.FormatInt(f.Revision, 10)}, {Name: "name", Value: f.Name}, {Name: "definition", Value: encoded}}
-	c.Fields = append(slices.Clone(fields), ui.Field{Name: "nonce", Value: nonce})
-	h.renderSegments(w, r, http.StatusOK, segmentsData{Confirm: c, Back: append(fields, ui.Field{Name: "do", Value: "back"})}, nil)
+	fields := []form.Field{{Name: "id", Value: strconv.FormatInt(f.ID, 10)}, {Name: "revision", Value: strconv.FormatInt(f.Revision, 10)}, {Name: "name", Value: f.Name}, {Name: "definition", Value: encoded}}
+	c.Fields = append(slices.Clone(fields), form.Field{Name: "nonce", Value: nonce})
+	h.renderSegments(w, r, http.StatusOK, segmentsData{Confirm: c, Back: append(fields, form.Field{Name: "do", Value: "back"})}, nil)
 }
 
 // segmentApply is step two of saving.
@@ -134,10 +136,10 @@ func (h *Page) segmentApply(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}
-	id, revision, ok := ui.PostedIDs(r)
+	id, revision, ok := form.PostedIDs(r)
 	nonce, name := r.PostFormValue("nonce"), r.PostFormValue("name")
 	def, err := segment.Decode(r.PostFormValue("definition"))
-	if !ok || err != nil || !ui.ValidNonce(nonce) || segment.ValidName(name) != nil {
+	if !ok || err != nil || !form.ValidNonce(nonce) || segment.ValidName(name) != nil {
 		badSegmentForm(w)
 		return
 	}
@@ -174,6 +176,6 @@ func (h *Page) segmentApply(w http.ResponseWriter, r *http.Request) {
 			done = "duplicate"
 		}
 		saved, _ := result.(int64)
-		http.Redirect(w, r, segmentURL(ui.PathSegments+"/edit", saved, "id")+"&done="+done, http.StatusSeeOther)
+		http.Redirect(w, r, segmentURL(menu.PathSegments+"/edit", saved, "id")+"&done="+done, http.StatusSeeOther)
 	}
 }

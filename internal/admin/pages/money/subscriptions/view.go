@@ -4,7 +4,10 @@ import (
 	"net/url"
 	"strconv"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
 )
 
@@ -18,9 +21,9 @@ func newSubView(get func(string) string) subView {
 	page, _ := strconv.Atoi(get("page")) // missing or bad = first
 	return subView{
 		UserID: get("user"), Page: min(max(page, 1), 1_000_000),
-		Status: ui.OneOf(get("status"), payment.SubscriptionActive, payment.SubscriptionCanceled, payment.SubscriptionPastDue, payment.SubscriptionExpired),
-		Plan:   ui.OneOf(get("plan"), payment.PlanMonthly, payment.PlanYearly),
-		Test:   ui.OneOf(get("test"), "1"),
+		Status: table.OneOf(get("status"), payment.SubscriptionActive, payment.SubscriptionCanceled, payment.SubscriptionPastDue, payment.SubscriptionExpired),
+		Plan:   table.OneOf(get("plan"), payment.PlanMonthly, payment.PlanYearly),
+		Test:   table.OneOf(get("test"), "1"),
 	}
 }
 
@@ -41,18 +44,18 @@ func (v subView) url(extra ...string) string {
 		q.Set(extra[i], extra[i+1])
 	}
 	if len(q) == 0 {
-		return ui.PathSubscriptions
+		return menu.PathSubscriptions
 	}
-	return ui.PathSubscriptions + "?" + q.Encode()
+	return menu.PathSubscriptions + "?" + q.Encode()
 }
 
 // fields is this view as the hidden fields of a form.
-func (v subView) fields() []ui.Field {
+func (v subView) fields() []form.Field {
 	page := ""
 	if v.Page > 1 {
 		page = strconv.Itoa(v.Page)
 	}
-	return []ui.Field{{Name: "user", Value: v.UserID}, {Name: "status", Value: v.Status}, {Name: "plan", Value: v.Plan}, {Name: "test", Value: v.Test}, {Name: "page", Value: page}}
+	return []form.Field{{Name: "user", Value: v.UserID}, {Name: "status", Value: v.Status}, {Name: "plan", Value: v.Plan}, {Name: "test", Value: v.Test}, {Name: "page", Value: page}}
 }
 
 // list is the list this view belongs to, without the account.
@@ -61,14 +64,14 @@ func (v subView) list() subView {
 	return v
 }
 
-func subscriptionPill(status string) ui.Pill {
+func subscriptionPill(status string) widget.Pill {
 	switch status {
 	case payment.SubscriptionActive:
-		return ui.Pill{Text: status, Tone: "ok"}
+		return widget.Pill{Text: status, Tone: "ok"}
 	case payment.SubscriptionCanceled:
-		return ui.Pill{Text: status, Tone: "warn"}
+		return widget.Pill{Text: status, Tone: "warn"}
 	case payment.SubscriptionPastDue:
-		return ui.Pill{Text: status, Tone: "bad"}
+		return widget.Pill{Text: status, Tone: "bad"}
 	}
-	return ui.Pill{Text: status, Tone: "neutral"}
+	return widget.Pill{Text: status, Tone: "neutral"}
 }

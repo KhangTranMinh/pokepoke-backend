@@ -1,12 +1,12 @@
 package cards
 
 import (
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 )
 
 // Columns explains every column of the tables of this page, by table id.
-func Columns() map[string][]ui.Column {
-	return map[string][]ui.Column{
+func Columns() map[string][]table.Column {
+	return map[string][]table.Column{
 		"cards": {
 			{Name: "Number", Help: "Card number. Only numbers starting with 9999 are accepted anywhere. Click it for the history."},
 			{Name: "Holder", Help: "Name to type on the payment page."},

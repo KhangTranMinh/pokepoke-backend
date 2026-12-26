@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/quiz"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -102,20 +104,20 @@ func (h *Page) quizCreateReview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	nonce, err := ui.NewNonce()
+	nonce, err := form.NewNonce()
 	if err != nil {
 		h.quizFailed(w, r, err)
 		return
 	}
-	fields := []ui.Field{{Name: "pokemon", Value: d.Pokemon}}
+	fields := []form.Field{{Name: "pokemon", Value: d.Pokemon}}
 	for i, n := range wrong {
-		fields = append(fields, ui.Field{Name: "wrong" + strconv.Itoa(i+1), Value: n})
+		fields = append(fields, form.Field{Name: "wrong" + strconv.Itoa(i+1), Value: n})
 	}
-	h.renderQuizzes(w, r, http.StatusOK, quizzesData{Confirm: &ui.Confirm{
-		Title: "Create a quiz about " + d.Pokemon, Action: ui.PathQuizzes + "/apply",
-		Changes: []ui.Change{{Name: "Answer", Old: "-", New: d.Pokemon}, {Name: "Wrong names", Old: "-", New: strings.Join(wrong, ", ")}},
+	h.renderQuizzes(w, r, http.StatusOK, quizzesData{Confirm: &form.Confirm{
+		Title: "Create a quiz about " + d.Pokemon, Action: menu.PathQuizzes + "/apply",
+		Changes: []widget.Change{{Name: "Answer", Old: "-", New: d.Pokemon}, {Name: "Wrong names", Old: "-", New: strings.Join(wrong, ", ")}},
 		Note:    "It is created switched off. You see the silhouette next and switch it on there.",
-		Fields:  append(fields, ui.Field{Name: "nonce", Value: nonce}),
+		Fields:  append(fields, form.Field{Name: "nonce", Value: nonce}),
 	}}, nil)
 }
 
@@ -125,7 +127,7 @@ func (h *Page) quizCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	nonce := r.PostFormValue("nonce")
-	if !ui.ValidNonce(nonce) {
+	if !form.ValidNonce(nonce) {
 		http.Error(w, "bad form, start again", http.StatusBadRequest)
 		return
 	}
@@ -158,5 +160,5 @@ func (h *Page) quizCreate(w http.ResponseWriter, r *http.Request) {
 	} else {
 		h.Log.InfoContext(r.Context(), "admin: quiz created", "requestId", httpx.RequestIDFrom(r.Context()), "actor", h.Username, "quizId", id)
 	}
-	http.Redirect(w, r, ui.PathQuizzes+"?"+url.Values{"id": {strconv.FormatInt(id, 10)}, "done": {done}}.Encode(), http.StatusSeeOther)
+	http.Redirect(w, r, menu.PathQuizzes+"?"+url.Values{"id": {strconv.FormatInt(id, 10)}, "done": {done}}.Encode(), http.StatusSeeOther)
 }
