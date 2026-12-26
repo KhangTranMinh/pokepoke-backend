@@ -23,9 +23,6 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/logbuf"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/machine"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/traffic"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appearance"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/auth"
@@ -50,7 +47,10 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/config"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/jobstatus"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/logbuf"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/machine"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/traffic"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/server"
 )
 

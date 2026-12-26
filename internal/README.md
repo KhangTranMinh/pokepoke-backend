@@ -35,10 +35,12 @@ Chỉ người vận hành mở bằng trình duyệt; app không gọi. Đọc 
 
 | Package | Làm gì |
 |---|---|
-| `admin` | Đăng nhập, các trang HTML |
-| `admin/traffic` | Đếm request theo route |
-| `admin/logbuf` | Giữ các dòng log gần nhất trong RAM |
-| `admin/machine` | Bộ nhớ, ổ đĩa, bản backup gần nhất |
+| `admin` | Chỉ nối dây: dựng các trang, đăng ký route |
+| `admin/auth` | Đăng nhập, phiên, CSRF |
+| `admin/ui` | Layout, menu, biểu đồ, định dạng, form dùng chung |
+| `admin/pages/<nhóm>/<trang>` | Mỗi trang một package (Go, `*.html`, test); nhóm trùng nhóm trên menu; trang không import trang khác |
+| `admin/tests` | Test nhìn cả dashboard (menu, hộp thoại, cấu trúc) |
+| `admin/testsupport/*` | Đồ dùng cho test: dựng server, dữ liệu mẫu, bản giả |
 
 ## `platform/`: nền dùng chung
 
@@ -51,7 +53,10 @@ Giống module `core/*` bên Android. Không chứa nghiệp vụ.
 | `httpx` | Middleware, định dạng JSON và lỗi |
 | `db` | Mở SQLite, migration, câu SQL (`db/sqlc` là code sinh ra, không sửa tay) |
 | `clock` | Đồng hồ, thay được khi test |
-| `jobstatus` | Job nền ghi trạng thái vào đây để `/admin` hiển thị |
+| `monitor/jobstatus` | Job nền ghi trạng thái vào đây để `/admin` hiển thị |
+| `monitor/logbuf` | Giữ các dòng log gần nhất trong RAM |
+| `monitor/traffic` | Đếm request theo route |
+| `monitor/machine` | Bộ nhớ, ổ đĩa, bản backup gần nhất |
 
 ## Code mới đặt ở đâu
 

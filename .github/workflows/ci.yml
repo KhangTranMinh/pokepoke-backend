@@ -39,7 +39,7 @@ jobs:
         if: env.CI_SKIP != 'true'
       - run: go test -race -cover ./...
         if: env.CI_SKIP != 'true'
-      - run: go test -run FiftyThousand ./internal/admin
+      - run: go test -run FiftyThousand ./internal/admin/pages/...
         if: env.CI_SKIP != 'true'
       - run: make fuzz
         if: env.CI_SKIP != 'true'

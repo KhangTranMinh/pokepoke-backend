@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/jobstatus"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 )
 
 // JobName is the job name on the /admin dashboard.

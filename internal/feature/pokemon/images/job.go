@@ -13,7 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/jobstatus"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 )
 
 // Job defaults (plan.md §5.3: 2 downloads in parallel).
@@ -25,7 +25,7 @@ const (
 	maxConsecutiveFailures = 10
 )
 
-// JobName is the job name on the /admin dashboard (internal/platform/jobstatus).
+// JobName is the job name on the /admin dashboard (internal/platform/monitor/jobstatus).
 const JobName = "image cache"
 
 // Repo is the persistence the job needs (implemented by *db.DB).

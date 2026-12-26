@@ -224,6 +224,8 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 - [x] **B43: Báo cáo chiến dịch.** idea-crm.md §7. Đủ điều kiện → bị chặn (lý do) → đã gửi → mở → chuyển đổi 24 giờ, so với nhóm đối chứng, cảnh báo mẫu nhỏ (< 100 mỗi nhóm).
   Test: số liệu với dữ liệu dựng sẵn; chia cho 0; chuyển đổi đúng mốc 24 giờ.
 
+- [x] **B45: Tách `internal/admin` thành thư mục.** Xong 2026-12-26. Chỉ đổi cấu trúc: `auth/`, `ui/`, `pages/<nhóm menu>/<trang>/` (code, template, test ở một chỗ), `tests/`, `testsupport/`; bộ thu số liệu chuyển sang `internal/platform/monitor/`. HTML, URL, header, cookie giữ nguyên (plan.md §3).
+
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
 
 Hoãn lại sau Phase 3 (2026-12-25), trừ D15.

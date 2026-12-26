@@ -9,13 +9,13 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/jobstatus"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 )
 
 // DefaultCleanupInterval is how often expired sessions are deleted (plan.md §7.7: daily).
 const DefaultCleanupInterval = 24 * time.Hour
 
-// JobName is the job name on the /admin dashboard (internal/platform/jobstatus).
+// JobName is the job name on the /admin dashboard (internal/platform/monitor/jobstatus).
 const JobName = "daily cleanup"
 
 // Cleaner deletes expired sessions (implemented by *Service).

@@ -17,7 +17,7 @@ import (
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/pokeapi"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/jobstatus"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/server"
 )
 

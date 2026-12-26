@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/jobstatus"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 )
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
