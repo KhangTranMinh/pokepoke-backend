@@ -16,7 +16,6 @@ func Columns() map[string][]ui.Column {
 			{Name: "Amount", Help: "VND charged; negative for a refund. A failed payment took nothing."},
 			{Name: "Credit", Help: "Credit added (+) or taken back (-) by this line."},
 			{Name: "Card", Help: "Last 4 digits of the virtual card."},
-			{Name: "Actions", Help: "Open the line: detail and refund."},
 		},
 	}
 }

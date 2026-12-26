@@ -111,7 +111,12 @@ func (h *Page) segmentReview(w http.ResponseWriter, r *http.Request, f *segmentF
 		}
 		c.Title = "Save changes to “" + s.Name + "”"
 	}
-	c.Changes = []ui.Change{{Name: "Name", Old: oldName, New: f.Name}, {Name: "Conditions", Old: oldWords, New: segment.Describe(def.Root)}}
+	// Only what differs; a new segment has both.
+	for _, change := range []ui.Change{{Name: "Name", Old: oldName, New: f.Name}, {Name: "Conditions", Old: oldWords, New: segment.Describe(def.Root)}} {
+		if change.Old != change.New {
+			c.Changes = append(c.Changes, change)
+		}
+	}
 	if count, err := h.svc.Count(r.Context(), def); err != nil {
 		c.Note = "Could not count the accounts right now."
 		h.Log.ErrorContext(r.Context(), "admin: segment count failed", "requestId", httpx.RequestIDFrom(r.Context()), "error", err)

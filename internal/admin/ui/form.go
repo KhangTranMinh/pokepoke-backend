@@ -22,6 +22,13 @@ type Change struct {
 	Name, Old, New string
 }
 
+// Switch reports whether the change turns something on or off; the "changes"
+// template draws such values as pills.
+func (c Change) Switch() bool {
+	onOff := func(v string) bool { return v == "on" || v == "off" }
+	return onOff(c.Old) && onOff(c.New)
+}
+
 // Confirm is step one of any write: what will happen and the form doing it.
 type Confirm struct {
 	Key, Title, Action string

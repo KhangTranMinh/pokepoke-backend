@@ -15,7 +15,6 @@ func Columns() map[string][]ui.Column {
 			{Name: "Code", Help: "One-time code the page asks for; empty = this card never asks."},
 			{Name: "Balance", Help: "Money on the card in this environment."},
 			{Name: "Result", Help: "What paying with this card does."},
-			{Name: "Actions", Help: "Open the card: history, top up and reset."},
 		},
 		"cardEntries": {
 			{Name: "Time", Help: "When the line was written (UTC)."},

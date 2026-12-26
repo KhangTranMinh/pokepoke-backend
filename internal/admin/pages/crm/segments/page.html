@@ -109,7 +109,7 @@
     <table class="data">
       {{template "thead" (cols "segments")}}
       <tbody>
-      {{range .Rows}}<tr><td><a href="{{.EditURL}}">{{.Name}}</a></td><td class="change{{if .Broken}} bad{{end}}">{{.Words}}</td><td class="nowrap">{{template "when" (when $.Now .Updated)}}<small class="abs">by {{.By}}</small></td><td class="row-actions"><a class="button ghost small" href="{{.EditURL}}">Edit</a> <a class="button ghost small" href="{{.EditURL}}" data-dialog>Members</a> <a class="button ghost small" href="{{.CopyURL}}">Duplicate</a>
+      {{range .Rows}}<tr><td><a href="{{.EditURL}}">{{.Name}}</a></td><td class="change{{if .Broken}} bad{{end}}">{{.Words}}</td><td class="nowrap">{{template "when" (when $.Now .Updated)}}<small class="abs">by {{.By}}</small></td><td class="row-actions"><a class="button ghost small" href="{{.EditURL}}" data-dialog>Members</a> <a class="button ghost small" href="{{.CopyURL}}">Duplicate</a>
         <form method="post" action="/admin/segments/delete" data-dialog><input type="hidden" name="csrf" value="{{$.Data.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="ghost small">Delete</button></form></td></tr>
       {{else}}<tr><td colspan="4" class="empty">No segment yet.</td></tr>{{end}}
       </tbody>
@@ -130,7 +130,7 @@
     <table class="data">
       {{template "thead" (cols "segmentHistory")}}
       <tbody>
-      {{range .History}}<tr><td class="nowrap">{{abs .At}}</td><td>{{.Who}}</td><td>{{.What}} “{{.Name}}”{{if .OldName}} (was “{{.OldName}}”){{end}}</td><td class="change">{{.Old}}</td><td class="change">{{.New}}</td></tr>{{end}}
+      {{range .History}}<tr><td class="nowrap">{{abs .At}}</td><td>{{.Who}}</td><td>{{.What}} “{{.Name}}”{{if .OldName}} (was “{{.OldName}}”){{end}}</td><td class="change">{{if eq .What "created"}}{{.New}}{{else if eq .What "deleted"}}{{.Old}}{{else if .Changes}}{{template "changes" .Changes}}{{else}}<span class="muted">Conditions unchanged</span><details class="all-settings"><summary>Conditions</summary>{{.New}}</details>{{end}}</td></tr>{{end}}
       </tbody>
     </table>
   </div>

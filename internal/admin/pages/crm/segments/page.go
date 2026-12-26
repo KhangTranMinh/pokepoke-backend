@@ -102,7 +102,8 @@ type segmentHistoryRow struct {
 	At                time.Time
 	Who, What         string
 	Name, Old, New    string
-	URL               string // "" for a deleted segment
+	URL               string      // "" for a deleted segment
+	Changes           []ui.Change // of the conditions, when a save changed them
 	OldName, Renaming string
 }
 
@@ -162,6 +163,9 @@ func (h *Page) renderSegments(w http.ResponseWriter, r *http.Request, status int
 				row.Name = c.OldName
 			} else if c.OldName != "" && c.OldName != c.NewName {
 				row.OldName = c.OldName
+			}
+			if c.Action == db.SegmentUpdated && row.Old != row.New {
+				row.Changes = []ui.Change{{Name: "Conditions", Old: row.Old, New: row.New}}
 			}
 			d.History = append(d.History, row)
 		}

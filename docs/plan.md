@@ -417,6 +417,10 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 
 **Trình bày** (B18, B44): chữ trên giao diện bằng tiếng Anh, CSS thuần + `<details>` + `title`, một script nhỏ tự viết (`ui/static/admin.js`, không thư viện), hỗ trợ dark mode (`prefers-color-scheme`). Làm cho **desktop trước** (1280–1920 px); cửa sổ hẹp chỉ cần không vỡ. **Mỗi chỉ số** có một dòng mô tả luôn hiện dưới giá trị (đo cái gì, cửa sổ thời gian, nguồn, khi nào là có vấn đề); mỗi mục có câu giới thiệu; **mỗi cột** của mọi bảng có giải thích (`title` trên `<th>` + khối "What do these columns mean?" dưới bảng, chữ giải thích nằm ở `columns.go` của từng trang (`internal/admin/pages/<nhóm>/<trang>`)). Thời gian hiện dạng tương đối ("3 min ago", "in 12 min", tính theo `Clock`) kèm UTC tuyệt đối. Màu nhấn theo env: dev xanh dương, qa hổ phách, prod đỏ.
 
+**Lịch sử thay đổi** (B46): chỉ ghi cái gì đã đổi, mỗi trường một dòng, chữ như trên form (`Rollout 0% → 100%`, `iOS minimum version 1.6.0 → 1.7.0`, `Feature off → on`; `0.0.0` đọc là "any version"), giá trị cũ mờ, mới đậm; lần lưu đầu của một flag là một câu "First set up: …"; trạng thái đầy đủ sau khi đổi nằm trong `<details>`. Dùng chung template `ui/changes.html` (flag, phiên bản app, segment). Dòng cũ trong DB giữ nguyên định dạng, dòng không đọc được thì hiện nguyên văn.
+
+Danh sách mà hành động duy nhất của một dòng là mở đúng thứ link tên đã mở thì **không có cột Actions** (B46): flags, quizzes, rewards, test cards, transactions, subscriptions.
+
 **Menu** (B44): sidebar trái cố định, năm nhóm, khai một chỗ ở `internal/admin/ui/nav.go`; URL không đổi. Trang mới = một thư mục `pages/<nhóm>/<trang>/` + một dòng menu + một dòng ở `admin.go`; test `tests/structure_test.go` báo lỗi khi thư mục và menu lệch nhau hoặc một trang import trang khác (B45):
 
 | Nhóm | Trang |
@@ -435,6 +439,7 @@ Header một hàng mảnh (tên, nhãn env, Log out) với dải màu env. Ba tr
 - Trong hộp thoại mọi form gửi bằng `fetch`: lỗi nhập, bước xem lại và kết quả đều ở trong hộp. POST được server trả redirect = đã đổi xong: đóng hộp, đọc lại trang bên dưới tại chỗ (giữ vị trí cuộn, bộ lọc), giữ thông báo (`data-flash`) trên màn hình.
 - Hết phiên → chuyển hẳn sang trang đăng nhập; lỗi mạng / 5xx → báo trong hộp, không mất gì; khóa nút khi đang gửi; Esc và nút × đóng; bấm ra ngoài không đóng hộp đã gõ dở.
 - **Không có script thì mọi link và form chạy như trang thường** (server không đổi route). CSP không nới: script là file của chính dashboard. CSP của **trang bên dưới** quyết định ảnh trong hộp, nên trang danh sách phải cho phép nguồn ảnh của mục nó mở.
+- Mở hộp thoại **không đưa con trỏ vào ô nhập** (B46): focus nằm ở chính hộp (không viền), Esc / Tab / trình đọc màn hình dùng từ đó; chỉ form bị từ chối mới focus ô sai đầu tiên; đóng hộp trả focus về chỗ đã mở. Trang đăng nhập vẫn autofocus.
 - Không đặt hộp thoại trên trang tự tải lại (Overview).
 - Vẫn là trang: trình soạn nhóm (Count / Add / Remove / Review and save), sơ đồ Journeys, thử câu Chat, tìm tài khoản bằng email.
 

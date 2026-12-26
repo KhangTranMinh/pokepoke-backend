@@ -418,3 +418,8 @@
 | 2026-12-26 | B45 | Bộ thu số liệu (`logbuf`, `machine`, `traffic`, `jobstatus`) ở `internal/platform/monitor/`, không import admin hay feature | Feature ghi job vào đó; chúng không thuộc trang web |
 | 2026-12-26 | B45 | `testsupport/{server,seed,fakes}` thay cho một package chung; test nhìn cả dashboard ở `tests/`; test cấu trúc giữ luật thư mục và import | Tên nói đúng việc; thêm trang sai chỗ thì test báo |
 | 2026-12-26 | B45 | Test cần khởi động lại để quên lần gửi form nay dựng lại dashboard rồi đăng nhập lại, thay vì gán vào field riêng | Test nằm ngoài package; giống restart thật hơn |
+| 2026-12-27 | B46 | Đọc lại chuỗi lịch sử cũ ở tầng trang, không đổi cách lưu, không migration | Dòng cũ cũng đọc được; `platform/db/flags.go` giữ nguyên |
+| 2026-12-27 | B46 | "First set up" = đổi từ giá trị mặc định và không có thay đổi cũ hơn của cùng flag trong 500 dòng gần nhất | Lịch sử không đánh dấu lần đầu; quay về mặc định rồi bật lại không phải lần đầu |
+| 2026-12-27 | B46 | Trạng thái đầy đủ gấp trong `<details>`; bảng flag ghi "any version" / "from 1.6.0" / "off" thay cho "≥ 0.0.0" / "no" | Cùng một cách gọi ở bảng, lịch sử và form |
+| 2026-12-27 | B46 | Bước xác nhận của các trang khác giữ bảng Now / New; segment bỏ dòng không đổi | Chúng đã chỉ liệt kê phần khác |
+| 2026-12-27 | B46 | Bỏ nút Edit của Segments (trùng link tên), giữ cột vì còn Members / Duplicate / Delete; Campaigns giữ Edit vì tên không phải link | Cột chỉ bỏ khi không còn hành động riêng |

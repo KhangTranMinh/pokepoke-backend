@@ -15,7 +15,6 @@ func Columns() map[string][]ui.Column {
 			{Name: "State", Help: "on = players get it; waiting for review = never switched on or off; off = switched off."},
 			{Name: "Correct", Help: "Share of the players who answered and got it right, retries included; “-” = nobody answered yet."},
 			{Name: "Created", Help: "When it was made (UTC)."},
-			{Name: "Actions", Help: "Open the quiz: larger preview and switch."},
 		},
 	}
 }

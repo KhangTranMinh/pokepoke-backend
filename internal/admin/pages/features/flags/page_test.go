@@ -36,7 +36,7 @@ func TestFeatures_SettingsAreSavedInTwoSteps(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
-	server.MustContain(t, rec.Body.String(), "Confirm the change for quiz", "<strong>25</strong>", "<strong>1.7.0</strong>", `action="/admin/features/apply"`, `name="percent" value="25"`, `name="ios" value=""`)
+	server.MustContain(t, rec.Body.String(), "Confirm the change for quiz", `<strong class="change">25%</strong>`, `<strong class="change">1.7.0</strong>`, `action="/admin/features/apply"`, `name="percent" value="25"`, `name="ios" value=""`)
 	if e.FlagSettings() != db.DefaultFlagValues {
 		t.Fatal("review saved")
 	}
@@ -48,7 +48,8 @@ func TestFeatures_SettingsAreSavedInTwoSteps(t *testing.T) {
 	if got := e.FlagSettings(); got != want {
 		t.Fatalf("saved %+v", got)
 	}
-	server.MustContain(t, e.Get(t, c, "/admin/features?key=quiz&done=saved"), "It is in effect now", "on=no", "rollout=25%", "<td>admin</td>")
+	server.MustContain(t, e.Get(t, c, "/admin/features?key=quiz&done=saved"), "It is in effect now", "<td>admin</td>")
+	server.MustContain(t, server.Text(e.Get(t, c, "/admin/features?key=quiz")), "First set up: on, Android from 1.7.0, rollout 25%", "iOS: off, any version;")
 	rec = e.Do(http.MethodPost, "/admin/features", server.FlagValues(token, "25"), server.Cookie(c))
 	server.MustContain(t, rec.Body.String(), "Nothing to change")
 }
@@ -109,7 +110,7 @@ func TestFeatures_UsersAreAddedAndRemovedByExactEmailInTwoSteps(t *testing.T) {
 		t.Fatalf("add: %d %q", code, loc)
 	}
 	body = e.Get(t, c, loc)
-	server.MustContain(t, body, "User added", "Ash", "a***@example.com", "added user a***@example.com")
+	server.MustContain(t, body, "User added", "Ash", "a***@example.com", "Added a***@example.com")
 	if strings.Contains(body, "ash.ketchum") {
 		t.Error("the page shows the whole email")
 	}
@@ -123,7 +124,7 @@ func TestFeatures_UsersAreAddedAndRemovedByExactEmailInTwoSteps(t *testing.T) {
 	if code != http.StatusSeeOther {
 		t.Fatalf("remove: %d", code)
 	}
-	server.MustContain(t, e.Get(t, c, loc), "User removed", "No users listed.", "removed user a***@example.com")
+	server.MustContain(t, e.Get(t, c, loc), "User removed", "No users listed.", "Removed a***@example.com")
 
 	if code, _, _ = post("/admin/features/users/apply", "user_id", "nobody"); code != http.StatusNotFound {
 		t.Errorf("unknown user: %d", code)
@@ -209,5 +210,20 @@ func TestFeatures_WarnsWhenSwitchedOnButNobodyGetsIt(t *testing.T) {
 	}
 	if body := e.Get(t, c, "/admin/features"); strings.Contains(body, badge) {
 		t.Error("warned although a user is listed")
+	}
+}
+
+// A stored line that can not be read is shown as it is, never as markup.
+func TestFeatures_AnUnreadableHistoryLineIsShownEscaped(t *testing.T) {
+	e := server.New(t)
+	c := e.Login(t)
+	if _, err := e.DB.Write.ExecContext(t.Context(), `INSERT INTO feature_flag_history (key, action, old_value, new_value, changed_at, changed_by, request_id)
+		VALUES ('quiz', 'update', '<script>alert(1)</script>', 'on=yes android=yes (min <b>) ios=no (min 0.0.0) rollout=1%', 1, 'admin', 'r')`); err != nil {
+		t.Fatal(err)
+	}
+	body := e.Get(t, c, "/admin/features")
+	server.MustContain(t, body, "&lt;script&gt;alert(1)&lt;/script&gt;", "min &lt;b&gt;")
+	if server.ForeignScript(body) || strings.Contains(body, "<b>)") {
+		t.Error("a stored value reached the page unescaped")
 	}
 }

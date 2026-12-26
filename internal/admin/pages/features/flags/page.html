@@ -8,16 +8,7 @@
 {{with .Confirm}}
 <div class="card confirm" data-dialog-content>
   <h2>{{.Title}}</h2>
-  {{if .Changes}}
-  <div class="scroll">
-    <table class="data">
-      <thead><tr><th scope="col">Setting</th><th scope="col">Now</th><th scope="col">New</th></tr></thead>
-      <tbody>
-      {{range .Changes}}<tr><td>{{.Name}}</td><td class="change">{{.Old}}</td><td class="change"><strong>{{.New}}</strong></td></tr>{{end}}
-      </tbody>
-    </table>
-  </div>
-  {{end}}
+  {{if .Changes}}{{template "changes" .Changes}}{{end}}
   {{if .Warning}}<p class="banner" role="alert"><strong>{{.Warning}}</strong></p>{{end}}
   <p class="banner" role="alert">{{.Note}}</p>
   <div class="actions">
@@ -126,11 +117,10 @@
       <tr>
         <td class="job"><a href="/admin/features?key={{.Key}}" data-dialog>{{.Key}}</a><small>{{.Description}}</small></td>
         <td>{{if .Unseen}}<span class="pill warn" title="{{.Unseen}}">on, nobody sees it</span>{{else if .Settings.Enabled}}<span class="pill ok">on</span>{{else}}<span class="pill neutral">off</span>{{end}}</td>
-        <td class="nowrap">{{if .Settings.Android}}≥ {{.Settings.MinAndroid}}{{else}}<span class="muted">no</span>{{end}}</td>
-        <td class="nowrap">{{if .Settings.IOS}}≥ {{.Settings.MinIOS}}{{else}}<span class="muted">no</span>{{end}}</td>
+        <td class="nowrap">{{if not .Settings.Android}}<span class="muted">off</span>{{else if eq .Settings.MinAndroid "0.0.0"}}any version{{else}}from {{.Settings.MinAndroid}}{{end}}</td>
+        <td class="nowrap">{{if not .Settings.IOS}}<span class="muted">off</span>{{else if eq .Settings.MinIOS "0.0.0"}}any version{{else}}from {{.Settings.MinIOS}}{{end}}</td>
         <td>{{.Settings.Percent}}%</td>
         <td>{{.Users}}</td>
-        <td class="row-actions"><a class="button ghost small" href="/admin/features?key={{.Key}}" data-dialog>Edit<span class="sr-only"> {{.Key}}</span></a></td>
       </tr>
       {{end}}
       </tbody>
@@ -150,7 +140,14 @@
       {{range .History}}
       <tr>
         <td class="nowrap">{{abs .At}}</td><td>{{.Key}}</td><td>{{.Who}}</td>
-        <td class="change">{{if .UserAction}}{{.UserAction}} user {{if .User}}{{.User}}{{else}}<span class="muted">(deleted account)</span>{{end}}{{else}}{{.Old}} → {{.New}}{{end}}</td>
+        <td class="change">
+          {{- if .UserAction}}{{.UserAction}} {{if .User}}{{.User}}{{else}}<span class="muted">(deleted account)</span>{{end}}
+          {{- else if .Raw}}{{.Raw}}
+          {{- else if .First}}{{.First}}
+          {{- else if .Changes}}{{template "changes" .Changes}}
+          {{- else}}<span class="muted">Saved, nothing changed</span>{{end}}
+          {{- if .All}}<details class="all-settings"><summary>All settings after</summary><dl>{{range .All}}<dt>{{.Name}}</dt><dd>{{.Value}}</dd>{{end}}</dl></details>{{end -}}
+        </td>
       </tr>
       {{else}}
       <tr><td colspan="4" class="empty">No changes yet.</td></tr>

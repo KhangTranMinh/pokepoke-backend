@@ -10,11 +10,10 @@ func Columns() map[string][]ui.Column {
 		"features": {
 			{Name: "Feature", Help: "Key the apps receive from /v1/features, and what switching it off does. Click it to change it."},
 			{Name: "Switched", Help: "Master switch. off = nobody gets the feature."},
-			{Name: "Android", Help: "Minimum Android app version that gets it (0.0.0 = any); “no” = not on Android."},
-			{Name: "iOS", Help: "Minimum iOS app version that gets it (0.0.0 = any); “no” = not on iOS."},
+			{Name: "Android", Help: "Android app versions that get it: any version, or from a minimum; off = not on Android."},
+			{Name: "iOS", Help: "iOS app versions that get it: any version, or from a minimum; off = not on iOS."},
 			{Name: "Rollout", Help: "Share of users (installations when signed out) who get it, besides the listed users."},
 			{Name: "Listed users", Help: "Accounts switched on individually."},
-			{Name: "Actions", Help: "Edit the settings and the listed users."},
 		},
 		"featureUsers": {
 			{Name: "Name", Help: "Display name of the account."},
@@ -27,7 +26,7 @@ func Columns() map[string][]ui.Column {
 			{Name: "Time", Help: "When the change was applied (UTC)."},
 			{Name: "Feature", Help: "Flag key."},
 			{Name: "Who", Help: "Admin account that applied it."},
-			{Name: "Change", Help: "Old → new settings, or the user added to / removed from the list (email masked)."},
+			{Name: "Change", Help: "Only what changed, old → new (open “All settings after” for the full state), or the user added to / removed from the list (email masked)."},
 		},
 	}
 }

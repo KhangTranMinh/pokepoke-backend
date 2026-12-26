@@ -15,7 +15,6 @@ func Columns() map[string][]ui.Column {
 			{Name: "Stock", Help: "Cards left. A checkout takes one away."},
 			{Name: "Redeemed", Help: "Users who redeemed this card."},
 			{Name: "State", Help: "on = in the shop, sold out included; off = not in the shop, still in collections."},
-			{Name: "Actions", Help: "Edit name, rarity, price, stock and switch it."},
 		},
 		"rewardOrders": {
 			{Name: "Order", Help: "Number of the checkout."},

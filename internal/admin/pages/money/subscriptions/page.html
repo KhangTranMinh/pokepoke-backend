@@ -121,10 +121,9 @@
         <td><a href="{{.URL}}" data-dialog>{{.User}}</a></td><td class="nowrap">{{.PlanID}}{{if .NextPlan}} &rarr; {{.NextPlan}}{{end}}</td>
         <td>{{template "pill" .State}}</td><td class="nowrap">{{abs .Ends}}</td><td>{{.CardLast4}}</td>
         <td class="nowrap">{{if .TestMode}}test{{else}}real{{end}}{{if .TestAccount}} · test account{{end}}</td><td class="nowrap">{{abs .Since}}</td>
-        <td class="row-actions"><a class="button ghost small" href="{{.URL}}" data-dialog>Open<span class="sr-only"> {{.User}}</span></a></td>
       </tr>
       {{else}}
-      <tr><td colspan="8" class="empty">No subscriptions.</td></tr>
+      <tr><td colspan="7" class="empty">No subscriptions.</td></tr>
       {{end}}
       </tbody>
     </table>

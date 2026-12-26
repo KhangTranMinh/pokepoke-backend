@@ -92,10 +92,9 @@
         <td class="nowrap"><a href="{{.URL}}" data-dialog>{{abs .At}}</a></td><td>{{.Kind}}</td><td>{{.ProductID}}</td><td>{{.User}}</td>
         <td>{{template "pill" .State}}</td><td class="nowrap">{{vnd .AmountVND}}</td>
         <td>{{if .Credits}}{{if gt .Credits 0}}+{{end}}{{.Credits}}{{end}}</td><td>{{.CardLast4}}</td>
-        <td class="row-actions"><a class="button ghost small" href="{{.URL}}" data-dialog>Open<span class="sr-only"> {{.ProductID}}</span></a></td>
       </tr>
       {{else}}
-      <tr><td colspan="9" class="empty">No transactions.</td></tr>
+      <tr><td colspan="8" class="empty">No transactions.</td></tr>
       {{end}}
       </tbody>
     </table>

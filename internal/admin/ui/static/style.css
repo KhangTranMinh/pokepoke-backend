@@ -249,6 +249,17 @@ button.ghost, .button.ghost { background:var(--card); border-color:var(--line); 
 .confirm .actions form { margin:0; }
 .confirm .banner { margin:12px 0 0; max-width:80ch; }
 .change { overflow-wrap:anywhere; }
+.changes { list-style:none; margin:0; padding:0; }
+.changes li { margin:2px 0; overflow-wrap:anywhere; }
+.change-name { font-weight:500; margin-right:4px; }
+.was { color:var(--muted); }
+.changes .pill { border:1px solid transparent; }
+.changes .pill.was { opacity:.6; }
+.changes .pill.neutral:not(.was) { color:var(--fg); border-color:var(--muted); }
+.all-settings summary { cursor:pointer; color:var(--link); font-size:12px; }
+.all-settings dl { display:grid; grid-template-columns:max-content 1fr; gap:2px 12px; margin:4px 0 0; }
+.all-settings dt { color:var(--muted); }
+.all-settings dd { margin:0; }
 /* rewards: trading cards (245 x 337) */
 .card-art { display:block; object-fit:contain; border-radius:8px; }
 .card-art.large { width:min(180px,100%); height:auto; margin:0 0 8px; }
@@ -308,6 +319,8 @@ h2.first { margin-top:0; margin-bottom:12px; }
 dialog.modal { padding:0; width:fit-content; min-width:min(560px,94vw); max-width:min(1080px,94vw); max-height:90vh; overflow:auto; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-top:4px solid var(--env); border-radius:12px; box-shadow:0 24px 64px rgba(0,0,0,.35); }
 dialog.modal::backdrop { background:rgba(10,12,16,.55); }
 body:has(dialog[open]) { overflow:hidden; }
+/* The dialog itself takes the focus when it opens; no ring around the window. */
+dialog.modal:focus, dialog.modal:focus-visible { outline:none; }
 .modal-close { position:sticky; top:8px; float:right; z-index:2; margin:8px 8px 0 8px; min-height:30px; width:32px; padding:0; font-size:20px; line-height:1; }
 .modal-body { padding:16px 20px 20px; }
 .modal-problem { margin:12px 56px 0 20px; max-width:70ch; }

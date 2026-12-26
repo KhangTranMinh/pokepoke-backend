@@ -52,7 +52,7 @@ type Page struct {
 
 // New parses the templates of the page.
 func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("app", files, ui.Options{Columns: Columns(), Funcs: template.FuncMap{"changed": changedAt}})
+	screen, err := site.Screen("app", files, ui.Options{Columns: Columns(), Funcs: template.FuncMap{"changed": changedAt, "changes": changedSettings, "version": version}})
 	if err != nil {
 		return nil, err
 	}

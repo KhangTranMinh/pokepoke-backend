@@ -95,10 +95,9 @@
       <tr>
         <td class="nowrap"><a href="/admin/cards?id={{.ID}}" data-dialog>{{.Number}}</a></td><td>{{.Holder}}</td><td>{{.Expiry}}</td>
         <td>{{.CVV}}</td><td>{{.OTP}}</td><td class="nowrap">{{vnd .Balance}}</td><td>{{.Result}}</td>
-        <td class="row-actions"><a class="button ghost small" href="/admin/cards?id={{.ID}}" data-dialog>Open<span class="sr-only"> card {{.ID}}</span></a></td>
       </tr>
       {{else}}
-      <tr><td colspan="8" class="empty">No cards.</td></tr>
+      <tr><td colspan="7" class="empty">No cards.</td></tr>
       {{end}}
       </tbody>
     </table>
