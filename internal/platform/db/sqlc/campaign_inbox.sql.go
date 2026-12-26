@@ -69,7 +69,7 @@ func (q *Queries) GetPromotions(ctx context.Context, userID string) (int64, erro
 }
 
 const getUserMessage = `-- name: GetUserMessage :one
-SELECT id, campaign_id FROM campaign_messages WHERE id = ?1 AND user_id = ?2 AND channel = 'inapp'
+SELECT id, campaign_id, entry_id FROM campaign_messages WHERE id = ?1 AND user_id = ?2 AND channel = 'inapp'
 `
 
 type GetUserMessageParams struct {
@@ -80,12 +80,13 @@ type GetUserMessageParams struct {
 type GetUserMessageRow struct {
 	ID         string
 	CampaignID int64
+	EntryID    int64
 }
 
 func (q *Queries) GetUserMessage(ctx context.Context, arg GetUserMessageParams) (GetUserMessageRow, error) {
 	row := q.db.QueryRowContext(ctx, getUserMessage, arg.ID, arg.UserID)
 	var i GetUserMessageRow
-	err := row.Scan(&i.ID, &i.CampaignID)
+	err := row.Scan(&i.ID, &i.CampaignID, &i.EntryID)
 	return i, err
 }
 

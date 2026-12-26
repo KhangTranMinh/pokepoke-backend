@@ -93,7 +93,7 @@ func (s *Service) decide(ctx context.Context, c sqlc.Campaign, a audience, e sql
 			return err
 		}
 		sent = true
-		return insertMessage(ctx, q, e.ID, c.ID, e.UserID, false, now, expires)
+		return insertMessages(ctx, q, cur.ChannelInapp != 0, cur.ChannelPush != 0, newMessage{e.ID, c.ID, e.UserID, false, now, expires})
 	})
 	if err != nil {
 		return fmt.Errorf("decide entry %d: %w", e.ID, err)
@@ -139,6 +139,17 @@ func (s *Service) verdict(ctx context.Context, q *sqlc.Queries, c sqlc.Campaign,
 			return block(ReasonSuperseded)
 		}
 	}
+	// Push only and nowhere to push: not eligible (before the control group, so
+	// that both groups are reachable).
+	if c.ChannelInapp == 0 {
+		devices, err := q.ListPushDevices(ctx, sqlc.ListPushDevicesParams{UserID: e.UserID, Now: now})
+		if err != nil {
+			return "", "", fmt.Errorf("list devices: %w", err)
+		}
+		if len(devices) == 0 {
+			return block(ReasonNoDevice)
+		}
+	}
 	waiting, err := q.CountWaitingMessages(ctx, sqlc.CountWaitingMessagesParams{UserID: e.UserID, CampaignID: c.ID, Now: now})
 	if err != nil {
 		return "", "", fmt.Errorf("count waiting messages: %w", err)
@@ -153,15 +164,35 @@ func (s *Service) verdict(ctx context.Context, q *sqlc.Queries, c sqlc.Campaign,
 	return StateSent, "", nil
 }
 
-func insertMessage(ctx context.Context, q *sqlc.Queries, entryID, campaignID int64, userID string, test bool, now, expires int64) error {
-	id, err := uuid.NewV7()
-	if err != nil {
-		return fmt.Errorf("generate message id: %w", err)
+// newMessage is what the channels of one entry share.
+type newMessage struct {
+	entryID, campaignID int64
+	userID              string
+	test                bool
+	now, expires        int64
+}
+
+// insertMessages makes one row per channel; a push one waits for the push job.
+func insertMessages(ctx context.Context, q *sqlc.Queries, inApp, push bool, m newMessage) error {
+	for _, ch := range []struct {
+		name, state string
+		wanted      bool
+	}{{channelInApp, "", inApp}, {channelPush, sendQueued, push}} {
+		if !ch.wanted {
+			continue
+		}
+		id, err := uuid.NewV7()
+		if err != nil {
+			return fmt.Errorf("generate message id: %w", err)
+		}
+		next := int64(0)
+		if ch.state != "" {
+			next = m.now
+		}
+		if err := q.InsertMessage(ctx, sqlc.InsertMessageParams{ID: id.String(), EntryID: m.entryID, CampaignID: m.campaignID, UserID: m.userID,
+			Channel: ch.name, Test: flag(m.test), CreatedAt: m.now, ExpiresAt: m.expires, SendState: ch.state, NextTryAt: next}); err != nil {
+			return fmt.Errorf("insert %s message: %w", ch.name, err)
+		}
 	}
-	var t int64
-	if test {
-		t = 1
-	}
-	return q.InsertMessage(ctx, sqlc.InsertMessageParams{ID: id.String(), EntryID: entryID, CampaignID: campaignID, UserID: userID,
-		Channel: channelInApp, Test: t, CreatedAt: now, ExpiresAt: expires})
+	return nil
 }

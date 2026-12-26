@@ -88,6 +88,20 @@ type CampaignMessage struct {
 	DismissedAt  int64
 	CancelledAt  int64
 	CancelReason string
+	SendState    string
+	NextTryAt    int64
+	CountedAt    int64
+	SentAt       int64
+	PushError    string
+}
+
+type CampaignPushDelivery struct {
+	MessageID      string
+	InstallationID string
+	State          string
+	Attempts       int64
+	NextTryAt      int64
+	UpdatedAt      int64
 }
 
 type CartItem struct {
@@ -142,6 +156,15 @@ type CrmState struct {
 	Stopped   int64
 	ChangedAt int64
 	ChangedBy string
+}
+
+type DeviceToken struct {
+	InstallationID string
+	UserID         string
+	SessionID      string
+	Token          string
+	CreatedAt      int64
+	UpdatedAt      int64
 }
 
 type Event struct {

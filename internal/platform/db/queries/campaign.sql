@@ -20,17 +20,18 @@ SELECT name FROM campaigns WHERE segment_id = sqlc.arg(segment_id) AND status <>
 
 -- name: InsertCampaign :one
 INSERT INTO campaigns (name, kind, segment_id, send_at, trigger_event, wait_seconds, goal_event, category, template,
-  content, link, image_url, expiry_seconds, created_at, created_by, updated_at, updated_by)
+  content, link, image_url, expiry_seconds, channel_inapp, channel_push, created_at, created_by, updated_at, updated_by)
 VALUES (sqlc.arg(name), sqlc.arg(kind), sqlc.arg(segment_id), sqlc.arg(send_at), sqlc.arg(trigger_event), sqlc.arg(wait_seconds),
   sqlc.arg(goal_event), sqlc.arg(category), sqlc.arg(template), sqlc.arg(content), sqlc.arg(link), sqlc.arg(image_url),
-  sqlc.arg(expiry_seconds), sqlc.arg(at), sqlc.arg(actor), sqlc.arg(at), sqlc.arg(actor))
+  sqlc.arg(expiry_seconds), sqlc.arg(channel_inapp), sqlc.arg(channel_push), sqlc.arg(at), sqlc.arg(actor), sqlc.arg(at), sqlc.arg(actor))
 RETURNING id;
 
 -- name: UpdateCampaign :exec
 UPDATE campaigns SET name = sqlc.arg(name), kind = sqlc.arg(kind), segment_id = sqlc.arg(segment_id), send_at = sqlc.arg(send_at),
   trigger_event = sqlc.arg(trigger_event), wait_seconds = sqlc.arg(wait_seconds), goal_event = sqlc.arg(goal_event),
   category = sqlc.arg(category), template = sqlc.arg(template), content = sqlc.arg(content), link = sqlc.arg(link),
-  image_url = sqlc.arg(image_url), expiry_seconds = sqlc.arg(expiry_seconds), revision = revision + 1,
+  image_url = sqlc.arg(image_url), expiry_seconds = sqlc.arg(expiry_seconds),
+  channel_inapp = sqlc.arg(channel_inapp), channel_push = sqlc.arg(channel_push), revision = revision + 1,
   updated_at = sqlc.arg(at), updated_by = sqlc.arg(actor)
 WHERE id = sqlc.arg(id);
 
@@ -57,12 +58,21 @@ UPDATE campaign_entries SET state = 'blocked', reason = sqlc.arg(reason), decide
 WHERE campaign_id = sqlc.arg(campaign_id) AND state = 'waiting';
 
 -- name: CancelCampaignMessages :exec
-UPDATE campaign_messages SET cancelled_at = sqlc.arg(at), cancel_reason = sqlc.arg(reason)
-WHERE campaign_id = sqlc.arg(campaign_id) AND shown_at = 0 AND clicked_at = 0 AND dismissed_at = 0 AND cancelled_at = 0;
+-- What was not seen yet: a push that already went out stays "sent".
+UPDATE campaign_messages SET
+  cancelled_at = CASE WHEN sent_at = 0 THEN sqlc.arg(at) ELSE 0 END,
+  cancel_reason = CASE WHEN sent_at = 0 THEN CAST(sqlc.arg(reason) AS TEXT) ELSE '' END,
+  send_state = CASE WHEN send_state = '' THEN '' ELSE 'done' END
+WHERE campaign_id = sqlc.arg(campaign_id) AND shown_at = 0 AND clicked_at = 0 AND dismissed_at = 0 AND cancelled_at = 0
+  AND (channel = 'inapp' OR send_state IN ('queued', 'sending'));
 
 -- name: CancelAllMessages :exec
-UPDATE campaign_messages SET cancelled_at = sqlc.arg(at), cancel_reason = sqlc.arg(reason)
-WHERE shown_at = 0 AND clicked_at = 0 AND dismissed_at = 0 AND cancelled_at = 0;
+UPDATE campaign_messages SET
+  cancelled_at = CASE WHEN sent_at = 0 THEN sqlc.arg(at) ELSE 0 END,
+  cancel_reason = CASE WHEN sent_at = 0 THEN CAST(sqlc.arg(reason) AS TEXT) ELSE '' END,
+  send_state = CASE WHEN send_state = '' THEN '' ELSE 'done' END
+WHERE shown_at = 0 AND clicked_at = 0 AND dismissed_at = 0 AND cancelled_at = 0
+  AND (channel = 'inapp' OR send_state IN ('queued', 'sending'));
 
 -- name: GetCrmState :one
 SELECT * FROM crm_state WHERE id = 1;
@@ -75,5 +85,10 @@ WHERE id = 1 AND stopped <> sqlc.arg(stopped);
 SELECT campaign_id, state, COUNT(*) AS total FROM campaign_entries WHERE test = 0 GROUP BY campaign_id, state;
 
 -- name: CountMessageActions :many
-SELECT campaign_id, CAST(SUM(shown_at > 0) AS INTEGER) AS shown, CAST(SUM(clicked_at > 0) AS INTEGER) AS clicked
+SELECT campaign_id,
+  CAST(SUM(channel = 'inapp' AND shown_at > 0) AS INTEGER) AS shown,
+  CAST(SUM(channel = 'inapp' AND clicked_at > 0) AS INTEGER) AS clicked,
+  CAST(SUM(channel = 'push' AND sent_at > 0) AS INTEGER) AS pushed,
+  CAST(SUM(channel = 'push' AND clicked_at > 0) AS INTEGER) AS opened,
+  CAST(SUM(channel = 'push' AND cancelled_at > 0) AS INTEGER) AS dropped
 FROM campaign_messages WHERE test = 0 GROUP BY campaign_id;

@@ -79,8 +79,9 @@ func (s *Service) Preview(ctx context.Context, id int64, userID string) (Preview
 	return out, nil
 }
 
-// SendTest puts the campaign's message in the inbox of a test account now.
-func (s *Service) SendTest(ctx context.Context, id int64, userID string) error {
+// SendTest sends the campaign's message to a test account now, on the channels
+// asked for (of those the campaign has).
+func (s *Service) SendTest(ctx context.Context, id int64, userID string, inApp, push bool) error {
 	now := millis(s.clk.Now())
 	err := s.store.InTx(ctx, func(tx *sql.Tx) error {
 		q := sqlc.New(tx)
@@ -93,8 +94,20 @@ func (s *Service) SendTest(ctx context.Context, id int64, userID string) error {
 		} else if state.Stopped != 0 {
 			return ErrStopped
 		}
+		if !inApp && !push || inApp && c.ChannelInapp == 0 || push && c.ChannelPush == 0 {
+			return ErrChannel
+		}
 		if err := testUser(ctx, q, userID); err != nil {
 			return err
+		}
+		if push {
+			devices, err := q.ListPushDevices(ctx, sqlc.ListPushDevicesParams{UserID: userID, Now: now})
+			if err != nil {
+				return fmt.Errorf("list devices: %w", err)
+			}
+			if len(devices) == 0 {
+				return ErrNoDevice
+			}
 		}
 		occurrence, err := uuid.NewV7()
 		if err != nil {
@@ -105,11 +118,20 @@ func (s *Service) SendTest(ctx context.Context, id int64, userID string) error {
 		if err != nil {
 			return fmt.Errorf("insert test entry: %w", err)
 		}
-		return insertMessage(ctx, q, entry, id, userID, true, now, now+c.ExpirySeconds*1000)
+		return insertMessages(ctx, q, inApp, push, newMessage{entry, id, userID, true, now, now + c.ExpirySeconds*1000})
 	})
 	if err != nil {
 		return fmt.Errorf("send test: %w", err)
 	}
 	s.refresh(ctx, userID)
 	return nil
+}
+
+// Devices counts the registered push devices and their accounts.
+func (s *Service) Devices(ctx context.Context) (devices, accounts int64, err error) {
+	n, err := s.store.Reading().CountDeviceTokens(ctx)
+	if err != nil {
+		return 0, 0, fmt.Errorf("count devices: %w", err)
+	}
+	return n.Devices, n.Accounts, nil
 }

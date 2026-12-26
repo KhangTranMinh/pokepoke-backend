@@ -2,7 +2,7 @@
 {{with .Data}}
 <div class="page-head">
   <h1>Campaigns</h1>
-  <p class="subtitle">In-app messages sent to a segment at a time, or after something a user did. Times here are Vietnam time (UTC+7).</p>
+  <p class="subtitle">In-app messages and pushes, sent to a segment at a time, or after something a user did. Times here are Vietnam time (UTC+7).</p>
 </div>
 {{if .Notice}}<p class="notice" role="status" data-flash data-dialog-also>{{.Notice}}</p>{{end}}
 {{if .Message}}<p class="banner" role="alert" data-dialog-also>{{.Message}}</p>{{end}}
@@ -72,8 +72,12 @@
       <datalist id="campaign-links">{{range $f.Links}}<option value="{{.}}">{{end}}</datalist>
       <label class="grow">Image URL <input name="image_url" maxlength="500" autocomplete="off" value="{{index $f.V "image_url"}}">
         <small>Optional, https only.</small>{{template "problem" (index $f.E "image_url")}}</label>
-      <label class="check"><input type="checkbox" checked disabled> In-app
-        <small>Push to one account is not available yet.</small>{{template "problem" (index $f.E "channel")}}</label>
+      <span class="break"></span>
+      <label class="check"><input type="checkbox" name="channel_inapp" value="on"{{if index $f.V "channel_inapp"}} checked{{end}}> In-app
+        <small>Shown while the app is open (Android and iOS).</small></label>
+      <label class="check"><input type="checkbox" name="channel_push" value="on"{{if index $f.V "channel_push"}} checked{{end}}> Push
+        <small>Android only. Waits from 22:00 to 08:00; a promotion at most 2 a day and 5 a week per user.</small></label>
+      {{template "problem" (index $f.E "channel")}}
     </fieldset>
 
     <p class="section-intro">Variables: <code>{ten}</code> display name, <code>{so_credit}</code> credit balance, <code>{ten_qua}</code> newest reward in the cart. Each one you use needs the text shown when the account has no value.</p>
@@ -82,7 +86,7 @@
       {{$l := .Lang}}
       <label class="wide">Title <input name="{{$l}}_title" maxlength="80" value="{{index $f.V (print $l "_title")}}">{{template "problem" (index $f.E (print $l "_title"))}}</label>
       <label class="wide">Body <textarea name="{{$l}}_body" maxlength="300" rows="3">{{index $f.V (print $l "_body")}}</textarea>{{template "problem" (index $f.E (print $l "_body"))}}</label>
-      <label>Button <input name="{{$l}}_button" maxlength="30" value="{{index $f.V (print $l "_button")}}">{{template "problem" (index $f.E (print $l "_button"))}}</label>
+      <label>Button (in-app) <input name="{{$l}}_button" maxlength="30" value="{{index $f.V (print $l "_button")}}">{{template "problem" (index $f.E (print $l "_button"))}}</label>
       <span class="break"></span>
       {{range $f.Variables}}{{$n := print $l "_fallback_" .}}
       <label>If no {{print "{" . "}"}} <input name="{{$n}}" maxlength="40" value="{{index $f.V $n}}">{{template "problem" (index $f.E $n)}}</label>
@@ -110,6 +114,7 @@
   <div class="previews">
     {{$c := .Campaign}}
     {{range .Texts}}
+    {{if $c.InApp}}
     <figure>
       <figcaption>{{if eq .Lang "vi"}}Vietnamese{{else}}English{{end}} · {{$c.Template}} · {{$c.Category}}</figcaption>
       <div class="phone">
@@ -121,6 +126,19 @@
         </div>
       </div>
     </figure>
+    {{end}}
+    {{if $c.Push}}
+    <figure>
+      <figcaption>{{if eq .Lang "vi"}}Vietnamese{{else}}English{{end}} · push · {{$c.Category}}</figcaption>
+      <div class="phone notification">
+        <div class="inapp">
+          <small class="muted">Poke Poke · now</small>
+          <strong>{{.Title}}</strong>
+          <p>{{.Body}}</p>
+        </div>
+      </div>
+    </figure>
+    {{end}}
     {{end}}
   </div>
   <p class="muted">Opens: {{if .Link}}<code>{{.Link}}</code>{{else}}nothing, the button closes{{end}}.
@@ -138,6 +156,7 @@
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <input type="hidden" name="id" value="{{.Test.ID}}">
     <label>Test account <select name="account">{{template "options" .Test.Accounts}}</select></label>
+    <label>Channel <select name="channel">{{template "options" .Test.Channels}}</select></label>
     <div class="actions"><button type="submit">Review</button></div>
   </form>
   {{else}}<p>No test account yet. Mark one on <a href="/admin/subscriptions">Subscriptions</a>.</p>{{end}}
@@ -153,8 +172,9 @@
     {{if .Stop.On}}<button type="submit" name="to" value="off">Release</button>{{else}}<button type="submit" name="to" value="on" class="danger">Stop all</button>{{end}}
   </form>
 </section>
-{{if .FlagOff}}<p class="banner">The <a href="/admin/features">inapp feature flag</a> is off or at 0%: apps fetch nothing (accounts added to the flag still do).</p>{{end}}
-<p class="toolbar"><a class="button" href="/admin/campaigns/new" data-dialog>New campaign</a></p>
+{{if .FlagOff}}<p class="banner">The <a href="/admin/features">inapp feature flag</a> is off or at 0%: apps fetch no in-app message (accounts added to the flag still do). Push does not depend on it.</p>{{end}}
+<p class="toolbar"><a class="button" href="/admin/campaigns/new" data-dialog>New campaign</a>
+  <span class="muted">Registered for push: {{.Devices}} devices of {{.Accounts}} accounts.</span></p>
 <div class="card flush">
   <div class="scroll">
     <table class="data campaigns">
@@ -169,8 +189,8 @@
         <td>{{.Numbers.Sent}}</td>
         <td>{{.Numbers.Control}}</td>
         <td>{{.Numbers.Blocked}}</td>
-        <td>{{.Numbers.Shown}}</td>
-        <td>{{.Numbers.Clicked}}</td>
+        <td class="nums">{{if .InApp}}{{.Numbers.Shown}} · {{.Numbers.Clicked}}{{else}}–{{end}}</td>
+        <td class="nums">{{if .Push}}{{.Numbers.Pushed}} · {{.Numbers.Opened}} · {{.Numbers.Dropped}}{{else}}–{{end}}</td>
         <td class="row-actions">
           {{if .CanEdit}}<a class="button ghost small" href="{{.EditURL}}" data-dialog>Edit<span class="sr-only"> {{.Name}}</span></a>{{end}}
           <a class="button ghost small" href="{{.PreviewURL}}" data-dialog>Preview<span class="sr-only"> {{.Name}}</span></a>

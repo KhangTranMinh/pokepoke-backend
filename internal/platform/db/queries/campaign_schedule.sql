@@ -43,13 +43,14 @@ UPDATE campaign_entries SET state = sqlc.arg(state), reason = sqlc.arg(reason), 
 WHERE id = sqlc.arg(id) AND state = 'waiting';
 
 -- name: InsertMessage :exec
-INSERT INTO campaign_messages (id, entry_id, campaign_id, user_id, channel, test, created_at, expires_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO campaign_messages (id, entry_id, campaign_id, user_id, channel, test, created_at, expires_at, send_state, next_try_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: CountWaitingMessages :one
 SELECT COUNT(*) FROM campaign_messages
 WHERE user_id = sqlc.arg(user_id) AND campaign_id = sqlc.arg(campaign_id) AND expires_at > sqlc.arg(now)
-  AND test = 0 AND shown_at = 0 AND clicked_at = 0 AND dismissed_at = 0 AND cancelled_at = 0;
+  AND test = 0 AND shown_at = 0 AND clicked_at = 0 AND dismissed_at = 0 AND cancelled_at = 0
+  AND (channel = 'inapp' OR send_state IN ('queued', 'sending'));
 
 -- name: GetCampaignUser :one
 SELECT u.id, u.demo, u.display_name,

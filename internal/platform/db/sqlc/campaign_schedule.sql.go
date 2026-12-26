@@ -14,6 +14,7 @@ const countWaitingMessages = `-- name: CountWaitingMessages :one
 SELECT COUNT(*) FROM campaign_messages
 WHERE user_id = ?1 AND campaign_id = ?2 AND expires_at > ?3
   AND test = 0 AND shown_at = 0 AND clicked_at = 0 AND dismissed_at = 0 AND cancelled_at = 0
+  AND (channel = 'inapp' OR send_state IN ('queued', 'sending'))
 `
 
 type CountWaitingMessagesParams struct {
@@ -150,8 +151,8 @@ func (q *Queries) InsertEntry(ctx context.Context, arg InsertEntryParams) (int64
 }
 
 const insertMessage = `-- name: InsertMessage :exec
-INSERT INTO campaign_messages (id, entry_id, campaign_id, user_id, channel, test, created_at, expires_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO campaign_messages (id, entry_id, campaign_id, user_id, channel, test, created_at, expires_at, send_state, next_try_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertMessageParams struct {
@@ -163,6 +164,8 @@ type InsertMessageParams struct {
 	Test       int64
 	CreatedAt  int64
 	ExpiresAt  int64
+	SendState  string
+	NextTryAt  int64
 }
 
 func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) error {
@@ -175,6 +178,8 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) er
 		arg.Test,
 		arg.CreatedAt,
 		arg.ExpiresAt,
+		arg.SendState,
+		arg.NextTryAt,
 	)
 	return err
 }

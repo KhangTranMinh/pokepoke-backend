@@ -98,7 +98,7 @@ func badLine(s string, lines bool) bool {
 }
 
 // check puts the problems of one language into e; field names are "<lang>_<part>".
-func (t Text) check(lang string, e ValidationError) {
+func (t Text) check(lang string, e ValidationError, inApp bool) {
 	need := map[string]bool{}
 	for _, f := range []struct {
 		name, value string
@@ -108,7 +108,7 @@ func (t Text) check(lang string, e ValidationError) {
 		field := lang + "_" + f.name
 		vars, err := used(f.value)
 		switch {
-		case f.value == "":
+		case f.value == "" && (inApp || f.name != "button"):
 			e[field] = "required"
 		case utf8.RuneCountInString(f.value) > f.max:
 			e[field] = "at most " + strconv.Itoa(f.max) + " characters"
@@ -132,10 +132,11 @@ func (t Text) check(lang string, e ValidationError) {
 	}
 }
 
-func (c Content) validate(e ValidationError) {
-	c.VI.check(LangVI, e)
+// validate: the button is needed by the in-app message only.
+func (c Content) validate(e ValidationError, inApp bool) {
+	c.VI.check(LangVI, e, inApp)
 	if !c.EN.Empty() {
-		c.EN.check(LangEN, e)
+		c.EN.check(LangEN, e, inApp)
 	}
 }
 

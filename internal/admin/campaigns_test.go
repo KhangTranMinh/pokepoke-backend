@@ -11,7 +11,7 @@ import (
 func campaignFields(c *http.Cookie) url.Values {
 	return url.Values{"csrf": {csrfToken(c.Value)}, "id": {"0"}, "revision": {"0"}, "name": {"Cart reminder"}, "kind": {"behaviour"},
 		"segment": {"0"}, "trigger": {"cart_added"}, "wait": {"30"}, "goal": {"reward_redeemed"}, "category": {"promotion"},
-		"template": {"popup"}, "expiry": {"24"}, "link": {"rewards/cart"}, "image_url": {"https://example.com/card.png"},
+		"template": {"popup"}, "expiry": {"24"}, "channel_inapp": {"on"}, "link": {"rewards/cart"}, "image_url": {"https://example.com/card.png"},
 		"vi_title": {"Quà vẫn chờ {ten}"}, "vi_body": {"Còn {ten_qua} trong giỏ"}, "vi_button": {"Xem giỏ"},
 		"vi_fallback_ten": {"bạn"}, "vi_fallback_ten_qua": {"một thẻ"}}
 }
@@ -49,7 +49,7 @@ func TestCampaigns_CreateEditStartPauseEnd(t *testing.T) {
 	mustContain(t, e.get(t, c, "/admin/campaigns"), `aria-current="page">Campaigns</a>`, "No campaign yet.", "Emergency stop is off.",
 		"Stop all", "inapp feature flag")
 	body := e.get(t, c, "/admin/campaigns/new")
-	mustContain(t, body, "New campaign", `data-dialog-content`, `value="cart_added"`, `name="vi_fallback_so_credit"`, "Push to one account is not available yet.")
+	mustContain(t, body, "New campaign", `data-dialog-content`, `value="cart_added"`, `name="vi_fallback_so_credit"`, `name="channel_push"`)
 	if foreignScript(body) {
 		t.Fatal("script")
 	}
@@ -59,9 +59,9 @@ func TestCampaigns_CreateEditStartPauseEnd(t *testing.T) {
 	bad.Set("vi_fallback_ten", "")
 	bad.Set("link", "https://evil.example")
 	bad.Set("wait", "soon")
-	bad.Set("channel", "push")
+	bad.Del("channel_inapp")
 	body, _ = e.send(t, c, "/admin/campaigns", bad, http.StatusBadRequest)
-	mustContain(t, body, "required because the text uses {ten}", "choose a deeplink", "must be a whole number", "push is not available yet", `value="Cart reminder"`)
+	mustContain(t, body, "required because the text uses {ten}", "choose a deeplink", "must be a whole number", "choose in-app, push or both", `value="Cart reminder"`)
 
 	// Review writes nothing; confirm writes once.
 	confirm := e.confirm(t, c, "/admin/campaigns", "/admin/campaigns/apply", campaignFields(c))
@@ -163,7 +163,7 @@ func TestCampaigns_StopPreviewTestAndUsedSegment(t *testing.T) {
 	body = e.get(t, c, "/admin/campaigns/test?id=1")
 	mustContain(t, body, "w***@example.com", `value="`+journeyUser+`"`)
 	mustContain(t, e.get(t, c, "/admin/campaigns/preview?id=1&account="+journeyUser), "Quà vẫn chờ Walker", "Còn một thẻ trong giỏ", "{ten_qua}")
-	send := url.Values{"csrf": {csrfToken(c.Value)}, "id": {"1"}, "account": {"someone"}}
+	send := url.Values{"csrf": {csrfToken(c.Value)}, "id": {"1"}, "account": {"someone"}, "channel": {"inapp"}}
 	body, _ = e.send(t, c, "/admin/campaigns/test", send, http.StatusBadRequest)
 	mustContain(t, body, "choose a test account")
 	send.Set("account", journeyUser)
@@ -185,5 +185,50 @@ func TestCampaigns_StopPreviewTestAndUsedSegment(t *testing.T) {
 		if e.campaigns.Pending(journeyUser) {
 			t.Fatal("still pending")
 		}
+	}
+}
+
+func TestCampaigns_PushChannel(t *testing.T) {
+	e := newEnv(t)
+	e.seedJourney(t)
+	c := e.login(t)
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := e.db.Write.ExecContext(t.Context(), q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("INSERT INTO test_accounts (user_id, marked_by, created_at) VALUES (?, 'admin', 0)", journeyUser)
+	form := campaignFields(c)
+	form.Set("channel_push", "on")
+	form.Del("channel_inapp")
+	form.Del("vi_button") // a push has no button
+	e.send(t, c, "/admin/campaigns/apply", e.confirm(t, c, "/admin/campaigns", "/admin/campaigns/apply", form), http.StatusSeeOther)
+	mustContain(t, e.get(t, c, "/admin/campaigns"), "Registered for push: 0 devices of 0 accounts.", "0 · 0 · 0")
+	body := e.get(t, c, "/admin/campaigns/preview?id=1")
+	mustContain(t, body, "Poke Poke · now", "Quà vẫn chờ An")
+	if strings.Contains(body, "inapp-button") {
+		t.Fatal("in-app preview of a push campaign")
+	}
+	mustContain(t, e.get(t, c, "/admin/campaigns/edit?id=1"), `name="channel_push" value="on" checked`)
+
+	send := url.Values{"csrf": {csrfToken(c.Value)}, "id": {"1"}, "account": {journeyUser}, "channel": {"inapp"}}
+	body, _ = e.send(t, c, "/admin/campaigns/test", send, http.StatusBadRequest)
+	mustContain(t, body, "choose a channel of the campaign")
+	send.Set("channel", "push")
+	confirm := e.confirm(t, c, "/admin/campaigns/test", "/admin/campaigns/test/apply", send)
+	body, _ = e.send(t, c, "/admin/campaigns/test/apply", confirm, http.StatusConflict)
+	mustContain(t, body, "no registered device")
+
+	exec("INSERT INTO sessions (id, user_id, token_hash, created_at, last_used_at, expires_at) VALUES ('s1', ?, x'01', 0, 0, 9999999999999)", journeyUser)
+	exec("INSERT INTO device_tokens (installation_id, user_id, session_id, token, created_at, updated_at) VALUES ('inst-1', ?, 's1', 'very-secret-token', 0, 0)", journeyUser)
+	confirm = e.confirm(t, c, "/admin/campaigns/test", "/admin/campaigns/test/apply", send)
+	if _, loc := e.send(t, c, "/admin/campaigns/test/apply", confirm, http.StatusSeeOther); loc != "/admin/campaigns?done=tested" {
+		t.Fatal(loc)
+	}
+	body = e.get(t, c, "/admin/campaigns")
+	mustContain(t, body, "Registered for push: 1 devices of 1 accounts.")
+	if strings.Contains(body, "very-secret-token") {
+		t.Fatal("a token is shown")
 	}
 }

@@ -173,14 +173,14 @@ func TestSendTestAndPreview(t *testing.T) {
 	if _, err := e.svc.Preview(t.Context(), id, "ash"); !errors.Is(err, campaign.ErrNotTestAccount) {
 		t.Fatal(err)
 	}
-	if err := e.svc.SendTest(t.Context(), id, "ash"); !errors.Is(err, campaign.ErrNotTestAccount) {
+	if err := e.svc.SendTest(t.Context(), id, "ash", true, false); !errors.Is(err, campaign.ErrNotTestAccount) {
 		t.Fatal(err)
 	}
 	// A draft, and promotions switched off: a test still arrives.
 	if err := e.svc.SetPromotions(t.Context(), "qa", false); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.svc.SendTest(t.Context(), id, "qa"); err != nil {
+	if err := e.svc.SendTest(t.Context(), id, "qa", true, false); err != nil {
 		t.Fatal(err)
 	}
 	if len(e.inbox("qa")) != 1 || pendingHeader(e.call("qa", "GET", "/v1/me/anything", "")) != "1" {
@@ -191,7 +191,7 @@ func TestSendTestAndPreview(t *testing.T) {
 		t.Fatal("a test is counted", list[0].Numbers, err)
 	}
 	e.stop(true)
-	if err := e.svc.SendTest(t.Context(), id, "qa"); !errors.Is(err, campaign.ErrStopped) || len(e.inbox("qa")) != 0 {
+	if err := e.svc.SendTest(t.Context(), id, "qa", true, false); !errors.Is(err, campaign.ErrStopped) || len(e.inbox("qa")) != 0 {
 		t.Fatal(err)
 	}
 }
@@ -210,7 +210,7 @@ func TestSave_Validation(t *testing.T) {
 		"link":                  func(d *campaign.Definition) { d.Link = "https://example.com" },
 		"image_url":             func(d *campaign.Definition) { d.ImageURL = "http://example.com/a.png" },
 		"expiry":                func(d *campaign.Definition) { d.Expiry = time.Minute },
-		"channel":               func(d *campaign.Definition) { d.Push = true },
+		"channel":               func(d *campaign.Definition) { d.InApp = false },
 		"vi_title":              func(d *campaign.Definition) { d.Content.VI.Title = "Chào {name}" },
 		"vi_body":               func(d *campaign.Definition) { d.Content.VI.Body = "{ten" },
 		"vi_button":             func(d *campaign.Definition) { d.Content.VI.Button = "" },

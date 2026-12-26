@@ -147,6 +147,10 @@ func (s *Service) Act(ctx context.Context, userID, id, action string, client htt
 		if err != nil || changed == 0 {
 			return err
 		}
+		// The user has seen it here: the same message is not pushed any more.
+		if err := q.CancelEntryChannel(ctx, sqlc.CancelEntryChannelParams{EntryID: m.EntryID, Channel: channelPush, Reason: ReasonSeenInApp, At: now}); err != nil {
+			return err
+		}
 		return s.recorder.Record(ctx, tx, events.Event{Name: name, UserID: userID, InstallationID: client.InstallationID,
 			SessionID: client.SessionID, Properties: map[string]any{"messageId": id, "campaignId": m.CampaignID}})
 	})

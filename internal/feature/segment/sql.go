@@ -15,16 +15,18 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 
-// pushReachable is the ONE place that says which account can receive a push.
-// Today: a real account with an Android installation whose notifications are
-// on. There is no per-account push yet: B42 adds "and has a registered token"
-// (and what else it needs) here. Demo accounts never, iOS has no push.
-const pushReachable = `(u.demo = 0 AND EXISTS (SELECT 1 FROM client_installations p
-  WHERE p.user_id = u.id AND p.platform = 'android' AND p.push_enabled = 1))`
+// pushReachable is the ONE place that says which account can receive a push: a
+// real account with a registered device token, on an installation whose latest
+// heartbeat does not say notifications are off (or that it is not Android).
+// Demo accounts never; iOS registers no token. The push job asks the same of
+// each device (query ListPushDevices).
+const pushReachable = `(u.demo = 0 AND EXISTS (SELECT 1 FROM device_tokens k WHERE k.user_id = u.id
+  AND NOT EXISTS (SELECT 1 FROM client_installations p WHERE p.installation_id = k.installation_id
+    AND (p.push_enabled = 0 OR p.platform <> 'android'))))`
 
 // PushMeaning is pushReachable in words, shown next to the number.
-const PushMeaning = "real accounts with an Android device that has notifications on. No push is sent to single accounts yet: " +
-	"once that exists, a registered device token will be needed too. iOS has no push, demo accounts never get one."
+const PushMeaning = "real accounts with a registered Android device that has not turned notifications off. " +
+	"iOS has no push, demo accounts never get one."
 
 // latestDevice reads one column of the installation seen last.
 func latestDevice(column string) string {

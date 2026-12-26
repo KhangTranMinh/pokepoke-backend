@@ -15,9 +15,19 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db/sqlc"
 )
 
-// Numbers of one campaign, test messages left out.
+// Numbers of one campaign, test messages left out. Waiting to Blocked count
+// entries (people); the others count messages of one channel.
 type Numbers struct {
-	Waiting, Sent, Control, Blocked, Shown, Clicked int64
+	Waiting, Sent, Control, Blocked int64
+	Shown, Clicked                  int64 // in-app
+	Pushed, Opened, Dropped         int64 // push: accepted by FCM, opened, never sent
+}
+
+func flag(v bool) int64 {
+	if v {
+		return 1
+	}
+	return 0
 }
 
 // Campaign is a stored campaign. Err is set when its content can not be read.
@@ -51,7 +61,7 @@ func definitionOf(r sqlc.Campaign) (Definition, error) {
 	return Definition{
 		Name: r.Name, Kind: r.Kind, SegmentID: r.SegmentID, SendAt: fromMillis(r.SendAt), Trigger: r.TriggerEvent,
 		Wait: time.Duration(r.WaitSeconds) * time.Second, Goal: r.GoalEvent, Category: r.Category, Template: r.Template,
-		Content: content, Link: r.Link, ImageURL: r.ImageUrl, Expiry: time.Duration(r.ExpirySeconds) * time.Second, Push: r.ChannelPush != 0,
+		Content: content, Link: r.Link, ImageURL: r.ImageUrl, Expiry: time.Duration(r.ExpirySeconds) * time.Second, InApp: r.ChannelInapp != 0, Push: r.ChannelPush != 0,
 	}, err
 }
 
@@ -117,7 +127,8 @@ func (s *Service) List(ctx context.Context) ([]Campaign, error) {
 		}
 	}
 	for _, a := range actions {
-		of(a.CampaignID).Shown, of(a.CampaignID).Clicked = a.Shown, a.Clicked
+		n := of(a.CampaignID)
+		n.Shown, n.Clicked, n.Pushed, n.Opened, n.Dropped = a.Shown, a.Clicked, a.Pushed, a.Opened, a.Dropped
 	}
 	out := make([]Campaign, len(rows))
 	for i, r := range rows {
@@ -154,6 +165,8 @@ func lockedChange(old, d Definition) string {
 		return FieldGoal
 	case old.Category != d.Category:
 		return FieldCategory
+	case old.InApp != d.InApp || old.Push != d.Push:
+		return FieldChannel
 	}
 	return ""
 }
@@ -209,7 +222,7 @@ func (s *Service) Save(ctx context.Context, c Change) (int64, error) {
 			return q.UpdateCampaign(ctx, sqlc.UpdateCampaignParams{
 				ID: c.ID, Name: d.Name, Kind: d.Kind, SegmentID: d.SegmentID, SendAt: sendAt, TriggerEvent: d.Trigger,
 				WaitSeconds: int64(d.Wait / time.Second), GoalEvent: d.Goal, Category: d.Category, Template: d.Template,
-				Content: content, Link: d.Link, ImageUrl: d.ImageURL, ExpirySeconds: int64(d.Expiry / time.Second), At: now, Actor: c.Actor,
+				Content: content, Link: d.Link, ImageUrl: d.ImageURL, ExpirySeconds: int64(d.Expiry / time.Second), ChannelInapp: flag(d.InApp), ChannelPush: flag(d.Push), At: now, Actor: c.Actor,
 			})
 		}
 		n, err := q.CountCampaigns(ctx)
@@ -222,7 +235,7 @@ func (s *Service) Save(ctx context.Context, c Change) (int64, error) {
 		id, err = q.InsertCampaign(ctx, sqlc.InsertCampaignParams{
 			Name: d.Name, Kind: d.Kind, SegmentID: d.SegmentID, SendAt: sendAt, TriggerEvent: d.Trigger,
 			WaitSeconds: int64(d.Wait / time.Second), GoalEvent: d.Goal, Category: d.Category, Template: d.Template,
-			Content: content, Link: d.Link, ImageUrl: d.ImageURL, ExpirySeconds: int64(d.Expiry / time.Second), At: now, Actor: c.Actor,
+			Content: content, Link: d.Link, ImageUrl: d.ImageURL, ExpirySeconds: int64(d.Expiry / time.Second), ChannelInapp: flag(d.InApp), ChannelPush: flag(d.Push), At: now, Actor: c.Actor,
 		})
 		return err
 	})

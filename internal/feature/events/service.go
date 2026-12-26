@@ -9,6 +9,7 @@ package events
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -51,9 +52,10 @@ type Store interface {
 
 // Service records events.
 type Service struct {
-	store    Store
-	clk      clock.Clock
-	listener func(ctx context.Context, userID, name string)
+	store      Store
+	clk        clock.Clock
+	listener   func(ctx context.Context, userID, name string)
+	pushOpened PushOpenedHandler
 }
 
 // NewService builds the service.
@@ -179,6 +181,7 @@ func (s *Service) Ingest(ctx context.Context, userID, installationID string, bat
 			Name: in.Name, Source: SourceClient, Properties: props, OccurredAt: at.UnixMilli(), ReceivedAt: now.UnixMilli(),
 		})
 	}
+	var after []func()
 	err := s.store.InTx(ctx, func(tx *sql.Tx) error {
 		if userID != "" {
 			ok, err := db.UserExistsTx(ctx, tx, userID)
@@ -201,6 +204,13 @@ func (s *Service) Ingest(ctx context.Context, userID, installationID string, bat
 			}
 			if inserted {
 				s.heard(ctx, row.UserID, row.Name)
+				done, err := s.opened(ctx, tx, row)
+				if err != nil {
+					return err
+				}
+				if done != nil {
+					after = append(after, done)
+				}
 				res.Accepted++
 			} else {
 				res.Duplicates++
@@ -216,7 +226,30 @@ func (s *Service) Ingest(ctx context.Context, userID, installationID string, bat
 	if err != nil {
 		return Result{}, fmt.Errorf("store events: %w", err)
 	}
+	for _, f := range after {
+		f()
+	}
 	return res, nil
+}
+
+// PushOpenedHandler is told that userID opened the CRM push messageID, inside
+// the transaction that stores the event. The returned function runs after it.
+type PushOpenedHandler func(ctx context.Context, tx *sql.Tx, userID, messageID string) (func(), error)
+
+// OnPushOpened sets the handler; call it before serving.
+func (s *Service) OnPushOpened(h PushOpenedHandler) { s.pushOpened = h }
+
+func (s *Service) opened(ctx context.Context, tx *sql.Tx, e db.Event) (func(), error) {
+	if s.pushOpened == nil || e.Name != PushOpened || e.UserID == "" {
+		return nil, nil
+	}
+	var props struct {
+		MessageID string `json:"messageId"`
+	}
+	if err := json.Unmarshal([]byte(e.Properties), &props); err != nil || props.MessageID == "" {
+		return nil, nil // the push of a topic
+	}
+	return s.pushOpened(ctx, tx, e.UserID, props.MessageID)
 }
 
 // CleanupExpired deletes events older than Retention (the daily cleanup job).
