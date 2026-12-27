@@ -547,7 +547,7 @@ Response `200` cho ví dụ trên: `{ "accepted": 2, "duplicates": 0, "rejected"
 | `screen_viewed` | `screen` (bắt buộc), `pokemonId` (số, chỉ `details`) | Màn hiện ra. Quay lại cùng màn từ nền không tính | 0 |
 | `push_opened` | `topic` (push Pokémon ngẫu nhiên) **hoặc** `messageId` (push CRM, §21.4) | Bấm notification | 0, 5 |
 
-`screen`: đợt 0 `onboarding`, `login`, `home`, `details`, `favourite`, `me`, `sessions`, `credit_history`; đợt 1 `explore`, `quiz`; đợt 2 `chat`; đợt 3 `rewards`, `cart`, `collection`; đợt 4 `subscription`, `transactions`, `appearance`.
+`screen`: đợt 0 `onboarding`, `login`, `home`, `details`, `favourite`, `me`, `sessions`, `credit`, `credit_history`; đợt 1 `explore`, `quiz`; đợt 2 `chat`; đợt 3 `rewards`, `cart`, `collection`; đợt 4 `subscription`, `transactions`, `appearance`.
 
 Tên và danh sách màn khai báo ở server. Thêm mới phải sửa bảng này trước.
 
@@ -954,7 +954,7 @@ Không có gói phù hợp để thao tác → `409 no_active_subscription`.
 - Sau lần gia hạn thứ 6 của tài khoản test, `status` là `canceled` và gói hết khi kỳ đó hết. `resume` lúc đó cho thêm 6 lần.
 - Xóa tài khoản: gói mất theo, không thu nữa; dòng giao dịch được giữ.
 
-### 19.4. `GET /v1/payments/transactions?cursor=&limit=20`
+### 19.4. `GET /v1/payments/transactions?type=&cursor=&limit=20`
 
 ```json
 {
@@ -968,6 +968,7 @@ Không có gói phù hợp để thao tác → `409 no_active_subscription`.
 ```
 
 - `kind`: `topup`, `subscription_purchase`, `subscription_renewal`, `refund`. `status`: `succeeded`, `failed`. Refund có `amountVnd` âm. `kind` lạ → client hiện "Khác".
+- `type` (bỏ được): `topup` = chỉ các dòng nạp credit, `subscription` = chỉ các dòng gói; dòng hoàn tiền theo loại của thứ được hoàn. Bỏ trống = tất cả; giá trị khác → `400 invalid_parameter`. Cursor chỉ dùng tiếp với cùng `type`.
 - Mỗi lần thu tiền một dòng, kể cả thất bại. Thẻ OTP / chậm chưa có kết quả thì chưa có dòng; gõ sai thông tin thẻ, bấm hủy hay hết hạn tự chúng không tạo dòng.
 - Mới nhất trước. Cursor, `limit` (1..50, mặc định 20) và lỗi `400 invalid_parameter` như §14.2. `no-store`. Không cờ nào chặn (§13.4). Chỉ trả dòng của user đang đăng nhập.
 - Mọi trường luôn có mặt. `failureCode` chỉ khác `null` khi `failed` (mã như §19.2). `credits`: số credit dòng này cộng (+) hoặc trừ lại (âm, ở dòng `refund`); `null` khi không phải nạp; dòng nạp `failed` vẫn có số credit của gói định mua (chưa cộng). `periodStart`, `periodEnd`: `null` khi không phải gói.

@@ -44,10 +44,11 @@ func beforeSeq(seq int64) int64 {
 }
 
 // PaymentTransactions returns up to limit lines of a user, newest first, older
-// than the line before (its Seq; 0 = from the newest).
-func (d *DB) PaymentTransactions(ctx context.Context, userID string, before int64, limit int) ([]PaymentTransaction, error) {
+// than the line before (its Seq; 0 = from the newest). productType is "" for
+// everything, "topup" or "subscription", refunds included.
+func (d *DB) PaymentTransactions(ctx context.Context, userID, productType string, before int64, limit int) ([]PaymentTransaction, error) {
 	rows, err := d.ReadQ.ListPaymentTransactions(ctx, sqlc.ListPaymentTransactionsParams{
-		UserID: sql.NullString{String: userID, Valid: true}, BeforeSeq: beforeSeq(before), RowLimit: int64(limit),
+		UserID: sql.NullString{String: userID, Valid: true}, ProductType: productType, BeforeSeq: beforeSeq(before), RowLimit: int64(limit),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list payment transactions: %w", err)

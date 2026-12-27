@@ -21,6 +21,12 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 
+// Types of product a history can be narrowed to (api.md §19.4).
+const (
+	HistoryTopUp        = "topup"
+	HistorySubscription = "subscription"
+)
+
 const refundKeyPrefix = "refund:" // + id of the refunded line (docs/plan.md §13.3)
 
 var (
@@ -49,9 +55,10 @@ func RefundBlock(t db.PaymentTransaction) error {
 }
 
 // History returns one page of the transactions of userID, newest first, and
-// the Seq to continue from (0 = no more).
-func (s *Service) History(ctx context.Context, userID string, before int64, limit int) ([]db.PaymentTransaction, int64, error) {
-	rows, err := s.store.PaymentTransactions(ctx, userID, before, limit+1) // one more tells whether there is a next page
+// the Seq to continue from (0 = no more). productType keeps the lines of one
+// type of product, refunds included; "" = all.
+func (s *Service) History(ctx context.Context, userID, productType string, before int64, limit int) ([]db.PaymentTransaction, int64, error) {
+	rows, err := s.store.PaymentTransactions(ctx, userID, productType, before, limit+1) // one more tells whether there is a next page
 	if err != nil {
 		return nil, 0, fmt.Errorf("transaction history: %w", err)
 	}

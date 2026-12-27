@@ -92,7 +92,7 @@ type Repository interface {
 	PaymentByTokenHash(ctx context.Context, hash string) (db.Payment, bool, error)
 	DuePayments(ctx context.Context, nowMillis int64) ([]string, error)
 	ExpirePayments(ctx context.Context, nowMillis int64) (int64, error)
-	PaymentTransactions(ctx context.Context, userID string, before int64, limit int) ([]db.PaymentTransaction, error)
+	PaymentTransactions(ctx context.Context, userID, productType string, before int64, limit int) ([]db.PaymentTransaction, error)
 	AdminPaymentTransactions(ctx context.Context, userID, status string, before int64, limit int) ([]db.AdminTransaction, error)
 	PaymentTransaction(ctx context.Context, id string) (db.AdminTransaction, bool, error)
 	OrderTransactions(ctx context.Context, order string) ([]db.PaymentTransaction, error)

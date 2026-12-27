@@ -225,8 +225,15 @@ func (h *Handler) transactions(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	productType := r.URL.Query().Get("type")
+	switch productType {
+	case "", HistoryTopUp, HistorySubscription:
+	default:
+		httpx.WriteError(w, r, http.StatusBadRequest, httpx.CodeInvalidParameter, "type must be topup or subscription")
+		return
+	}
 	p, _ := auth.PrincipalFrom(r.Context())
-	rows, next, err := h.svc.History(r.Context(), p.UserID, before, limit)
+	rows, next, err := h.svc.History(r.Context(), p.UserID, productType, before, limit)
 	if err != nil {
 		h.fail(w, r, "list transactions", err)
 		return
