@@ -58,7 +58,7 @@ const screenDetails = "details"
 
 // screens are the values of screen_viewed.screen, of every phase 3 wave.
 var screens = []string{
-	"onboarding", "login", "home", screenDetails, "favourite", "me", "sessions", "credit_history",
+	"onboarding", "login", "home", screenDetails, "favourite", "me", "sessions", "credit", "credit_history",
 	"explore", "quiz", "chat", "rewards", "cart", "collection", "subscription", "transactions", "appearance",
 }
 

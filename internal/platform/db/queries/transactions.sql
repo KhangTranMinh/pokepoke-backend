@@ -1,8 +1,12 @@
 -- Transaction history (docs/api.md s.19.4). Lines are only ever added.
 
 -- name: ListPaymentTransactions :many
+-- product_type: '' = everything, 'topup' or 'subscription'. A refund copies what it takes back, so credits tells
+-- the two apart on every line (NULL = not a top up).
 SELECT * FROM payment_transactions
 WHERE user_id = sqlc.arg(user_id) AND seq < sqlc.arg(before_seq)
+  AND (CAST(sqlc.arg(product_type) AS TEXT) = ''
+       OR (credits IS NOT NULL) = (CAST(sqlc.arg(product_type) AS TEXT) = 'topup'))
 ORDER BY seq DESC LIMIT sqlc.arg(row_limit);
 
 -- name: AdminListPaymentTransactions :many

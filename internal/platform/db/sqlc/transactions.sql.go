@@ -120,18 +120,28 @@ const listPaymentTransactions = `-- name: ListPaymentTransactions :many
 
 SELECT seq, id, user_id, kind, product_id, amount_vnd, status, failure_code, card_id, card_last4, credits, period_start, period_end, order_ref, created_at FROM payment_transactions
 WHERE user_id = ?1 AND seq < ?2
-ORDER BY seq DESC LIMIT ?3
+  AND (CAST(?3 AS TEXT) = ''
+       OR (credits IS NOT NULL) = (CAST(?3 AS TEXT) = 'topup'))
+ORDER BY seq DESC LIMIT ?4
 `
 
 type ListPaymentTransactionsParams struct {
-	UserID    sql.NullString
-	BeforeSeq int64
-	RowLimit  int64
+	UserID      sql.NullString
+	BeforeSeq   int64
+	ProductType string
+	RowLimit    int64
 }
 
 // Transaction history (docs/api.md s.19.4). Lines are only ever added.
+// product_type: ” = everything, 'topup' or 'subscription'. A refund copies what it takes back, so credits tells
+// the two apart on every line (NULL = not a top up).
 func (q *Queries) ListPaymentTransactions(ctx context.Context, arg ListPaymentTransactionsParams) ([]PaymentTransaction, error) {
-	rows, err := q.db.QueryContext(ctx, listPaymentTransactions, arg.UserID, arg.BeforeSeq, arg.RowLimit)
+	rows, err := q.db.QueryContext(ctx, listPaymentTransactions,
+		arg.UserID,
+		arg.BeforeSeq,
+		arg.ProductType,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

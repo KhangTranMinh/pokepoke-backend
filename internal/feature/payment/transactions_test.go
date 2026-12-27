@@ -375,3 +375,45 @@ func TestTransactions_AllAccountsFilters(t *testing.T) {
 }
 
 var _ payment.Repository = (*db.DB)(nil)
+
+// Each tab of the app reads one type, and a refund stays with what it took back.
+func TestTransactions_ByType(t *testing.T) {
+	e := newEnv(t, "u1")
+	e.flags[flags.Subscription] = true
+	topUp := e.topUp("u1", reqA)
+	_, page := e.buy("u1", reqB, "monthly")
+	e.payWith(page, cardOK)
+	plan := e.text("SELECT id FROM payment_transactions WHERE kind = 'subscription_purchase'")
+	refunds := map[string]string{}
+	for _, id := range []string{topUp, plan} {
+		out, err := e.svc.Refund(t.Context(), id, "admin", "r1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		refunds[id] = out.Line.ID
+	}
+	ids := func(items []map[string]any) (out []string) {
+		for _, i := range items {
+			out = append(out, i["id"].(string))
+		}
+		return out
+	}
+	for query, want := range map[string][]string{
+		"?type=topup":        {refunds[topUp], topUp},
+		"?type=subscription": {refunds[plan], plan},
+		"":                   {refunds[plan], refunds[topUp], plan, topUp},
+	} {
+		if items, next := e.history("u1", query); !slices.Equal(ids(items), want) || next != "" {
+			t.Errorf("%q: %v next=%q, want %v", query, ids(items), next, want)
+		}
+	}
+	// The cursor goes on inside the type.
+	first, next := e.history("u1", "?type=topup&limit=1")
+	second, end := e.history("u1", "?type=topup&limit=1&cursor="+next)
+	if got := append(ids(first), ids(second)...); !slices.Equal(got, []string{refunds[topUp], topUp}) || end != "" {
+		t.Error(got, end)
+	}
+	if w, out := e.api("u1", "GET", "/v1/payments/transactions?type=refund", ""); w.Code != 400 {
+		t.Error(w.Code, out)
+	}
+}

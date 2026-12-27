@@ -432,3 +432,4 @@
 | 2026-12-27 | B50 | JSON giữ nguyên (`{ "payment": ... }`), đường dẫn cũ chạy song song tới B51 | App chỉ phải đổi đường dẫn; merge theo thứ tự nào cũng không gãy |
 | 2026-12-27 | B52 | Tên màn `profile` đổi thẳng thành `me`, sự kiện cũ giữ nguyên trong DB, không nhận tên cũ | App đang phát triển, chưa có người dùng (CLAUDE.md) |
 | 2026-12-27 | B53 | Cờ `inapp` → `inapp_message` có migration 023 dù đang phát triển | Ba câu `UPDATE`, người vận hành không phải bật lại cờ và lịch sử không bị đứt |
+| 2026-12-27 | B54 | `type` lọc lịch sử dựa vào cột `credits` (`NULL` = không phải nạp), không theo `kind` | Dòng hoàn tiền có `kind` là `refund` cho cả hai loại; nó chép `credits` của lần thu nên vẫn phân biệt được, không cần thêm cột |
