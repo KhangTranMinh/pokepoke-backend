@@ -1,7 +1,7 @@
 package db
 
 // Quiz (docs/api.md §16). Danh sách đọc qua pool đọc; mọi thao tác trả lời / tạo quiz nhận *sql.Tx của người
-// gọi (xem InTx). Luật nghiệp vụ ở internal/feature/quiz.
+// gọi (xem InTx). Luật nghiệp vụ ở internal/feature/explore/quiz.
 
 import (
 	"context"

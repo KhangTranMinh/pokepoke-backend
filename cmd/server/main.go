@@ -23,26 +23,26 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appearance"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/auth"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/campaign"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/chat"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/events"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/favourite"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/heartbeat"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/chatbot"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/events"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/push"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/segment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/quiz"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/rewards"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/rewards/tcgdex"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/credit"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/pokeapi"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/push"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/quiz"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards/tcgdex"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/appconfig"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/flags"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/user/appearance"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/user/auth"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/user/favourite"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/user/heartbeat"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/config"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
@@ -207,14 +207,14 @@ func run() error {
 		ImageBaseURL: cfg.PublicImageBaseURL,
 	}, clock.System{}, logger)
 	routes = append(routes, quiz.NewHandler(quizzes, authSvc, features, logger).Register)
-	// Chatbot theo mẫu câu: GET /v1/chat/intro, POST /v1/chat, thử câu ở /admin/chat. File rule sai cấu trúc thì
+	// Chatbot theo mẫu câu: GET /v1/chatbot/intro, POST /v1/chatbot, thử câu ở /admin/chatbot. File rule sai cấu trúc thì
 	// server không khởi động.
-	chatEngine, err := chat.NewEngine(database, clock.System{}, cfg.PublicImageBaseURL, nil, logger)
+	chatbotEngine, err := chatbot.NewEngine(database, clock.System{}, cfg.PublicImageBaseURL, nil, logger)
 	if err != nil {
 		return err
 	}
-	chatSvc := chat.NewService(chatEngine, database, credits, eventSvc, cfg.ChatCreditCost, clock.System{})
-	routes = append(routes, chat.NewHandler(chatSvc, authSvc, features, logger).Register)
+	chatbotSvc := chatbot.NewService(chatbotEngine, database, credits, eventSvc, cfg.ChatbotCreditCost, clock.System{})
+	routes = append(routes, chatbot.NewHandler(chatbotSvc, authSvc, features, logger).Register)
 	// Kho quà: GET /v1/rewards, giỏ, checkout, bộ sưu tập; tạo và chỉnh quà ở /admin/rewards. Thẻ và ảnh lấy từ TCGdex.
 	var cardFiles rewards.Files
 	if cfg.ImageDir != "" {
@@ -244,13 +244,13 @@ func run() error {
 		stopJob()
 		<-renewDone
 	}()
-	// Job dọn dữ liệu hết hạn, mỗi ngày một lần: phiên đăng nhập cũ, thiết bị im lặng, sự kiện quá 90 ngày và câu trả lời chat quá 24 giờ.
+	// Job dọn dữ liệu hết hạn, mỗi ngày một lần: phiên đăng nhập cũ, thiết bị im lặng, sự kiện quá 90 ngày và câu trả lời chatbot quá 24 giờ.
 	cleanupDone := make(chan struct{})
 	go func() {
 		defer close(cleanupDone)
 		(&auth.CleanupJob{
 			Cleaner:  authSvc,
-			Extra:    []auth.ExtraCleanup{{Name: "heartbeat", Cleaner: hbSvc}, {Name: "events", Cleaner: eventSvc}, {Name: "chat replies", Cleaner: chatSvc}},
+			Extra:    []auth.ExtraCleanup{{Name: "heartbeat", Cleaner: hbSvc}, {Name: "events", Cleaner: eventSvc}, {Name: "chatbot replies", Cleaner: chatbotSvc}},
 			Interval: auth.DefaultCleanupInterval,
 			Log:      logger,
 			Status:   jobs,
@@ -366,7 +366,7 @@ func run() error {
 		dash, err := admin.New(admin.Config{
 			Username: cfg.AdminUsername, PasswordHash: cfg.AdminPasswordHash,
 			Env: cfg.Env, Version: version, BaseURL: cfg.PublicBaseURL, DBPath: cfg.DBPath,
-			StartedAt: startedAt, PushTopics: adminTopics, Apps: apps, Flags: features, Credits: credits, Quizzes: quizzes, Rewards: shop, Cards: gateway, Transactions: payments, Subscriptions: payments, Chat: chatEngine, ChatCost: cfg.ChatCreditCost, TrustProxy: cfg.TrustedProxy,
+			StartedAt: startedAt, PushTopics: adminTopics, Apps: apps, Flags: features, Credits: credits, Quizzes: quizzes, Rewards: shop, Cards: gateway, Transactions: payments, Subscriptions: payments, Chatbot: chatbotEngine, ChatbotCost: cfg.ChatbotCreditCost, TrustProxy: cfg.TrustedProxy,
 			Source: database, Journeys: journey.NewService(database, clock.System{}), Segments: segments, Campaigns: campaigns, Jobs: jobs, Logs: logs, Traffic: requests,
 			Machine: machine.System{DBPath: cfg.DBPath, BackupStatusFile: cfg.BackupStatusFile}, Clock: clock.System{}, Log: logger,
 		})

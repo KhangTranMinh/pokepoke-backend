@@ -2,7 +2,7 @@ package appversions
 
 import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 

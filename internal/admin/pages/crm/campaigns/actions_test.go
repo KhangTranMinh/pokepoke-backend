@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/campaign"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
 )
 
 func TestCampaignRefusal_EveryKnownErrorIsAPlainAnswer(t *testing.T) {

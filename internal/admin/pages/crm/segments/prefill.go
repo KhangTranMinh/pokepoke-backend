@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"unicode/utf8"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/segment"
 )
 
 // prefill is the start of a new segment: empty, a copy, or the people who

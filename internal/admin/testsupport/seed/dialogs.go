@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/server"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
 )
 
 // Dialogs puts one item on every list that opens items in a dialog.

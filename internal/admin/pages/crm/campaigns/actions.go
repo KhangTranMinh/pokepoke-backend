@@ -11,7 +11,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/campaign"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
 

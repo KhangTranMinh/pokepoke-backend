@@ -242,6 +242,8 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 - [x] **B54: Lọc lịch sử thanh toán theo loại.** Xong 2026-12-27. `GET /v1/payments/transactions?type=topup|subscription` (api.md §19.4) cho hai tab ở app; thêm tên màn `credit`. App: Android T68, iOS I44.
 
+- [x] **B55: Nhóm các tính năng trong `internal/feature`, `chat` thành `chatbot`.** Xong 2026-12-28. Nhóm `user`, `explore`, `money`, `crm`, `release`; `pokemon`, `chatbot` đứng riêng; `structure_test.go` chặn tính năng nằm ngoài nhóm. Đổi tên cả API `/v1/chatbot`, deeplink và tên màn `chatbot`, sự kiện `chatbot_asked`, lý do credit `chatbot_question`, `/admin/chatbot`, `CHATBOT_CREDIT_COST`; migration `024` chuyển dữ liệu đã lưu. App: T71, I46.
+
 - [ ] **B51: Xoá đường dẫn thanh toán cũ.** *(Sau khi hai app đã chuyển: Android T62, iOS I39.)* Bỏ khối "Đường dẫn cũ" ở `payment/http.go`, `oldpaths_test.go` và bảng ở api.md §19.
 
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động

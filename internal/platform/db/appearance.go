@@ -1,6 +1,6 @@
 package db
 
-// Avatar, khung, giao diện, icon đã chọn (api.md §20). Luật nghiệp vụ ở internal/feature/appearance.
+// Avatar, khung, giao diện, icon đã chọn (api.md §20). Luật nghiệp vụ ở internal/feature/user/appearance.
 
 import (
 	"context"

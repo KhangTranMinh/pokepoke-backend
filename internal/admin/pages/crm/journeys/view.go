@@ -10,7 +10,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
 )
 
 type funnelWindow struct {

@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/push"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/config"
 )
 

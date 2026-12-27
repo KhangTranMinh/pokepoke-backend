@@ -391,17 +391,17 @@ func TestLoad_QuizNumbers(t *testing.T) {
 	}
 }
 
-func TestLoad_ChatCreditCost(t *testing.T) {
+func TestLoad_ChatbotCreditCost(t *testing.T) {
 	m := adminBase()
 	cfg, err := Load(env(m))
-	if err != nil || cfg.ChatCreditCost != 1 {
-		t.Fatal(cfg.ChatCreditCost, err)
+	if err != nil || cfg.ChatbotCreditCost != 1 {
+		t.Fatal(cfg.ChatbotCreditCost, err)
 	}
-	m["CHAT_CREDIT_COST"] = "0"
-	if cfg, err = Load(env(m)); err != nil || cfg.ChatCreditCost != 0 {
-		t.Fatal(cfg.ChatCreditCost, err)
+	m["CHATBOT_CREDIT_COST"] = "0"
+	if cfg, err = Load(env(m)); err != nil || cfg.ChatbotCreditCost != 0 {
+		t.Fatal(cfg.ChatbotCreditCost, err)
 	}
-	m["CHAT_CREDIT_COST"] = "-1"
+	m["CHATBOT_CREDIT_COST"] = "-1"
 	if _, err = Load(env(m)); err == nil {
 		t.Fatal("negative cost accepted")
 	}

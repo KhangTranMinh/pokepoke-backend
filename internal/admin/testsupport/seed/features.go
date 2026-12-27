@@ -5,8 +5,8 @@ import (
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/fakes"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/server"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 

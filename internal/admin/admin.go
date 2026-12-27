@@ -33,7 +33,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/journeys"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/segments"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/features/appversions"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/features/chat"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/features/chatbot"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/features/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/features/quizzes"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/features/rewards"
@@ -81,7 +81,7 @@ type (
 		accounts.Source
 		push.Source
 		events.Source
-		chat.Source
+		chatbot.Source
 		appversions.Source
 	}
 	// FeatureFlags are the feature flags (*flags.Service).
@@ -139,19 +139,19 @@ type Config struct {
 	// Transactions are the charges and refunds of the payment.
 	Transactions  transactions.Transactions
 	Subscriptions Subscriptions
-	// Chat answers the sentences tried on Chat; ChatCost is what the app would pay.
-	Chat      chat.Chat
-	ChatCost  int64
-	Journeys  journeys.Journeys
-	Segments  Segments
-	Campaigns campaigns.Campaigns
-	Source    Source
-	Traffic   traffic.Traffic
-	Machine   overview.Machine
-	Jobs      *jobstatus.Registry
-	Logs      *logbuf.Buffer
-	Clock     clock.Clock
-	Log       *slog.Logger
+	// Chatbot answers the sentences tried on Chatbot; ChatbotCost is what the app would pay.
+	Chatbot     chatbot.Chatbot
+	ChatbotCost int64
+	Journeys    journeys.Journeys
+	Segments    Segments
+	Campaigns   campaigns.Campaigns
+	Source      Source
+	Traffic     traffic.Traffic
+	Machine     overview.Machine
+	Jobs        *jobstatus.Registry
+	Logs        *logbuf.Buffer
+	Clock       clock.Clock
+	Log         *slog.Logger
 }
 
 // route is one signed-in route of a page.
@@ -232,7 +232,7 @@ func (h *Handler) build(cfg Config) error {
 	add(flags.New(s, flags.Deps{Flags: cfg.Flags}))
 	add(appversions.New(s, appversions.Deps{Apps: cfg.Apps, Source: cfg.Source}))
 	add(quizzes.New(s, quizzes.Deps{Quizzes: cfg.Quizzes}))
-	add(chat.New(s, chat.Deps{Chat: cfg.Chat, Cost: cfg.ChatCost, Source: cfg.Source}))
+	add(chatbot.New(s, chatbot.Deps{Chatbot: cfg.Chatbot, Cost: cfg.ChatbotCost, Source: cfg.Source}))
 	add(rewards.New(s, rewards.Deps{Rewards: cfg.Rewards}))
 	add(credit.New(s, credit.Deps{Credits: cfg.Credits}))
 	add(transactions.New(s, transactions.Deps{Transactions: cfg.Transactions, Accounts: cfg.Credits, Cards: cfg.Cards}))

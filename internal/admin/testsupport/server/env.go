@@ -13,18 +13,18 @@ import (
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/fakes"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/appconfig"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/campaign"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/chat"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/events"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/chatbot"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/events"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/segment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/quiz"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/rewards"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/credit"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/quiz"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/appconfig"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/logbuf"
@@ -98,7 +98,7 @@ func New(t *testing.T, mutate ...func(*admin.Config)) *Env {
 	credits := credit.NewService(d, TestWelcome, clk, logger)
 	quizzes := quiz.NewService(d, credits, events.NewService(d, clk), quiz.NoEntitlements{}, e.Images,
 		quiz.Config{DailyLimit: 10, Credit: 10, RetryCredit: 5, ImageBaseURL: BaseURL + "/images"}, clk, logger)
-	engine, err := chat.NewEngine(d, clk, BaseURL+"/images", nil, logger)
+	engine, err := chatbot.NewEngine(d, clk, BaseURL+"/images", nil, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,8 +119,8 @@ func New(t *testing.T, mutate ...func(*admin.Config)) *Env {
 		Cards:         gateway,
 		Transactions:  plans,
 		Subscriptions: plans,
-		Chat:          engine,
-		ChatCost:      1,
+		Chatbot:       engine,
+		ChatbotCost:   1,
 		Username:      "admin", PasswordHash: HashOf(t, TestPass), Env: "dev", Version: "abc1234",
 		BaseURL: BaseURL + "/", DBPath: path, StartedAt: clk.Now().Add(-90 * time.Minute),
 		PushTopics: []admin.Topic{{Name: "random-pokemon-dev", Interval: 12 * time.Hour}},

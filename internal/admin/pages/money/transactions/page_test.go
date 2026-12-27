@@ -11,8 +11,8 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/seed"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/server"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/credit"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
 )
 
 // start is the balance of a new virtual card.
@@ -165,7 +165,7 @@ func TestTransactions_RefundIsRefusedWithoutCreditOrAccount(t *testing.T) {
 	// The credit is spent between the two steps.
 	credits := e.Cfg.Credits.(*credit.Service)
 	if err := e.DB.InTx(t.Context(), func(tx *sql.Tx) error {
-		_, err := credits.Apply(t.Context(), tx, credit.Change{UserID: seed.FlagUser, Amount: -100, Reason: credit.ReasonChatQuestion, Key: "chat:1"})
+		_, err := credits.Apply(t.Context(), tx, credit.Change{UserID: seed.FlagUser, Amount: -100, Reason: credit.ReasonChatbotQuestion, Key: "chatbot:1"})
 		return err
 	}); err != nil {
 		t.Fatal(err)

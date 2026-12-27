@@ -1,7 +1,7 @@
 package db
 
 // Bảng events (docs/api.md §15). Mọi lần ghi nhận *sql.Tx của người gọi (xem InTx) để "hành động + sự kiện"
-// cùng một transaction. Luật gắn user và danh sách sự kiện ở internal/feature/events.
+// cùng một transaction. Luật gắn user và danh sách sự kiện ở internal/feature/crm/events.
 
 import (
 	"context"

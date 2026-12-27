@@ -10,8 +10,8 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
-	ledger "github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
+	ledger "github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/credit"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
 

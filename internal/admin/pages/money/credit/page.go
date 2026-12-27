@@ -24,7 +24,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
-	ledger "github.com/KhangTranMinh/pokepoke-backend/internal/feature/credit"
+	ledger "github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )

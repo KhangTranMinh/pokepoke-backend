@@ -3,7 +3,7 @@ package flags
 import (
 	"testing"
 
-	featureflags "github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
+	featureflags "github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/flags"
 )
 
 func TestUnseen_OnlyWhenNobodyGetsTheFeature(t *testing.T) {

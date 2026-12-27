@@ -80,16 +80,18 @@ Không dùng framework (Gin / Echo / Fiber): stdlib Go từ 1.22 đã có router
 pokepoke-backend/
   cmd/server/main.go           ← đọc config, mở DB, migrate, dựng dependency, start HTTP + job nền, graceful shutdown
   internal/                    ← 3 nhóm, giải thích từng package: internal/README.md
-    feature/                   ← phục vụ app
+    feature/                   ← phục vụ app: <nhóm>/<tính năng>/ (B55); pokemon/ (nhiều tính năng cùng đọc) và chatbot/ đứng riêng
       pokemon/                 ← handler, service, sync jobs
         pokeapi/               ← PokeAPI client + DTO + mapper; testdata/ là JSON mẫu thật
         search/                ← search index (tìm gần đúng)
         images/                ← Store (ghi file nguyên tử, thumbnail), CacheJob
-      auth/                    ← handler, service, session, google, reauth; (P2) password, otp, totp, recovery, mailer
-      favourite/               ← handler, service
-      push/                    ← (1b) Sender (FCM HTTP v1), RandomPokemonJob, lịch theo mốc UTC
-      heartbeat/               ← (1c) handler + service + dọn bản ghi cũ
-      appconfig/               ← (B23) phiên bản app tối thiểu: handler /v1/app-config, middleware 426
+      user/                    ← auth/ (handler, service, session, google, reauth; (P2) password, otp, totp, recovery, mailer),
+                                 appearance/, favourite/, heartbeat/ (1c: handler + service + dọn bản ghi cũ)
+      chatbot/                 ← trả lời theo mẫu câu (rules.json); đứng riêng vì sẽ lớn thêm khi dùng AI
+      explore/                 ← quiz/, rewards/
+      money/                   ← payment/ (nạp, gói, lịch sử, cổng giả), credit/ (sổ credit)
+      crm/                     ← events/, segment/, journey/, campaign/, push/ (Sender FCM HTTP v1, RandomPokemonJob)
+      release/                 ← flags/, appconfig/ (B23: phiên bản app tối thiểu, middleware 426)
     admin/                     ← (1c) dashboard /admin; admin.go chỉ nối các phần (B45)
       auth/                    ← đăng nhập, phiên, CSRF, giới hạn số lần đăng nhập
       ui/                      ← khung trang: site.go, screen.go, funcs.go (hàm cho template), templates/, static/ (B47)
@@ -405,7 +407,7 @@ Hợp đồng tin (topic, lịch, payload): [api.md §10](api.md#10-push-notific
 
 Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/admin` ([deploy.md §2](ops/deploy.md#2-tên-miền-không-mua-domain)), chạy **trong cùng binary** (không thêm service, không thêm tên miền DuckDNS, Caddy không đổi vì mọi path đã proxy về backend). Mỗi dashboard chỉ thấy dữ liệu của môi trường đó.
 
-**Heartbeat client** (`internal/feature/heartbeat`, hợp đồng api.md §11): validate → upsert `client_installations` theo `installation_id` (giữ `first_seen_at`); Bearer hợp lệ → gắn `user_id`, sai → bỏ qua (không 401). Job dọn hằng ngày xóa hàng có `last_seen_at` cũ hơn 90 ngày.
+**Heartbeat client** (`internal/feature/user/heartbeat`, hợp đồng api.md §11): validate → upsert `client_installations` theo `installation_id` (giữ `first_seen_at`); Bearer hợp lệ → gắn `user_id`, sai → bỏ qua (không 401). Job dọn hằng ngày xóa hàng có `last_seen_at` cũ hơn 90 ngày.
 
 **Heartbeat backend** (`internal/platform/monitor/jobstatus`): mỗi job nền (catalog sync, warmup, image cache, push theo từng topic, dọn dẹp) báo `Start` / `Finish(err)` vào một registry trong RAM; dashboard hiện lần chạy gần nhất, thời lượng, lỗi gần nhất, lần chạy kế (nếu job biết). Không lưu DB (restart thì reset, có ghi thời điểm khởi động).
 
@@ -433,7 +435,7 @@ Danh sách mà hành động duy nhất của một dòng là mở đúng thứ 
 | Monitor (chỉ backend) | Overview, Traffic, Log, Push |
 | Users | Users, Devices |
 | CRM | Events, Journeys, Segments (chiến dịch B41–B43 vào đây) |
-| Features | Feature flags, App versions, Quizzes, Chat, Rewards |
+| Features | Feature flags, App versions, Quizzes, Chatbot, Rewards |
 | Money | Credit, Transactions, Subscriptions, Test cards |
 
 Header một hàng mảnh (tên, nhãn env, Log out) với dải màu env. Ba trang Credit / Transactions / Subscriptions có tab sang cùng tài khoản khi đã chọn một user (URL chỉ mang id).
@@ -446,7 +448,7 @@ Header một hàng mảnh (tên, nhãn env, Log out) với dải màu env. Ba tr
 - **Không có script thì mọi link và form chạy như trang thường** (server không đổi route). CSP không nới: script là file của chính dashboard. CSP của **trang bên dưới** quyết định ảnh trong hộp, nên trang danh sách phải cho phép nguồn ảnh của mục nó mở.
 - Mở hộp thoại **không đưa con trỏ vào ô nhập** (B46): focus nằm ở chính hộp (không viền), Esc / Tab / trình đọc màn hình dùng từ đó; chỉ form bị từ chối mới focus ô sai đầu tiên; đóng hộp trả focus về chỗ đã mở. Trang đăng nhập vẫn autofocus.
 - Không đặt hộp thoại trên trang tự tải lại (Overview).
-- Vẫn là trang: trình soạn nhóm (Count / Add / Remove / Review and save), sơ đồ Journeys, thử câu Chat, tìm tài khoản bằng email.
+- Vẫn là trang: trình soạn nhóm (Count / Add / Remove / Review and save), sơ đồ Journeys, thử câu Chatbot, tìm tài khoản bằng email.
 
 | Path | Nội dung |
 |---|---|
@@ -463,7 +465,7 @@ Header một hàng mảnh (tên, nhãn env, Log out) với dải màu env. Ba tr
 | `/admin/segments` | **Segments** (B40, §13.8): nhóm user theo điều kiện VÀ / HOẶC; tạo, sửa, nhân bản, xóa (hai bước + CSRF + mã dùng một lần), đếm ngay không cần lưu (số tài khoản thật, số nhận được push, số giả), 20 tài khoản mẫu (email đã che), lịch sử thay đổi. Migration `019` |
 | `/admin/campaigns` | **Campaigns** (B41, §13.8): danh sách chiến dịch (trạng thái, số chờ / gửi / đối chứng / bị chặn / hiện / bấm), dừng khẩn cấp ở đầu trang; **Report** (B43); tạo, sửa, xem trước, gửi thử, chạy / tạm dừng / kết thúc trong hộp thoại (hai bước + CSRF + mã dùng một lần); giờ VN. Migration `020`, `021` |
 | `/admin/quizzes` | **Quizzes** (B29): tạo một quiz (tên hoặc số Pokédex, 3 tên sai được gợi ý, sửa được), tạo hàng loạt tối đa 50 (ngẫu nhiên hoặc theo danh sách, luôn ở trạng thái tắt, báo Pokémon bị bỏ qua), bảng có bóng đen cạnh đáp án và 4 lựa chọn, lọc theo trạng thái (chờ duyệt / bật / tắt), 50 quiz mỗi trang (`?state=&before=`), bật / tắt nhiều quiz một lúc, tỉ lệ trả lời đúng. Không sửa được quiz. Mọi lần ghi hai bước + CSRF, form tạo mang mã dùng một lần (giữ trong RAM). CSP của trang thêm `img-src` theo origin của `PUBLIC_IMAGE_BASE_URL` |
-| `/admin/chat` | **Chat** (B31, không sửa dữ liệu): thử một câu bằng đúng bộ máy của app (form POST + CSRF nên câu không nằm trong URL; không trừ credit, không lưu, không log; hiện intent, giá, bubble, gợi ý, cách hiểu; câu sau nối tiếp câu trước), số tin theo intent 24 giờ / 7 ngày (từ sự kiện `chat_asked`), bảng mẫu câu từ `rules.json` |
+| `/admin/chatbot` | **Chatbot** (B31, không sửa dữ liệu): thử một câu bằng đúng bộ máy của app (form POST + CSRF nên câu không nằm trong URL; không trừ credit, không lưu, không log; hiện intent, giá, bubble, gợi ý, cách hiểu; câu sau nối tiếp câu trước), số tin theo intent 24 giờ / 7 ngày (từ sự kiện `chatbot_asked`), bảng mẫu câu từ `rules.json` |
 | `/admin/rewards` | **Rewards** (B32): tìm thẻ trên TCGdex (server gọi), thêm làm quà (tên, độ hiếm gợi ý sẵn, giá, số lượng; tạo ở trạng thái tắt), sửa tên / độ hiếm / giá, **cộng / bớt** kho 1..10.000 (một câu `UPDATE` có điều kiện, không xuống dưới 0, không ghi đè), bật / tắt, 50 đơn đã đổi mới nhất (email che). Mọi lần ghi hai bước + CSRF; thêm quà và đổi kho mang mã dùng một lần (RAM). CSP thêm `img-src` theo origin ảnh của server, và **chỉ** ở màn kết quả tìm / thêm quà thêm `https://assets.tcgdex.net` |
 | `/admin/cards` | **Cards** (B34, thanh toán giả lập): 8 thẻ ảo với số thẻ, tên, hạn, CVV, mã OTP, số dư, kiểu kết quả; `?id=&before=` chi tiết một thẻ và lịch sử (50 dòng mỗi trang, email che, giao dịch bị từ chối hiện mà không trừ); nạp thêm 1..100.000.000đ (số dư tối đa 1 tỷ) và đặt lại số dư ban đầu bằng một dòng mới. Hai bước + CSRF, form xác nhận mang mã dùng một lần (`admin:<nonce>`). Bảng ở migration `014` |
 | `/admin/transactions` | **Transactions** (B36): mọi lần thu và hoàn, mới nhất trước, 50 dòng mỗi trang (`?before=`), lọc trạng thái, lọc một tài khoản bằng email đúng (POST, URL chỉ có `?user=<id>`), link giữ bộ lọc và vị trí; `?id=` chi tiết một giao dịch; hoàn tiền hai bước (CSRF + nonce). Email che |
@@ -478,7 +480,7 @@ Header một hàng mảnh (tên, nhãn env, Log out) với dải màu env. Ba tr
 - `/v1/pokemon*`: `Cache-Control: public, max-age=300` + `ETag`. `/v1/me/*`, `/v1/payments/*` và `/v1/auth/*`: `no-store`.
 - Tài liệu OpenAPI viết tay `openapi.yaml` trong repo backend (nguồn: api.md).
 
-- Cổng phiên bản app (B23, `internal/feature/appconfig`, api.md §12): middleware chạy sau request id / log / rate limit, trước xác thực; `GET /v1/app-config`.
+- Cổng phiên bản app (B23, `internal/feature/release/appconfig`, api.md §12): middleware chạy sau request id / log / rate limit, trước xác thực; `GET /v1/app-config`.
 - (B24) Giá trị của cổng **không phải biến môi trường** mà là dữ liệu vận hành trong DB: bảng `app_config` (mỗi nền tảng một hàng; không có hàng = `0.0.0`, không có `latestVersion` / `updateUrl`) và `app_config_history` (giá trị cũ / mới, thời điểm, người sửa, request id), migration `007`. `appconfig.Service` giữ bản chụp trong RAM, nạp lúc khởi động và thay ngay sau mỗi lần lưu; mỗi env một process và chỉ nó ghi nên không nạp lại định kỳ (sửa tay DB thì phải restart).
 
 ## 10. Cấu hình (biến môi trường)
@@ -584,13 +586,13 @@ VPS: 1 vCPU, 1 GB RAM (954 MiB dùng được), 20 GB disk, swap 1 GB.
 
 ### 13.2. Package và migration
 
-| Package (`internal/feature/`) | Đợt | Bảng (migration lấy **số kế tiếp lúc làm**, hiện bắt đầu từ 008) |
+| Package (`internal/feature/<nhóm>/`) | Đợt | Bảng (migration lấy **số kế tiếp lúc làm**, hiện bắt đầu từ 008) |
 |---|---|---|
 | `flags` | 0 | `feature_flags`, `feature_flag_users`, `feature_flag_history` |
 | `credit` | 0 | `credit_accounts` (`CHECK (balance >= 0)`), `credit_entries` (`amount <> 0`, duy nhất (user, `idempotency_key`)) |
 | `events` | 0 | `events`: id, user có thể NULL, bản cài, phiên, seq, tên, nguồn, thuộc tính JSON, giờ xảy ra, giờ nhận; index (tên, giờ), (nguồn, giờ), (giờ), (user, giờ), (phiên, bản cài); `auth` ghi sự kiện qua interface `auth.ActivityLog` (nối ở `cmd/server`, `events` import `auth` nên chiều ngược lại sẽ vòng) |
 | `quiz` | 1 | `quizzes` (Pokémon, tên file bóng đen duy nhất, bật/tắt), `quiz_options` (thêm theo thứ tự trộn ngẫu nhiên, đúng một đáp án), `quiz_answers` (duy nhất (user, quiz): lựa chọn đã thử, số lượt được cấp, kết quả, credit, ngày VN của lần đầu). Hàm cho người vận hành (`/admin/quizzes`): `Create`, `CreateBulk`, `Catalog` / `Suggest`, `SetEnabled`, `Get`, `Quizzes`. Job `quiz silhouettes` (lúc khởi động, rồi 10 phút) vẽ lại file thiếu; thiếu cả ảnh gốc thì đặt `image_status` về `pending` để tải lại. Lượt thử lại lấy qua `quiz.Entitlements` (`payment.Service`; đọc bằng `QuizRetriesTx` trong transaction của lần trả lời đầu) |
-| `chat` | 2 | `chat_replies` (duy nhất (user, `message_id`): response JSON, giữ 24 giờ; mọi câu đã trả lời, kể cả miễn phí, trừ `insufficient_credit`; không có câu hỏi). `chat.Service` (B31): tính câu trả lời ngoài transaction, rồi một transaction: xem đã trả lời chưa → credit → lưu → `chat_asked` / `credit_depleted`. Bộ máy mẫu câu (B30): `chat.Engine` chỉ đọc (`Answer`, `Intro`, `Rules`), giữ chỉ mục Pokémon trong RAM và kiểm dữ liệu đổi 30 giây một lần khi có request; rule sai cấu trúc thì server không khởi động |
+| `chatbot` | 2 | `chatbot_replies` (duy nhất (user, `message_id`): response JSON, giữ 24 giờ; mọi câu đã trả lời, kể cả miễn phí, trừ `insufficient_credit`; không có câu hỏi). `chatbot.Service` (B31): tính câu trả lời ngoài transaction, rồi một transaction: xem đã trả lời chưa → credit → lưu → `chatbot_asked` / `credit_depleted`. Bộ máy mẫu câu (B30): `chatbot.Engine` chỉ đọc (`Answer`, `Intro`, `Rules`), giữ chỉ mục Pokémon trong RAM và kiểm dữ liệu đổi 30 giây một lần khi có request; rule sai cấu trúc thì server không khởi động |
 | `rewards` | 3 | Migration `013` (B32 tạo cả bốn bảng): `rewards` (`CHECK (stock >= 0)`, mã thẻ TCGdex duy nhất, địa chỉ ảnh ở TCGdex, tên file ảnh, bật/tắt; không bao giờ xóa), `cart_items`, `reward_orders` (duy nhất (user, `checkout_id`), giữ `total` và số dư sau khi đổi), `reward_order_items` (duy nhất (user, quà)). Package con `rewards/tcgdex`: client TCGdex, chỉ `https` tới `api.tcgdex.net` và `assets.tcgdex.net`, chuyển hướng sang host khác bị từ chối, JSON ≤ 1 MiB, ảnh `high.png` ≤ 4 MiB và phải giải mã được, mỗi lần thử 8 s, tối đa 3 lần (lỗi mạng, 429, 5xx). Giảm giá qua `rewards.Entitlements` (`payment.Service`). `rewards.Service` (B33) lo cả giỏ, checkout, bộ sưu tập; checkout là một transaction: mở tài khoản credit → đơn của `checkoutId` đã có thì trả lại → đọc giảm giá của gói trong `tx` → kiểm từng món → trừ kho có điều kiện → đơn → credit (`order:<id>`) → bỏ khỏi giỏ → `reward_redeemed` |
 | `payment` | 4 | Migration `014` (B34): `virtual_cards` (`CHECK (balance >= 0)`, số thẻ phải bắt đầu 9999), `virtual_card_entries` (không sửa dòng; duy nhất `idempotency_key`; mỗi đơn `order_ref` thu thành công một lần và hoàn một lần; `user_id` xóa user thì NULL). Migration `015` (B35): `payments` (duy nhất (user, `request_id`), SHA-256 của mã trang, `failures`, dữ liệu của lần thu chậm; `ON DELETE CASCADE`), `payment_transactions` (một dòng mỗi lần thu, kể cả thất bại; `seq` làm cursor; duy nhất (`order_ref`, `kind`) khi thành công; `user_id` thành NULL khi xóa user). `payment.Gateway` (`Verify`, `Charge`, `Refund`), bản giả lập `payment.Fake`; `payment.Service` (vòng đời thanh toán, `RunOnce` của job), `payment.Handler` (API), `payment.Page` (trang `/pay`). B36: `payment.Service.History` (`GET /v1/payments/transactions`), `Transactions`, `Transaction`, `Refund`; không thêm migration |
 | (gói: trong `payment`, không tách package) | 4 | Migration `016` (B37): `subscriptions` (mỗi user một dòng), `subscription_periods` (duy nhất (gói, số kỳ) và `order_ref`: chặn thu trùng), `test_accounts`; `ON DELETE CASCADE`. `payment.Service`: mua / hủy / nối lại / đổi gói, `RenewSubscriptions` (job), `CurrentPlan(ctx, userID)` và `PlanEntitlements` cho B38; `periodEdge` là hàm tính kỳ duy nhất |
@@ -601,14 +603,14 @@ Gói, gói nạp, quyền lợi, danh sách khung / giao diện / icon là **h�
 
 ### 13.3. Luật chung
 
-- **Transaction dùng chung.** Hàm nghiệp vụ được đợt sau gộp lại nhận `*sql.Tx` có sẵn: `credit.Apply(ctx, tx, ...)`, `events.Record(ctx, tx, ...)`. Service mở transaction, truyền xuống, commit một lần. Quiz, chat, đổi quà, nạp tiền đều là: thao tác + credit + sự kiện trong một transaction.
+- **Transaction dùng chung.** Hàm nghiệp vụ được đợt sau gộp lại nhận `*sql.Tx` có sẵn: `credit.Apply(ctx, tx, ...)`, `events.Record(ctx, tx, ...)`. Service mở transaction, truyền xuống, commit một lần. Quiz, chatbot, đổi quà, nạp tiền đều là: thao tác + credit + sự kiện trong một transaction.
 - **Bẫy:** pool ghi có đúng **một** kết nối. Trong transaction mà gọi `d.WriteQ` hoặc mở transaction ghi thứ hai là **tự khóa vĩnh viễn**. Trong `tx` chỉ dùng query gắn với `tx`; đọc dữ liệu vừa ghi cũng qua `tx`. Không gọi mạng khi đang giữ transaction.
-- **Chống trùng** luôn dựa vào ràng buộc duy nhất trong DB, không dựa vào kiểm trước khi ghi. Mã của credit: `welcome`, `quiz:<quiz>`, `chat:<messageId>` (cùng mã gửi lại sau khi câu đã lưu hết hạn: `chat:<messageId>:<millis>`), `order:<id>`, `payment:<id>`, `refund:<id>`, `admin:<nonce form>`.
+- **Chống trùng** luôn dựa vào ràng buộc duy nhất trong DB, không dựa vào kiểm trước khi ghi. Mã của credit: `welcome`, `quiz:<quiz>`, `chatbot:<messageId>` (cùng mã gửi lại sau khi câu đã lưu hết hạn: `chatbot:<messageId>:<millis>`), `order:<id>`, `payment:<id>`, `refund:<id>`, `admin:<nonce form>`.
 - **Thiếu credit** không ghi gì và không để lại dòng nào trong sổ.
 - **Xóa user:** mọi bảng của user `ON DELETE CASCADE`, trừ `payment_transactions` và `virtual_card_entries`: `user_id` thành NULL, để số dư thẻ ảo vẫn bằng tổng các dòng.
 - **Ảnh** bóng đen ở `IMAGE_DIR/quiz/`, thẻ bài ở `IMAGE_DIR/cards/`, tên file ngẫu nhiên. Caddy phục vụ sẵn `/images/*`, không đổi cấu hình; cập nhật danh sách đường dẫn cho phép của `images.Register` (chạy local). Backup DB không gồm ảnh: job lúc khởi động tạo lại file còn thiếu từ DB.
 - **Giờ Việt Nam** dùng `time.FixedZone("ICT", 7*3600)`, không dùng `time.LoadLocation` (binary không kèm tzdata).
-- **Log** không chứa thuộc tính sự kiện, câu chat, số thẻ, CVV, OTP, mã `/pay/`, email. Câu chat không khớp mẫu **không** được lưu (khác bước 6 trong `chat-rules.json`): chỉ đếm theo `intent`.
+- **Log** không chứa thuộc tính sự kiện, câu chatbot, số thẻ, CVV, OTP, mã `/pay/`, email. Câu chatbot không khớp mẫu **không** được lưu (khác bước 6 trong `chat-rules.json`): chỉ đếm theo `intent`.
 - **Trang `/admin`** theo B18 / B24 / B44: tiếng Anh, có mô tả từng cột (`help.go`), sửa dữ liệu qua hai bước + CSRF, nằm trong một nhóm menu và dùng hộp thoại chung (§8b); không có script vẫn chạy. Trang mới được hiện tên và email **đã che** (`a***@example.com`); tìm user bằng email chính xác qua POST, không đưa email vào URL.
 
 ### 13.4. Cấu hình thêm
@@ -617,7 +619,7 @@ Gói, gói nạp, quyền lợi, danh sách khung / giao diện / icon là **h�
 |---|---|---|
 | `CREDIT_WELCOME` | `20` | 0 |
 | `QUIZ_DAILY_LIMIT` / `QUIZ_CREDIT` / `QUIZ_RETRY_CREDIT` | `10` / `10` / `5` | 1 |
-| `CHAT_CREDIT_COST` | `1` | 2 |
+| `CHATBOT_CREDIT_COST` | `1` | 2 |
 
 Đều có mặc định, không biến nào là bí mật: **không phải sửa gì trên VPS**. `checkoutUrl` dựng từ `PUBLIC_BASE_URL` có sẵn.
 
@@ -627,7 +629,7 @@ Gói, gói nạp, quyền lợi, danh sách khung / giao diện / icon là **h�
 |---|---|---|
 | Quiz: vẽ lại bóng đen thiếu file | 10 phút (và lúc khởi động) | 1 |
 | Kho quà: tải lại ảnh thẻ thiếu file (`reward images`) | 10 phút (và lúc khởi động) | 3 |
-| Dọn sự kiện > 90 ngày, `chat_replies` > 24 giờ | Gộp vào job dọn hằng ngày | 0, 2 |
+| Dọn sự kiện > 90 ngày, `chatbot_replies` > 24 giờ | Gộp vào job dọn hằng ngày | 0, 2 |
 | Thanh toán (`payments`): hoàn tất thẻ chậm, hết hạn sau 15 phút | 5 giây | 4 |
 | Gia hạn gói | 10 giây | 4 |
 | CRM: tìm người đủ điều kiện, gửi tin | 30 giây | 5 |
@@ -644,7 +646,7 @@ Trạng thái nằm trong DB nên restart giữa chừng thì chạy tiếp, kh�
 - Trang: CSP `default-src 'none'` + hash của CSS nhúng, `form-action 'self'`, `frame-ancestors 'none'`; `X-Robots-Tag: noindex`; `no-store`. CSRF = HMAC(mã, "pay-csrf") cộng kiểm `Sec-Fetch-Site` / `Origin`. Gửi form tối đa 30 lần / phút / IP (thêm vào giới hạn chung 120). Mọi POST trả `303 Location: ?` (không nhắc lại mã). Không ô nào được điền lại.
 - Log: `httpx.LogPath` đổi mọi thứ sau `/pay/` thành `***`; Caddy lọc `uri`, `Location`, `Referer` trong log truy cập và `handle_errors` để không ghi log lỗi (kèm URI) vào journald.
 - Thu tiền, đổi trạng thái, `payment_transactions`, credit, sự kiện: một transaction, đọc lại thanh toán trong đó. `failures` đánh số lần thử (`payment:<id>:<failures+1>`) và form cũ mang số cũ bị bỏ qua. Job `payments` 5 giây: đóng `pending` quá hạn, gọi lại `Charge` cho `processing` tới `ReadyAt`.
-- Cổng thanh toán giả đứng sau interface `Gateway` (`internal/feature/payment`):
+- Cổng thanh toán giả đứng sau interface `Gateway` (`internal/feature/money/payment`):
   - `Verify` (kiểm thông tin thẻ, chỉ đọc, gọi ngoài transaction) trả `Card{ID, Last4}`; nơi gọi chỉ giữ hai giá trị này.
   - `Charge(tx, ...)`, `Refund(tx, order)` chạy trọn trong transaction của nơi gọi. Bị từ chối là kết quả, không phải lỗi: commit thì dòng lịch sử mới được giữ.
   - `Order` (`payment:<id>`, mỗi kỳ gói một mã) thu tối đa một lần; `Key` là một lần thử (`payment:<id>:<lần>`), gửi lại trả kết quả cũ.
@@ -664,13 +666,13 @@ Trạng thái nằm trong DB nên restart giữa chừng thì chạy tiếp, kh�
 ### 13.8. CRM
 
 - Nhóm user và phễu tính từ `events`; khoảng xem tối đa 30 ngày; kết quả giữ trong RAM 5 phút.
-- **Nhóm user** (`internal/feature/segment`, B40): là **luật**, không phải danh sách; ai thuộc nhóm tính lại mỗi lần hỏi.
+- **Nhóm user** (`internal/feature/crm/segment`, B40): là **luật**, không phải danh sách; ai thuộc nhóm tính lại mỗi lần hỏi.
   - Lưu JSON `{"version":1,"root":{...}}`: nhóm `match` = `all` (VÀ) / `any` (HOẶC) + `items`; tối đa 3 tầng nhóm, 8 nhóm, 20 điều kiện, nhóm rỗng bị từ chối. Kiểm khi lưu **và khi đọc**; phiên bản / loại / trường lạ → không chạy.
   - Điều kiện: gói (`is` / `is_not`: `none`, `monthly`, `yearly`), số credit (chưa có sổ credit thì không khớp), nền tảng / phiên bản app / ngôn ngữ (theo **bản cài dùng gần nhất**), ngày đăng ký (ngày giờ VN hoặc N ngày), đã làm bước X ≥ N lần (1–1000) trong D ngày, chưa làm X trong D ngày. D = 1–90 (sự kiện giữ 90 ngày), tính lùi D × 24 giờ. Bước = `journey.Steps()`.
   - SQL ghép từ mảnh cố định, mọi giá trị là tham số; đọc bằng pool đọc, một lần đếm một lúc, tối đa 5 giây. Index `events(user_id, name, occurred_at)`.
   - **Nhận được push** (`pushReachable`, một chỗ): tài khoản thật có bản cài Android đang bật thông báo. (B42) và đã đăng ký token (`device_tokens`). Tài khoản giả đếm riêng, không bao giờ là thành viên của `Members` / `IsMember`, không nhận push.
   - Từ phễu: "make segment" ở bước có người rớt → form điền sẵn (đã làm các bước trước, chưa làm bước đó, N ngày); không xét thứ tự / thời hạn.
-- **Hành trình** (`internal/feature/journey`, B39): đọc bằng pool đọc, một phân tích một lúc, tối đa 100.000 sự kiện mới nhất (quá thì trang báo; unit có `MemoryMax=200M`), tính trong Go.
+- **Hành trình** (`internal/feature/crm/journey`, B39): đọc bằng pool đọc, một phân tích một lúc, tối đa 100.000 sự kiện mới nhất (quá thì trang báo; unit có `MemoryMax=200M`), tính trong Go.
   - **Ngày** là ngày giờ VN (UTC+7), tính cả hai đầu; mặc định 7 ngày, tối đa 30.
   - **Bước** = tên sự kiện; `screen_viewed` tách theo màn (`screen:home`); sự kiện thanh toán chọn thêm được theo `kind`.
   - **Lượt dùng** = cùng `sessionId` + cùng bản cài (ranh giới 30 phút do app quyết định, api.md §15.2); sự kiện server không có phiên không thuộc lượt nào. Thứ tự: giờ xảy ra, rồi `seq`.
@@ -684,7 +686,7 @@ Trạng thái nằm trong DB nên restart giữa chừng thì chạy tiếp, kh�
 - Nhóm đối chứng 10%: `SHA-256("<campaign>:<user>") % 100 < 10`.
 - Tin `service` bỏ qua giới hạn tần suất và nhóm đối chứng.
 - `X-InApp-Pending` do middleware gắn từ một tập user có tin chờ trong RAM (nạp từ DB lúc khởi động, sau mỗi thay đổi và mỗi lượt job), không truy vấn DB mỗi request.
-- **Chiến dịch** (`internal/feature/campaign`, B41): hai loại `once` (nhóm + giờ) và `behaviour` (sự kiện A, chờ T, chưa có B); trạng thái `draft` → `running` ⇄ `paused` → `ended`. Bước A / B = `journey.Steps()` trừ `inapp_*`. Đang `paused` sửa được chữ, ảnh, link, template, hạn; không sửa được loại, nhóm, giờ, A, T, B, category. Tối đa 200 chiến dịch; không xóa (kết thúc là xong, số liệu giữ cho báo cáo).
+- **Chiến dịch** (`internal/feature/crm/campaign`, B41): hai loại `once` (nhóm + giờ) và `behaviour` (sự kiện A, chờ T, chưa có B); trạng thái `draft` → `running` ⇄ `paused` → `ended`. Bước A / B = `journey.Steps()` trừ `inapp_*`. Đang `paused` sửa được chữ, ảnh, link, template, hạn; không sửa được loại, nhóm, giờ, A, T, B, category. Tối đa 200 chiến dịch; không xóa (kết thúc là xong, số liệu giữ cho báo cáo).
   - **Hai bước:** ghi danh vào `campaign_entries` (`waiting`, `due_at`) rồi quyết định khi đến hạn (`sent` / `control` / `blocked` + lý do) trong một transaction ngắn mỗi entry. Mỗi lượt giới hạn: 4 × 250 thành viên, 2 × 500 sự kiện, 500 entry đến hạn mỗi chiến dịch. Con trỏ (`member_cursor`, `scanned_until`) ghi cùng transaction với entry, nên khởi động lại hay chạy chồng không tạo trùng.
   - **Sự kiện đến muộn:** quét theo `received_at` (con trỏ lùi 1 phút); `due_at` = `occurred_at` + T; hạn = `due_at` + hạn của chiến dịch, quá thì `blocked expired`. Sự kiện xảy ra trước lần Start đầu tiên bỏ qua.
   - **A lặp lại:** chờ tính lại từ lần A mới nhất (entry cũ `superseded`); mỗi user tối đa một tin chưa hiện mỗi chiến dịch (`already_waiting`).

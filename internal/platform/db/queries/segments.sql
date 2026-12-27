@@ -1,5 +1,5 @@
 -- User segments (docs/plan.md 13.8). The query that selects the members is
--- built in Go from fixed pieces (internal/feature/segment), not here.
+-- built in Go from fixed pieces (internal/feature/crm/segment), not here.
 
 -- name: ListSegments :many
 SELECT * FROM segments ORDER BY name LIMIT 500;

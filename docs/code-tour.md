@@ -197,7 +197,7 @@ sequenceDiagram
 | Access (JWT) | Chữ ký, không đọc DB | 15 phút | Không |
 | Refresh | Tra hash trong DB | 60 ngày kể từ lần refresh gần nhất | Có, xóa session là chết |
 
-Điều phía app phải nhớ: **chỉ refresh một luồng tại một thời điểm** (dùng `Mutex`). Mỗi refresh token chỉ dùng một lần; token cũ gửi lại sau hơn 60 giây thì server coi là bị trộm và xóa phiên. Code: `internal/feature/auth/session.go`, hàm `Refresh`.
+Điều phía app phải nhớ: **chỉ refresh một luồng tại một thời điểm** (dùng `Mutex`). Mỗi refresh token chỉ dùng một lần; token cũ gửi lại sau hơn 60 giây thì server coi là bị trộm và xóa phiên. Code: `internal/feature/user/auth/session.go`, hàm `Refresh`.
 
 ## 5. Job nền
 
@@ -207,11 +207,11 @@ Chạy trong cùng process với HTTP server, mỗi job một goroutine:
 |---|---|---|
 | Sync danh sách Pokémon, sau đó tải chi tiết còn thiếu | Lúc khởi động nếu cần, rồi mỗi 24 giờ | `internal/feature/pokemon/job.go`, `warmup.go` |
 | Tải ảnh còn `pending` | Mỗi phút, lỗi thì 5 phút | `internal/feature/pokemon/images/job.go` |
-| Push | Theo `PUSH_TOPICS`, mốc tính từ 00:00 UTC | `internal/feature/push/job.go` |
-| Dọn session hết hạn, thiết bị im lặng 90 ngày | Lúc khởi động, rồi mỗi 24 giờ | `internal/feature/auth/job.go` |
-| Chiến dịch: ghi danh, quyết định, tạo tin in-app | Mỗi 30 giây | `internal/feature/campaign/job.go` |
-| Chiến dịch: gửi push theo user | Mỗi 30 giây | `internal/feature/campaign/pushjob.go` |
-| Chiến dịch: báo cáo | Mở **Report** ở `/admin/campaigns` | `internal/feature/campaign/report.go` |
+| Push | Theo `PUSH_TOPICS`, mốc tính từ 00:00 UTC | `internal/feature/crm/push/job.go` |
+| Dọn session hết hạn, thiết bị im lặng 90 ngày | Lúc khởi động, rồi mỗi 24 giờ | `internal/feature/user/auth/job.go` |
+| Chiến dịch: ghi danh, quyết định, tạo tin in-app | Mỗi 30 giây | `internal/feature/crm/campaign/job.go` |
+| Chiến dịch: gửi push theo user | Mỗi 30 giây | `internal/feature/crm/campaign/pushjob.go` |
+| Chiến dịch: báo cáo | Mở **Report** ở `/admin/campaigns` | `internal/feature/crm/campaign/report.go` |
 
 Trạng thái từng job xem ở trang đầu của `/admin`.
 
@@ -286,7 +286,7 @@ Những thứ **tắt** khi chạy theo mẫu `.env`: đăng nhập Google (503,
 Test và kiểm tra:
 
 ```sh
-go test ./internal/feature/auth -run TestRefresh -v    # một nhóm test
+go test ./internal/feature/user/auth -run TestRefresh -v    # một nhóm test
 make test                                      # tất cả
 make ci                                        # giống hệt CI, chạy trước khi push
 ```
@@ -343,9 +343,9 @@ Trên VPS, mỗi môi trường chỉ là một symlink (lối tắt) tới mộ
 3. `internal/feature/pokemon/handler.go` → `service.go`: endpoint đơn giản nhất, danh sách.
 4. `internal/platform/db/queries/pokemon.sql` → `internal/platform/db/catalog.go` → `internal/platform/db/db.go`: SQL và cách gọi.
 5. `internal/feature/pokemon/detail.go` + `internal/feature/pokemon/pokeapi/`: cache và gọi API ngoài. Phần khó nhất; bỏ qua `background` ở lần đầu cũng được.
-6. `internal/feature/auth/`: `handler.go` → `google_service.go` → `session.go` → `token.go`.
-7. `internal/feature/favourite/favourite.go`: một tính năng trọn vẹn trong một file, để kiểm lại mình đã hiểu.
-8. Job: `internal/feature/pokemon/job.go` → `internal/feature/pokemon/images/job.go` → `internal/feature/push/job.go`.
+6. `internal/feature/user/auth/`: `handler.go` → `google_service.go` → `session.go` → `token.go`.
+7. `internal/feature/user/favourite/favourite.go`: một tính năng trọn vẹn trong một file, để kiểm lại mình đã hiểu.
+8. Job: `internal/feature/pokemon/job.go` → `internal/feature/pokemon/images/job.go` → `internal/feature/crm/push/job.go`.
 9. Còn lại khi cần: `appconfig`, `heartbeat`, `search`, `admin`.
 
 Mỗi package có file `_test.go`: tên test mô tả hành vi, đọc danh sách tên test là cách nhanh để biết code phải làm gì.
@@ -359,6 +359,6 @@ Ví dụ thêm ghi chú cho Pokémon:
 1. Viết hợp đồng endpoint trong [api.md](api.md).
 2. Thêm file migration mới trong `internal/platform/db/migrations/`, câu SQL trong `internal/platform/db/queries/`, chạy `make sqlc`.
 3. Thêm hàm bọc trong `internal/platform/db/`.
-4. Tạo package mới theo mẫu `internal/feature/favourite/favourite.go`: service nhận interface, handler có `Register`.
+4. Tạo package mới theo mẫu `internal/feature/user/favourite/favourite.go`: service nhận interface, handler có `Register`.
 5. Nối vào `cmd/server/main.go` (thêm `Register` vào `routes`).
 6. Viết test với `httptest`, chạy `make ci`, mở PR.

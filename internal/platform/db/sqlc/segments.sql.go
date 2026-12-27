@@ -202,7 +202,7 @@ SELECT id, name, definition, revision, created_at, created_by, updated_at, updat
 `
 
 // User segments (docs/plan.md 13.8). The query that selects the members is
-// built in Go from fixed pieces (internal/feature/segment), not here.
+// built in Go from fixed pieces (internal/feature/crm/segment), not here.
 func (q *Queries) ListSegments(ctx context.Context) ([]Segment, error) {
 	rows, err := q.db.QueryContext(ctx, listSegments)
 	if err != nil {

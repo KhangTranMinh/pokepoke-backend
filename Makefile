@@ -22,8 +22,8 @@ test:
 
 # A short fuzz run (chatbot, segment SQL) on top of the seeds `go test` always runs.
 fuzz:
-	go test -run '^$$' -fuzz FuzzAnswer -fuzztime 10s ./internal/feature/chat
-	go test -run '^$$' -fuzz 'FuzzSegment$$' -fuzztime 10s ./internal/feature/segment
+	go test -run '^$$' -fuzz FuzzAnswer -fuzztime 10s ./internal/feature/chatbot
+	go test -run '^$$' -fuzz 'FuzzSegment$$' -fuzztime 10s ./internal/feature/crm/segment
 
 lint:
 	go vet ./...

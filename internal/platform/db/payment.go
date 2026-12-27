@@ -1,6 +1,6 @@
 package db
 
-// Thẻ ảo của cổng thanh toán giả lập (docs/plan.md §13.6). Luật nghiệp vụ ở internal/feature/payment.
+// Thẻ ảo của cổng thanh toán giả lập (docs/plan.md §13.6). Luật nghiệp vụ ở internal/feature/money/payment.
 // Giống sổ credit: số dư đổi cùng transaction với một dòng trong sổ thẻ, dòng không bao giờ bị sửa.
 
 import (

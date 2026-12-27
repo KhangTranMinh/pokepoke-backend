@@ -1,6 +1,6 @@
 package db
 
-// Kho quà (docs/api.md §18). Luật nghiệp vụ ở internal/feature/rewards. Kho chỉ được đổi bằng cách cộng / bớt
+// Kho quà (docs/api.md §18). Luật nghiệp vụ ở internal/feature/explore/rewards. Kho chỉ được đổi bằng cách cộng / bớt
 // trong một câu UPDATE có điều kiện, nên không bao giờ âm và không ghi đè lên lần trừ của người đang đổi.
 
 import (

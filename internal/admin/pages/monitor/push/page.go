@@ -12,7 +12,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
-	pushfeature "github.com/KhangTranMinh/pokepoke-backend/internal/feature/push"
+	pushfeature "github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 )

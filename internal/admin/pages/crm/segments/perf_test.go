@@ -16,7 +16,7 @@ import (
 
 // Counting has to answer within 2 seconds with 50,000 events and 5,000
 // accounts, with every kind of condition at once. On a laptop it takes a small
-// fraction of that; the query plan itself is checked in internal/feature/segment.
+// fraction of that; the query plan itself is checked in internal/feature/crm/segment.
 func TestSegments_FiftyThousandEventsCountInTime(t *testing.T) {
 	if testing.Short() {
 		t.Skip("seeds 50,000 events")
