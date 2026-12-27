@@ -14,7 +14,7 @@ const (
 	Topup         = "topup"
 	Subscription  = "subscription"
 	Appearance    = "appearance"
-	InApp         = "inapp"
+	InAppMessage  = "inapp_message"
 )
 
 // Definition is a declared feature flag.
@@ -33,7 +33,7 @@ var definitions = []Definition{
 	{Topup, "Selling credit top-ups. Off refuses new top-up payments."},
 	{Subscription, "Selling subscriptions. Off refuses new subscription payments and plan changes."},
 	{Appearance, "Avatar, frame, theme, icon. Off refuses PUT /v1/me/appearance."},
-	{InApp, "In-app messages. Off returns an empty list and no pending header."},
+	{InAppMessage, "In-app messages. Off returns an empty list and no pending header."},
 }
 
 // Definitions returns the declared flags in their fixed order.

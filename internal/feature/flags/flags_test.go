@@ -234,7 +234,7 @@ const sampleFeatures = `{
     "topup": false,
     "subscription": false,
     "appearance": false,
-    "inapp": false
+    "inapp_message": false
   }
 }`
 

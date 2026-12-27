@@ -63,7 +63,7 @@ func userOf(r *http.Request) string {
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	items := []Message{}
-	if h.flags.Enabled(r.Context(), flags.InApp, flags.SubjectFrom(r)) {
+	if h.flags.Enabled(r.Context(), flags.InAppMessage, flags.SubjectFrom(r)) {
 		var err error
 		if items, err = h.svc.Messages(r.Context(), userOf(r)); err != nil {
 			h.fail(w, r, err)

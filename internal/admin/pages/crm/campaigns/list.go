@@ -110,7 +110,7 @@ func (h *Page) listData(r *http.Request, errs *[]string) campaignsData {
 		h.LoadErr(r, "emergency stop", err, errs)
 	}
 	if h.flags != nil {
-		settings, users := h.flags.Settings(flags.InApp)
+		settings, users := h.flags.Settings(flags.InAppMessage)
 		d.FlagOff = !settings.Enabled || settings.Percent == 0 && users == 0
 	}
 	if d.Devices, d.Accounts, err = h.svc.Devices(r.Context()); err != nil {

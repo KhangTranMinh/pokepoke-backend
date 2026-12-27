@@ -111,7 +111,7 @@ func (e *env) restart() {
 
 func (e *env) setFlag(on bool) {
 	e.t.Helper()
-	_, err := e.flags.Save(e.t.Context(), flags.InApp, flags.Settings{Enabled: on, Android: true, IOS: true,
+	_, err := e.flags.Save(e.t.Context(), flags.InAppMessage, flags.Settings{Enabled: on, Android: true, IOS: true,
 		MinAndroid: "0.0.0", MinIOS: "0.0.0", Percent: 100}, "admin", "r")
 	if err != nil {
 		e.t.Fatal(err)
