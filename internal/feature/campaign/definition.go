@@ -82,7 +82,7 @@ func Steps() []string {
 }
 
 // links are the fixed deeplinks of api.md §22.
-var links = []string{"home", "explore", "quiz", "chat", "rewards", "rewards/cart", "collection", "store", "store/subscription", "me", "me/credit", "favourite"}
+var links = []string{"home", "explore", "quiz", "chat", "rewards", "rewards/cart", "collection", "me", "me/credit", "me/subscription", "favourite"}
 
 // Links lists the fixed deeplinks; "pokemon/{id}" is allowed too.
 func Links() []string { return slices.Clone(links) }

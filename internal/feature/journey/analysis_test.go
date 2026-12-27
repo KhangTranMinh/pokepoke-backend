@@ -102,11 +102,11 @@ func TestFlow(t *testing.T) {
 		}
 	})
 	t.Run("a kind of payment is an anchor, and the platform filter and events outside a visit", func(t *testing.T) {
-		ios := visit("u", "b", 0, "payment_created:topup", "screen:store")
+		ios := visit("u", "b", 0, "payment_created:topup", "screen:subscription")
 		for i := range ios {
 			ios[i].Platform = "ios"
 		}
-		evs := concat(visit("u", "a", 0, "payment_created:subscription_purchase", "screen:store"), ios,
+		evs := concat(visit("u", "a", 0, "payment_created:subscription_purchase", "screen:subscription"), ios,
 			[]db.JourneyEvent{{UserID: "u", Name: "payment_created", Detail: "subscription_purchase"}})
 		if f := buildFlow(evs, "payment_created:subscription_purchase", false, ""); f.Visits != 1 {
 			t.Fatal(f.Visits)
