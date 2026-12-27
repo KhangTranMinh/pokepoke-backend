@@ -49,11 +49,11 @@
 | GET · PUT · DELETE | `/v1/me/cart` · `/v1/me/cart/items/{rewardId}` | Bearer | 3.3 | Giỏ (§18) |
 | POST | `/v1/me/checkout` | Bearer | 3.3 | Đổi quà (§18) |
 | GET | `/v1/me/rewards` | Bearer | 3.3 | Bộ sưu tập (§18) |
-| GET | `/v1/store` | Bearer | 3.4 | Gói nạp, gói subscription, quyền lợi (§19) |
-| POST · GET | `/v1/payments` · `/v1/payments/{id}` | Bearer | 3.4 | Tạo · xem thanh toán (§19) |
-| GET | `/v1/me/subscription` | Bearer | 3.4 | Gói hiện tại (§19) |
-| POST | `/v1/me/subscription/cancel` · `/resume` · `/plan-change` | Bearer | 3.4 | Hủy · nối lại · đổi gói (§19) |
-| GET | `/v1/me/transactions?cursor&limit` | Bearer | 3.4 | Lịch sử giao dịch (§19) |
+| GET | `/v1/payments/products` | Bearer | 3.4 | Gói nạp, gói subscription, quyền lợi (§19) |
+| POST · GET | `/v1/payments/orders` · `/v1/payments/orders/{id}` | Bearer | 3.4 | Tạo · xem thanh toán (§19) |
+| GET | `/v1/payments/subscription` | Bearer | 3.4 | Gói hiện tại (§19) |
+| POST | `/v1/payments/subscription/cancel` · `/resume` · `/plan-change` | Bearer | 3.4 | Hủy · nối lại · đổi gói (§19) |
+| GET | `/v1/payments/transactions?cursor&limit` | Bearer | 3.4 | Lịch sử giao dịch (§19) |
 | GET · PUT | `/v1/me/appearance` | Bearer | 3.4 | Avatar, khung, giao diện, icon (§20) |
 | GET · POST | `/v1/me/inapp-messages` · `/v1/me/inapp-messages/{id}/actions` | Bearer | 3.5 | Tin in-app (§21) |
 | GET · PUT | `/v1/me/message-preferences` | Bearer | 3.5 | Nhận tin khuyến khích (§21) |
@@ -448,7 +448,7 @@ Cả hai header hợp lệ **và** phiên bản < `minVersion` của nền tản
 | `chatbot` | `/v1/chat*` |
 | `rewards` | `/v1/rewards`, `/v1/me/cart*`, `/v1/me/checkout` |
 | `collection` | `GET /v1/me/rewards` |
-| `topup`, `subscription` | `POST /v1/payments` cho loại sản phẩm tương ứng; `subscription` chặn thêm `plan-change`. `GET /v1/store` trả danh sách rỗng cho loại đang tắt |
+| `topup`, `subscription` | `POST /v1/payments/orders` cho loại sản phẩm tương ứng; `subscription` chặn thêm `plan-change`. `GET /v1/payments/products` trả danh sách rỗng cho loại đang tắt |
 | `appearance` | `PUT /v1/me/appearance` |
 | `inapp` | Không trả 403: `GET /v1/me/inapp-messages` trả rỗng và không gắn `X-InApp-Pending` |
 
@@ -561,7 +561,7 @@ Ghi cùng transaction với hành động, lấy bản cài từ `X-Installation
 | 1 | `quiz_answered` | `result`, `credit` |
 | 2 | `chat_asked` · `credit_depleted` (số dư vừa về 0) | `intent` · – |
 | 3 | `cart_added` (chỉ khi món mới vào giỏ) · `reward_redeemed` (mỗi món một sự kiện) | `rewardId`, `price` (giá sau giảm) |
-| 4 | `payment_created` (khi `POST /v1/payments` tạo thanh toán mới, không phải khi gửi lại `requestId`; `kind`, `productId`) · `payment_succeeded`, `payment_failed` · `subscription_started`, `subscription_renewed`, `subscription_expired` | `kind`, `productId`, `failureCode` · `planId` |
+| 4 | `payment_created` (khi `POST /v1/payments/orders` tạo thanh toán mới, không phải khi gửi lại `requestId`; `kind`, `productId`) · `payment_succeeded`, `payment_failed` · `subscription_started`, `subscription_renewed`, `subscription_expired` | `kind`, `productId`, `failureCode` · `planId` |
 | 5 | `inapp_shown`, `inapp_clicked`, `inapp_dismissed` (mỗi tin, mỗi loại một lần, §21.2) | `messageId` (chuỗi), `campaignId` (số) |
 
 ### 15.5. Client gửi
@@ -818,7 +818,18 @@ Nhiều lỗi cùng lúc thì trả lỗi đứng trước trong bảng; `reward
 
 **Mô phỏng hoàn toàn**, không có tiền thật. Mọi endpoint JSON cần Bearer.
 
-### 19.1. `GET /v1/store`
+Mọi thứ thuộc thanh toán nằm dưới `/v1/payments/`: `products` (mua được gì), `orders` (một lần mua), `transactions` (tiền đã thu / hoàn), `subscription` (gói đang có). Loại mới là một đường dẫn con mới.
+
+**Đường dẫn cũ** (trước B50) trả lời y như đường dẫn mới, giữ tạm tới khi hai app đã chuyển, B51 xoá; client không dùng nữa:
+
+| Cũ | Mới |
+|---|---|
+| `/v1/store` | `/v1/payments/products` |
+| `/v1/payments`, `/v1/payments/{id}` | `/v1/payments/orders`, `/v1/payments/orders/{id}` |
+| `/v1/me/transactions` | `/v1/payments/transactions` |
+| `/v1/me/subscription*` | `/v1/payments/subscription*` |
+
+### 19.1. `GET /v1/payments/products`
 
 ```json
 {
@@ -847,7 +858,7 @@ Nhiều lỗi cùng lúc thì trả lỗi đứng trước trong bảng; `reward
 
 ### 19.2. Thanh toán
 
-**`POST /v1/payments`** `{ "requestId": "<uuid>", "productId": "monthly" }` → `201` (gửi lại cùng `requestId` → `200`, cùng giao dịch):
+**`POST /v1/payments/orders`** `{ "requestId": "<uuid>", "productId": "monthly" }` → `201` (gửi lại cùng `requestId` → `200`, cùng giao dịch):
 
 ```json
 { "payment": { "id": "0193f1c2-5a70-7e1b-9d2c-0f5b6a7c8d9e", "productId": "monthly", "amountVnd": 99000, "status": "pending",
@@ -862,7 +873,7 @@ Nhiều lỗi cùng lúc thì trả lỗi đứng trước trong bảng; `reward
 - Thứ tự kiểm: Bearer (`401`) → body (`400`) → sản phẩm (`400`) → cờ (`403`) → `requestId` đã có (`200`) → gói đang có (`409`). Cờ tắt thì gửi lại `requestId` cũ cũng `403`; thanh toán đã tạo vẫn xem và trả được.
 - `checkoutUrl` của cùng một thanh toán không đổi (trừ khi server đổi khóa ký: khi đó link cũ chết, gửi lại `requestId` để lấy link mới).
 
-**`GET /v1/payments/{id}`** → `200 { "payment": { ... } }`; của user khác → `404 not_found`.
+**`GET /v1/payments/orders/{id}`** → `200 { "payment": { ... } }`; của user khác → `404 not_found`.
 
 | `status` | Nghĩa |
 |---|---|
@@ -880,7 +891,7 @@ Nhiều lỗi cùng lúc thì trả lỗi đứng trước trong bảng; `reward
 - Client dừng hỏi khi `succeeded`, `canceled`, `expired`; `pending` kèm `lastFailureCode` chưa phải kết quả cuối (user còn thử thẻ khác trên trang).
 - Thanh toán mất theo tài khoản.
 
-**Quay lại app:** trang thanh toán **không biết gì về app** (không deeplink, không scheme). Chỉ app biết `checkoutUrl`. Trang hiện kết quả và "Bạn có thể đóng trang này để quay lại ứng dụng". App nhớ `payment.id` đang chờ và tự gọi `GET /v1/payments/{id}`:
+**Quay lại app:** trang thanh toán **không biết gì về app** (không deeplink, không scheme). Chỉ app biết `checkoutUrl`. Trang hiện kết quả và "Bạn có thể đóng trang này để quay lại ứng dụng". App nhớ `payment.id` đang chờ và tự gọi `GET /v1/payments/orders/{id}`:
 - khi user đóng trang: app có nhận sự kiện (Android `ON_RESUME`, iOS `onDismiss` của sheet) nhưng sự kiện không cho biết kết quả;
 - khi mở lại app mà còn thanh toán đang chờ (app bị tắt giữa chừng);
 - iOS: mỗi 3 giây khi SFSafariViewController đang mở, thấy trạng thái cuối thì app tự đóng trang. Android: Custom Tab do user đóng.
@@ -895,13 +906,13 @@ Nhiều lỗi cùng lúc thì trả lỗi đứng trước trong bảng; `reward
 | `past_due` | Cùng gói: thu lại kỳ đang nợ bằng thẻ mới. Khác gói: như dòng `active` | như bên trái |
 
 - `canceled` đã quá `currentPeriodEnd` tính là `expired`. "Cùng gói" khi `past_due` là gói của kỳ đang nợ (`nextPlanId` nếu có, không thì `planId`).
-- Bảng này được xét **lại lúc thu tiền**, không chỉ lúc tạo thanh toán: hai thanh toán mở cùng lúc (hay job gia hạn thu được trước) thì chỉ một lần thu; thanh toán còn lại thành `canceled`, trang ghi "Bạn đã có gói này. Không trừ tiền". App thấy `canceled` thì tải lại `GET /v1/me/subscription`.
+- Bảng này được xét **lại lúc thu tiền**, không chỉ lúc tạo thanh toán: hai thanh toán mở cùng lúc (hay job gia hạn thu được trước) thì chỉ một lần thu; thanh toán còn lại thành `canceled`, trang ghi "Bạn đã có gói này. Không trừ tiền". App thấy `canceled` thì tải lại `GET /v1/payments/subscription`.
 - Đổi tháng → năm: gói năm bắt đầu từ lúc trả (ngày neo mới). Trả kỳ đang nợ: kỳ tính tiếp từ ngày neo cũ (`currentPeriodStart` = `currentPeriodEnd` cũ), không tính từ ngày trả; dòng lịch sử là `subscription_renewal`.
 - Thẻ lưu để gia hạn là thẻ của lần trả thành công gần nhất. Gia hạn không hỏi OTP, không chậm.
 
 ### 19.3. Gói hiện tại
 
-**`GET /v1/me/subscription`** → `200`:
+**`GET /v1/payments/subscription`** → `200`:
 
 ```json
 {
@@ -925,9 +936,9 @@ Chưa từng mua: `subscription: null`, `entitlements` toàn 0. Đã hết: `sta
 
 | Endpoint | Việc |
 |---|---|
-| `POST /v1/me/subscription/cancel` | Hủy gia hạn. `200` như GET. Đã hủy vẫn `200`. Đang `past_due`: hết ngay (`expired`), không thu lại |
-| `POST /v1/me/subscription/resume` | Bật lại gia hạn khi đang `canceled`. `200` như GET. `active`, `past_due` vẫn `200`, không đổi gì |
-| `POST /v1/me/subscription/plan-change` | `{ "planId": "monthly" }`: từ năm về tháng, áp dụng khi hết năm (`nextPlanId`). Gửi lại gói hiện tại để bỏ thay đổi. `200` như GET. Từ tháng lên năm → `409 payment_required` (mua qua §19.2) |
+| `POST /v1/payments/subscription/cancel` | Hủy gia hạn. `200` như GET. Đã hủy vẫn `200`. Đang `past_due`: hết ngay (`expired`), không thu lại |
+| `POST /v1/payments/subscription/resume` | Bật lại gia hạn khi đang `canceled`. `200` như GET. `active`, `past_due` vẫn `200`, không đổi gì |
+| `POST /v1/payments/subscription/plan-change` | `{ "planId": "monthly" }`: từ năm về tháng, áp dụng khi hết năm (`nextPlanId`). Gửi lại gói hiện tại để bỏ thay đổi. `200` như GET. Từ tháng lên năm → `409 payment_required` (mua qua §19.2) |
 
 Không có gói phù hợp để thao tác → `409 no_active_subscription`.
 
@@ -943,7 +954,7 @@ Không có gói phù hợp để thao tác → `409 no_active_subscription`.
 - Sau lần gia hạn thứ 6 của tài khoản test, `status` là `canceled` và gói hết khi kỳ đó hết. `resume` lúc đó cho thêm 6 lần.
 - Xóa tài khoản: gói mất theo, không thu nữa; dòng giao dịch được giữ.
 
-### 19.4. `GET /v1/me/transactions?cursor=&limit=20`
+### 19.4. `GET /v1/payments/transactions?cursor=&limit=20`
 
 ```json
 {
@@ -961,7 +972,7 @@ Không có gói phù hợp để thao tác → `409 no_active_subscription`.
 - Mới nhất trước. Cursor, `limit` (1..50, mặc định 20) và lỗi `400 invalid_parameter` như §14.2. `no-store`. Không cờ nào chặn (§13.4). Chỉ trả dòng của user đang đăng nhập.
 - Mọi trường luôn có mặt. `failureCode` chỉ khác `null` khi `failed` (mã như §19.2). `credits`: số credit dòng này cộng (+) hoặc trừ lại (âm, ở dòng `refund`); `null` khi không phải nạp; dòng nạp `failed` vẫn có số credit của gói định mua (chưa cộng). `periodStart`, `periodEnd`: `null` khi không phải gói.
 - Hoàn tiền một kỳ gói: kỳ đang chạy → gói `expired` ngay (kể cả đang chờ đổi gói hay `past_due`), không thu nữa; kỳ cũ → chỉ trả tiền, gói giữ nguyên.
-- **Hoàn tiền** (người vận hành làm ở `/admin/transactions`, app không có API): thêm một dòng `kind: "refund"`, `status: "succeeded"`, `productId` và `cardLast4` của lần thu được hoàn, `amountVnd` và `credits` âm, kỳ gói chép từ dòng gốc. Dòng gốc giữ nguyên `succeeded`, không có trường nào trỏ giữa hai dòng. Credit bị trừ lại, có dòng `reason: "refund"` ở §14.2. `GET /v1/payments/{id}` của thanh toán đó vẫn `succeeded`. Không có push hay sự kiện.
+- **Hoàn tiền** (người vận hành làm ở `/admin/transactions`, app không có API): thêm một dòng `kind: "refund"`, `status: "succeeded"`, `productId` và `cardLast4` của lần thu được hoàn, `amountVnd` và `credits` âm, kỳ gói chép từ dòng gốc. Dòng gốc giữ nguyên `succeeded`, không có trường nào trỏ giữa hai dòng. Credit bị trừ lại, có dòng `reason: "refund"` ở §14.2. `GET /v1/payments/orders/{id}` của thanh toán đó vẫn `succeeded`. Không có push hay sự kiện.
 
 | Dòng nạp đã hoàn | `kind` | `amountVnd` | `credits` |
 |---|---|---|---|

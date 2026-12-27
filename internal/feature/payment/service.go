@@ -196,7 +196,7 @@ func (s *Service) view(ctx context.Context, p db.Payment) (View, error) {
 	return v, nil
 }
 
-// Created is the answer of POST /v1/payments.
+// Created is the answer of POST /v1/payments/orders.
 type Created struct {
 	Payment     View   `json:"payment"`
 	CheckoutURL string `json:"checkoutUrl"`

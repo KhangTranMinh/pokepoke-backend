@@ -63,7 +63,7 @@ func (e *env) spend(user, key string, amount int64) error {
 
 func (e *env) history(user, query string) (items []map[string]any, next string) {
 	e.t.Helper()
-	w, out := e.api(user, "GET", "/v1/me/transactions"+query, "")
+	w, out := e.api(user, "GET", "/v1/payments/transactions"+query, "")
 	if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" {
 		e.t.Fatal(w.Code, w.Header(), w.Body.String())
 	}
@@ -76,7 +76,7 @@ func (e *env) history(user, query string) (items []map[string]any, next string) 
 
 func TestTransactions_Contract(t *testing.T) {
 	e := newEnv(t, "u1", "u2")
-	w, _ := e.api("u1", "GET", "/v1/me/transactions", "")
+	w, _ := e.api("u1", "GET", "/v1/payments/transactions", "")
 	if got := strings.TrimSpace(w.Body.String()); got != `{"items":[],"nextCursor":null}` {
 		t.Fatal(got)
 	}
@@ -114,7 +114,7 @@ func TestTransactions_Contract(t *testing.T) {
 	if other, _ := e.history("u2", ""); len(other) != 0 {
 		t.Fatal("another user sees", other)
 	}
-	if w, _ := e.api("", "GET", "/v1/me/transactions", ""); w.Code != 401 {
+	if w, _ := e.api("", "GET", "/v1/payments/transactions", ""); w.Code != 401 {
 		t.Fatal(w.Code)
 	}
 	// The payment itself stays succeeded; the balance is the one now.
@@ -159,7 +159,7 @@ func TestTransactions_PagingOverEqualTimesAndBadParameters(t *testing.T) {
 		t.Fatal("full page", len(items), next)
 	}
 	for _, q := range []string{"limit=0", "limit=51", "limit=x", "cursor=%21", "cursor=" + base64.RawURLEncoding.EncodeToString([]byte("0"))} {
-		w, out := e.api("u1", "GET", "/v1/me/transactions?"+q, "")
+		w, out := e.api("u1", "GET", "/v1/payments/transactions?"+q, "")
 		if w.Code != 400 || out["error"].(map[string]any)["code"] != "invalid_parameter" {
 			t.Error(q, w.Code, w.Body.String())
 		}

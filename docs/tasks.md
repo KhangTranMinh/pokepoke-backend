@@ -234,6 +234,10 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 - [x] **B49: Đổi deeplink `store` thành `me/...`.** Xong 2026-12-27. `store` → `me/credit`, `store/subscription` → `me/subscription` (api.md §22); chiến dịch đã lưu được đổi theo (migration 022); bỏ tên màn `store`. App: Android T60, iOS I37.
 
+- [x] **B50: Gom API thanh toán vào `/v1/payments/`.** Xong 2026-12-27. `products`, `orders`, `transactions`, `subscription` (api.md §19); JSON giữ nguyên. Đường dẫn cũ còn chạy tạm.
+
+- [ ] **B51: Xoá đường dẫn thanh toán cũ.** *(Sau khi hai app đã chuyển: Android T62, iOS I39.)* Bỏ khối "Đường dẫn cũ" ở `payment/http.go`, `oldpaths_test.go` và bảng ở api.md §19.
+
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
 
 Hoãn lại sau Phase 3 (2026-12-25), trừ D15.

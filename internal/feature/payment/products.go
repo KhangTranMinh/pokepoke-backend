@@ -51,7 +51,7 @@ var (
 	}
 )
 
-// Catalog is the body of GET /v1/store.
+// Catalog is the body of GET /v1/payments/products.
 type Catalog struct {
 	CreditPacks []CreditPack `json:"creditPacks"`
 	Plans       []Plan       `json:"plans"`

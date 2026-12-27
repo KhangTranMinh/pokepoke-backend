@@ -448,7 +448,7 @@ Hoàn tiền (trên **[TRÌNH DUYỆT]**): bấm thời điểm của giao dịc
 **Thử trọn vòng đời trong khoảng 20 phút** (cần cờ `subscription` bật cho tài khoản thử ở `/admin/features`):
 
 1. **[TRÌNH DUYỆT]** `/admin/subscriptions` → **Open account** (email của tài khoản thử) → **Review: mark as test account** → **Confirm**. Đánh dấu **trước khi mua**.
-2. Trong app mua gói tháng (hoặc gọi `POST /v1/payments` với `"productId":"monthly"`), trả bằng thẻ `9999 0000 0000 0103`.
+2. Trong app mua gói tháng (hoặc gọi `POST /v1/payments/orders` với `"productId":"monthly"`), trả bằng thẻ `9999 0000 0000 0103`.
 3. Cứ 3 phút gói gia hạn một lần (xem ở trang này và `/admin/transactions`); sau 6 lần thành `canceled`, 3 phút sau `expired` (tổng khoảng 21 phút). Gói năm: 10 phút một kỳ.
 4. Thử gia hạn lỗi: mua bằng thẻ `9999 0000 0000 0707` (gia hạn bị từ chối) → sau 3 phút `past_due`, 1 phút sau `expired`. Trong 1 phút đó mua lại cùng gói bằng thẻ `...0103` để đổi thẻ.
 

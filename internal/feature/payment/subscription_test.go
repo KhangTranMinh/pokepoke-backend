@@ -69,10 +69,10 @@ func (e *env) at(when string) {
 	e.clk.add(t.Sub(e.clk.Now()))
 }
 
-// plan is the subscription of user as GET /v1/me/subscription shows it.
+// plan is the subscription of user as GET /v1/payments/subscription shows it.
 func (e *env) plan(user string) map[string]any {
 	e.t.Helper()
-	w, out := e.api(user, "GET", "/v1/me/subscription", "")
+	w, out := e.api(user, "GET", "/v1/payments/subscription", "")
 	if w.Code != 200 {
 		e.t.Fatal(w.Code, w.Body.String())
 	}
@@ -476,14 +476,14 @@ func TestPurchase_ThePlanOneHasIsRefused(t *testing.T) {
 	e := newPlanEnv(t, "u1", "u2")
 	e.subscribe("u1", "monthly", cardOK)
 	body := func(plan string) string { return `{"requestId":"` + nextRequest() + `","productId":"` + plan + `"}` }
-	e.wantError("u1", "POST", "/v1/payments", body("monthly"), 409, "subscription_exists")
+	e.wantError("u1", "POST", "/v1/payments/orders", body("monthly"), 409, "subscription_exists")
 	e.subscribe("u2", "yearly", cardOK)
-	e.wantError("u2", "POST", "/v1/payments", body("monthly"), 409, "subscription_exists")
-	e.wantError("u2", "POST", "/v1/payments", body("yearly"), 409, "subscription_exists")
+	e.wantError("u2", "POST", "/v1/payments/orders", body("monthly"), 409, "subscription_exists")
+	e.wantError("u2", "POST", "/v1/payments/orders", body("yearly"), 409, "subscription_exists")
 	if _, err := e.svc.CancelSubscription(t.Context(), "u1"); err != nil {
 		t.Fatal(err)
 	}
-	e.wantError("u1", "POST", "/v1/payments", body("monthly"), 409, "subscription_exists")
+	e.wantError("u1", "POST", "/v1/payments/orders", body("monthly"), 409, "subscription_exists")
 	e.at("2027-02-20T08:00:00Z") // over, the job has not looked yet
 	e.subscribe("u1", "monthly", cardOK)
 	e.wantPlan("u1", "monthly", "active", "2027-02-20T08:00:00Z", "2027-03-20T08:00:00Z")
@@ -523,19 +523,19 @@ func TestPurchase_TwoPaymentsAtOnceBuyOnePlan(t *testing.T) {
 func TestPlanChange_MonthToYearAtOnceAndYearToMonthAtTheEnd(t *testing.T) {
 	e := newPlanEnv(t, "u1")
 	e.subscribe("u1", "monthly", cardOK)
-	e.wantError("u1", "POST", "/v1/me/subscription/plan-change", `{"planId":"yearly"}`, 409, "payment_required")
+	e.wantError("u1", "POST", "/v1/payments/subscription/plan-change", `{"planId":"yearly"}`, 409, "payment_required")
 	e.clk.add(24 * time.Hour)
 	e.subscribe("u1", "yearly", cardOK)
 	e.wantPlan("u1", "yearly", "active", "2027-01-21T08:00:00Z", "2028-01-21T08:00:00Z")
-	if w, out := e.api("u1", "POST", "/v1/me/subscription/plan-change", `{"planId":"monthly"}`); w.Code != 200 ||
+	if w, out := e.api("u1", "POST", "/v1/payments/subscription/plan-change", `{"planId":"monthly"}`); w.Code != 200 ||
 		out["subscription"].(map[string]any)["nextPlanId"] != "monthly" {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	if w, out := e.api("u1", "POST", "/v1/me/subscription/plan-change", `{"planId":"yearly"}`); w.Code != 200 ||
+	if w, out := e.api("u1", "POST", "/v1/payments/subscription/plan-change", `{"planId":"yearly"}`); w.Code != 200 ||
 		out["subscription"].(map[string]any)["nextPlanId"] != nil {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	e.api("u1", "POST", "/v1/me/subscription/plan-change", `{"planId":"monthly"}`)
+	e.api("u1", "POST", "/v1/payments/subscription/plan-change", `{"planId":"monthly"}`)
 	e.at("2027-02-20T08:00:00Z") // the old month is nothing any more
 	if n := e.renew(); n != (payment.Renewals{}) {
 		t.Fatal(n)
@@ -548,28 +548,28 @@ func TestPlanChange_MonthToYearAtOnceAndYearToMonthAtTheEnd(t *testing.T) {
 	if s["nextPlanId"] != nil || e.text("SELECT amount_vnd FROM payment_transactions ORDER BY seq DESC LIMIT 1") != "99000" {
 		t.Fatal(s)
 	}
-	e.wantError("u1", "POST", "/v1/me/subscription/plan-change", `{"planId":"weekly"}`, 400, "invalid_parameter")
-	e.wantError("u1", "POST", "/v1/me/subscription/plan-change", `{}`, 400, "invalid_body")
+	e.wantError("u1", "POST", "/v1/payments/subscription/plan-change", `{"planId":"weekly"}`, 400, "invalid_parameter")
+	e.wantError("u1", "POST", "/v1/payments/subscription/plan-change", `{}`, 400, "invalid_body")
 }
 
 func TestCancelAndResume(t *testing.T) {
 	e := newPlanEnv(t, "u1")
 	for _, path := range []string{"cancel", "resume"} {
-		e.wantError("u1", "POST", "/v1/me/subscription/"+path, "", 409, "no_active_subscription")
+		e.wantError("u1", "POST", "/v1/payments/subscription/"+path, "", 409, "no_active_subscription")
 	}
-	e.wantError("u1", "POST", "/v1/me/subscription/plan-change", `{"planId":"monthly"}`, 409, "no_active_subscription")
+	e.wantError("u1", "POST", "/v1/payments/subscription/plan-change", `{"planId":"monthly"}`, 409, "no_active_subscription")
 	e.subscribe("u1", "monthly", cardOK)
 	// Selling off changes nothing for who bought (api.md §13.4).
 	delete(e.flags, flags.Subscription)
-	e.wantError("u1", "POST", "/v1/me/subscription/plan-change", `{"planId":"monthly"}`, 403, "feature_disabled")
+	e.wantError("u1", "POST", "/v1/payments/subscription/plan-change", `{"planId":"monthly"}`, 403, "feature_disabled")
 	for _, c := range []struct{ path, want string }{{"cancel", "canceled"}, {"cancel", "canceled"}, {"resume", "active"}, {"resume", "active"}, {"cancel", "canceled"}} {
-		w, out := e.api("u1", "POST", "/v1/me/subscription/"+c.path, "")
+		w, out := e.api("u1", "POST", "/v1/payments/subscription/"+c.path, "")
 		if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" || out["subscription"].(map[string]any)["status"] != c.want {
 			t.Fatal(c, w.Code, w.Body.String())
 		}
 	}
 	e.at("2027-02-20T08:00:00Z")
-	e.wantError("u1", "POST", "/v1/me/subscription/resume", "", 409, "no_active_subscription")
+	e.wantError("u1", "POST", "/v1/payments/subscription/resume", "", 409, "no_active_subscription")
 	if n := e.renew(); n.Expired != 1 || e.charges() != 1 {
 		t.Fatal(n)
 	}
@@ -578,7 +578,7 @@ func TestCancelAndResume(t *testing.T) {
 		if path == "" {
 			method = "GET"
 		}
-		e.wantError("", method, "/v1/me/subscription"+path, "", 401, "unauthorized")
+		e.wantError("", method, "/v1/payments/subscription"+path, "", 401, "unauthorized")
 	}
 }
 
@@ -751,18 +751,18 @@ func TestDeletedAccount_TheJobLeavesItAndTheLinesStay(t *testing.T) {
 	if e.charges() != 1 {
 		t.Fatal(e.charges())
 	}
-	e.wantError("u1", "POST", "/v1/me/subscription/cancel", "", 409, "no_active_subscription")
+	e.wantError("u1", "POST", "/v1/payments/subscription/cancel", "", 409, "no_active_subscription")
 }
 
 func TestSubscription_Contract(t *testing.T) {
 	e := newPlanEnv(t, "u1")
-	w, _ := e.api("u1", "GET", "/v1/me/subscription", "")
+	w, _ := e.api("u1", "GET", "/v1/payments/subscription", "")
 	if got := strings.TrimSpace(w.Body.String()); got != `{"subscription":null,"entitlements":{"rewardDiscountPercent":0,"quizRetries":0}}` ||
 		w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal(got)
 	}
 	e.subscribe("u1", "monthly", cardOK)
-	w, _ = e.api("u1", "GET", "/v1/me/subscription", "")
+	w, _ = e.api("u1", "GET", "/v1/payments/subscription", "")
 	want := `{"subscription":{"planId":"monthly","status":"active","currentPeriodStart":"2027-01-20T08:00:00Z",` +
 		`"currentPeriodEnd":"2027-02-20T08:00:00Z","graceEndsAt":null,"nextPlanId":null,"cardLast4":"0103","testMode":false},` +
 		`"entitlements":{"rewardDiscountPercent":5,"quizRetries":1}}`
