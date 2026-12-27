@@ -236,6 +236,8 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 - [x] **B50: Gom API thanh toán vào `/v1/payments/`.** Xong 2026-12-27. `products`, `orders`, `transactions`, `subscription` (api.md §19); JSON giữ nguyên. Đường dẫn cũ còn chạy tạm.
 
+- [x] **B52: Tên màn `profile` thành `me`.** Xong 2026-12-27. `screen_viewed` dùng `me` cho khớp tab và deeplink (api.md §15.3). App: Android T63, iOS I40. Ghi quy tắc "đang phát triển, không cần tương thích bản cũ" vào CLAUDE.md.
+
 - [ ] **B51: Xoá đường dẫn thanh toán cũ.** *(Sau khi hai app đã chuyển: Android T62, iOS I39.)* Bỏ khối "Đường dẫn cũ" ở `payment/http.go`, `oldpaths_test.go` và bảng ở api.md §19.
 
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động

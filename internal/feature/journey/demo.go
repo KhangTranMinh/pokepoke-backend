@@ -289,7 +289,7 @@ func (g *generator) browse() {
 				g.plan()
 			}
 		default:
-			g.screen("profile")
+			g.screen("me")
 			if g.chance(30) {
 				g.screen("credit_history")
 			}
@@ -317,7 +317,7 @@ func (g *generator) shop() {
 
 // plan is the buy funnel: no payment exists, only its events.
 func (g *generator) plan() {
-	g.screen("profile")
+	g.screen("me")
 	g.screen("subscription")
 	if !g.chance(40) {
 		return
