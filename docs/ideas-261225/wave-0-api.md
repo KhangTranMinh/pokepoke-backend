@@ -38,7 +38,6 @@ Thiếu hoặc sai định dạng: server coi như không có, không báo lỗi
   "features": {
     "credit_balance": true,
     "event_tracking": true,
-    "cross_platform_demo": false,
     "quiz": false,
     "chatbot": false,
     "rewards": false,
@@ -159,7 +158,7 @@ Response `200`:
 | `screen_viewed` | `screen` (bắt buộc), `pokemonId` (chỉ `details`) | Màn hiện ra. Quay lại cùng màn từ nền không tính |
 | `push_opened` | `topic` | Bấm notification |
 
-`screen`: `onboarding`, `login`, `home`, `details`, `favourite`, `profile`, `sessions`, `credit_history`, `cross_platform_demo`.
+`screen`: `onboarding`, `login`, `home`, `details`, `favourite`, `profile`, `sessions`, `credit_history`.
 
 Tên và danh sách màn khai báo ở server. Thêm mới phải sửa bảng này trước.
 
