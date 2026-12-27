@@ -328,7 +328,7 @@ func TestAppearance_ParallelPuts(t *testing.T) {
 	}
 }
 
-// The plan comparison of GET /v1/store must count what can really be chosen.
+// The plan comparison of GET /v1/payments/products must count what can really be chosen.
 func TestCatalog_AgreesWithTheBenefitsTable(t *testing.T) {
 	options := map[string][]Option{"avatar_frames": catalog.Frames, "themes": catalog.Themes, "app_icons": catalog.Icons}
 	seen := 0

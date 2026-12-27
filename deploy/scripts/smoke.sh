@@ -131,14 +131,14 @@ for req in "PUT /v1/me/cart/items/1" "DELETE /v1/me/cart/items/1" "POST /v1/me/c
 done
 
 # Thanh toán giả lập (B35): API không token -> 401; trang /pay/ với mã sai -> 404 (Caddy chuyển tới backend).
-check "store without token" /v1/store 401
-check "payment without token" /v1/payments/00000000-0000-4000-8000-000000000001 401
-check "transactions without token" /v1/me/transactions 401
+check "products without token" /v1/payments/products 401
+check "payment without token" /v1/payments/orders/00000000-0000-4000-8000-000000000001 401
+check "transactions without token" /v1/payments/transactions 401
 check "payment page with an unknown code" /pay/smoke 404
 # Gói (B37): cũng 401.
-check "subscription without token" /v1/me/subscription 401
+check "subscription without token" /v1/payments/subscription 401
 for path in cancel resume plan-change; do
-  got=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X POST "$BASE/v1/me/subscription/$path" 2>/dev/null || true)
+  got=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X POST "$BASE/v1/payments/subscription/$path" 2>/dev/null || true)
   if [ "$got" = "401" ]; then
     echo "ok   subscription $path without token -> 401"
   else
@@ -147,7 +147,7 @@ for path in cancel resume plan-change; do
   fi
 done
 got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \
-  -d '{"requestId":"00000000-0000-4000-8000-000000000001","productId":"credit_100"}' "$BASE/v1/payments" 2>/dev/null || true)
+  -d '{"requestId":"00000000-0000-4000-8000-000000000001","productId":"credit_100"}' "$BASE/v1/payments/orders" 2>/dev/null || true)
 if [ "$got" = "401" ]; then
   echo "ok   create payment without token -> 401"
 else

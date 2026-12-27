@@ -13,8 +13,8 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
 
-// Handler serves GET /v1/store, POST /v1/payments, GET /v1/payments/{id},
-// GET /v1/me/transactions and /v1/me/subscription*.
+// Handler serves GET /v1/payments/products, POST /v1/payments/orders, GET /v1/payments/orders/{id},
+// GET /v1/payments/transactions and /v1/payments/subscription*.
 type Handler struct {
 	svc   *Service
 	auth  auth.Authenticator
@@ -28,21 +28,40 @@ func NewHandler(svc *Service, a auth.Authenticator, f flags.Checker, log *slog.L
 }
 
 // Register adds the routes to mux. All need a bearer token; only buying and
-// changing the plan are refused by a flag (api.md §13.4): the store lists
-// nothing of a kind that is off, while payments, their history and the plan
+// changing the plan are refused by a flag (api.md §13.4): the products list
+// holds nothing of a kind that is off, while orders, their history and the plan
 // that was bought can always be read, canceled and resumed.
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /v1/store", auth.Require(h.auth, h.log, h.store))
-	mux.HandleFunc("POST /v1/payments", auth.Require(h.auth, h.log, h.create))
-	mux.HandleFunc("GET /v1/payments/{id}", auth.Require(h.auth, h.log, h.get))
-	mux.HandleFunc("GET /v1/me/transactions", auth.Require(h.auth, h.log, h.transactions))
-	mux.HandleFunc("GET /v1/me/subscription", auth.Require(h.auth, h.log, h.subscription("read subscription", h.svc.Subscription)))
-	mux.HandleFunc("POST /v1/me/subscription/cancel", auth.Require(h.auth, h.log, h.subscription("cancel subscription", h.svc.CancelSubscription)))
-	mux.HandleFunc("POST /v1/me/subscription/resume", auth.Require(h.auth, h.log, h.subscription("resume subscription", h.svc.ResumeSubscription)))
-	mux.HandleFunc("POST /v1/me/subscription/plan-change", auth.Require(h.auth, h.log, flags.Require(h.flags, flags.Subscription, h.planChange)))
+	products := auth.Require(h.auth, h.log, h.products)
+	createOrder := auth.Require(h.auth, h.log, h.create)
+	order := auth.Require(h.auth, h.log, h.get)
+	transactions := auth.Require(h.auth, h.log, h.transactions)
+	subscription := auth.Require(h.auth, h.log, h.subscription("read subscription", h.svc.Subscription))
+	cancel := auth.Require(h.auth, h.log, h.subscription("cancel subscription", h.svc.CancelSubscription))
+	resume := auth.Require(h.auth, h.log, h.subscription("resume subscription", h.svc.ResumeSubscription))
+	planChange := auth.Require(h.auth, h.log, flags.Require(h.flags, flags.Subscription, h.planChange))
+
+	mux.HandleFunc("GET /v1/payments/products", products)
+	mux.HandleFunc("POST /v1/payments/orders", createOrder)
+	mux.HandleFunc("GET /v1/payments/orders/{id}", order)
+	mux.HandleFunc("GET /v1/payments/transactions", transactions)
+	mux.HandleFunc("GET /v1/payments/subscription", subscription)
+	mux.HandleFunc("POST /v1/payments/subscription/cancel", cancel)
+	mux.HandleFunc("POST /v1/payments/subscription/resume", resume)
+	mux.HandleFunc("POST /v1/payments/subscription/plan-change", planChange)
+
+	// Đường dẫn cũ, giữ tới khi hai app đã chuyển sang /v1/payments/*; B51 xoá.
+	mux.HandleFunc("GET /v1/store", products)
+	mux.HandleFunc("POST /v1/payments", createOrder)
+	mux.HandleFunc("GET /v1/payments/{id}", order)
+	mux.HandleFunc("GET /v1/me/transactions", transactions)
+	mux.HandleFunc("GET /v1/me/subscription", subscription)
+	mux.HandleFunc("POST /v1/me/subscription/cancel", cancel)
+	mux.HandleFunc("POST /v1/me/subscription/resume", resume)
+	mux.HandleFunc("POST /v1/me/subscription/plan-change", planChange)
 }
 
-func (h *Handler) store(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) products(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	subject := flags.SubjectFrom(r)
 	httpx.WriteJSON(w, http.StatusOK, StoreCatalog(

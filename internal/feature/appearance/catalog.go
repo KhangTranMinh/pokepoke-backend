@@ -3,7 +3,7 @@ package appearance
 import "github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
 
 // Nguồn duy nhất của id khung / giao diện / icon và gói mở khóa chúng (plan.md §13.2: hằng số, không phải
-// bảng). Màu và hình nằm trong app. Bảng quyền lợi của GET /v1/store phải đếm khớp (có test).
+// bảng). Màu và hình nằm trong app. Bảng quyền lợi của GET /v1/payments/products phải đếm khớp (có test).
 // Không xóa id đã phát hành: app và lựa chọn đã lưu còn dùng nó.
 
 // Option is a frame, theme or icon and the smallest plan that unlocks it.

@@ -172,7 +172,7 @@ func (e *env) api(user, method, path, body string) (*httptest.ResponseRecorder, 
 // buy creates a payment and returns its id and page path.
 func (e *env) buy(user, request, product string) (id, page string) {
 	e.t.Helper()
-	w, out := e.api(user, "POST", "/v1/payments", `{"requestId":"`+request+`","productId":"`+product+`"}`)
+	w, out := e.api(user, "POST", "/v1/payments/orders", `{"requestId":"`+request+`","productId":"`+product+`"}`)
 	if w.Code != http.StatusCreated {
 		e.t.Fatal(w.Code, w.Body.String())
 	}
@@ -185,7 +185,7 @@ func (e *env) buy(user, request, product string) (id, page string) {
 
 func (e *env) status(user, id string) map[string]any {
 	e.t.Helper()
-	w, out := e.api(user, "GET", "/v1/payments/"+id, "")
+	w, out := e.api(user, "GET", "/v1/payments/orders/"+id, "")
 	if w.Code != http.StatusOK {
 		e.t.Fatal(w.Code, w.Body.String())
 	}
@@ -321,19 +321,19 @@ func (e *env) paidOnce(user, id string) {
 
 func TestStore_ListsOnlyWhatIsOnSale(t *testing.T) {
 	e := newEnv(t, "u1")
-	w, out := e.api("u1", "GET", "/v1/store", "")
+	w, out := e.api("u1", "GET", "/v1/payments/products", "")
 	if w.Code != 200 || len(out["creditPacks"].([]any)) != 3 || len(out["plans"].([]any)) != 0 || len(out["benefits"].([]any)) != 0 {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	has(t, w.Body.String(), `{"id":"credit_300","credits":300,"priceVnd":25000}`)
 	delete(e.flags, flags.Topup)
 	e.flags[flags.Subscription] = true
-	w, out = e.api("u1", "GET", "/v1/store", "")
+	w, out = e.api("u1", "GET", "/v1/payments/products", "")
 	if len(out["creditPacks"].([]any)) != 0 || len(out["plans"].([]any)) != 2 || len(out["benefits"].([]any)) != 5 {
 		t.Fatal(w.Body.String())
 	}
 	has(t, w.Body.String(), `{"key":"app_icons","platforms":["ios"],"values":{"free":0,"monthly":2,"yearly":-1}}`)
-	if w, _ := e.api("", "GET", "/v1/store", ""); w.Code != 401 {
+	if w, _ := e.api("", "GET", "/v1/payments/products", ""); w.Code != 401 {
 		t.Fatal(w.Code)
 	}
 }
@@ -355,7 +355,7 @@ func TestCreate_Contract(t *testing.T) {
 		}
 	}
 	// The same requestId again: the same payment and link, whatever the product says.
-	w, out := e.api("u1", "POST", "/v1/payments", `{"requestId":"`+strings.ToUpper(reqA)+`","productId":"credit_100"}`)
+	w, out := e.api("u1", "POST", "/v1/payments/orders", `{"requestId":"`+strings.ToUpper(reqA)+`","productId":"credit_100"}`)
 	if w.Code != 200 || out["checkoutUrl"] != baseURL+page || out["payment"].(map[string]any)["productId"] != "credit_300" {
 		t.Fatal(w.Code, w.Body.String())
 	}
@@ -363,7 +363,7 @@ func TestCreate_Contract(t *testing.T) {
 	if other, otherPage := e.buy("u2", reqA, "credit_300"); other == id || otherPage == page {
 		t.Fatal(other)
 	}
-	for path, user := range map[string]string{"/v1/payments/" + id: "u2", "/v1/payments/nope": "u1", "/v1/payments/" + reqB: "u1"} {
+	for path, user := range map[string]string{"/v1/payments/orders/" + id: "u2", "/v1/payments/orders/nope": "u1", "/v1/payments/orders/" + reqB: "u1"} {
 		if w, _ := e.api(user, "GET", path, ""); w.Code != 404 {
 			t.Fatal(path, w.Code)
 		}
@@ -378,24 +378,24 @@ func TestCreate_Contract(t *testing.T) {
 		`{"requestId":"` + reqB + `","productId":"nope"}`:    {400, "invalid_parameter"},
 		`{"requestId":"` + reqB + `","productId":"monthly"}`: {403, "feature_disabled"},
 	} {
-		w, out := e.api("u1", "POST", "/v1/payments", body)
+		w, out := e.api("u1", "POST", "/v1/payments/orders", body)
 		if w.Code != want.code || out["error"].(map[string]any)["code"] != want.err {
 			t.Fatal(body, w.Code, w.Body.String())
 		}
 	}
 	e.flags[flags.Subscription] = true
-	if w, out := e.api("u1", "POST", "/v1/payments", `{"requestId":"`+reqB+`","productId":"yearly"}`); w.Code != 201 ||
+	if w, out := e.api("u1", "POST", "/v1/payments/orders", `{"requestId":"`+reqB+`","productId":"yearly"}`); w.Code != 201 ||
 		out["payment"].(map[string]any)["amountVnd"] != 990000.0 {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	// Selling off: no new payment, but the open one can be read and paid.
 	delete(e.flags, flags.Topup)
-	if w, _ := e.api("u1", "POST", "/v1/payments", `{"requestId":"`+reqB+`","productId":"credit_100"}`); w.Code != 403 {
+	if w, _ := e.api("u1", "POST", "/v1/payments/orders", `{"requestId":"`+reqB+`","productId":"credit_100"}`); w.Code != 403 {
 		t.Fatal(w.Code)
 	}
 	e.payWith(page, cardOK)
 	e.paidOnce("u1", id)
-	for _, path := range []string{"/v1/payments/" + id, "/v1/store"} {
+	for _, path := range []string{"/v1/payments/orders/" + id, "/v1/payments/products"} {
 		if w, _ := e.api("", "GET", path, ""); w.Code != 401 {
 			t.Fatal(path, w.Code)
 		}
@@ -438,7 +438,7 @@ func TestCreate_NewSigningKeyGivesAWorkingLink(t *testing.T) {
 	_, old := e.buy("u1", reqA, "credit_100")
 	e.secret = strings.Repeat("z", 32)
 	e.start()
-	w, out := e.api("u1", "POST", "/v1/payments", `{"requestId":"`+reqA+`","productId":"credit_100"}`)
+	w, out := e.api("u1", "POST", "/v1/payments/orders", `{"requestId":"`+reqA+`","productId":"credit_100"}`)
 	page := strings.TrimPrefix(out["checkoutUrl"].(string), baseURL)
 	if w.Code != 200 || page == old {
 		t.Fatal(w.Code, page)
@@ -883,10 +883,10 @@ func TestDeletedUser(t *testing.T) {
 	if w := e.post(other, cardOK.fill(v)); w.Code != 404 {
 		t.Fatal(w.Code)
 	}
-	if w, _ := e.api("u1", "POST", "/v1/payments", `{"requestId":"`+reqB+`","productId":"credit_100"}`); w.Code != 401 {
+	if w, _ := e.api("u1", "POST", "/v1/payments/orders", `{"requestId":"`+reqB+`","productId":"credit_100"}`); w.Code != 401 {
 		t.Fatal(w.Code)
 	}
-	if w, _ := e.api("u1", "GET", "/v1/payments/"+id, ""); w.Code != 404 {
+	if w, _ := e.api("u1", "GET", "/v1/payments/orders/"+id, ""); w.Code != 404 {
 		t.Fatal(w.Code)
 	}
 	// The history stays, without the user; nothing was charged.

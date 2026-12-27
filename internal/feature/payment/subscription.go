@@ -242,7 +242,7 @@ type Entitlements struct {
 	QuizRetries           int `json:"quizRetries"`
 }
 
-// Current is the body of GET /v1/me/subscription.
+// Current is the body of GET /v1/payments/subscription.
 type Current struct {
 	Subscription *SubscriptionView `json:"subscription"`
 	Entitlements Entitlements      `json:"entitlements"`
