@@ -430,3 +430,4 @@
 | 2026-12-27 | B50 | `/v1/payments/` chỉ là nhóm; một lần mua là `orders`, `{id}` không nằm ngang hàng với `products`, `transactions` | Thêm loại mới (thẻ, mã giảm giá...) là thêm đường dẫn con, không phải tránh đụng `{id}` |
 | 2026-12-27 | B50 | `subscription` cũng vào `/v1/payments/`, nhưng deeplink vẫn là `me/subscription`; không tách `topup` / `purchase` | API nói dữ liệu thuộc phần nào, deeplink nói màn nằm ở đâu; nạp và mua gói cùng một luồng, server phân biệt bằng `productId` |
 | 2026-12-27 | B50 | JSON giữ nguyên (`{ "payment": ... }`), đường dẫn cũ chạy song song tới B51 | App chỉ phải đổi đường dẫn; merge theo thứ tự nào cũng không gãy |
+| 2026-12-27 | B52 | Tên màn `profile` đổi thẳng thành `me`, sự kiện cũ giữ nguyên trong DB, không nhận tên cũ | App đang phát triển, chưa có người dùng (CLAUDE.md) |

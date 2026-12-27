@@ -547,7 +547,7 @@ Response `200` cho ví dụ trên: `{ "accepted": 2, "duplicates": 0, "rejected"
 | `screen_viewed` | `screen` (bắt buộc), `pokemonId` (số, chỉ `details`) | Màn hiện ra. Quay lại cùng màn từ nền không tính | 0 |
 | `push_opened` | `topic` (push Pokémon ngẫu nhiên) **hoặc** `messageId` (push CRM, §21.4) | Bấm notification | 0, 5 |
 
-`screen`: đợt 0 `onboarding`, `login`, `home`, `details`, `favourite`, `profile`, `sessions`, `credit_history`; đợt 1 `explore`, `quiz`; đợt 2 `chat`; đợt 3 `rewards`, `cart`, `collection`; đợt 4 `subscription`, `transactions`, `appearance`.
+`screen`: đợt 0 `onboarding`, `login`, `home`, `details`, `favourite`, `me`, `sessions`, `credit_history`; đợt 1 `explore`, `quiz`; đợt 2 `chat`; đợt 3 `rewards`, `cart`, `collection`; đợt 4 `subscription`, `transactions`, `appearance`.
 
 Tên và danh sách màn khai báo ở server. Thêm mới phải sửa bảng này trước.
 

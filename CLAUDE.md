@@ -53,6 +53,7 @@ Backend của app Poke Poke (Go + SQLite, chạy trên VPS). Tài liệu: [`docs
 - Cấu hình chỉ từ biến môi trường (`internal/platform/config`, `docs/plan.md` §10); không hardcode URL / port / đường dẫn theo môi trường. Code không biết có bao nhiêu môi trường.
 - Log: `log/slog` JSON, có `requestId`. **Không bao giờ** log token, ID token, header `Authorization`, mật khẩu, OTP, secret.
 - SQL: viết trong `internal/platform/db/queries/*.sql`, sinh bằng `sqlc`; migration `goose` **chỉ thêm file mới**, không sửa migration đã merge, luôn tương thích ngược (rollback binary không vỡ DB).
+- **Đang trong giai đoạn phát triển, chưa có người dùng:** không cần quan tâm tương thích với app bản cũ hay chuyển đổi dữ liệu đã lưu (deeplink, đường dẫn API, tên sự kiện, chiến dịch...). Đổi thẳng, không giữ tên cũ song song. Schema vẫn đổi bằng file migration mới như dòng trên, vì server tự chạy migration khi deploy. Bỏ quy tắc này khi phát hành prod lần đầu.
 - Test: `testing` table-driven, `httptest`, SQLite file tạm (`t.TempDir()`); không gọi mạng thật (PokeAPI, Google). Tên test mô tả hành vi: `TestSession_ExpiredTokenReturns401` hoặc subtest `t.Run("expired token returns 401", ...)`. Coverage ≥ 80% (không tính `cmd/`).
 - `gofmt` / `goimports`; tên package ngắn, chữ thường; exported chỉ khi package khác cần.
 
