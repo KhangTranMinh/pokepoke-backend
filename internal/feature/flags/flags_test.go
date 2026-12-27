@@ -227,7 +227,6 @@ const sampleFeatures = `{
   "features": {
     "credit_balance": true,
     "event_tracking": true,
-    "cross_platform_demo": false,
     "quiz": false,
     "chatbot": false,
     "rewards": false,

@@ -230,6 +230,8 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 - [x] **B47: Chia `internal/admin/ui` theo loại.** Xong 2026-12-27. Chỉ đổi cấu trúc: root của `ui` còn khung trang, phần dùng chung vào `menu/`, `table/`, `form/`, `widget/`, `format/`, HTML vào `templates/` (plan.md §3). Giao diện giữ nguyên.
 
+- [x] **B48: Bỏ cờ `cross_platform_demo`.** Xong 2026-12-27. Màn demo của Android đã xoá (T58), iOS không có màn này; bỏ cờ và tên màn khỏi code và api.md §13, §15.
+
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
 
 Hoãn lại sau Phase 3 (2026-12-25), trừ D15.

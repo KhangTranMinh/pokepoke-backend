@@ -5,17 +5,16 @@ package flags
 
 // Feature keys (docs/api.md §13.1).
 const (
-	CreditBalance     = "credit_balance"
-	EventTracking     = "event_tracking"
-	CrossPlatformDemo = "cross_platform_demo"
-	Quiz              = "quiz"
-	Chatbot           = "chatbot"
-	Rewards           = "rewards"
-	Collection        = "collection"
-	Topup             = "topup"
-	Subscription      = "subscription"
-	Appearance        = "appearance"
-	InApp             = "inapp"
+	CreditBalance = "credit_balance"
+	EventTracking = "event_tracking"
+	Quiz          = "quiz"
+	Chatbot       = "chatbot"
+	Rewards       = "rewards"
+	Collection    = "collection"
+	Topup         = "topup"
+	Subscription  = "subscription"
+	Appearance    = "appearance"
+	InApp         = "inapp"
 )
 
 // Definition is a declared feature flag.
@@ -27,7 +26,6 @@ type Definition struct {
 var definitions = []Definition{
 	{CreditBalance, "Credit balance line in the app. Off only hides it; no API is refused."},
 	{EventTracking, "Usage events from the app. Off refuses POST /v1/events."},
-	{CrossPlatformDemo, "Cross-platform demo screen. No API."},
 	{Quiz, "Quiz. Off refuses /v1/quizzes/*."},
 	{Chatbot, "Chatbot. Off refuses /v1/chat*."},
 	{Rewards, "Reward shop. Off refuses /v1/rewards, the cart and checkout."},

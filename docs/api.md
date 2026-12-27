@@ -408,7 +408,6 @@ Cả hai header hợp lệ **và** phiên bản < `minVersion` của nền tản
   "features": {
     "credit_balance": true,
     "event_tracking": true,
-    "cross_platform_demo": false,
     "quiz": false,
     "chatbot": false,
     "rewards": false,
@@ -445,7 +444,6 @@ Cả hai header hợp lệ **và** phiên bản < `minVersion` của nền tản
 |---|---|
 | `credit_balance` | Không chặn: chỉ ẩn dòng credit trong app |
 | `event_tracking` | `POST /v1/events` |
-| `cross_platform_demo` | Không có API |
 | `quiz` | `/v1/quizzes/*` |
 | `chatbot` | `/v1/chat*` |
 | `rewards` | `/v1/rewards`, `/v1/me/cart*`, `/v1/me/checkout` |
@@ -549,7 +547,7 @@ Response `200` cho ví dụ trên: `{ "accepted": 2, "duplicates": 0, "rejected"
 | `screen_viewed` | `screen` (bắt buộc), `pokemonId` (số, chỉ `details`) | Màn hiện ra. Quay lại cùng màn từ nền không tính | 0 |
 | `push_opened` | `topic` (push Pokémon ngẫu nhiên) **hoặc** `messageId` (push CRM, §21.4) | Bấm notification | 0, 5 |
 
-`screen`: đợt 0 `onboarding`, `login`, `home`, `details`, `favourite`, `profile`, `sessions`, `credit_history`, `cross_platform_demo`; đợt 1 `explore`, `quiz`; đợt 2 `chat`; đợt 3 `rewards`, `cart`, `collection`; đợt 4 `store`, `subscription`, `transactions`, `appearance`.
+`screen`: đợt 0 `onboarding`, `login`, `home`, `details`, `favourite`, `profile`, `sessions`, `credit_history`; đợt 1 `explore`, `quiz`; đợt 2 `chat`; đợt 3 `rewards`, `cart`, `collection`; đợt 4 `store`, `subscription`, `transactions`, `appearance`.
 
 Tên và danh sách màn khai báo ở server. Thêm mới phải sửa bảng này trước.
 

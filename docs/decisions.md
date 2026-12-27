@@ -424,3 +424,4 @@
 | 2026-12-27 | B46 | Bước xác nhận của các trang khác giữ bảng Now / New; segment bỏ dòng không đổi | Chúng đã chỉ liệt kê phần khác |
 | 2026-12-27 | B46 | Bỏ nút Edit của Segments (trùng link tên), giữ cột vì còn Members / Duplicate / Delete; Campaigns giữ Edit vì tên không phải link | Cột chỉ bỏ khi không còn hành động riêng |
 | 2026-12-27 | B47 | `ui` chia theo loại phần tử (menu, table, form, widget, format), không chia theo trang; các thư mục con không import `ui` | Trang chỉ import phần nó dùng; không vòng import. Test cấu trúc báo khi có file mới nằm ở root của `ui` |
+| 2026-12-27 | B48 | Không migration: dòng `cross_platform_demo` đã lưu (nếu có) nằm yên trong DB | Service chỉ đọc cờ khai báo trong code, dòng thừa không ra API hay trang admin |
