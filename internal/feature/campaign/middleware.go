@@ -73,7 +73,7 @@ func (s *Service) announce(r *http.Request, f flags.Checker, userID string, n no
 	if r.Method == http.MethodGet && r.URL.Path == messagesPath {
 		return
 	}
-	if !s.Pending(userID) || !f.Enabled(r.Context(), flags.InApp, flags.Subject{
+	if !s.Pending(userID) || !f.Enabled(r.Context(), flags.InAppMessage, flags.Subject{
 		UserID: userID, InstallationID: httpx.InstallationID(r),
 		Platform: r.Header.Get(appconfig.HeaderPlatform), Version: r.Header.Get(appconfig.HeaderVersion),
 	}) {

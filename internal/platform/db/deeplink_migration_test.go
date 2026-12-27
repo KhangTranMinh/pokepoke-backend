@@ -16,28 +16,7 @@ func TestDeeplinkMigration_RewritesSavedCampaigns(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = d.Close() }()
-	before := fstest.MapFS{}
-	names, err := fs.Glob(migrationsFS, "migrations/*.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, n := range names {
-		if filepath.Base(n) >= "022" {
-			continue
-		}
-		b, err := migrationsFS.ReadFile(n)
-		if err != nil {
-			t.Fatal(err)
-		}
-		before[filepath.Base(n)] = &fstest.MapFile{Data: b}
-	}
-	p, err := goose.NewProvider(goose.DialectSQLite3, d.Write, before)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.Up(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	migrateBefore(t, d, "022")
 
 	want := map[string]string{
 		"store": "me/credit", "store/subscription": "me/subscription", "me/credit": "me/credit", "rewards": "rewards", "": "",
@@ -60,5 +39,32 @@ func TestDeeplinkMigration_RewritesSavedCampaigns(t *testing.T) {
 		if got != link {
 			t.Errorf("%q became %q, want %q", old, got, link)
 		}
+	}
+}
+
+// migrateBefore runs the migrations with a number lower than number.
+func migrateBefore(t *testing.T, d *DB, number string) {
+	t.Helper()
+	before := fstest.MapFS{}
+	names, err := fs.Glob(migrationsFS, "migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range names {
+		if filepath.Base(n) >= number {
+			continue
+		}
+		b, err := migrationsFS.ReadFile(n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before[filepath.Base(n)] = &fstest.MapFile{Data: b}
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Write, before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Up(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 }

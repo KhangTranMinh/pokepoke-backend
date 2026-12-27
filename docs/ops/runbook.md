@@ -474,7 +474,7 @@ Thử bằng dữ liệu giả (chỉ **local / dev**): cuối trang **Demo data
 
 `https://<tên miền của env>/admin/campaigns`. Không phải làm gì trên VPS (migration `020`, `021` tự chạy khi deploy; push dùng chung khóa FCM của push Pokémon).
 
-1. Bật cờ `inapp` ở `/admin/features` (hoặc thêm tài khoản test vào cờ).
+1. Bật cờ `inapp_message` ở `/admin/features` (hoặc thêm tài khoản test vào cờ).
 2. **New campaign** → điền → **Review** → **Confirm** (đang là `draft`, chưa gửi gì).
 3. **Preview** (giá trị mẫu hoặc của một tài khoản test) và **Test** (gửi thử cho tài khoản test; tài khoản đánh dấu ở `/admin/subscriptions`, 5.13).
 4. **Start**. Job chạy mỗi 30 giây; tài khoản test chờ ngắn 60 lần (30 phút → 30 giây).

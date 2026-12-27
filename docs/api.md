@@ -415,7 +415,7 @@ Cả hai header hợp lệ **và** phiên bản < `minVersion` của nền tản
     "topup": false,
     "subscription": false,
     "appearance": false,
-    "inapp": false
+    "inapp_message": false
   }
 }
 ```
@@ -450,7 +450,7 @@ Cả hai header hợp lệ **và** phiên bản < `minVersion` của nền tản
 | `collection` | `GET /v1/me/rewards` |
 | `topup`, `subscription` | `POST /v1/payments/orders` cho loại sản phẩm tương ứng; `subscription` chặn thêm `plan-change`. `GET /v1/payments/products` trả danh sách rỗng cho loại đang tắt |
 | `appearance` | `PUT /v1/me/appearance` |
-| `inapp` | Không trả 403: `GET /v1/me/inapp-messages` trả rỗng và không gắn `X-InApp-Pending` |
+| `inapp_message` | Không trả 403: `GET /v1/me/inapp-messages` trả rỗng và không gắn `X-InApp-Pending` |
 
 Xem gói hiện tại, hủy / nối lại gia hạn, xem thanh toán và lịch sử giao dịch **không bao giờ bị chặn**: tắt bán không ảnh hưởng gói đã mua.
 
@@ -1053,20 +1053,20 @@ Push Pokémon ngẫu nhiên (§10) giữ nguyên, không liên quan mục này.
 
 - Tối đa 5 tin còn hạn, thứ tự ưu tiên giảm dần (`service` trước `promotion`). `template`: `popup`, `banner`; lạ → bỏ qua tin.
 - `link`: phần sau `://` của deeplink (`quiz`, `rewards/cart`, `pokemon/25`), client tự ghép scheme của mình. `null` → nút chỉ đóng. Không mở được → chỉ đóng.
-- Gọi khi vào foreground (đã đăng nhập, cờ `inapp` bật) và khi thấy header `X-InApp-Pending: 1` ở response của API bất kỳ.
-- Cần Bearer (thiếu / sai → `401`); `Cache-Control: private, no-store`. Cờ `inapp` tắt với người gọi, đang dừng khẩn cấp, hoặc không có gì → `200 {"items":[]}`.
+- Gọi khi vào foreground (đã đăng nhập, cờ `inapp_message` bật) và khi thấy header `X-InApp-Pending: 1` ở response của API bất kỳ.
+- Cần Bearer (thiếu / sai → `401`); `Cache-Control: private, no-store`. Cờ `inapp_message` tắt với người gọi, đang dừng khẩn cấp, hoặc không có gì → `200 {"items":[]}`.
 - Tin còn trong danh sách cho tới khi có `shown` / `clicked` / `dismissed`, hết hạn, hoặc bị server hủy (user đã đạt đích, chiến dịch kết thúc, dừng khẩn cấp). Chiến dịch tạm dừng hoặc user tắt `promotions` → tin bị giữ lại, không trả về.
 - Chữ theo `locale` của bản cài dùng gần nhất: `en*` và chiến dịch có bản tiếng Anh → tiếng Anh, còn lại tiếng Việt. Biến đã được server thay, client hiển thị nguyên văn. `imageUrl` luôn `https`; `expiresAt` RFC 3339 UTC.
 
 **Header `X-InApp-Pending: 1`**
 
-- Gắn vào response của request **đã xác thực** (Bearer hợp lệ) khi người gọi có ít nhất một tin lấy được lúc này: còn hạn, chưa hiện, không bị giữ, cờ `inapp` bật với request đó (theo `X-App-Platform` / `X-App-Version`). Không có tin → **không gửi header** (không bao giờ là `0`). Không phụ thuộc status của response.
+- Gắn vào response của request **đã xác thực** (Bearer hợp lệ) khi người gọi có ít nhất một tin lấy được lúc này: còn hạn, chưa hiện, không bị giữ, cờ `inapp_message` bật với request đó (theo `X-App-Platform` / `X-App-Version`). Không có tin → **không gửi header** (không bao giờ là `0`). Không phụ thuộc status của response.
 - **Không** gắn vào `GET /v1/me/inapp-messages` (tránh vòng lặp tải). Client chỉ gọi lại danh sách khi thấy header, và bỏ qua nếu đang tải.
 - Chiến dịch hành vi **chờ 0 phút**: tin được tạo ngay trong request vừa ghi sự kiện kích hoạt, nên chính response đó (vd. câu hỏi làm hết credit) đã mang header. Sự kiện ghi ngoài request của user (trang `/pay`, job) → tin tạo ở lượt job kế tiếp (tối đa 30 giây).
 
 ### 21.2. `POST /v1/me/inapp-messages/{id}/actions`
 
-`{ "action": "shown" | "clicked" | "dismissed" }` → `204`, idempotent. Tin lạ hoặc của user khác (kể cả `id` không phải UUID) → `404 not_found`; `action` khác → `400 invalid_body` (`fields: ["action"]`). Tin đã hết hạn / bị hủy vẫn nhận (`204`): client có thể gửi bù. Không phụ thuộc cờ `inapp`. Sự kiện `inapp_*` lấy bản cài / phiên từ header như §15.4.
+`{ "action": "shown" | "clicked" | "dismissed" }` → `204`, idempotent. Tin lạ hoặc của user khác (kể cả `id` không phải UUID) → `404 not_found`; `action` khác → `400 invalid_body` (`fields: ["action"]`). Tin đã hết hạn / bị hủy vẫn nhận (`204`): client có thể gửi bù. Không phụ thuộc cờ `inapp_message`. Sự kiện `inapp_*` lấy bản cài / phiên từ header như §15.4.
 
 - Gửi **kể cả khi user tắt theo dõi hành vi**: đây là trạng thái của tin, nếu không gửi thì tin hiện lại mãi. Server tự ghi sự kiện `inapp_*`; client không gửi chúng qua `/v1/events`.
 - Mất mạng: client nhớ id đã hiện, không hiện lại, gửi bù sau.
@@ -1075,7 +1075,7 @@ Push Pokémon ngẫu nhiên (§10) giữ nguyên, không liên quan mục này.
 
 ### 21.3. `GET` · `PUT /v1/me/message-preferences`
 
-`{ "promotions": true }`, mặc định `true`. `PUT` trả `200` cùng body; thiếu `promotions` hoặc sai kiểu → `400 invalid_body`. Tắt thì không nhận tin `promotion` (push và in-app), kể cả tin đang chờ; tin `service` vẫn nhận. Không phụ thuộc cờ `inapp`.
+`{ "promotions": true }`, mặc định `true`. `PUT` trả `200` cùng body; thiếu `promotions` hoặc sai kiểu → `400 invalid_body`. Tắt thì không nhận tin `promotion` (push và in-app), kể cả tin đang chờ; tin `service` vẫn nhận. Không phụ thuộc cờ `inapp_message`.
 
 ### 21.4. Push theo user (chỉ Android)
 
@@ -1098,7 +1098,7 @@ App cũ bỏ qua `type` này (§10.3). Client bỏ qua nếu chưa đăng nhập
 - Luôn đủ 7 khóa; `imageUrl` / `link` rỗng nghĩa là không có (link rỗng: mở app). `category` chọn notification channel. Chữ đã thay biến, theo ngôn ngữ như §21.1. Không có nút.
 - `android.priority = HIGH`, `ttl` = thời gian còn lại của tin, không collapse key. Client bỏ qua tin trùng `messageId`.
 - `messageId` của push **khác** `id` của tin in-app (nếu chiến dịch dùng cả hai kênh). Tin đã hiện / bấm / đóng trong app thì không push nữa; `push_opened` thì tin in-app cùng lần gửi không hiện nữa. Server nhận ra `push_opened` chỉ khi sự kiện gửi kèm user đó (§15.5) và cờ `event_tracking` cho phép; `messageId` của user khác bị bỏ qua.
-- **Luật gửi** (chỉ push): giờ yên lặng 22:00–08:00 giờ VN (chờ tới 08:00, quá hạn thì bỏ); tin `promotion` tối đa 2 trong 24 giờ và 5 trong 7 ngày (cửa sổ trượt) cho một user; mỗi máy nhiều nhất một lần. Push **không** phụ thuộc cờ `inapp`.
+- **Luật gửi** (chỉ push): giờ yên lặng 22:00–08:00 giờ VN (chờ tới 08:00, quá hạn thì bỏ); tin `promotion` tối đa 2 trong 24 giờ và 5 trong 7 ngày (cửa sổ trượt) cho một user; mỗi máy nhiều nhất một lần. Push **không** phụ thuộc cờ `inapp_message`.
 
 ## 22. Deeplink dùng chung (Phase 3)
 
