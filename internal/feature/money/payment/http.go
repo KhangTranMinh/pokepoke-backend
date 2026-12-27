@@ -32,33 +32,14 @@ func NewHandler(svc *Service, a auth.Authenticator, f flags.Checker, log *slog.L
 // holds nothing of a kind that is off, while orders, their history and the plan
 // that was bought can always be read, canceled and resumed.
 func (h *Handler) Register(mux *http.ServeMux) {
-	products := auth.Require(h.auth, h.log, h.products)
-	createOrder := auth.Require(h.auth, h.log, h.create)
-	order := auth.Require(h.auth, h.log, h.get)
-	transactions := auth.Require(h.auth, h.log, h.transactions)
-	subscription := auth.Require(h.auth, h.log, h.subscription("read subscription", h.svc.Subscription))
-	cancel := auth.Require(h.auth, h.log, h.subscription("cancel subscription", h.svc.CancelSubscription))
-	resume := auth.Require(h.auth, h.log, h.subscription("resume subscription", h.svc.ResumeSubscription))
-	planChange := auth.Require(h.auth, h.log, flags.Require(h.flags, flags.Subscription, h.planChange))
-
-	mux.HandleFunc("GET /v1/payments/products", products)
-	mux.HandleFunc("POST /v1/payments/orders", createOrder)
-	mux.HandleFunc("GET /v1/payments/orders/{id}", order)
-	mux.HandleFunc("GET /v1/payments/transactions", transactions)
-	mux.HandleFunc("GET /v1/payments/subscription", subscription)
-	mux.HandleFunc("POST /v1/payments/subscription/cancel", cancel)
-	mux.HandleFunc("POST /v1/payments/subscription/resume", resume)
-	mux.HandleFunc("POST /v1/payments/subscription/plan-change", planChange)
-
-	// Đường dẫn cũ, giữ tới khi hai app đã chuyển sang /v1/payments/*; B51 xoá.
-	mux.HandleFunc("GET /v1/store", products)
-	mux.HandleFunc("POST /v1/payments", createOrder)
-	mux.HandleFunc("GET /v1/payments/{id}", order)
-	mux.HandleFunc("GET /v1/me/transactions", transactions)
-	mux.HandleFunc("GET /v1/me/subscription", subscription)
-	mux.HandleFunc("POST /v1/me/subscription/cancel", cancel)
-	mux.HandleFunc("POST /v1/me/subscription/resume", resume)
-	mux.HandleFunc("POST /v1/me/subscription/plan-change", planChange)
+	mux.HandleFunc("GET /v1/payments/products", auth.Require(h.auth, h.log, h.products))
+	mux.HandleFunc("POST /v1/payments/orders", auth.Require(h.auth, h.log, h.create))
+	mux.HandleFunc("GET /v1/payments/orders/{id}", auth.Require(h.auth, h.log, h.get))
+	mux.HandleFunc("GET /v1/payments/transactions", auth.Require(h.auth, h.log, h.transactions))
+	mux.HandleFunc("GET /v1/payments/subscription", auth.Require(h.auth, h.log, h.subscription("read subscription", h.svc.Subscription)))
+	mux.HandleFunc("POST /v1/payments/subscription/cancel", auth.Require(h.auth, h.log, h.subscription("cancel subscription", h.svc.CancelSubscription)))
+	mux.HandleFunc("POST /v1/payments/subscription/resume", auth.Require(h.auth, h.log, h.subscription("resume subscription", h.svc.ResumeSubscription)))
+	mux.HandleFunc("POST /v1/payments/subscription/plan-change", auth.Require(h.auth, h.log, flags.Require(h.flags, flags.Subscription, h.planChange)))
 }
 
 func (h *Handler) products(w http.ResponseWriter, r *http.Request) {

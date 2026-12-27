@@ -820,15 +820,6 @@ Nhiều lỗi cùng lúc thì trả lỗi đứng trước trong bảng; `reward
 
 Mọi thứ thuộc thanh toán nằm dưới `/v1/payments/`: `products` (mua được gì), `orders` (một lần mua), `transactions` (tiền đã thu / hoàn), `subscription` (gói đang có). Loại mới là một đường dẫn con mới.
 
-**Đường dẫn cũ** (trước B50) trả lời y như đường dẫn mới, giữ tạm tới khi hai app đã chuyển, B51 xoá; client không dùng nữa:
-
-| Cũ | Mới |
-|---|---|
-| `/v1/store` | `/v1/payments/products` |
-| `/v1/payments`, `/v1/payments/{id}` | `/v1/payments/orders`, `/v1/payments/orders/{id}` |
-| `/v1/me/transactions` | `/v1/payments/transactions` |
-| `/v1/me/subscription*` | `/v1/payments/subscription*` |
-
 ### 19.1. `GET /v1/payments/products`
 
 ```json
