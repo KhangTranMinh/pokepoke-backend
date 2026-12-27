@@ -18,7 +18,7 @@ func jobHelp(name string) string {
 	case "quiz silhouettes":
 		return "Draws quiz silhouettes whose file is missing (e.g. after a restore): at startup, then every 10 minutes. An error usually means the artwork is not downloaded again yet."
 	case "daily cleanup":
-		return "Deletes expired sign-in sessions, installations silent for 90 days, events older than 90 days and chat answers older than 24 h: at startup, then every 24 h."
+		return "Deletes expired sign-in sessions, installations silent for 90 days, events older than 90 days and chatbot answers older than 24 h: at startup, then every 24 h."
 	}
 	if topic, ok := strings.CutPrefix(name, "push "); ok {
 		return "Sends a random Pokémon to the topic " + topic + " at every slot. An error means the latest handled slot failed."

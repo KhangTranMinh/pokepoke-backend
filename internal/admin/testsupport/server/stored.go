@@ -3,7 +3,7 @@ package server
 import (
 	"testing"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 

@@ -110,9 +110,9 @@ type Config struct {
 	// the first try / a later one.
 	QuizCredit, QuizRetryCredit int64
 
-	// ChatCreditCost is CHAT_CREDIT_COST (optional, default 1, 0..1000000):
+	// ChatbotCreditCost is CHATBOT_CREDIT_COST (optional, default 1, 0..1000000):
 	// what one question the chatbot answers costs.
-	ChatCreditCost int64
+	ChatbotCreditCost int64
 }
 
 // JWTKey is one signing key of JWT_SIGNING_KEYS.
@@ -257,10 +257,10 @@ const (
 	maxQuizCredit          = 1_000_000
 )
 
-// Default and limit of CHAT_CREDIT_COST (docs/plan.md §13.4).
+// Default and limit of CHATBOT_CREDIT_COST (docs/plan.md §13.4).
 const (
-	defaultChatCreditCost = 1
-	maxChatCreditCost     = 1_000_000
+	defaultChatbotCreditCost = 1
+	maxChatbotCreditCost     = 1_000_000
 )
 
 // Load reads the configuration through getenv (usually os.Getenv). Every
@@ -422,7 +422,7 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.QuizDailyLimit = int(wholeNumber("QUIZ_DAILY_LIMIT", defaultQuizDailyLimit, maxQuizDailyLimit))
 	cfg.QuizCredit = wholeNumber("QUIZ_CREDIT", defaultQuizCredit, maxQuizCredit)
 	cfg.QuizRetryCredit = wholeNumber("QUIZ_RETRY_CREDIT", defaultQuizRetryCredit, maxQuizCredit)
-	cfg.ChatCreditCost = wholeNumber("CHAT_CREDIT_COST", defaultChatCreditCost, maxChatCreditCost)
+	cfg.ChatbotCreditCost = wholeNumber("CHATBOT_CREDIT_COST", defaultChatbotCreditCost, maxChatbotCreditCost)
 
 	if len(errs) > 0 {
 		return Config{}, fmt.Errorf("invalid configuration: %w", errors.Join(errs...))

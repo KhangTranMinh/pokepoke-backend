@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/segment"
 )
 
 const (

@@ -1,6 +1,6 @@
 package db
 
-// Gói subscription (giả lập) và tài khoản test. Luật nghiệp vụ ở internal/feature/payment. Giống thanh toán:
+// Gói subscription (giả lập) và tài khoản test. Luật nghiệp vụ ở internal/feature/money/payment. Giống thanh toán:
 // mọi lần ghi nhận *sql.Tx của người gọi, để thu tiền, đổi gói, lịch sử và sự kiện cùng commit hoặc cùng bỏ.
 
 import (

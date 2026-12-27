@@ -13,7 +13,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/auth"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/seed"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/server"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/segment"
 )
 
 func TestSegments_NeedALoginAndTheCSRFToken(t *testing.T) {

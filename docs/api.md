@@ -44,7 +44,7 @@
 | POST | `/v1/events` | – (Bearer nếu có) | 3.0 | Gửi nhóm sự kiện (§15) |
 | GET | `/v1/quizzes/random?limit` | Bearer | 3.1 | Quiz chưa trả lời (§16) |
 | POST | `/v1/quizzes/{id}/answer` | Bearer | 3.1 | Trả lời quiz (§16) |
-| GET · POST | `/v1/chat/intro` · `/v1/chat` | Bearer | 3.2 | Mở đầu · hỏi chatbot (§17) |
+| GET · POST | `/v1/chatbot/intro` · `/v1/chatbot` | Bearer | 3.2 | Mở đầu · hỏi chatbot (§17) |
 | GET | `/v1/rewards` | Bearer | 3.3 | Kho quà (§18) |
 | GET · PUT · DELETE | `/v1/me/cart` · `/v1/me/cart/items/{rewardId}` | Bearer | 3.3 | Giỏ (§18) |
 | POST | `/v1/me/checkout` | Bearer | 3.3 | Đổi quà (§18) |
@@ -445,7 +445,7 @@ Cả hai header hợp lệ **và** phiên bản < `minVersion` của nền tản
 | `credit_balance` | Không chặn: chỉ ẩn dòng credit trong app |
 | `event_tracking` | `POST /v1/events` |
 | `quiz` | `/v1/quizzes/*` |
-| `chatbot` | `/v1/chat*` |
+| `chatbot` | `/v1/chatbot*` |
 | `rewards` | `/v1/rewards`, `/v1/me/cart*`, `/v1/me/checkout` |
 | `collection` | `GET /v1/me/rewards` |
 | `topup`, `subscription` | `POST /v1/payments/orders` cho loại sản phẩm tương ứng; `subscription` chặn thêm `plan-change`. `GET /v1/payments/products` trả danh sách rỗng cho loại đang tắt |
@@ -462,7 +462,7 @@ Xem gói hiện tại, hủy / nối lại gia hạn, xem thanh toán và lịch
 { "balance": 20, "updatedAt": "2026-12-28T08:00:00Z" }
 ```
 
-Tài khoản chưa có credit được tặng 20 ở lần đầu server đụng tới credit của user đó (endpoint này, quiz, chat, đổi quà, nạp), chỉ một lần. Áp dụng cho cả tài khoản có từ trước.
+Tài khoản chưa có credit được tặng 20 ở lần đầu server đụng tới credit của user đó (endpoint này, quiz, chatbot, đổi quà, nạp), chỉ một lần. Áp dụng cho cả tài khoản có từ trước.
 
 ### 14.2. `GET /v1/me/credit/entries?cursor=&limit=20`
 
@@ -480,7 +480,7 @@ Tài khoản chưa có credit được tặng 20 ở lần đầu server đụng
 
 - `amount` dương là cộng, âm là trừ, không bao giờ bằng 0.
 - `nextCursor` là chuỗi mờ, `null` khi hết. Cursor hoặc limit sai → `400 invalid_parameter`. Mọi danh sách có cursor ở Phase 3 theo đúng quy ước này.
-- `reason`: `welcome`, `admin_adjust` (đợt 0); `quiz_correct`, `quiz_retry_correct` (1); `chat_question` (2); `reward_redeem` (3); `topup`, `refund` (4). **Client gặp giá trị lạ thì hiện "Khác".**
+- `reason`: `welcome`, `admin_adjust` (đợt 0); `quiz_correct`, `quiz_retry_correct` (1); `chatbot_question` (2); `reward_redeem` (3); `topup`, `refund` (4). **Client gặp giá trị lạ thì hiện "Khác".**
 - Không trả ghi chú và tên admin.
 
 ### 14.3. Client
@@ -547,7 +547,7 @@ Response `200` cho ví dụ trên: `{ "accepted": 2, "duplicates": 0, "rejected"
 | `screen_viewed` | `screen` (bắt buộc), `pokemonId` (số, chỉ `details`) | Màn hiện ra. Quay lại cùng màn từ nền không tính | 0 |
 | `push_opened` | `topic` (push Pokémon ngẫu nhiên) **hoặc** `messageId` (push CRM, §21.4) | Bấm notification | 0, 5 |
 
-`screen`: đợt 0 `onboarding`, `login`, `home`, `details`, `favourite`, `me`, `sessions`, `credit`, `credit_history`; đợt 1 `explore`, `quiz`; đợt 2 `chat`; đợt 3 `rewards`, `cart`, `collection`; đợt 4 `subscription`, `transactions`, `appearance`.
+`screen`: đợt 0 `onboarding`, `login`, `home`, `details`, `favourite`, `me`, `sessions`, `credit`, `credit_history`; đợt 1 `explore`, `quiz`; đợt 2 `chatbot`; đợt 3 `rewards`, `cart`, `collection`; đợt 4 `subscription`, `transactions`, `appearance`.
 
 Tên và danh sách màn khai báo ở server. Thêm mới phải sửa bảng này trước.
 
@@ -559,7 +559,7 @@ Ghi cùng transaction với hành động, lấy bản cài từ `X-Installation
 |---|---|---|
 | 0 | `user_registered`, `logged_in` | – |
 | 1 | `quiz_answered` | `result`, `credit` |
-| 2 | `chat_asked` · `credit_depleted` (số dư vừa về 0) | `intent` · – |
+| 2 | `chatbot_asked` · `credit_depleted` (số dư vừa về 0) | `intent` · – |
 | 3 | `cart_added` (chỉ khi món mới vào giỏ) · `reward_redeemed` (mỗi món một sự kiện) | `rewardId`, `price` (giá sau giảm) |
 | 4 | `payment_created` (khi `POST /v1/payments/orders` tạo thanh toán mới, không phải khi gửi lại `requestId`; `kind`, `productId`) · `payment_succeeded`, `payment_failed` · `subscription_started`, `subscription_renewed`, `subscription_expired` | `kind`, `productId`, `failureCode` · `planId` |
 | 5 | `inapp_shown`, `inapp_clicked`, `inapp_dismissed` (mỗi tin, mỗi loại một lần, §21.2) | `messageId` (chuỗi), `campaignId` (số) |
@@ -644,9 +644,9 @@ Mọi endpoint cần Bearer và cờ `quiz`.
 
 Mọi endpoint cần Bearer và cờ `chatbot`. Chạy theo mẫu câu, không dùng AI. Bản đầu chỉ hiểu và trả lời tiếng Việt. Response có `Cache-Control: no-store`. Thứ tự kiểm: Bearer (`401`) → cờ (`403`) → body (`400`).
 
-### 17.1. `GET /v1/chat/intro`
+### 17.1. `GET /v1/chatbot/intro`
 
-Gọi khi mở màn chat. `creditCost` là giá một câu được tính (mặc định 1); `bubbles` chỉ có bubble chữ.
+Gọi khi mở màn chatbot. `creditCost` là giá một câu được tính (mặc định 1); `bubbles` chỉ có bubble chữ.
 
 ```json
 {
@@ -657,7 +657,7 @@ Gọi khi mở màn chat. `creditCost` là giá một câu được tính (mặc
 }
 ```
 
-### 17.2. `POST /v1/chat`
+### 17.2. `POST /v1/chatbot`
 
 ```json
 { "messageId": "b7c1d9a2-54b7-4b7e-9a53-1f0f7a1d2c33", "text": "Pikachu tiến hóa thành gì", "context": null }
@@ -712,7 +712,7 @@ Hết credit (câu có tính credit mà số dư nhỏ hơn giá) **không phả
 
 **Cách server trả lời (bộ máy mẫu câu, B30)**
 
-- Mẫu câu ở `internal/feature/chat/rules.json` (nhúng vào binary), chỉ đọc 200 ký tự đầu của `text`. Gõ có dấu hay không đều được (cả hai kiểu Unicode); tên Pokémon gõ sai được đoán khi từ đó dài ≥ 5 ký tự và không giống từ tiếng Việt.
+- Mẫu câu ở `internal/feature/chatbot/rules.json` (nhúng vào binary), chỉ đọc 200 ký tự đầu của `text`. Gõ có dấu hay không đều được (cả hai kiểu Unicode); tên Pokémon gõ sai được đoán khi từ đó dài ≥ 5 ký tự và không giống từ tiếng Việt.
 - `intent` là id mẫu câu trong file, hoặc `askPokemon`, `notUnderstood`, `outOfScope`, `insufficient_credit`.
 - Miễn phí (`creditCost: 0`), ngoài bảng trên: ba loại "chưa có dữ liệu chiêu thức / khắc chế / nơi xuất hiện", tạm biệt, Pokémon chưa có chi tiết trong cache (chữ + `pokemon_card`), danh sách yêu thích trống. "Không tiến hóa" là một câu trả lời (tính credit), chỉ có bubble chữ.
 - Danh sách, xếp hạng và ngẫu nhiên không lấy dạng phụ (id ≥ 10000); xếp hạng và hỏi theo chỉ số chỉ gồm Pokémon đã có chi tiết. Gọi đích danh thì dạng phụ vẫn trả lời được.
@@ -1110,7 +1110,7 @@ Phần sau `<scheme>://`. Server chỉ dùng các đường dẫn trong bảng n
 | `me/credit` | Credit: số dư, nạp, lịch sử | `credit_balance` hoặc `topup` | 0 |
 | `explore` | Tab Explore (**không cần đăng nhập**) | – | 1 |
 | `quiz` | Quiz | `quiz` | 1 |
-| `chat` | Chatbot | `chatbot` | 2 |
+| `chatbot` | Chatbot | `chatbot` | 2 |
 | `rewards`, `rewards/cart` | Kho quà, giỏ | `rewards` | 3 |
 | `collection` | Bộ sưu tập | `collection` | 3b |
 | `me/subscription` | Gói thành viên | `subscription` | 4 |

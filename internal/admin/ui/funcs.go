@@ -8,7 +8,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
 )
 
 // funcs are the functions every template can call, ví dụ {{bytes .DBSize}}.

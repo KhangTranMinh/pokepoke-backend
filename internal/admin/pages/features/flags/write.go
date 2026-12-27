@@ -10,7 +10,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	featureflags "github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
+	featureflags "github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )

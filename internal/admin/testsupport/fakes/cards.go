@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards/tcgdex"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/rewards/tcgdex"
 )
 
 // Cards is TCGdex for the dashboard tests: one card, Charizard.

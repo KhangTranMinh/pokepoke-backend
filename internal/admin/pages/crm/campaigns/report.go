@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/campaign"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
 )
 
 var reasonWords = map[string]string{

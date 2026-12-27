@@ -19,8 +19,8 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
-	cardshop "github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards/tcgdex"
+	cardshop "github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/rewards"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/rewards/tcgdex"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )

@@ -13,7 +13,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
-	eventlog "github.com/KhangTranMinh/pokepoke-backend/internal/feature/events"
+	eventlog "github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 

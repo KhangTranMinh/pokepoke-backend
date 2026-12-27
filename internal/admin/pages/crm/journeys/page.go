@@ -14,8 +14,8 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/payment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )

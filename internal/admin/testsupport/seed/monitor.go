@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/server"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/push"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 

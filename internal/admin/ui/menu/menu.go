@@ -35,7 +35,7 @@ func Navigation() []Group {
 			{"features", "Feature flags", PathFeatures, "flags"},
 			{"app", "App versions", PathApp, "appversions"},
 			{"quizzes", "Quizzes", PathQuizzes, "quizzes"},
-			{"chat", "Chat", PathChat, "chat"},
+			{"chatbot", "Chatbot", PathChatbot, "chatbot"},
 			{"rewards", "Rewards", PathRewards, "rewards"},
 		}},
 		{"Money", []Item{

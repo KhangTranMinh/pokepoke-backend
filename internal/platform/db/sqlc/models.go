@@ -110,7 +110,7 @@ type CartItem struct {
 	AddedAt  int64
 }
 
-type ChatReply struct {
+type ChatbotReply struct {
 	UserID    string
 	MessageID string
 	Response  string

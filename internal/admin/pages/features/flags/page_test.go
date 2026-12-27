@@ -8,7 +8,7 @@ import (
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/seed"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/server"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 

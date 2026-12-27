@@ -3,7 +3,7 @@ package campaigns
 import (
 	"testing"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/campaign"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
 )
 
 func reportWith(sent, control campaign.Group) *campaignReport {

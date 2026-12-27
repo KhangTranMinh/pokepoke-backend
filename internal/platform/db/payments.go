@@ -1,6 +1,6 @@
 package db
 
-// Thanh toán (giả lập) và lịch sử giao dịch. Luật nghiệp vụ ở internal/feature/payment. Mọi lần ghi nhận
+// Thanh toán (giả lập) và lịch sử giao dịch. Luật nghiệp vụ ở internal/feature/money/payment. Mọi lần ghi nhận
 // *sql.Tx của người gọi (xem InTx): thanh toán, thu tiền, cộng credit và sự kiện cùng commit hoặc cùng bỏ.
 
 import (

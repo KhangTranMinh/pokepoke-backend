@@ -15,7 +15,7 @@ const (
 	PathFeatures      = "/admin/features"
 	PathApp           = "/admin/app"
 	PathQuizzes       = "/admin/quizzes"
-	PathChat          = "/admin/chat"
+	PathChatbot       = "/admin/chatbot"
 	PathRewards       = "/admin/rewards"
 	PathCredit        = "/admin/credit"
 	PathTransactions  = "/admin/transactions"

@@ -12,7 +12,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/quiz"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/quiz"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )

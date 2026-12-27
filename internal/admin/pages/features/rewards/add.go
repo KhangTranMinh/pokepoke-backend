@@ -11,7 +11,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
-	cardshop "github.com/KhangTranMinh/pokepoke-backend/internal/feature/rewards"
+	cardshop "github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/rewards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
 

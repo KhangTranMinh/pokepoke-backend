@@ -12,9 +12,9 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/campaign"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/flags"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/segment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/segment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )

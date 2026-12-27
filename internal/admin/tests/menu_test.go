@@ -17,7 +17,7 @@ func TestMenu_GroupsAndTheActivePageOnEveryPage(t *testing.T) {
 		"Monitor":  {"Overview", "Traffic", "Log", "Push"},
 		"Users":    {"Users", "Devices"},
 		"CRM":      {"Events", "Journeys", "Segments", "Campaigns"},
-		"Features": {"Feature flags", "App versions", "Quizzes", "Chat", "Rewards"},
+		"Features": {"Feature flags", "App versions", "Quizzes", "Chatbot", "Rewards"},
 		"Money":    {"Credit", "Transactions", "Subscriptions", "Test cards"},
 	}
 	order := []string{"Monitor", "Users", "CRM", "Features", "Money"}

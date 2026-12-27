@@ -1,6 +1,6 @@
 package form
 
-import "github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
+import "github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
 
 // Option is a choice of a select.
 type Option struct {

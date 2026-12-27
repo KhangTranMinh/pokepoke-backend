@@ -1,7 +1,7 @@
 package db
 
-// Sổ credit. Đọc đi qua pool đọc; mọi lần ghi nhận *sql.Tx của người gọi (xem InTx) để quiz, chat, đổi quà,
-// nạp tiền gộp được "thao tác + credit" vào cùng một transaction. Luật nghiệp vụ ở internal/feature/credit.
+// Sổ credit. Đọc đi qua pool đọc; mọi lần ghi nhận *sql.Tx của người gọi (xem InTx) để quiz, chatbot, đổi quà,
+// nạp tiền gộp được "thao tác + credit" vào cùng một transaction. Luật nghiệp vụ ở internal/feature/money/credit.
 
 import (
 	"context"

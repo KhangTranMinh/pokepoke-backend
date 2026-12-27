@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/journey"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
 )
 
 // ago describes t relative to now ("3 min ago", "in 12 min"); "-" for a zero t.

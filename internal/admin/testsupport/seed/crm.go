@@ -31,7 +31,7 @@ SELECT printf('event%07d-aaaa-bbbb-cccc-dddddddd', n),
   printf('inst%04d-aaaa-bbbb-cccc-dddddddddddd', (n / 10) % 1000),
   printf('sess%07d-aaaa-bbbb-cccc-ddddddddd', n / 10), n % 10 + 1,
   CASE n % 10 WHEN 0 THEN 'app_opened' WHEN 3 THEN 'cart_added' WHEN 9 THEN 'reward_redeemed' ELSE 'screen_viewed' END, 'client',
-  CASE WHEN n % 10 IN (0, 3, 9) THEN '{}' ELSE printf('{"screen":"%s"}', CASE (n / 7) % 7 WHEN 0 THEN 'home' WHEN 1 THEN 'rewards' WHEN 2 THEN 'cart' WHEN 3 THEN 'quiz' WHEN 4 THEN 'chat' WHEN 5 THEN 'details' ELSE 'profile' END) END,
+  CASE WHEN n % 10 IN (0, 3, 9) THEN '{}' ELSE printf('{"screen":"%s"}', CASE (n / 7) % 7 WHEN 0 THEN 'home' WHEN 1 THEN 'rewards' WHEN 2 THEN 'cart' WHEN 3 THEN 'quiz' WHEN 4 THEN 'chatbot' WHEN 5 THEN 'details' ELSE 'profile' END) END,
   ? - (n / 10) * ? - (10 - n % 10) * 1000, 1
 FROM i`, []any{n, e.Clk.Now().UnixMilli(), (29 * 24 * time.Hour).Milliseconds() / int64(n/10)}},
 	} {
