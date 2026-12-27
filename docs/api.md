@@ -547,7 +547,7 @@ Response `200` cho ví dụ trên: `{ "accepted": 2, "duplicates": 0, "rejected"
 | `screen_viewed` | `screen` (bắt buộc), `pokemonId` (số, chỉ `details`) | Màn hiện ra. Quay lại cùng màn từ nền không tính | 0 |
 | `push_opened` | `topic` (push Pokémon ngẫu nhiên) **hoặc** `messageId` (push CRM, §21.4) | Bấm notification | 0, 5 |
 
-`screen`: đợt 0 `onboarding`, `login`, `home`, `details`, `favourite`, `profile`, `sessions`, `credit_history`; đợt 1 `explore`, `quiz`; đợt 2 `chat`; đợt 3 `rewards`, `cart`, `collection`; đợt 4 `store`, `subscription`, `transactions`, `appearance`.
+`screen`: đợt 0 `onboarding`, `login`, `home`, `details`, `favourite`, `profile`, `sessions`, `credit_history`; đợt 1 `explore`, `quiz`; đợt 2 `chat`; đợt 3 `rewards`, `cart`, `collection`; đợt 4 `subscription`, `transactions`, `appearance`.
 
 Tên và danh sách màn khai báo ở server. Thêm mới phải sửa bảng này trước.
 
@@ -1095,12 +1095,12 @@ Phần sau `<scheme>://`. Server chỉ dùng các đường dẫn trong bảng n
 
 | Đường dẫn | Màn | Cờ | Đợt |
 |---|---|---|---|
-| `me/credit` | Lịch sử credit | `credit_balance` | 0 |
+| `me/credit` | Credit: số dư, nạp, lịch sử | `credit_balance` hoặc `topup` | 0 |
 | `explore` | Tab Explore (**không cần đăng nhập**) | – | 1 |
 | `quiz` | Quiz | `quiz` | 1 |
 | `chat` | Chatbot | `chatbot` | 2 |
 | `rewards`, `rewards/cart` | Kho quà, giỏ | `rewards` | 3 |
 | `collection` | Bộ sưu tập | `collection` | 3b |
-| `store`, `store/subscription` | Nạp credit, gói | `topup`, `subscription` | 4 |
+| `me/subscription` | Gói thành viên | `subscription` | 4 |
 
 Tất cả cần đăng nhập, trừ `explore`. Cờ đang tắt → mở Home và báo "Tính năng tạm dừng".

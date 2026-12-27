@@ -317,7 +317,7 @@ func (g *generator) shop() {
 
 // plan is the buy funnel: no payment exists, only its events.
 func (g *generator) plan() {
-	g.screen("store")
+	g.screen("profile")
 	g.screen("subscription")
 	if !g.chance(40) {
 		return

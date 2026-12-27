@@ -50,7 +50,7 @@ Chi tiết bên dưới là **đề xuất**.
 ### Quy tắc tracking
 
 - **Phiên:** bắt đầu khi mở app, kết thúc sau 30 phút không hoạt động. Mỗi sự kiện mang mã phiên và số thứ tự.
-- **Màn hình:** `screen_viewed` có tên màn cố định, khai báo chung cho hai app để dữ liệu gộp được (`home`, `details`, `quiz`, `rewards`, `cart`, `chat`, `store`...).
+- **Màn hình:** `screen_viewed` có tên màn cố định, khai báo chung cho hai app để dữ liệu gộp được (`home`, `details`, `quiz`, `rewards`, `cart`, `chat`, `subscription`...).
 - **Trang CMP và Flutter:** gửi sự kiện qua app chính, không tự gửi. Trang thanh toán web: server ghi.
 - **Chưa đăng nhập:** ghi theo ID cài đặt. Đăng nhập xong thì nối các sự kiện của phiên đó vào tài khoản.
 - **Mất mạng:** lưu tạm trên máy rồi gửi sau, kèm giờ xảy ra thật. Mỗi sự kiện có mã riêng để không ghi trùng.

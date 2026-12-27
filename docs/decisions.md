@@ -425,3 +425,5 @@
 | 2026-12-27 | B46 | Bỏ nút Edit của Segments (trùng link tên), giữ cột vì còn Members / Duplicate / Delete; Campaigns giữ Edit vì tên không phải link | Cột chỉ bỏ khi không còn hành động riêng |
 | 2026-12-27 | B47 | `ui` chia theo loại phần tử (menu, table, form, widget, format), không chia theo trang; các thư mục con không import `ui` | Trang chỉ import phần nó dùng; không vòng import. Test cấu trúc báo khi có file mới nằm ở root của `ui` |
 | 2026-12-27 | B48 | Không migration: dòng `cross_platform_demo` đã lưu (nếu có) nằm yên trong DB | Service chỉ đọc cờ khai báo trong code, dòng thừa không ra API hay trang admin |
+| 2026-12-27 | B49 | Bỏ hẳn `store`, `store/subscription`, không giữ tên cũ song song | App đang dev, không có bản cũ; nạp credit và gói nay là hai mục riêng trong tab Me nên deeplink theo `me/...` |
+| 2026-12-27 | B49 | Migration 022 chỉ sửa `campaigns.link`; lịch sử sửa chiến dịch và sự kiện `screen_viewed` cũ giữ nguyên | Tin đọc link của chiến dịch lúc gửi nên không phải sửa gì khác; lịch sử là việc đã xảy ra |

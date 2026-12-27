@@ -232,6 +232,8 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 - [x] **B48: Bỏ cờ `cross_platform_demo`.** Xong 2026-12-27. Màn demo của Android đã xoá (T58), iOS không có màn này; bỏ cờ và tên màn khỏi code và api.md §13, §15.
 
+- [x] **B49: Đổi deeplink `store` thành `me/...`.** Xong 2026-12-27. `store` → `me/credit`, `store/subscription` → `me/subscription` (api.md §22); chiến dịch đã lưu được đổi theo (migration 022); bỏ tên màn `store`. App: Android T60, iOS I37.
+
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động
 
 Hoãn lại sau Phase 3 (2026-12-25), trừ D15.
