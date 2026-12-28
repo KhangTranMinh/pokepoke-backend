@@ -44,12 +44,15 @@ SELECT * FROM payments WHERE id = ?;
 -- name: GetPaymentByRequest :one
 SELECT * FROM payments WHERE user_id = ? AND request_id = ?;
 
+-- name: OpenPayments :many
+SELECT * FROM payments WHERE user_id = ? AND status IN ('pending', 'processing') ORDER BY created_at DESC, id DESC;
+
 -- name: GetPaymentByTokenHash :one
 SELECT * FROM payments WHERE token_hash = ?;
 
 -- name: UpdatePayment :exec
 -- Everything about a payment that changes; the caller read the row in the same transaction.
-UPDATE payments SET status = ?, failure_code = ?, notice = ?, failures = ?, token_hash = ?, card_id = ?, card_last4 = ?,
+UPDATE payments SET request_id = ?, expires_at = ?, status = ?, failure_code = ?, notice = ?, failures = ?, token_hash = ?, card_id = ?, card_last4 = ?,
   submitted_at = ?, ready_at = ?, charge_key = ?, updated_at = ?
 WHERE id = ?;
 

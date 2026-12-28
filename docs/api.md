@@ -561,7 +561,7 @@ Ghi cùng transaction với hành động, lấy bản cài từ `X-Installation
 | 1 | `quiz_answered` | `result`, `credit` |
 | 2 | `chatbot_asked` · `credit_depleted` (số dư vừa về 0) | `intent` · – |
 | 3 | `cart_added` (chỉ khi món mới vào giỏ) · `reward_redeemed` (mỗi món một sự kiện) | `rewardId`, `price` (giá sau giảm) |
-| 4 | `payment_created` (khi `POST /v1/payments/orders` tạo thanh toán mới, không phải khi gửi lại `requestId`; `kind`, `productId`) · `payment_succeeded`, `payment_failed` · `subscription_started`, `subscription_renewed`, `subscription_expired` | `kind`, `productId`, `failureCode` · `planId` |
+| 4 | `payment_created` (khi `POST /v1/payments/orders` tạo thanh toán mới, không phải khi gửi lại `requestId` hay dùng lại thanh toán đang mở; `kind`, `productId`) · `payment_succeeded`, `payment_failed` · `subscription_started`, `subscription_renewed`, `subscription_expired` | `kind`, `productId`, `failureCode` · `planId` |
 | 5 | `inapp_shown`, `inapp_clicked`, `inapp_dismissed` (mỗi tin, mỗi loại một lần, §21.2) | `messageId` (chuỗi), `campaignId` (số) |
 
 ### 15.5. Client gửi
@@ -861,7 +861,16 @@ Mọi thứ thuộc thanh toán nằm dưới `/v1/payments/`: `products` (mua �
 - `checkoutUrl` chứa mã ngẫu nhiên, hết hạn sau 15 phút, không chứa token đăng nhập. Mở bằng Custom Tab / SFSafariViewController, **không dùng webview**.
 - Lỗi: `400 invalid_parameter` (sản phẩm lạ), `403 feature_disabled`, `409 subscription_exists` (bảng dưới).
 - `requestId` là UUID, mỗi lần user bấm "mua" sinh một cái, **gửi lại khi thử lại cùng lần bấm đó** (mất mạng...). Không phân biệt hoa thường, theo từng user. Đã có thanh toán của `requestId` đó thì trả lại nó (`200`, kể cả đã `succeeded` / `expired`; `productId` mới bị bỏ qua), muốn mua tiếp thì sinh `requestId` mới. Thiếu / sai dạng → `400 invalid_body` (`fields`).
-- Thứ tự kiểm: Bearer (`401`) → body (`400`) → sản phẩm (`400`) → cờ (`403`) → `requestId` đã có (`200`) → gói đang có (`409`). Cờ tắt thì gửi lại `requestId` cũ cũng `403`; thanh toán đã tạo vẫn xem và trả được.
+- **Mỗi user có tối đa một thanh toán đang mở** (`pending` còn hạn hoặc `processing`). Bấm mua với `requestId` mới khi đang có một cái:
+
+| Đang mở | Kết quả |
+|---|---|
+| `processing` (thẻ chậm), sản phẩm nào cũng vậy | `200`, trả chính thanh toán đó (`productId` có thể khác cái vừa bấm), không tạo mới |
+| `pending`, cùng sản phẩm | `200`, dùng lại: cùng `id`, cùng `checkoutUrl`, `expiresAt` tính lại 15 phút, trang về bước nhập thẻ, `lastFailureCode` về `null` |
+| `pending`, sản phẩm khác | Cái cũ thành `canceled`, `201` với thanh toán mới |
+
+  Vì vậy app **không** cần nhắc user về thanh toán bỏ dở: user đóng trang thì thôi, thanh toán tự hết hạn.
+- Thứ tự kiểm: Bearer (`401`) → body (`400`) → sản phẩm (`400`) → cờ (`403`) → `requestId` đã có (`200`) → `processing` đang có (`200`) → gói đang có (`409`) → `pending` đang có (bảng trên). Cờ tắt thì gửi lại `requestId` cũ cũng `403`; thanh toán đã tạo vẫn xem và trả được.
 - `checkoutUrl` của cùng một thanh toán không đổi (trừ khi server đổi khóa ký: khi đó link cũ chết, gửi lại `requestId` để lấy link mới).
 
 **`GET /v1/payments/orders/{id}`** → `200 { "payment": { ... } }`; của user khác → `404 not_found`.
@@ -871,7 +880,7 @@ Mọi thứ thuộc thanh toán nằm dưới `/v1/payments/`: `products` (mua �
 | `pending` | Chờ user nhập thẻ. Thẻ lỗi thì vẫn `pending` (thử thẻ khác ngay trên trang), lý do ở `lastFailureCode` |
 | `processing` | Thẻ xử lý chậm. Client hỏi lại mỗi 3 giây, tối đa 60 giây, rồi để user tự làm mới |
 | `succeeded` | Xong; `creditBalance` là số dư mới nếu là nạp credit |
-| `canceled` | User bấm hủy, thử sai quá 10 lần, hoặc là thanh toán mua gói mà lúc trả tài khoản đã có gói đó rồi (không thu tiền) |
+| `canceled` | User bấm hủy, thử sai quá 10 lần, bấm mua sản phẩm khác, hoặc là thanh toán mua gói mà lúc trả tài khoản đã có gói đó rồi (không thu tiền) |
 | `expired` | Quá 15 phút |
 
 `lastFailureCode`, `failureCode`: `card_declined`, `insufficient_funds`, `card_expired`, `otp_failed`. Lạ → "Thanh toán không thành công".
