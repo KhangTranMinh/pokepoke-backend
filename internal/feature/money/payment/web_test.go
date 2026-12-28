@@ -99,6 +99,7 @@ type env struct {
 	flags   flagSet
 	logs    *lockedBuffer
 	secret  string
+	prod    bool // the page offers no test cards
 }
 
 func newEnv(t *testing.T, users ...string) *env {
@@ -130,10 +131,15 @@ func (e *env) start() {
 	log := slog.New(slog.NewJSONHandler(e.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	e.db = d
 	e.credits = credit.NewService(d, 20, e.clk, log)
-	e.svc = payment.NewService(d, payment.NewFake(d, e.clk, log), e.credits, events.NewService(d, e.clk),
+	gateway := payment.NewFake(d, e.clk, log)
+	var offered payment.TestCards
+	if !e.prod {
+		offered = gateway
+	}
+	e.svc = payment.NewService(d, gateway, e.credits, events.NewService(d, e.clk),
 		payment.Config{BaseURL: baseURL, LinkSecret: []byte(e.secret)}, e.clk, log)
 	e.handler = server.NewHandler(log, d, payment.NewHandler(e.svc, tokenIsUser{}, e.flags, log).Register,
-		payment.NewPage(e.svc, false, e.clk, log).Register)
+		payment.NewPage(e.svc, offered, false, e.clk, log).Register)
 }
 
 func (e *env) count(query string, args ...any) int64 {
@@ -841,7 +847,7 @@ func TestPage_HeadersLanguagesAndNothingAboutTheApp(t *testing.T) {
 				t.Fatal(bad, body)
 			}
 		}
-		if links := regexp.MustCompile(`href="[^"]*"`).FindAllString(body, -1); slices.ContainsFunc(links, func(l string) bool { return l != `href="?"` }) {
+		if links := regexp.MustCompile(`href="[^"]*"`).FindAllString(body, -1); slices.ContainsFunc(links, func(l string) bool { return l != `href="?"` && !cardLink.MatchString(l) }) {
 			t.Fatal(links)
 		}
 	}

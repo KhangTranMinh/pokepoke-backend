@@ -197,6 +197,11 @@ func run() error {
 	// Thanh toán và gói (tạo trước quiz, kho quà và appearance vì chúng hỏi nó quyền lợi của gói): GET /v1/payments/products, POST / GET /v1/payments/orders, /v1/payments/subscription* và trang /pay/{mã}. Mã của trang suy ra từ khóa JWT đầu tiên.
 	payments := payment.NewService(database, gateway, credits, eventSvc,
 		payment.Config{BaseURL: cfg.PublicBaseURL, LinkSecret: cfg.JWTKeys[0].Secret}, clock.System{}, logger)
+	// Ngoài prod, trang trả tiền cho chọn thẻ thử để khỏi gõ tay.
+	var testCards payment.TestCards
+	if cfg.Env != config.EnvProd {
+		testCards = gateway
+	}
 	// Quiz: GET /v1/quizzes/random, POST .../answer. Không có IMAGE_DIR thì không tạo được quiz.
 	var quizFiles quiz.Files
 	if cfg.ImageDir != "" {
@@ -227,7 +232,7 @@ func run() error {
 	looks := appearance.NewService(database, payments, cfg.PublicImageBaseURL, clock.System{})
 	routes = append(routes, appearance.NewHandler(looks, authSvc, features, logger).Register)
 	routes = append(routes, payment.NewHandler(payments, authSvc, features, logger).Register,
-		payment.NewPage(payments, cfg.TrustedProxy, clock.System{}, logger).Register)
+		payment.NewPage(payments, testCards, cfg.TrustedProxy, clock.System{}, logger).Register)
 	// Job 5 giây: hoàn tất thẻ xử lý chậm, đóng thanh toán quá 15 phút.
 	payJob := &payment.Job{Service: payments, Interval: payment.DefaultJobInterval, Log: logger, Status: jobs}
 	payDone := make(chan struct{})

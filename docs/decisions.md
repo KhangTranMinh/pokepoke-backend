@@ -435,3 +435,4 @@
 | 2026-12-27 | B54 | `type` lọc lịch sử dựa vào cột `credits` (`NULL` = không phải nạp), không theo `kind` | Dòng hoàn tiền có `kind` là `refund` cho cả hai loại; nó chép `credits` của lần thu nên vẫn phân biệt được, không cần thêm cột |
 | 2026-12-28 | B55 | `internal/feature/<nhóm>/<tính năng>`; `credit` cùng nhóm `money` với `payment`, `push` trong `crm`; `pokemon`, `chatbot` không nhóm | `pokemon` là dữ liệu nền cho nhiều tính năng; chatbot sẽ lớn thêm khi dùng AI |
 | 2026-12-28 | B55 | `chat` đổi hẳn thành `chatbot`, không giữ đường dẫn / deeplink cũ | Trùng tên cờ `chatbot`; đang phát triển, app cũ không cần chạy tiếp |
+| 2026-12-28 | B56 | Trang `/pay` điền sẵn thẻ thử bằng `popover` + link `?card=<id>`, bật khi `ENV` khác `prod`, không thêm biến môi trường | Trang vẫn không có JavaScript, CSP không đổi; không phải sửa cấu hình trên VPS. Trình duyệt cũ không hiểu `popover` thì danh sách hiện thẳng trong trang, vẫn dùng được |

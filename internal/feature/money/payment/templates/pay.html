@@ -20,17 +20,25 @@
 {{if eq .View "card"}}
 <h1>{{.T.Title}}</h1>
 {{if .Message}}<p class="error" role="alert">{{.Message}}{{if .Tries}} <span>{{.Tries}}</span>{{end}}</p>{{end}}
+{{if .Cards}}<button type="button" class="pick" popovertarget="cards">{{.T.PickCard}}</button>
+<div id="cards" popover role="dialog" aria-labelledby="cards-title">
+<h2 id="cards-title">{{.T.PickCard}}</h2>
+<ul>
+{{range .Cards}}<li><a href="?card={{.ID}}"><strong>{{.Result}}</strong><span>{{.Holder}} · {{.Last4}}</span><span>{{$.T.Balance}} {{.Balance}}</span></a></li>
+{{end}}</ul>
+<button type="button" class="link" popovertarget="cards" popovertargetaction="hide">{{.T.Back}}</button>
+</div>{{end}}
 <form method="post" autocomplete="off">
 <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="v" value="{{.Version}}"><input type="hidden" name="action" value="card">
 <label for="number">{{.T.Number}}</label>
-<input id="number" name="number" inputmode="numeric" autocomplete="off" required maxlength="19" pattern="9999([ \-]?[0-9]{4}){3}" title="{{.T.NumberHint}}" placeholder="9999 0000 0000 0000">
+<input id="number" name="number" inputmode="numeric" autocomplete="off" required maxlength="19" pattern="9999([ \-]?[0-9]{4}){3}" title="{{.T.NumberHint}}" placeholder="9999 0000 0000 0000" value="{{.Picked.Number}}">
 <label for="holder">{{.T.Holder}}</label>
-<input id="holder" name="holder" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="60">
+<input id="holder" name="holder" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="60" value="{{.Picked.Holder}}">
 <div class="row">
 <div><label for="expiry">{{.T.Expiry}}</label>
-<input id="expiry" name="expiry" autocomplete="off" required maxlength="9" pattern="\s*(0?[1-9]|1[0-2])\s*/\s*([0-9]{2}|[0-9]{4})\s*" placeholder="MM/YY"></div>
+<input id="expiry" name="expiry" autocomplete="off" required maxlength="9" pattern="\s*(0?[1-9]|1[0-2])\s*/\s*([0-9]{2}|[0-9]{4})\s*" placeholder="MM/YY" value="{{.Picked.Expiry}}"></div>
 <div><label for="cvv">{{.T.CVV}}</label>
-<input id="cvv" name="cvv" inputmode="numeric" autocomplete="off" required maxlength="3" pattern="[0-9]{3}"></div>
+<input id="cvv" name="cvv" inputmode="numeric" autocomplete="off" required maxlength="3" pattern="[0-9]{3}" value="{{.Picked.CVV}}"></div>
 </div>
 <button type="submit">{{.T.Pay}} {{.Amount}}</button>
 </form>
@@ -41,7 +49,7 @@
 <form method="post" autocomplete="off">
 <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="v" value="{{.Version}}"><input type="hidden" name="action" value="code">
 <label for="code">{{.T.Code}}</label>
-<input id="code" name="code" inputmode="numeric" autocomplete="off" required maxlength="8">
+<input id="code" name="code" inputmode="numeric" autocomplete="off" required maxlength="8" value="{{.Code}}">
 <button type="submit">{{.T.Confirm}}</button>
 </form>
 <form method="post">
