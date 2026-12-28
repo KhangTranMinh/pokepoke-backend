@@ -6,7 +6,7 @@ package payment
 //   - Mã trong URL là "chìa khóa" duy nhất; DB chỉ giữ SHA-256. Log ghi /pay/*** (httpx.LogPath, Caddy).
 //   - Mọi POST trả 303 về chính trang đó (Location "?", không nhắc lại mã), nên tải lại không gửi lại form.
 //   - Trang KHÔNG biết gì về app: không deeplink, không scheme, không tên app.
-//   - Không ô nào được điền lại: không số thẻ, không CVV, không mã OTP.
+//   - Không ô nào được điền lại thứ người dùng đã gõ. Ngoài prod, form có thể điền sẵn thẻ thử (testcards.go).
 
 import (
 	"bytes"
@@ -67,7 +67,8 @@ type pageText struct {
 	Lang, Title, TestNotice, TestDetail, Amount, Product, Number, NumberHint, Holder, Expiry, CVV, Pay, Cancel string
 	CodeTitle, CodeHint, Code, Confirm, OtherCard, Processing, Refreshes, Succeeded, CreditAdded, Canceled     string
 	TooMany, Expired, Close, TriesLeft, NotFound, Forbidden, Reload, RateLimited, Broken                       string
-	PlanOn, AlreadySubscribed                                                                                  string
+	PlanOn, AlreadySubscribed, PickCard, Balance, Back                                                         string
+	CardResults                                                                                                map[Behaviour]string
 	Plans                                                                                                      map[string]string // by plan id
 	Errors                                                                                                     map[string]string
 }
@@ -86,6 +87,11 @@ var pageTexts = map[string]pageText{
 		NotFound: "This payment link is not valid.", Forbidden: "The form could not be verified.", Reload: "Reload the page",
 		RateLimited: "Too many tries. Wait a moment, then reload.", Broken: "Something went wrong. Reload the page to check the payment.",
 		PlanOn: "Your plan is now active.", AlreadySubscribed: "You already have this plan. Nothing was charged.",
+		PickCard: "Choose a test card", Balance: "Balance", Back: "Close",
+		CardResults: map[Behaviour]string{
+			BehaviourSuccess: "Succeeds while the balance lasts", BehaviourDeclined: "Always declined", BehaviourExpired: "Card expired",
+			BehaviourOTP: "Asks for a one-time code", BehaviourSlow: "Slow, about 10 seconds", BehaviourRenewalDeclined: "Pays now, renewals are declined",
+		},
 		Plans: map[string]string{PlanMonthly: "Monthly plan", PlanYearly: "Yearly plan"},
 		Errors: map[string]string{
 			noticeNotTestCard: "Only test cards starting with 9999 are accepted.", noticeWrongCard: "The card details are not correct.",
@@ -107,6 +113,11 @@ var pageTexts = map[string]pageText{
 		NotFound: "Liên kết thanh toán không đúng.", Forbidden: "Không xác minh được biểu mẫu.", Reload: "Tải lại trang",
 		RateLimited: "Bạn thử quá nhanh. Đợi một chút rồi tải lại.", Broken: "Có lỗi xảy ra. Tải lại trang để xem thanh toán.",
 		PlanOn: "Gói của bạn đã được bật.", AlreadySubscribed: "Bạn đã có gói này. Không trừ tiền.",
+		PickCard: "Chọn thẻ thử", Balance: "Số dư", Back: "Đóng",
+		CardResults: map[Behaviour]string{
+			BehaviourSuccess: "Thành công khi còn đủ tiền", BehaviourDeclined: "Luôn bị từ chối", BehaviourExpired: "Thẻ hết hạn",
+			BehaviourOTP: "Hỏi mã OTP", BehaviourSlow: "Chậm, khoảng 10 giây", BehaviourRenewalDeclined: "Trả lần này được, gia hạn bị từ chối",
+		},
 		Plans: map[string]string{PlanMonthly: "Gói tháng", PlanYearly: "Gói năm"},
 		Errors: map[string]string{
 			noticeNotTestCard: "Chỉ nhận thẻ thử bắt đầu bằng 9999.", noticeWrongCard: "Thông tin thẻ không đúng.",
@@ -144,24 +155,30 @@ type pageData struct {
 	Reload  bool   // viewError: offer to load the page again
 	CSRF    string
 	Version int64 // wrong tries when the form was made
+
+	Cards  []testCard // offered to fill in; none on prod
+	Picked testCard   // typed into the card form
+	Code   string     // typed into the code form
 }
 
 // Page serves /pay/{token}.
 type Page struct {
 	svc        *Service
+	cards      TestCards
 	origin     string
 	trustProxy bool
 	limiter    *httpx.RateLimiter
 	log        *slog.Logger
 }
 
-// NewPage builds the payment page of svc.
-func NewPage(svc *Service, trustProxy bool, clk clock.Clock, log *slog.Logger) *Page {
+// NewPage builds the payment page of svc. cards are offered to fill in the
+// form; nil (prod) offers none.
+func NewPage(svc *Service, cards TestCards, trustProxy bool, clk clock.Clock, log *slog.Logger) *Page {
 	origin := svc.cfg.BaseURL
 	if u, err := url.Parse(origin); err == nil {
 		origin = u.Scheme + "://" + u.Host
 	}
-	return &Page{svc: svc, origin: origin, trustProxy: trustProxy, limiter: &httpx.RateLimiter{Clock: clk}, log: log}
+	return &Page{svc: svc, cards: cards, origin: origin, trustProxy: trustProxy, limiter: &httpx.RateLimiter{Clock: clk}, log: log}
 }
 
 // Register adds the routes to mux.
@@ -291,6 +308,7 @@ func (pg *Page) show(w http.ResponseWriter, r *http.Request) {
 			d.Tries = count(t.TriesLeft, MaxFailures+1-p.Failures)
 		}
 	}
+	pg.offerCards(r, p, &d)
 	pg.render(w, r, http.StatusOK, d)
 }
 

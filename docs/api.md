@@ -977,6 +977,7 @@ HTML responsive, không thuộc hợp đồng JSON của client: nhập thẻ, O
 
 - Không cần đăng nhập: ai có link thì trả được. Mã sai → trang `404`. Link còn đọc được kết quả thêm 24 giờ sau `expiresAt`, sau đó `404`.
 - Tiếng Việt / Anh theo `Accept-Language` (mặc định tiếng Anh). Không có JavaScript.
+- Mọi env trừ prod: nút **Chọn thẻ thử** mở danh sách thẻ ảo, chọn một thẻ thì form được điền sẵn; bước OTP điền sẵn mã. Prod không có nút này và không điền gì.
 - Sai quá 10 lần → `canceled`: lần thử thứ 11 hủy. Tính mọi lần gõ sai thông tin thẻ (kể cả số không bắt đầu 9999), thẻ bị từ chối, mã OTP sai.
 - Bấm hai lần, hai tab: chỉ thu một lần; form cũ (trước một lần thử sai) bị bỏ qua, trang hiện trạng thái hiện tại.
 
