@@ -513,13 +513,65 @@ func (q *Queries) ListVirtualCards(ctx context.Context) ([]VirtualCard, error) {
 	return items, nil
 }
 
+const openPayments = `-- name: OpenPayments :many
+SELECT id, user_id, request_id, kind, product_id, amount_vnd, credits, status, failure_code, notice, failures, token_hash, card_id, card_last4, submitted_at, ready_at, charge_key, installation_id, session_id, created_at, expires_at, updated_at FROM payments WHERE user_id = ? AND status IN ('pending', 'processing') ORDER BY created_at DESC, id DESC
+`
+
+func (q *Queries) OpenPayments(ctx context.Context, userID string) ([]Payment, error) {
+	rows, err := q.db.QueryContext(ctx, openPayments, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Payment
+	for rows.Next() {
+		var i Payment
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.RequestID,
+			&i.Kind,
+			&i.ProductID,
+			&i.AmountVnd,
+			&i.Credits,
+			&i.Status,
+			&i.FailureCode,
+			&i.Notice,
+			&i.Failures,
+			&i.TokenHash,
+			&i.CardID,
+			&i.CardLast4,
+			&i.SubmittedAt,
+			&i.ReadyAt,
+			&i.ChargeKey,
+			&i.InstallationID,
+			&i.SessionID,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updatePayment = `-- name: UpdatePayment :exec
-UPDATE payments SET status = ?, failure_code = ?, notice = ?, failures = ?, token_hash = ?, card_id = ?, card_last4 = ?,
+UPDATE payments SET request_id = ?, expires_at = ?, status = ?, failure_code = ?, notice = ?, failures = ?, token_hash = ?, card_id = ?, card_last4 = ?,
   submitted_at = ?, ready_at = ?, charge_key = ?, updated_at = ?
 WHERE id = ?
 `
 
 type UpdatePaymentParams struct {
+	RequestID   string
+	ExpiresAt   int64
 	Status      string
 	FailureCode string
 	Notice      string
@@ -537,6 +589,8 @@ type UpdatePaymentParams struct {
 // Everything about a payment that changes; the caller read the row in the same transaction.
 func (q *Queries) UpdatePayment(ctx context.Context, arg UpdatePaymentParams) error {
 	_, err := q.db.ExecContext(ctx, updatePayment,
+		arg.RequestID,
+		arg.ExpiresAt,
 		arg.Status,
 		arg.FailureCode,
 		arg.Notice,

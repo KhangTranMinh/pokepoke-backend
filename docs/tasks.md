@@ -246,6 +246,8 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 - [x] **B56: Chọn thẻ thử trên trang thanh toán.** Xong 2026-12-28. Hộp thoại trên `/pay` liệt kê thẻ ảo, bấm một thẻ thì form tự điền, bước OTP điền sẵn mã; mọi env trừ prod (api.md §19.5). App không đổi.
 
+- [x] **B57: Mỗi user một thanh toán đang mở.** Xong 2026-12-28. Bấm mua lại cùng sản phẩm thì dùng lại thanh toán cũ với hạn mới, sản phẩm khác thì hủy cái cũ, đang `processing` thì trả chính nó (api.md §19.2). App: Android T74, iOS I49 bỏ khối "thanh toán chưa xong".
+
 - [x] **B51: Xoá đường dẫn thanh toán cũ.** Xong 2026-12-28. Chỉ còn `/v1/payments/*`; `/v1/store`, `/v1/me/transactions`, `/v1/me/subscription*` trả `404`.
 
 ## Phase 2: đủ tính năng tài khoản + vận hành tự động

@@ -45,11 +45,11 @@ func TestPage_PickedTestCardPaysWithoutTyping(t *testing.T) {
 }
 
 func TestPage_EveryOfferedCardIsAccepted(t *testing.T) {
-	e := newEnv(t, "u1")
-	_, page := e.buy("u1", reqA, "credit_300")
+	e := newEnv(t, "u0", "u1", "u2", "u3", "u4", "u5", "u6", "u7", "u8")
+	_, page := e.buy("u0", reqA, "credit_300")
 	_, body := e.get(page, "en")
 	for _, m := range cardLink.FindAllStringSubmatch(body, -1) {
-		_, page := e.buy("u1", strings.TrimSuffix(reqB, "2")+m[1], "credit_300")
+		_, page := e.buy("u"+m[1], reqA, "credit_300")
 		_, body := e.get(page+"?card="+m[1], "en")
 		v := filled(body)
 		v.Set("action", "card")

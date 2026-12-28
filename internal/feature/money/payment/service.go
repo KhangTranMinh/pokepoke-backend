@@ -202,8 +202,9 @@ type Created struct {
 	CheckoutURL string `json:"checkoutUrl"`
 }
 
-// Create opens a payment of productID, or returns the one requestID already
-// opened (isNew false). ErrUnknownProduct, ErrSubscriptionExists,
+// Create opens a payment of productID, or returns one there already is (isNew
+// false): the one of requestID, or the open one reuse picks. A user has at most
+// one open payment. ErrUnknownProduct, ErrSubscriptionExists,
 // credit.ErrUnknownUser.
 func (s *Service) Create(ctx context.Context, userID, requestID, productID string) (out Created, isNew bool, err error) {
 	kind, price, credits, ok := product(productID)
@@ -238,6 +239,16 @@ func (s *Service) Create(ctx context.Context, userID, requestID, productID strin
 			return nil
 		}
 		now := s.clk.Now()
+		open, err := db.OpenPaymentsTx(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		for _, o := range open {
+			if o.Status == PaymentProcessing { // money may be on its way: no second payment
+				p = o
+				return nil
+			}
+		}
 		if kind == KindSubscriptionPurchase {
 			sub, found, err := db.SubscriptionTx(ctx, tx, userID)
 			if err != nil {
@@ -246,6 +257,16 @@ func (s *Service) Create(ctx context.Context, userID, requestID, productID strin
 			if decidePurchase(sub, found, productID, now) == purchaseRefuse {
 				return ErrSubscriptionExists
 			}
+		}
+		reused, err := s.reuse(ctx, tx, open, db.Payment{
+			RequestID: requestID, ProductID: productID, AmountVND: price, Credits: credits,
+		}, now)
+		if err != nil {
+			return err
+		}
+		if reused != nil {
+			p = *reused
+			return nil
 		}
 		p = db.Payment{
 			ID: id.String(), UserID: userID, RequestID: requestID, Kind: kind, ProductID: productID,
@@ -270,6 +291,30 @@ func (s *Service) Create(ctx context.Context, userID, requestID, productID strin
 		return Created{}, false, err
 	}
 	return Created{Payment: v, CheckoutURL: s.cfg.BaseURL + pagePrefix + s.token(p.ID)}, isNew, nil
+}
+
+// reuse gives the open payment of the same purchase as want a new start: full
+// time, the first step, the request id of want. nil = there is none. The other
+// pending ones are canceled, so an old page can not pay any more.
+func (s *Service) reuse(ctx context.Context, tx *sql.Tx, open []db.Payment, want db.Payment, now time.Time) (*db.Payment, error) {
+	var reused *db.Payment
+	for _, o := range open {
+		if s.status(o) != PaymentPending {
+			continue // the job marks it expired
+		}
+		o.CardID, o.Notice, o.UpdatedAt = 0, "", now.UnixMilli()
+		if reused == nil && o.ProductID == want.ProductID && o.AmountVND == want.AmountVND && o.Credits == want.Credits {
+			o.RequestID, o.FailureCode, o.TokenHash = want.RequestID, "", tokenHash(s.token(o.ID))
+			o.ExpiresAt = now.Add(PaymentTTL).UnixMilli()
+			reused = &o
+		} else {
+			o.Status = PaymentCanceled
+		}
+		if err := db.UpdatePaymentTx(ctx, tx, o); err != nil {
+			return nil, err
+		}
+	}
+	return reused, nil
 }
 
 // Get returns a payment of userID.

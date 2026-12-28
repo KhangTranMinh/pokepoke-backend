@@ -151,6 +151,13 @@ func (e *env) count(query string, args ...any) int64 {
 	return n
 }
 
+func (e *env) set(query string, args ...any) {
+	e.t.Helper()
+	if _, err := e.db.Write.ExecContext(e.t.Context(), query, args...); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
 func (e *env) balance(user string) int64 {
 	e.t.Helper()
 	a, err := e.credits.Balance(e.t.Context(), user)
@@ -390,7 +397,7 @@ func TestCreate_Contract(t *testing.T) {
 		}
 	}
 	e.flags[flags.Subscription] = true
-	if w, out := e.api("u1", "POST", "/v1/payments/orders", `{"requestId":"`+reqB+`","productId":"yearly"}`); w.Code != 201 ||
+	if w, out := e.api("u2", "POST", "/v1/payments/orders", `{"requestId":"`+reqB+`","productId":"yearly"}`); w.Code != 201 ||
 		out["payment"].(map[string]any)["amountVnd"] != 990000.0 {
 		t.Fatal(w.Code, w.Body.String())
 	}
@@ -768,7 +775,7 @@ func TestPage_LogsHoldNoCardCodeOrLink(t *testing.T) {
 }
 
 func TestPage_UnknownLinkAndForgedFormsChangeNothing(t *testing.T) {
-	e := newEnv(t, "u1")
+	e := newEnv(t, "u1", "u2")
 	_, page := e.buy("u1", reqA, "credit_300")
 	v := e.form(page)
 	for _, path := range []string{"/pay/nope", "/pay/" + strings.Repeat("A", 43)} {
@@ -780,7 +787,7 @@ func TestPage_UnknownLinkAndForgedFormsChangeNothing(t *testing.T) {
 		}
 	}
 	noCSRF := url.Values{"v": {"0"}}
-	_, otherPage := e.buy("u1", reqB, "credit_300")
+	_, otherPage := e.buy("u2", reqB, "credit_300")
 	for name, w := range map[string]*httptest.ResponseRecorder{
 		"no token":         e.post(page, cardOK.fill(noCSRF)),
 		"token of another": e.post(page, cardOK.fill(e.form(otherPage))),

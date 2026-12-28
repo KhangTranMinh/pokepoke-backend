@@ -64,13 +64,17 @@ func onePayment(r sqlc.Payment, err error) (Payment, bool, error) {
 	case err != nil:
 		return Payment{}, false, fmt.Errorf("get payment: %w", err)
 	}
+	return paymentFrom(r), true, nil
+}
+
+func paymentFrom(r sqlc.Payment) Payment {
 	return Payment{
 		ID: r.ID, UserID: r.UserID, RequestID: r.RequestID, Kind: r.Kind, ProductID: r.ProductID,
 		AmountVND: r.AmountVnd, Credits: r.Credits, Status: r.Status, FailureCode: r.FailureCode, Notice: r.Notice,
 		Failures: r.Failures, TokenHash: r.TokenHash, CardID: r.CardID.Int64, CardLast4: r.CardLast4,
 		SubmittedAt: r.SubmittedAt, ReadyAt: r.ReadyAt, ChargeKey: r.ChargeKey, InstallationID: r.InstallationID,
 		SessionID: r.SessionID, CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt, UpdatedAt: r.UpdatedAt,
-	}, true, nil
+	}
 }
 
 // Payment reads one payment; false when there is none.
@@ -111,6 +115,20 @@ func PaymentByRequestTx(ctx context.Context, tx *sql.Tx, userID, requestID strin
 	return onePayment(sqlc.New(tx).GetPaymentByRequest(ctx, sqlc.GetPaymentByRequestParams{UserID: userID, RequestID: requestID}))
 }
 
+// OpenPaymentsTx lists the payments of a user that have no result, newest
+// first. A pending one may be past its ExpiresAt.
+func OpenPaymentsTx(ctx context.Context, tx *sql.Tx, userID string) ([]Payment, error) {
+	rows, err := sqlc.New(tx).OpenPayments(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("open payments: %w", err)
+	}
+	out := make([]Payment, len(rows))
+	for i, r := range rows {
+		out[i] = paymentFrom(r)
+	}
+	return out, nil
+}
+
 // InsertPaymentTx stores a new payment.
 func InsertPaymentTx(ctx context.Context, tx *sql.Tx, p Payment) error {
 	err := sqlc.New(tx).InsertPayment(ctx, sqlc.InsertPaymentParams{
@@ -127,7 +145,7 @@ func InsertPaymentTx(ctx context.Context, tx *sql.Tx, p Payment) error {
 // UpdatePaymentTx stores what changes in a payment read in the same tx.
 func UpdatePaymentTx(ctx context.Context, tx *sql.Tx, p Payment) error {
 	err := sqlc.New(tx).UpdatePayment(ctx, sqlc.UpdatePaymentParams{
-		Status: p.Status, FailureCode: p.FailureCode, Notice: p.Notice, Failures: p.Failures, TokenHash: p.TokenHash,
+		RequestID: p.RequestID, ExpiresAt: p.ExpiresAt, Status: p.Status, FailureCode: p.FailureCode, Notice: p.Notice, Failures: p.Failures, TokenHash: p.TokenHash,
 		CardID: sql.NullInt64{Int64: p.CardID, Valid: p.CardID != 0}, CardLast4: p.CardLast4,
 		SubmittedAt: p.SubmittedAt, ReadyAt: p.ReadyAt, ChargeKey: p.ChargeKey, UpdatedAt: p.UpdatedAt, ID: p.ID,
 	})

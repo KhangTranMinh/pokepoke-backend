@@ -492,7 +492,10 @@ func TestPurchase_ThePlanOneHasIsRefused(t *testing.T) {
 func TestPurchase_TwoPaymentsAtOnceBuyOnePlan(t *testing.T) {
 	e := newPlanEnv(t, "u1")
 	idA, pageA := e.buy("u1", reqA, "monthly")
+	// A user has one open payment; two are forced here, the charge must hold by itself.
+	e.set("UPDATE payments SET status = 'expired' WHERE id = ?", idA)
 	idB, pageB := e.buy("u1", reqB, "monthly")
+	e.set("UPDATE payments SET status = 'pending' WHERE id = ?", idA)
 	forms := []struct {
 		page string
 		id   string
