@@ -255,17 +255,17 @@ pokepoke-khang.duckdns.org {
 
 ### 7.1. Quy ước nhiều app trên một VPS
 
-VPS 1 GB chạy được vài app nhỏ nếu mỗi app tách bạch và có trần RAM. Hiện có hai app: pokepoke và `hanzi` (repo `KhangTranMinh/hanzi-writing-sheet`, `https://hanzi-khang.duckdns.org`, đã chạy từ 2026-12-08: [vps-setup.md §10c](../archive/vps-setup.md#10c-ứng-dụng-thứ-hai-trên-cùng-vps-hanzi)). Mỗi app tuân theo:
+VPS 1 GB chạy được vài app nhỏ nếu mỗi app tách bạch và có trần RAM. Hiện có ba app: pokepoke, `hanzi` (repo `KhangTranMinh/hanzi-writing-sheet`, `https://hanzi-khang.duckdns.org`, đã chạy từ 2026-12-08: [vps-setup.md §10c](../archive/vps-setup.md#10c-ứng-dụng-thứ-hai-trên-cùng-vps-hanzi)) và `nuoibolac` (trang riêng tư có mật khẩu, thư mục local `../pokepoke-nuoi-bo-lac`, chưa có repo GitHub; script deploy sẵn sàng từ 2026-12-30, user chạy). Mỗi app tuân theo:
 
-| Mục | Quy ước | pokepoke | hanzi (app thứ hai) |
-|---|---|---|---|
-| User hệ thống | một user riêng, `nologin` | `pokepoke` | `hanzi` |
-| Thư mục | `/opt/<app>`, `/etc/<app>`, `/var/lib/<app>`, `/srv/<app>` | `/opt/pokepoke`... | `/opt/hanzi`... |
-| systemd | unit riêng, có `MemoryMax` | `pokepoke-backend@.service` | `hanzi-api.service` (`MemoryMax=64M`) |
-| Cổng localhost | dải riêng, chỉ `127.0.0.1` | 8081–8089 | 8091–8099 (đang dùng 8091) |
-| Caddy | `/etc/caddy/sites/<app>.caddy`, **do repo của app đó quản lý** | `deploy/config/caddy/sites/pokepoke.caddy` | `/etc/caddy/sites/hanzi.caddy` (repo hanzi) |
-| Log Caddy | `/var/log/caddy/<app>-*.log` | `pokepoke-<env>.access.log` | `hanzi.access.log` |
-| Tên snippet Caddy | có tiền tố app (snippet là toàn cục) | `pokepoke_app` | `hanzi_*` |
+| Mục | Quy ước | pokepoke | hanzi (app thứ hai) | nuoibolac (app thứ ba) |
+|---|---|---|---|---|
+| User hệ thống | một user riêng, `nologin` | `pokepoke` | `hanzi` | `nuoibolac` |
+| Thư mục | `/opt/<app>`, `/etc/<app>`, `/var/lib/<app>`, `/srv/<app>` | `/opt/pokepoke`... | `/opt/hanzi`... | `/opt/nuoibolac`, `/etc/nuoibolac` (không dùng `/var/lib`, `/srv`) |
+| systemd | unit riêng, có `MemoryMax` | `pokepoke-backend@.service` | `hanzi-api.service` (`MemoryMax=64M`) | `nuoibolac.service` (`MemoryMax=64M`) |
+| Cổng localhost | dải riêng, chỉ `127.0.0.1` | 8081–8089 | 8091–8099 (đang dùng 8091) | 8101–8109 (đang dùng 8101) |
+| Caddy | `/etc/caddy/sites/<app>.caddy`, **do repo của app đó quản lý** | `deploy/config/caddy/sites/pokepoke.caddy` | `/etc/caddy/sites/hanzi.caddy` (repo hanzi) | `/etc/caddy/sites/nuoibolac.caddy` (thư mục app) |
+| Log Caddy | `/var/log/caddy/<app>-*.log` | `pokepoke-<env>.access.log` | `hanzi.access.log` | `nuoibolac.access.log` |
+| Tên snippet Caddy | có tiền tố app (snippet là toàn cục) | `pokepoke_app` | `hanzi_*` | không dùng snippet |
 
 - **File gốc `/etc/caddy/Caddyfile` thuộc repo backend** (`deploy/config/caddy/Caddyfile`, chỉ có `import sites/*.caddy`); app khác chỉ thả file vào `/etc/caddy/sites/` rồi `caddy validate` + `reload`, không sửa file gốc. Khối global (email ACME...) nếu cần thì sửa trực tiếp trên VPS.
 - Mỗi lần thêm / sửa file site: `sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` rồi `sudo systemctl reload caddy`. Validate lỗi thì dừng, không reload (một file site hỏng làm cả Caddy từ chối cấu hình mới, các site đang chạy vẫn giữ bản cũ).
@@ -465,7 +465,7 @@ CI không gõ được mật khẩu sudo, nhưng không cấp sudo rộng. Thi�
 
 ### 9a.4. DuckDNS và provision một lệnh (D21)
 
-- `duckdns.env`: `DUCKDNS_TOKEN`, `DUCKDNS_DOMAINS` (mọi tên miền trỏ về VPS này, **gồm cả app khác** như `hanzi-khang`). `deploy/scripts/duckdns.sh <ip>`: gọi API update (URL chứa token đưa vào `curl -K -` qua stdin), đòi body `OK`, rồi chờ `8.8.8.8` và `1.1.1.1` trả đúng IP cho mọi tên (tối đa 10 phút).
+- `duckdns.env`: `DUCKDNS_TOKEN`, `DUCKDNS_DOMAINS` (mọi tên miền trỏ về VPS này, **gồm cả app khác** như `hanzi-khang`, `nuoibolac`). `deploy/scripts/duckdns.sh <ip>`: gọi API update (URL chứa token đưa vào `curl -K -` qua stdin), đòi body `OK`, rồi chờ `8.8.8.8` và `1.1.1.1` trả đúng IP cho mọi tên (tối đa 10 phút).
 - Tạo VPS: Ubuntu LTS bình thường, chỉ chọn SSH key của user trong form của nhà cung cấp (để root vào được bằng key). Không cloud-init, không image riêng.
 - `deploy/scripts/provision.sh <ip|alias> [--root-host H] [--restore <file.db.gz>] [--from <bước>] [--to <bước>] [--dry-run] [--full-upgrade] [--identity <key>]`. Với IP: user `deploy@<ip>`, máy trắng bootstrap bằng `root@<ip>`, khóa mặc định `~/.ssh/pokepoke_vps`, `StrictHostKeyChecking=accept-new`. Các bước:
   1. `preflight`: `secrets.sh check`, công cụ, khóa CI đã có, đang ở `main` sạch, `git fetch --tags`;
