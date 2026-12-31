@@ -12,11 +12,11 @@ type Clock interface {
 	Now() time.Time
 }
 
-// System is the real clock.
-type System struct{}
+// RealClock is the real clock.
+type RealClock struct{}
 
 // Now returns the current time.
-func (System) Now() time.Time { return time.Now() }
+func (RealClock) Now() time.Time { return time.Now() }
 
 // Vietnam is the time zone of the daily rules (docs/design.md §13.3). A fixed
 // offset: the binary carries no time zone database.

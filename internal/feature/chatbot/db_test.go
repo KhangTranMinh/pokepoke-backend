@@ -30,7 +30,7 @@ func TestEngine_ReadsTheDatabase(t *testing.T) {
 	if err := database.SaveDetail(ctx, 25, payload, 2, `["electric"]`); err != nil {
 		t.Fatal(err)
 	}
-	e, err := NewEngine(database, clock.System{}, "https://img.test/images", nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	e, err := NewEngine(database, clock.RealClock{}, "https://img.test/images", nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

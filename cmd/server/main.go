@@ -65,9 +65,9 @@ func run() error {
 	logger := slog.New(logbuf.NewHandler(slog.NewJSONHandler(os.Stdout, nil), logs)).With("env", cfg.Env)
 	slog.SetDefault(logger)
 	startedAt := time.Now()
-	jobs := jobstatus.New(clock.System{})
+	jobs := jobstatus.New(clock.RealClock{})
 	// Request statistics of the last 24 h, shown at /admin/traffic.
-	requests := traffic.New(clock.System{})
+	requests := traffic.New(clock.RealClock{})
 
 	// ctx (context) gần giống CoroutineScope: truyền xuống mọi hàm có I/O, hủy nó thì mọi việc bên dưới dừng.
 	// ctx này bị hủy khi hệ điều hành gửi SIGTERM (systemd dừng / restart service) hoặc SIGINT (Ctrl+C).
@@ -111,7 +111,7 @@ func run() error {
 	background := startJobs(ctx, cfg, database, svc, jobs, logger)
 	defer background.stop()
 
-	limiter := &httpx.RateLimiter{TrustProxy: cfg.TrustedProxy, Clock: clock.System{}}
+	limiter := &httpx.RateLimiter{TrustProxy: cfg.TrustedProxy, Clock: clock.RealClock{}}
 
 	// Mở cổng TCP. Trên VPS chỉ nghe ở 127.0.0.1: bên ngoài không gọi thẳng được, phải đi qua Caddy (HTTPS).
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Addr)

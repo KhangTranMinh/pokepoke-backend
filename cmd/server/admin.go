@@ -43,7 +43,7 @@ func adminRoutes(cfg config.Config, database *db.DB, s *services, m monitoring, 
 		Accounts: s.accounts, Credits: s.credits, Cards: s.gateway, Transactions: s.payments, Subscriptions: s.payments,
 		Quizzes: s.quizzes, Rewards: s.shop, Chatbot: s.chatbotEngine, ChatbotCost: cfg.ChatbotCreditCost,
 		Journeys: s.journeys, Segments: s.segments, Campaigns: s.campaigns,
-		Clock: clock.System{}, Log: logger,
+		Clock: clock.RealClock{}, Log: logger,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("admin dashboard: %w", err)
