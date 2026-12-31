@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io/fs"
 	"math/big"
+	"strconv"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
@@ -161,4 +162,24 @@ func (s *Service) SetEnabled(ctx context.Context, id int64, enabled bool) error 
 // older than beforeID (0 = from the newest). state is a db.Quiz* state, "" = all.
 func (s *Service) Quizzes(ctx context.Context, beforeID int64, state string, limit int) ([]db.QuizStats, error) {
 	return s.store.QuizzesWithStats(ctx, beforeID, state, limit)
+}
+
+// Ready reports whether quizzes can be created (the image cache is on).
+func (s *Service) Ready() bool { return s.files != nil }
+
+// ThumbURL is where the thumbnail of a Pokémon's artwork is served.
+func (s *Service) ThumbURL(pokemonID int64) string {
+	return s.cfg.ImageBaseURL + "/thumb/" + strconv.FormatInt(pokemonID, 10) + ".png"
+}
+
+// Stats returns one quiz with its answers counted; ErrNotFound.
+func (s *Service) Stats(ctx context.Context, id int64) (db.QuizStats, error) {
+	rows, err := s.store.QuizzesWithStats(ctx, id+1, "", 1)
+	if err != nil {
+		return db.QuizStats{}, err
+	}
+	if len(rows) == 0 || rows[0].ID != id {
+		return db.QuizStats{}, ErrNotFound
+	}
+	return rows[0], nil
 }

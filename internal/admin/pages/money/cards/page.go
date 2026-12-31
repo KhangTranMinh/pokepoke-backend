@@ -8,20 +8,13 @@ package cards
 import (
 	"context"
 	"embed"
-	"errors"
-	"fmt"
 	"net/http"
-	"net/url"
 	"strconv"
-	"strings"
-	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/format"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -71,67 +64,6 @@ const (
 	cardTopUp = "topup"
 	cardReset = "reset"
 )
-
-type cardView struct {
-	db.VirtualCard
-	Number, Expiry, Result string
-}
-
-var cardResults = map[payment.Behaviour]string{
-	payment.BehaviourSuccess:         "Succeeds while the balance lasts",
-	payment.BehaviourDeclined:        "Always declined",
-	payment.BehaviourExpired:         "Card expired",
-	payment.BehaviourOTP:             "Asks for the one-time code",
-	payment.BehaviourSlow:            "Slow: succeeds after about 10 seconds",
-	payment.BehaviourRenewalDeclined: "First payment succeeds, renewals are declined",
-}
-
-func newCardView(c db.VirtualCard) cardView {
-	v := cardView{VirtualCard: c, Expiry: fmt.Sprintf("%02d/%02d", c.ExpiryMonth, c.ExpiryYear%100), Result: cardResults[payment.Behaviour(c.Behaviour)]}
-	var groups []string
-	for n := c.Number; n != ""; {
-		k := min(4, len(n))
-		groups, n = append(groups, n[:k]), n[k:]
-	}
-	v.Number = strings.Join(groups, " ")
-	return v
-}
-
-type cardLine struct {
-	db.VirtualCardEntry
-	At       time.Time
-	What     string
-	User     string // masked email
-	State    widget.Pill
-	Declined bool
-}
-
-func newCardLine(e db.VirtualCardEntry) cardLine {
-	l := cardLine{VirtualCardEntry: e, At: format.MsTime(e.CreatedAt), State: widget.Pill{Tone: "ok", Text: "succeeded"}}
-	switch e.Kind {
-	case payment.KindOpening:
-		l.What = "Initial balance"
-	case payment.KindTopUp:
-		l.What = "Top up by " + e.Actor
-	case payment.KindReset:
-		l.What = "Balance set back by " + e.Actor
-	case payment.KindRefund:
-		l.What = "Refund " + e.Product
-		l.State = widget.Pill{Tone: "info", Text: "refund"}
-	case payment.KindCharge:
-		l.What = "Payment " + e.Product
-		if e.Renewal {
-			l.What = "Renewal " + e.Product
-		}
-	}
-	if e.Email != "" {
-		l.User = format.MaskEmail(e.Email)
-	}
-	if e.Status == string(payment.StatusDeclined) {
-		l.Declined, l.State = true, widget.Pill{Tone: "bad", Text: e.FailureCode}
-	}
-	return l
-}
 
 type cardsData struct {
 	CSRF, Notice, Error string
@@ -215,119 +147,4 @@ func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 		d.Rows = append(d.Rows, newCardView(c))
 	}
 	h.renderCards(w, r, http.StatusOK, d, errs)
-}
-
-type cardChange struct {
-	card   db.VirtualCard
-	op     string
-	amount int64 // of a top up
-}
-
-// cardForm reads and checks a top up or reset form. false = it has answered.
-func (h *Page) cardForm(w http.ResponseWriter, r *http.Request) (cardChange, bool) {
-	var c cardChange
-	if !h.CSRFForm(w, r) {
-		return c, false
-	}
-	card, ok := h.cardByID(w, r, r.PostFormValue("id"))
-	if !ok {
-		return c, false
-	}
-	c.card, c.op = card, r.PostFormValue("operation")
-	switch c.op {
-	case cardReset:
-	case cardTopUp:
-		typed := strings.TrimSpace(r.PostFormValue("amount"))
-		n, err := strconv.ParseInt(typed, 10, 64)
-		if err != nil || n < 1 || n > payment.MaxTopUp {
-			h.renderCard(w, r, http.StatusBadRequest, card, 0, cardsData{Amount: typed, Error: "Amount must be a whole number of VND from 1 to " + format.VND(payment.MaxTopUp) + "."})
-			return c, false
-		}
-		c.amount = n
-	default:
-		http.Error(w, "unknown operation", http.StatusBadRequest)
-		return c, false
-	}
-	return c, true
-}
-
-func cardTooHigh() string {
-	return "Nothing was changed: a card holds at most " + format.VND(payment.MaxBalance) + "."
-}
-
-const cardNothingToReset = "Nothing to change: the balance already is the initial one."
-
-// postReview is step one: what will happen; nothing is written.
-func (h *Page) postReview(w http.ResponseWriter, r *http.Request) {
-	c, ok := h.cardForm(w, r)
-	if !ok {
-		return
-	}
-	id := strconv.FormatInt(c.card.ID, 10)
-	next := c.card.Balance + c.amount
-	title := "Top up card ending " + c.card.Last4() + " with " + format.VND(c.amount)
-	note := "The amount is added to whatever the balance is when you confirm."
-	if c.op == cardReset {
-		if c.card.Balance == c.card.InitialBalance {
-			h.renderCard(w, r, http.StatusOK, c.card, 0, cardsData{Notice: cardNothingToReset})
-			return
-		}
-		next = c.card.InitialBalance
-		title = "Set card ending " + c.card.Last4() + " back to " + format.VND(next)
-		note = "A new line is added to the history; no line is changed. The balance ends at the initial one even if it moves before you confirm."
-	}
-	if next > payment.MaxBalance {
-		h.renderCard(w, r, http.StatusBadRequest, c.card, 0, cardsData{Error: cardTooHigh()})
-		return
-	}
-	nonce, err := form.NewNonce()
-	if err != nil {
-		h.cardFailed(w, r, err)
-		return
-	}
-	h.renderCards(w, r, http.StatusOK, cardsData{Confirm: &form.Confirm{
-		Key: id, Title: title, Action: menu.PathCards + "/apply",
-		Changes: []widget.Change{{Name: "Balance", Old: format.VND(c.card.Balance), New: format.VND(next)}},
-		Note:    note,
-		Fields: []form.Field{
-			{Name: "id", Value: id}, {Name: "operation", Value: c.op}, {Name: "amount", Value: strconv.FormatInt(c.amount, 10)}, {Name: "nonce", Value: nonce},
-		},
-	}}, nil)
-}
-
-// postApply is step two: the confirmed change is written once.
-func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
-	c, ok := h.cardForm(w, r)
-	if !ok {
-		return
-	}
-	nonce := r.PostFormValue("nonce")
-	if !form.ValidNonce(nonce) {
-		http.Error(w, "bad form, start again from the card page", http.StatusBadRequest)
-		return
-	}
-	res, first, err := h.runs.Do(r.Context(), nonce, func() (any, error) {
-		ctx := context.WithoutCancel(r.Context()) // a double click cancels the first request
-		rid := httpx.RequestIDFrom(ctx)
-		if c.op == cardReset {
-			return h.svc.Reset(ctx, c.card.ID, nonce, h.Username, rid)
-		}
-		return h.svc.TopUp(ctx, c.card.ID, c.amount, nonce, h.Username, rid)
-	})
-	switch {
-	case errors.Is(err, payment.ErrBalanceLimit):
-		h.renderCard(w, r, http.StatusBadRequest, c.card, 0, cardsData{Error: cardTooHigh()})
-		return
-	case errors.Is(err, payment.ErrNothingToReset): // set back between the two steps
-		h.renderCard(w, r, http.StatusOK, c.card, 0, cardsData{Notice: cardNothingToReset})
-		return
-	case err != nil:
-		h.cardFailed(w, r, err)
-		return
-	}
-	done := "saved"
-	if change, _ := res.(payment.Change); !first || change.Duplicate {
-		done = "duplicate"
-	}
-	http.Redirect(w, r, menu.PathCards+"?"+url.Values{"id": {strconv.FormatInt(c.card.ID, 10)}, "done": {done}}.Encode(), http.StatusSeeOther)
 }
