@@ -262,7 +262,7 @@ cp .env.example .env     # chạy được ngay, không cần secret thật
 make run                 # Ctrl+C để dừng
 ```
 
-> Mẫu `.env` bật tải ảnh: để chạy lâu, nó tải khoảng 200–400 MB vào `./images`. Không cần ảnh thì sửa trong `.env`: `IMAGE_DIR=` (rỗng) **và** `SERVE_IMAGES=false`; mọi URL ảnh khi đó là placeholder.
+> Mẫu `.env` bật tải ảnh: để chạy lâu, nó tải khoảng 200–400 MB vào `./data/images`. Không cần ảnh thì sửa trong `.env`: `IMAGE_DIR=` (rỗng) **và** `SERVE_IMAGES=false`; mọi URL ảnh khi đó là placeholder.
 
 Mở terminal khác:
 
@@ -272,7 +272,7 @@ curl 'localhost:8080/v1/pokemon?limit=3'
 curl  localhost:8080/v1/pokemon/25
 curl 'localhost:8080/v1/pokemon/search?q=pikahcu'         # gõ sai vẫn ra pikachu
 curl -i localhost:8080/v1/me                              # 401: chưa có token
-sqlite3 pokepoke.db 'SELECT id, name, types FROM pokemon LIMIT 5'
+sqlite3 data/db/pokepoke.db 'SELECT id, name, types FROM pokemon LIMIT 5'
 ```
 
 Muốn xem `/admin` ở local, thêm mật khẩu rồi chạy lại `make run`, mở `http://127.0.0.1:8080/admin` (user `admin`, mật khẩu `thu-local`). Phải dùng đúng `127.0.0.1`, không phải `localhost`, vì trang này kiểm origin:

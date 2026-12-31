@@ -13,6 +13,7 @@ help:
 
 run: ## Run locally; reads .env if present
 	@set -a; [ -f .env ] && . ./.env; set +a; \
+		mkdir -p "$$(dirname "$${DB_PATH:-./data/db/pokepoke.db}")"; \
 		go run -ldflags "-X main.version=$(VERSION)" ./cmd/server
 
 test:
