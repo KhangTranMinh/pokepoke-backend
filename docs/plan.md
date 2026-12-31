@@ -78,7 +78,7 @@ Không dùng framework (Gin / Echo / Fiber): stdlib Go từ 1.22 đã có router
 
 ```
 pokepoke-backend/
-  cmd/server/main.go           ← đọc config, mở DB, migrate, dựng dependency, start HTTP + job nền, graceful shutdown
+  cmd/server/                  ← main.go: đọc config, mở DB, migrate, start, graceful shutdown; services / routes / jobs / admin / push.go: nối dependency
   internal/                    ← 3 nhóm, giải thích từng package: internal/README.md
     feature/                   ← phục vụ app: <nhóm>/<tính năng>/ (B55); pokemon/ (nhiều tính năng cùng đọc) và chatbot/ đứng riêng
       pokemon/                 ← handler, service, sync jobs

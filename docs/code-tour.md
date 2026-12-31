@@ -19,7 +19,7 @@ Những khái niệm tương đương:
 
 | Trong backend | Giống trong Android |
 |---|---|
-| `cmd/server/main.go` | `Application.onCreate()` + các module Hilt |
+| `cmd/server/`: `main.go`; `services.go`, `routes.go`, `jobs.go`, `admin.go`, `push.go` | `Application.onCreate()`; các module Hilt |
 | handler | Phía bên kia của interface Retrofit |
 | service | UseCase + Repository |
 | package `db` + `sqlc` | Room: `RoomDatabase`, DAO, code sinh ra |
@@ -74,7 +74,7 @@ Hình chỉ vẽ DB và ảnh của prod; dev và qa cũng có DB, thư mục �
 
 ```mermaid
 flowchart TB
-  M["cmd/server/main.go<br/>tạo và nối mọi thứ"]
+  M["cmd/server<br/>tạo và nối mọi thứ"]
   subgraph HTTP["Tầng HTTP"]
     MW["httpx, traffic, appconfig<br/>middleware"]
     H["handler của từng package"]
@@ -338,7 +338,7 @@ Trên VPS, mỗi môi trường chỉ là một symlink (lối tắt) tới mộ
 
 Đi theo một request, đừng đọc theo bảng chữ cái. Comment tiếng Việt trong code giải thích lý do và so với Android.
 
-1. `cmd/server/main.go`: mọi thứ được tạo và nối ở đây. Đọc lướt, chưa cần hiểu hết.
+1. `cmd/server/main.go`: trình tự khởi động và tắt. Rồi đọc lướt `services.go` → `routes.go` → `jobs.go` cùng thư mục: mọi thứ được tạo và nối ở đó, chưa cần hiểu hết.
 2. `internal/platform/server/server.go`, rồi `internal/platform/httpx/`: router, middleware, định dạng lỗi.
 3. `internal/feature/pokemon/handler.go` → `service.go`: endpoint đơn giản nhất, danh sách.
 4. `internal/platform/db/queries/pokemon.sql` → `internal/platform/db/catalog.go` → `internal/platform/db/db.go`: SQL và cách gọi.
@@ -360,5 +360,5 @@ Ví dụ thêm ghi chú cho Pokémon:
 2. Thêm file migration mới trong `internal/platform/db/migrations/`, câu SQL trong `internal/platform/db/queries/`, chạy `make sqlc`.
 3. Thêm hàm bọc trong `internal/platform/db/`.
 4. Tạo package mới theo mẫu `internal/feature/user/favourite/favourite.go`: service nhận interface, handler có `Register`.
-5. Nối vào `cmd/server/main.go` (thêm `Register` vào `routes`).
+5. Nối vào `cmd/server/`: tạo service trong `services.go`, thêm `Register` vào `routes.go`, có job nền thì thêm vào `jobs.go`.
 6. Viết test với `httptest`, chạy `make ci`, mở PR.
