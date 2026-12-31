@@ -260,7 +260,7 @@ VPS 1 GB chạy được vài app nhỏ nếu mỗi app tách bạch và có tr�
 | Mục | Quy ước | pokepoke | hanzi (app thứ hai) | nuoibolac (app thứ ba) |
 |---|---|---|---|---|
 | User hệ thống | một user riêng, `nologin` | `pokepoke` | `hanzi` | `nuoibolac` |
-| Thư mục | `/opt/<app>`, `/etc/<app>`, `/var/lib/<app>`, `/srv/<app>` | `/opt/pokepoke`... | `/opt/hanzi`... | `/opt/nuoibolac`, `/etc/nuoibolac` (không dùng `/var/lib`, `/srv`) |
+| Thư mục | `/opt/<app>`, `/etc/<app>`, `/var/lib/<app>`, `/srv/<app>` | `/opt/pokepoke`... | `/opt/hanzi`... | `/opt/nuoibolac`, `/etc/nuoibolac`, `/var/lib/nuoibolac` (không dùng `/srv`) |
 | systemd | unit riêng, có `MemoryMax` | `pokepoke-backend@.service` | `hanzi-api.service` (`MemoryMax=64M`) | `nuoibolac.service` (`MemoryMax=64M`) |
 | Cổng localhost | dải riêng, chỉ `127.0.0.1` | 8081–8089 | 8091–8099 (đang dùng 8091) | 8101–8109 (đang dùng 8101) |
 | Caddy | `/etc/caddy/sites/<app>.caddy`, **do repo của app đó quản lý** | `deploy/config/caddy/sites/pokepoke.caddy` | `/etc/caddy/sites/hanzi.caddy` (repo hanzi) | `/etc/caddy/sites/nuoibolac.caddy` (thư mục app) |
