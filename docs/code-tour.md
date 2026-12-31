@@ -1,6 +1,6 @@
 # Đọc code backend dành cho dev mobile
 
-> Bản đồ để đọc code lần đầu: kiến trúc, đọc file nào trước, chạy và deploy ra sao, có so sánh với Android. File này chỉ dẫn đường; hợp đồng API nằm ở [api.md](api.md), thiết kế chi tiết ở [plan.md](plan.md), vận hành ở [ops/deploy.md](ops/deploy.md) và [ops/runbook.md](ops/runbook.md). Mâu thuẫn thì theo các file đó.
+> Bản đồ để đọc code lần đầu: kiến trúc, đọc file nào trước, chạy và deploy ra sao, có so sánh với Android. File này chỉ dẫn đường; hợp đồng API nằm ở [api.md](api.md), thiết kế chi tiết ở [design.md](design.md), vận hành ở [ops/deploy.md](ops/deploy.md) và [ops/runbook.md](ops/runbook.md). Mâu thuẫn thì theo các file đó.
 
 Mục lục: [1. Backend khác app chỗ nào](#1-backend-khác-app-chỗ-nào) · [2. Kiến trúc](#2-kiến-trúc) · [3. Một request đi qua đâu](#3-một-request-đi-qua-đâu) · [4. Đăng nhập](#4-đăng-nhập) · [5. Job nền](#5-job-nền) · [6. Database](#6-database) · [7. Đọc Go từ Kotlin](#7-đọc-go-từ-kotlin) · [8. Chạy trên máy](#8-chạy-trên-máy) · [9. Deploy](#9-deploy) · [10. Thứ tự đọc code](#10-thứ-tự-đọc-code) · [11. Thêm một tính năng](#11-thêm-một-tính-năng)
 
@@ -13,7 +13,7 @@ Mục lục: [1. Backend khác app chỗ nào](#1-backend-khác-app-chỗ-nào) 
 | Dữ liệu vào | Tin server | **Không tin client**: ai cũng gọi được API bằng `curl`, nên kiểm lại mọi thứ |
 | Lỗi | Hiện thông báo | Trả mã HTTP + `error.code`; chi tiết chỉ ghi log |
 | Môi trường | Build flavor, mỗi flavor một APK | **Một** binary cho dev / qa / prod, khác nhau ở biến môi trường |
-| Phát hành | Lên store, người dùng cập nhật dần | Thay là có hiệu lực ngay, rollback trong vài giây; nhưng app cũ vẫn gọi tới, nên API phải tương thích ngược |
+| Phát hành | Lên store, người dùng cập nhật dần | Thay là có hiệu lực ngay, rollback trong vài giây. Khi đã có người dùng thật thì app cũ vẫn gọi tới, nên API phải tương thích ngược (hiện đang phát triển, chưa áp dụng) |
 
 Những khái niệm tương đương:
 
@@ -75,43 +75,32 @@ Hình chỉ vẽ DB và ảnh của prod; dev và qa cũng có DB, thư mục �
 ```mermaid
 flowchart TB
   M["cmd/server<br/>tạo và nối mọi thứ"]
-  subgraph HTTP["Tầng HTTP"]
-    MW["httpx, traffic, appconfig<br/>middleware"]
-    H["handler của từng package"]
+  MW["Middleware<br/>request id, log, giới hạn, chặn app cũ"]
+  subgraph HTTP["Nhận request"]
+    H["handler của từng tính năng<br/>/v1/..."]
+    PAY["trang /pay"]
+    ADM["trang /admin"]
   end
-  subgraph SVC["Tầng nghiệp vụ"]
-    S1["pokemon"]
-    S2["auth"]
-    S3["favourite"]
-    S4["heartbeat, appconfig"]
+  J["Job nền"]
+  subgraph F["internal/feature: nghiệp vụ"]
+    S1["pokemon, chatbot"]
+    S2["user: auth, favourite, heartbeat, appearance"]
+    S3["explore: quiz, rewards"]
+    S4["money: credit, payment"]
+    S5["crm: events, segment, journey, campaign, push"]
+    S6["release: flags, appconfig"]
   end
-  subgraph JOB["Job nền"]
-    J1["sync danh mục + warmup"]
-    J2["tải ảnh"]
-    J3["push"]
-    J4["dọn dữ liệu cũ"]
-  end
-  DB["db<br/>SQL do sqlc sinh"]
-  API["pokeapi<br/>HTTP client"]
-  M --> MW --> H
-  H --> S1
-  H --> S2
-  H --> S3
-  H --> S4
-  M --> JOB
-  J1 --> S1
-  J2 --> DB
-  J3 --> DB
-  J4 --> S2
-  J4 --> S4
-  S1 --> DB
-  S1 --> API
-  S2 --> DB
-  S3 --> DB
-  S4 --> DB
+  DB["platform/db<br/>SQL do sqlc sinh"]
+  EXT["PokeAPI, Google, FCM, TCGdex"]
+  M --> MW --> HTTP
+  M --> J
+  HTTP --> F
+  J --> F
+  F --> DB
+  F --> EXT
 ```
 
-Quy tắc phân lớp: **handler → service → db**. Handler không viết SQL, service không biết HTTP, `db` không có nghiệp vụ.
+Quy tắc phân lớp: **handler → service → db**. Handler không viết SQL, service không biết HTTP, `db` không có nghiệp vụ. Tính năng nhỏ (vd. `favourite`) gộp handler và service trong một file.
 
 ### 2.3. Bản đồ package
 
@@ -203,17 +192,15 @@ sequenceDiagram
 
 Chạy trong cùng process với HTTP server, mỗi job một goroutine:
 
-| Job | Chu kỳ | Code |
+| Nhóm | Job | Code |
 |---|---|---|
-| Sync danh sách Pokémon, sau đó tải chi tiết còn thiếu | Lúc khởi động nếu cần, rồi mỗi 24 giờ | `internal/feature/pokemon/job.go`, `warmup.go` |
-| Tải ảnh còn `pending` | Mỗi phút, lỗi thì 5 phút | `internal/feature/pokemon/images/job.go` |
-| Push | Theo `PUSH_TOPICS`, mốc tính từ 00:00 UTC | `internal/feature/crm/push/job.go` |
-| Dọn session hết hạn, thiết bị im lặng 90 ngày | Lúc khởi động, rồi mỗi 24 giờ | `internal/feature/user/auth/job.go` |
-| Chiến dịch: ghi danh, quyết định, tạo tin in-app | Mỗi 30 giây | `internal/feature/crm/campaign/job.go` |
-| Chiến dịch: gửi push theo user | Mỗi 30 giây | `internal/feature/crm/campaign/pushjob.go` |
-| Chiến dịch: báo cáo | Mở **Report** ở `/admin/campaigns` | `internal/feature/crm/campaign/report.go` |
+| Pokémon | Sync danh sách rồi tải chi tiết còn thiếu; tải ảnh | `internal/feature/pokemon/job.go`, `warmup.go`, `images/job.go` |
+| Kho ảnh | Vẽ lại bóng đen quiz, tải lại ảnh thẻ khi thiếu file | `internal/feature/explore/quiz/job.go`, `rewards/job.go` |
+| Tiền | Hoàn tất thẻ chậm, đóng thanh toán quá hạn; gia hạn gói | `internal/feature/money/payment/job.go`, `renewal.go` |
+| CRM | Push Pokémon ngẫu nhiên; chạy chiến dịch; gửi push theo user | `internal/feature/crm/push/job.go`, `campaign/job.go`, `campaign/pushjob.go` |
+| Dọn dẹp | Phiên hết hạn, thiết bị im lặng, sự kiện và câu trả lời chatbot cũ | `internal/feature/user/auth/job.go` |
 
-Trạng thái từng job xem ở trang đầu của `/admin`.
+Chu kỳ và điều kiện bật từng job: [design.md §13.5](design.md#135-job-nền). Danh sách trong code: `cmd/server/jobs.go`. Trạng thái từng job xem ở trang đầu của `/admin`.
 
 ## 6. Database
 
@@ -225,11 +212,18 @@ erDiagram
   users |o--o{ client_installations : "có thể chưa đăng nhập"
   pokemon ||--o| pokemon_detail : "JSON chi tiết"
   pokemon ||--o{ favourites : ""
+  users ||--o| credit_accounts : "số dư"
+  credit_accounts ||--o{ credit_entries : "từng lần cộng trừ"
+  users ||--o{ quiz_answers : ""
+  users ||--o{ reward_orders : "đổi quà"
+  users ||--o{ payments : "mua"
+  users ||--o| subscriptions : "gói"
+  users |o--o{ events : "có thể chưa đăng nhập"
 ```
 
-Bốn bảng đứng riêng: `sync_state` (lần sync gần nhất), `push_sends` (lịch sử push), `app_config` và `app_config_history` (phiên bản app tối thiểu).
+Hình chỉ vẽ các bảng chính. Danh sách đầy đủ theo migration: [design.md §4](design.md#4-storage-sqlite).
 
-- `pokemon*` là **cache**, mất thì sync lại được. `users`, `sessions`, `favourites` là **dữ liệu thật**, prod được backup mỗi ngày.
+- `pokemon*` là **cache**, mất thì sync lại được. Các bảng còn lại phần lớn là **dữ liệu thật**, prod được backup mỗi ngày.
 - Thời gian lưu dạng epoch millis UTC; ra JSON thì thành ISO-8601.
 - Đổi SQL: sửa `internal/platform/db/queries/*.sql` rồi chạy `make sqlc`. Đổi bảng: thêm file migration **mới**, không sửa file cũ (DB trên VPS đã chạy file cũ rồi).
 
@@ -281,7 +275,7 @@ Muốn xem `/admin` ở local, thêm mật khẩu rồi chạy lại `make run`,
 echo "ADMIN_PASSWORD_HASH='$(htpasswd -nbBC 10 "" thu-local | tr -d ':\n')'" >> .env
 ```
 
-Những thứ **tắt** khi chạy theo mẫu `.env`: đăng nhập Google (503, thiếu `GOOGLE_CLIENT_IDS`), push. Muốn thử app với backend thì dùng môi trường **dev** trên VPS, không trỏ app vào máy này ([README §Môi trường](README.md#môi-trường)).
+Những thứ **tắt** khi chạy theo mẫu `.env`: đăng nhập Google (503, thiếu `GOOGLE_CLIENT_IDS`), push. Muốn thử app với backend thì dùng môi trường **dev** trên VPS, không trỏ app vào máy này ([README §Môi trường](../README.md#môi-trường)).
 
 Test và kiểm tra:
 
@@ -291,7 +285,7 @@ make test                                      # tất cả
 make ci                                        # giống hệt CI, chạy trước khi push
 ```
 
-Bắt đầu lại từ đầu: dừng server, xóa `pokepoke.db`, `pokepoke.db-wal`, `pokepoke.db-shm`.
+Bắt đầu lại từ đầu: dừng server, xóa thư mục `data/db/` (ảnh ở `data/images/` giữ lại được).
 
 ## 9. Deploy
 
@@ -299,7 +293,7 @@ Deploy ở đây nghĩa là: build ra một file chạy cho Linux, chép lên VP
 
 ```mermaid
 flowchart TB
-  A["Merge PR vào main"] --> B["CI: lint, test, quét lỗ hổng"]
+  A["Merge PR vào main"] --> B["CI: lint, test, quét lỗ hổng<br/>(đang tạm tắt cho main)"]
   B --> C["Build binary Linux"]
   C --> D["Deploy dev"]
   D --> E{"smoke test"}
@@ -346,7 +340,8 @@ Trên VPS, mỗi môi trường chỉ là một symlink (lối tắt) tới mộ
 6. `internal/feature/user/auth/`: `handler.go` → `google_service.go` → `session.go` → `token.go`.
 7. `internal/feature/user/favourite/favourite.go`: một tính năng trọn vẹn trong một file, để kiểm lại mình đã hiểu.
 8. Job: `internal/feature/pokemon/job.go` → `internal/feature/pokemon/images/job.go` → `internal/feature/crm/push/job.go`.
-9. Còn lại khi cần: `appconfig`, `heartbeat`, `search`, `admin`.
+9. Một thao tác có tiền: `internal/feature/money/credit/service.go` → `internal/feature/explore/rewards/`. Xem cách gộp nhiều việc vào một transaction ([design.md §13.3](design.md#133-luật-chung)).
+10. Còn lại khi cần: [internal/README.md](../internal/README.md).
 
 Mỗi package có file `_test.go`: tên test mô tả hành vi, đọc danh sách tên test là cách nhanh để biết code phải làm gì.
 

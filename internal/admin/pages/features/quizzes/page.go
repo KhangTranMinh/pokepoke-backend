@@ -1,5 +1,5 @@
 // Package quizzes makes quizzes, shows each silhouette next to its answer and
-// switches quizzes on and off (docs/plan.md §8b). There is no way to edit a
+// switches quizzes on and off (docs/design.md §8b). There is no way to edit a
 // quiz: a wrong one is switched off. Every write has two steps; creating ones
 // carry a nonce, so confirming twice creates once.
 package quizzes

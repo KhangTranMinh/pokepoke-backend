@@ -21,7 +21,7 @@ import (
 const (
 	defaultLimit = 20
 	maxLimit     = 100
-	// cacheControl for /v1/pokemon* (plan.md §9).
+	// cacheControl for /v1/pokemon* (design.md §9).
 	cacheControl = "public, max-age=300"
 )
 

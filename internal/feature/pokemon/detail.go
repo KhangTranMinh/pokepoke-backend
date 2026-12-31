@@ -21,7 +21,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 
-// Detail cache timing (plan.md §5.2).
+// Detail cache timing (design.md §5.2).
 const (
 	// DetailTTL is how long a stored detail is served without a refresh.
 	DetailTTL = 30 * 24 * time.Hour
@@ -120,7 +120,7 @@ func (s *Service) Close() {
 	s.bg.wg.Wait()
 }
 
-// Detail returns the detail of one Pokémon (plan.md §5.2): a stored copy
+// Detail returns the detail of one Pokémon (design.md §5.2): a stored copy
 // younger than DetailTTL as is, an older one immediately plus a background
 // refresh, none by fetching from PokeAPI (deduplicated per id). PokeAPI
 // failing with a stored copy serves the copy; without one it is ErrUpstream.

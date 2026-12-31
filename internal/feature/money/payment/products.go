@@ -1,6 +1,6 @@
 package payment
 
-// Gói nạp, gói subscription và quyền lợi là hằng số trong code, không phải bảng (plan.md §13.2): ít đổi,
+// Gói nạp, gói subscription và quyền lợi là hằng số trong code, không phải bảng (design.md §13.2): ít đổi,
 // có test. Giá và số credit được chép vào thanh toán lúc tạo, nên đổi giá không đụng thanh toán đang chờ.
 
 // CreditPack is a top up that is sold (api.md §19.1).

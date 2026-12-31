@@ -1,4 +1,4 @@
-// Package campaign sends the CRM messages of docs/plan.md §13.8 (idea-crm.md §5,
+// Package campaign sends the CRM messages of docs/design.md §13.8 (idea-crm.md §5,
 // §6): campaigns that enter users, decide who gets a message and hand it to the
 // app as an in-app message, a push, or both (docs/api.md §21).
 package campaign

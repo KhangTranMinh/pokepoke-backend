@@ -1,5 +1,5 @@
 // Package favourite implements the user's favourite Pokémon (docs/api.md §6,
-// docs/plan.md §8): the server is the source of truth, PUT / DELETE are
+// docs/design.md §8): the server is the source of truth, PUT / DELETE are
 // idempotent, the list is newest first.
 package favourite
 
@@ -24,7 +24,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
 
-// MaxFavourites is the per-user limit (plan.md §8).
+// MaxFavourites is the per-user limit (design.md §8).
 const MaxFavourites = 2000
 
 // Errors mapped to api.md §7 codes.

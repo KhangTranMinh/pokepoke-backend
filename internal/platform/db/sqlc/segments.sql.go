@@ -201,7 +201,7 @@ const listSegments = `-- name: ListSegments :many
 SELECT id, name, definition, revision, created_at, created_by, updated_at, updated_by FROM segments ORDER BY name LIMIT 500
 `
 
-// User segments (docs/plan.md 13.8). The query that selects the members is
+// User segments (docs/design.md 13.8). The query that selects the members is
 // built in Go from fixed pieces (internal/feature/crm/segment), not here.
 func (q *Queries) ListSegments(ctx context.Context) ([]Segment, error) {
 	rows, err := q.db.QueryContext(ctx, listSegments)

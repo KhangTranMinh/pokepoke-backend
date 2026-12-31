@@ -1,4 +1,4 @@
--- CRM campaigns: definitions, status, numbers (docs/plan.md 13.8).
+-- CRM campaigns: definitions, status, numbers (docs/design.md 13.8).
 
 -- name: ListCampaigns :many
 SELECT * FROM campaigns ORDER BY status = 'ended', id DESC LIMIT sqlc.arg(row_limit);

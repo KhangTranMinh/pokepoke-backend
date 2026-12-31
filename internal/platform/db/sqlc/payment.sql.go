@@ -477,7 +477,7 @@ const listVirtualCards = `-- name: ListVirtualCards :many
 SELECT id, number, holder, expiry_month, expiry_year, cvv, otp, behaviour, initial_balance, balance, updated_at FROM virtual_cards ORDER BY id
 `
 
-// Virtual cards of the simulated gateway (docs/plan.md s.13.6).
+// Virtual cards of the simulated gateway (docs/design.md s.13.6).
 func (q *Queries) ListVirtualCards(ctx context.Context) ([]VirtualCard, error) {
 	rows, err := q.db.QueryContext(ctx, listVirtualCards)
 	if err != nil {

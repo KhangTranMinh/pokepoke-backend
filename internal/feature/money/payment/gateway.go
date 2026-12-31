@@ -1,4 +1,4 @@
-// Package payment is the SIMULATED payment of the app (docs/plan.md §13.6,
+// Package payment is the SIMULATED payment of the app (docs/design.md §13.6,
 // docs/api.md §19). No real card, bank or payment provider is involved: the
 // only cards are the 8 virtual ones of migration 014, whose numbers, CVVs and
 // code are public test data by design (this repository is public).

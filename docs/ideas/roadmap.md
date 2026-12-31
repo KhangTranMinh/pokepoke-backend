@@ -1,6 +1,6 @@
 # Lộ trình: backend, web và app
 
-> Đề xuất (2026-12-24). Task chi tiết viết riêng cho từng đợt, khi gần tới đợt đó.
+> Kế hoạch viết 2026-12-24, trước khi làm. Cả 6 đợt đã xong ở backend; task thật: [tasks.md](../tasks.md#phase-3-quiz-credit-chatbot-kho-quà-thanh-toán-crm).
 
 ## Cách chạy song song
 
@@ -19,7 +19,7 @@ Quy tắc:
 
 ## Đợt 0: Nền
 
-Hợp đồng: [wave-0-api.md](wave-0-api.md). Task: [wave-0-tasks.md](wave-0-tasks.md).
+Hợp đồng: [api.md](../api.md) §13–§15.
 
 | | Việc |
 |---|---|
@@ -44,7 +44,7 @@ Hợp đồng: [wave-0-api.md](wave-0-api.md). Task: [wave-0-tasks.md](wave-0-ta
 
 | | Việc |
 |---|---|
-| Backend | Bộ rule từ `chat-rules.json`; API chat; trừ credit, chống trừ trùng |
+| Backend | Bộ rule; API chat; trừ credit, chống trừ trùng |
 | Web admin | Danh sách mẫu câu, ô thử câu và xem bubble |
 | App | Nút nổi, kiểm tra đăng nhập, màn chat, 7 loại bubble, nút gợi ý, hiệu ứng đang nhập, hết credit |
 

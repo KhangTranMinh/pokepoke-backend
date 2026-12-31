@@ -1,4 +1,4 @@
--- Virtual cards of the simulated gateway (docs/plan.md s.13.6).
+-- Virtual cards of the simulated gateway (docs/design.md s.13.6).
 
 -- name: ListVirtualCards :many
 SELECT * FROM virtual_cards ORDER BY id;

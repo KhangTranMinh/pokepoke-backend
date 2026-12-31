@@ -2,6 +2,8 @@
 
 > Ghi mọi chỗ tài liệu chưa nói rõ mà đã chọn một phương án, và mọi chỗ lệch khỏi tài liệu (version, API thư viện khác thực tế). Mới nhất ở cuối. Mỗi dòng: ngày · task · quyết định · lý do ngắn.
 
+> Các dòng cũ giữ tên cũ: `plan.md` nay là [design.md](design.md), `contract.md` nay là [contract-testing.md](contract-testing.md), `ideas-261225/` nay là [ideas/](ideas/README.md) (từ 2026-12-31, số mục § không đổi).
+
 | Ngày | Task | Quyết định | Lý do |
 |---|---|---|---|
 | 2026-12-08 | – | Thiết kế ban đầu chép từ `docs/backend/` của repo app `pokepoke` (PR #45); từ nay tài liệu gốc ở `docs/` của repo này | Backend là repo riêng |
@@ -442,3 +444,5 @@
 | 2026-12-31 | B58 | Kế hoạch: `contract/openapi.yaml` là nguồn chuẩn về hình dạng JSON, `api.md` giữ phần hành vi; mẫu do test sinh, app chép theo SHA | contract.md |
 | 2026-12-31 | local | Dữ liệu chạy local gom vào `data/` (gitignore): `data/db/`, `data/images/`; `make run` tự tạo thư mục của `DB_PATH` | Gốc repo gọn, loại dữ liệu mới chỉ thêm thư mục con. VPS không đổi đường dẫn |
 | 2026-12-31 | deploy | `deploy/scripts/` chia thư mục con theo mục đích: `setup`, `secrets`, `release`, `backup`, `ci`, `vps`, `lib` | Nhìn thư mục là biết script làm gì và chạy ở đâu. Tên file và đường dẫn cài trên VPS không đổi; các dòng cũ trong file này giữ đường dẫn cũ |
+| 2026-12-31 | docs | Thêm `README.md` ở gốc; `plan.md` → `design.md`, `contract.md` → `contract-testing.md`, `ideas-261225/` → `ideas/`; bản nháp đợt 0 vào `archive/`; bỏ `chat-rules.json` | Tên đúng nội dung. Schema, unit systemd, Caddyfile không chép lại trong docs nữa mà trỏ tới file thật, để khỏi lệch. Số mục § giữ nguyên vì code trỏ tới |
+| 2026-12-31 | docs | `CORS_ALLOWED_ORIGINS` bỏ khỏi docs và env mẫu | Code chưa từng đọc biến này; làm khi có web client |

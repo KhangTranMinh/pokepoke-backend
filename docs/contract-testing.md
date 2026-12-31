@@ -1,6 +1,6 @@
 # Kiểm tra hợp đồng API tự động
 
-> Trạng thái: **kế hoạch** (2026-12-31), chưa code. Task: backend B58, B59 ([tasks.md](tasks.md)); Android T77, iOS I52, cross-platform C15.
+> Trạng thái: **kế hoạch** (2026-12-31), chưa code. Task: B58, B59 ([tasks.md](tasks.md)). Task của từng app nằm ở repo của app.
 
 ## Vấn đề
 

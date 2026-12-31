@@ -1,5 +1,5 @@
 // Package traffic keeps in-memory statistics of the finished HTTP requests of
-// the last 24 hours for the /admin Traffic page (docs/plan.md §8b). Requests
+// the last 24 hours for the /admin Traffic page (docs/design.md §8b). Requests
 // are grouped by the router's pattern, never by the raw path, so the number of
 // groups is bounded by the number of routes. Nothing is persisted.
 package traffic

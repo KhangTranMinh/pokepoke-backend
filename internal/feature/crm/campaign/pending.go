@@ -1,6 +1,6 @@
 package campaign
 
-// Ai đang có tin chờ, giữ trong RAM (plan.md §13.8) để header X-InApp-Pending không tốn truy vấn nào mỗi request.
+// Ai đang có tin chờ, giữ trong RAM (design.md §13.8) để header X-InApp-Pending không tốn truy vấn nào mỗi request.
 // DB là nguồn gốc: sau mỗi thay đổi đọc lại (một user, hoặc tất cả), và job đọc lại mỗi lượt.
 
 import (

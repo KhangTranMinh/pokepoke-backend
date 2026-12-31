@@ -1,8 +1,8 @@
 // Package logbuf keeps the most recent log lines in memory for the /admin log
-// page (docs/plan.md §8b). Handler wraps an existing slog handler and also
+// page (docs/design.md §8b). Handler wraps an existing slog handler and also
 // formats every record as a JSON line into a fixed-size ring buffer. Lines are
 // lost on restart (journalctl keeps the full history). Logs never contain
-// secrets (plan.md §7.7), so they are shown verbatim.
+// secrets (design.md §7.7), so they are shown verbatim.
 package logbuf
 
 import (
@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// DefaultCapacity is the ring size (plan.md §8b).
+// DefaultCapacity is the ring size (design.md §8b).
 const DefaultCapacity = 2000
 
 // Entry is one captured log line.

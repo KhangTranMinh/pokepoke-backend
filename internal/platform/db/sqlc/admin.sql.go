@@ -85,7 +85,7 @@ type CountImagesByStatusRow struct {
 	N           int64
 }
 
-// Read-only queries for the /admin dashboard (docs/plan.md s.8b).
+// Read-only queries for the /admin dashboard (docs/design.md s.8b).
 func (q *Queries) CountImagesByStatus(ctx context.Context) ([]CountImagesByStatusRow, error) {
 	rows, err := q.db.QueryContext(ctx, countImagesByStatus)
 	if err != nil {

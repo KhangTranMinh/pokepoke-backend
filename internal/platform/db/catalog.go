@@ -25,7 +25,7 @@ type ListedPokemon struct {
 	ImageStatus string
 }
 
-// ApplyCatalog stores the catalog in ONE write transaction (docs/plan.md §5.1):
+// ApplyCatalog stores the catalog in ONE write transaction (docs/design.md §5.1):
 //
 //  1. every item moves to the hidden position -id (position is UNIQUE, so
 //     this frees all non-negative positions and makes reorders safe);

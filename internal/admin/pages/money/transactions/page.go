@@ -1,5 +1,5 @@
 // Package transactions lists every charge and refund of the simulated payment
-// (docs/plan.md §13) and refunds one in two steps. An account is filtered like
+// (docs/design.md §13) and refunds one in two steps. An account is filtered like
 // on the Credit page: its exact email is sent in a POST body, links carry the
 // user id. Every link keeps the filters and the position in the list.
 package transactions

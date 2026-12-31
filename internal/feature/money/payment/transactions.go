@@ -27,7 +27,7 @@ const (
 	HistorySubscription = "subscription"
 )
 
-const refundKeyPrefix = "refund:" // + id of the refunded line (docs/plan.md §13.3)
+const refundKeyPrefix = "refund:" // + id of the refunded line (docs/design.md §13.3)
 
 var (
 	// ErrTransactionNotFound means there is no such line in the history.

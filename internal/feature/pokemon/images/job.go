@@ -16,7 +16,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 )
 
-// Job defaults (plan.md §5.3: 2 downloads in parallel).
+// Job defaults (design.md §5.3: 2 downloads in parallel).
 const (
 	DefaultWorkers = 2
 	// pendingBatch bounds the ids read per pass (the whole catalog fits).

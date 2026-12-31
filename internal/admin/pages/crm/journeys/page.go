@@ -1,4 +1,4 @@
-// Package journeys shows where users go (docs/plan.md §13.8): the flow between
+// Package journeys shows where users go (docs/design.md §13.8): the flow between
 // screens and events, funnels, and the timeline and profile of one account. All
 // of it is read with GET, the URL carrying the view and its filters; an account
 // is found by its exact email sent in a POST body. In local and dev only, it

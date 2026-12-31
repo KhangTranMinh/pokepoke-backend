@@ -12,7 +12,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db/sqlc"
 )
 
-// Read-only queries for the /admin dashboard (docs/plan.md §8b).
+// Read-only queries for the /admin dashboard (docs/design.md §8b).
 
 // CatalogStats is the catalog and image cache summary.
 type CatalogStats struct {

@@ -1,12 +1,12 @@
 // Package config loads and validates the process configuration from
-// environment variables (docs/plan.md §10).
+// environment variables (docs/design.md §10).
 package config
 
 // Cấu hình của một môi trường. App Android có build flavor (mỗi flavor một APK); backend thì ngược lại:
 // CÙNG một binary chạy ở dev / qa / prod, khác nhau chỉ ở biến môi trường.
 //   - Máy của bạn: file .env (chép từ .env.example), `make run` nạp.
 //   - VPS: /etc/pokepoke/<env>.env, systemd nạp.
-// Danh sách biến đầy đủ: docs/plan.md §10.
+// Danh sách biến đầy đủ: docs/design.md §10.
 
 import (
 	"encoding/base64"
@@ -40,7 +40,7 @@ type Config struct {
 	PokeAPIBaseURL string
 
 	// PublicImageBaseURL is PUBLIC_IMAGE_BASE_URL (required, no trailing slash):
-	// every image URL in responses starts with it (plan.md §5.3).
+	// every image URL in responses starts with it (design.md §5.3).
 	PublicImageBaseURL string
 
 	// ImageDir is IMAGE_DIR (optional): where artwork / thumbnails are cached.
@@ -124,7 +124,7 @@ type JWTKey struct {
 	Secret []byte
 }
 
-// Limits of the access token settings (docs/plan.md §10).
+// Limits of the access token settings (docs/design.md §10).
 const (
 	minJWTKeyBytes    = 32
 	defaultAccessTTL  = 15 * time.Minute
@@ -192,10 +192,10 @@ type PushTopic struct {
 	Interval time.Duration // >= 1 minute, divides 24 hours
 }
 
-// topicName is the FCM topic charset (docs/plan.md §10).
+// topicName is the FCM topic charset (docs/design.md §10).
 var topicName = regexp.MustCompile(`^[a-zA-Z0-9\-_.~%]+$`)
 
-// parsePushTopics parses `topic=interval,...` (docs/plan.md §10). Every
+// parsePushTopics parses `topic=interval,...` (docs/design.md §10). Every
 // problem is returned together.
 func parsePushTopics(raw string) ([]PushTopic, error) {
 	var (
@@ -238,17 +238,17 @@ func parsePushTopics(raw string) ([]PushTopic, error) {
 	return out, errors.Join(errs...)
 }
 
-// DefaultPokeAPIBaseURL is the production PokeAPI (plan.md §10 lists the same
+// DefaultPokeAPIBaseURL is the production PokeAPI (design.md §10 lists the same
 // value for every environment), so VPS env files need not set it.
 const DefaultPokeAPIBaseURL = "https://pokeapi.co/api/v2/"
 
-// Limits of CREDIT_WELCOME (docs/plan.md §13.4).
+// Limits of CREDIT_WELCOME (docs/design.md §13.4).
 const (
 	defaultCreditWelcome = 20
 	maxCreditWelcome     = 1_000_000
 )
 
-// Defaults and limits of the quiz settings (docs/plan.md §13.4).
+// Defaults and limits of the quiz settings (docs/design.md §13.4).
 const (
 	defaultQuizDailyLimit  = 10
 	maxQuizDailyLimit      = 1000
@@ -257,7 +257,7 @@ const (
 	maxQuizCredit          = 1_000_000
 )
 
-// Default and limit of CHATBOT_CREDIT_COST (docs/plan.md §13.4).
+// Default and limit of CHATBOT_CREDIT_COST (docs/design.md §13.4).
 const (
 	defaultChatbotCreditCost = 1
 	maxChatbotCreditCost     = 1_000_000

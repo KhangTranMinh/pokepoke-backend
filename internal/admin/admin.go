@@ -1,4 +1,4 @@
-// Package admin serves the monitoring dashboard at /admin (docs/plan.md §8b):
+// Package admin serves the monitoring dashboard at /admin (docs/design.md §8b):
 // one account (ADMIN_USERNAME + a bcrypt ADMIN_PASSWORD_HASH), in-memory
 // sessions, and nineteen server-rendered pages. This package only wires them:
 //

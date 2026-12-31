@@ -1,6 +1,6 @@
 package payment
 
-// Job gia hạn gói, 10 giây một lượt (plan.md §13.5). Mỗi gói đến hạn là một transaction riêng: đọc lại gói trong
+// Job gia hạn gói, 10 giây một lượt (design.md §13.5). Mỗi gói đến hạn là một transaction riêng: đọc lại gói trong
 // đó, nên restart, hai lượt chạy song song hay user vừa bấm hủy đều không làm thu trùng. Mỗi lượt chỉ thu một kỳ
 // cho mỗi gói. Gói bị lỗi được hoãn một lúc để không chặn các gói khác.
 

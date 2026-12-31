@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// MaxBodyBytes is the request body limit (docs/plan.md §2: 16 KB).
+// MaxBodyBytes is the request body limit (docs/design.md §2: 16 KB).
 const MaxBodyBytes = 16 << 10
 
 // HeaderRequestID is the request id header set on every response.
@@ -78,7 +78,7 @@ func (s *statusRecorder) Write(p []byte) (int, error) {
 func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 // quietPath is the operator dashboard: it refreshes itself, so its successful
-// requests would push real log lines out of the in-memory buffer (plan.md §8b).
+// requests would push real log lines out of the in-memory buffer (design.md §8b).
 const quietPath = "/admin"
 
 // quietRequest reports whether a finished request is left out of the log.

@@ -18,7 +18,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 )
 
-// Rate limit defaults (docs/plan.md §7.7), per client IP per minute.
+// Rate limit defaults (docs/design.md §7.7), per client IP per minute.
 const (
 	AuthPerMinute  = 10
 	OtherPerMinute = 120

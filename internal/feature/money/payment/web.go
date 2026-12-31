@@ -1,6 +1,6 @@
 package payment
 
-// Trang trả tiền /pay/{mã} (plan.md §13.6, api.md §19.5): HTML dựng ở server, không JavaScript, mở trong trình
+// Trang trả tiền /pay/{mã} (design.md §13.6, api.md §19.5): HTML dựng ở server, không JavaScript, mở trong trình
 // duyệt của máy (Custom Tab / SFSafariViewController), không đăng nhập.
 //
 //   - Mã trong URL là "chìa khóa" duy nhất; DB chỉ giữ SHA-256. Log ghi /pay/*** (httpx.LogPath, Caddy).

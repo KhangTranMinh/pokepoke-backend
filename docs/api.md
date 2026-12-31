@@ -1,14 +1,14 @@
-# Poke Poke Backend — REST API v1
+# REST API v1
 
-> Hợp đồng giữa backend và mọi client (Android: repo `pokepoke-android`; iOS: repo `pokepoke-ios`, chỉ chạy simulator; web). Quy ước chung: [plan.md §9](plan.md#9-quy-ước-api-chung). Base URL: dev `https://dev.pokepoke-khang.duckdns.org/`, qa `https://qa.pokepoke-khang.duckdns.org/`, prod `https://pokepoke-khang.duckdns.org/` (README.md §Môi trường); test local: `httptest`. Cột **Phase** cho biết endpoint có từ phase nào; client Phase 1 chỉ dùng endpoint Phase 1.
+> Hợp đồng giữa backend và mọi client (Android, iOS, web). Quy ước chung: [design.md §9](design.md#9-quy-ước-api-chung). Base URL từng môi trường: [README ở gốc repo](../README.md#môi-trường). Cột **Phase** cho biết endpoint có từ phase nào; Phase 2 (email, 2FA) **chưa làm**, chỉ là thiết kế.
 >
-> Header client gửi kèm mọi request: `Accept-Language: en|vi` (ngôn ngữ email OTP), `X-Device-Name: Pixel 9` (hiển thị ở danh sách phiên), `Authorization: Bearer <accessToken>` (khi đã đăng nhập), `X-App-Platform: android|ios` và `X-App-Version: 1.6.0` (§12: server từ chối bản quá cũ bằng `426 update_required`).
+> Header client gửi kèm mọi request: `Accept-Language: en|vi`, `X-Device-Name: Pixel 9` (hiển thị ở danh sách phiên), `Authorization: Bearer <accessToken>` (khi đã đăng nhập), `X-App-Platform: android|ios` và `X-App-Version: 1.6.0` (§12: server từ chối bản quá cũ bằng `426 update_required`).
 >
 > Thêm từ Phase 3 (thiếu hoặc sai định dạng: server coi như không có, không báo lỗi):
 > - `X-Installation-Id`: UUID, **dùng lại** `installationId` của heartbeat (§11). Gửi mọi request.
 > - `X-Session-Id`: UUID của phiên sử dụng (§15.2). Gửi mọi request, trừ khi user tắt theo dõi hành vi.
 >
-> **Phase 3** (§13–§22) chia đợt 0–5, kế hoạch ở [plan.md §13](plan.md#13-phase-3-quiz-credit-chatbot-kho-quà-thanh-toán-crm). Hợp đồng viết trước để client làm với mock là chính các JSON ở đây. Cần đổi thì **sửa file này trước**, rồi backend và client sửa theo.
+> **Phase 3** (§13–§22) chia đợt 0–5, thiết kế ở [design.md §13](design.md#13-phase-3-quiz-credit-chatbot-kho-quà-thanh-toán-crm). Cần đổi hợp đồng thì **sửa file này trước**, rồi backend và client sửa theo.
 
 ## 1. Tổng hợp endpoint
 
@@ -17,10 +17,10 @@
 | GET | `/health/live` · `/health/ready` | – | 1 | Sống · sẵn sàng (DB OK + catalog đã sync) |
 | GET | `/v1/app-config?platform` | – | 1 | Phiên bản app tối thiểu / mới nhất (§12) |
 | GET | `/v1/pokemon?offset&limit` | – | 1 | Danh sách có ảnh |
-| POST | `/v1/heartbeat` | – (Bearer nếu có) | 1c | Client báo đang hoạt động (§11) |
 | GET | `/v1/pokemon/{id}` | – | 1 | Detail gộp |
 | GET | `/v1/pokemon/search?q&limit` | – | 1 | Tìm gần đúng |
-| GET | `/images/artwork/{id}.png`, `/images/thumb/{id}.png`, `/images/placeholder.png` | – | 1 | Ảnh tĩnh (Caddy) |
+| GET | `/images/…` | – | 1 | Ảnh tĩnh (Caddy phục vụ). Client chỉ dùng URL có sẵn trong response, không tự ghép |
+| POST | `/v1/heartbeat` | – (Bearer nếu có) | 1c | Client báo đang hoạt động (§11) |
 | POST | `/v1/auth/google` | – | 1 | Đăng nhập Google (ID token) |
 | POST | `/v1/auth/refresh` | – (refresh token trong body) | 1e | Đổi refresh token lấy cặp token mới |
 | POST | `/v1/auth/logout` | – (refresh token trong body) | 1 (1e: đổi body) | Xóa phiên |
@@ -28,17 +28,6 @@
 | GET · DELETE | `/v1/me/sessions`, `/v1/me/sessions/{id}` | Bearer | 1 | Phiên đăng nhập |
 | GET | `/v1/me/favourites` | Bearer | 1 | Danh sách favourite |
 | PUT · DELETE | `/v1/me/favourites/{pokemonId}` | Bearer | 1 | Thêm · xóa (idempotent) |
-| POST | `/v1/auth/register` | – | 2 | Đăng ký email + mật khẩu (gửi OTP xác thực) |
-| POST | `/v1/auth/email/verify` | – | 2 | Xác thực email bằng OTP → đăng nhập |
-| POST | `/v1/auth/login` | – | 2 | Email + mật khẩu |
-| POST | `/v1/auth/otp/request` | – | 2 | Gửi OTP (`verify_email` / `login` / `reset_password`) |
-| POST | `/v1/auth/otp/verify` | – | 2 | Đăng nhập bằng OTP (`login`) |
-| POST | `/v1/auth/mfa` | – | 2 | Bước 2: mã TOTP / mã khôi phục |
-| POST | `/v1/auth/password/reset` | – | 2 | Đặt lại mật khẩu bằng OTP |
-| PUT | `/v1/me/password` | Bearer | 2 | Đổi / đặt mật khẩu |
-| POST | `/v1/me/2fa/totp/setup` · `/v1/me/2fa/totp/enable` | Bearer | 2 | Bật 2FA |
-| DELETE | `/v1/me/2fa/totp` | Bearer | 2 | Tắt 2FA |
-| POST | `/v1/me/2fa/recovery-codes` | Bearer | 2 | Sinh lại mã khôi phục |
 | GET | `/v1/features` | – (Bearer nếu có) | 3.0 | Tính năng đang bật (§13) |
 | GET | `/v1/me/credit` · `/v1/me/credit/entries?cursor&limit` | Bearer | 3.0 | Số dư · lịch sử credit (§14) |
 | POST | `/v1/events` | – (Bearer nếu có) | 3.0 | Gửi nhóm sự kiện (§15) |
@@ -59,7 +48,23 @@
 | GET · PUT | `/v1/me/message-preferences` | Bearer | 3.5 | Nhận tin khuyến khích (§21) |
 | PUT · DELETE | `/v1/me/devices/{installationId}/push-token` | Bearer | 3.5 | FCM token (§21) |
 
-Dashboard `/admin` (Phase 1c) là trang HTML cho người vận hành, **không** thuộc API của client: plan.md §8b.
+**Phase 2, chưa làm:**
+
+| Method | Path | Auth | Phase | Mô tả |
+|---|---|---|---|---|
+| POST | `/v1/auth/register` | – | 2 | Đăng ký email + mật khẩu (gửi OTP xác thực) |
+| POST | `/v1/auth/email/verify` | – | 2 | Xác thực email bằng OTP → đăng nhập |
+| POST | `/v1/auth/login` | – | 2 | Email + mật khẩu |
+| POST | `/v1/auth/otp/request` | – | 2 | Gửi OTP (`verify_email` / `login` / `reset_password`) |
+| POST | `/v1/auth/otp/verify` | – | 2 | Đăng nhập bằng OTP (`login`) |
+| POST | `/v1/auth/mfa` | – | 2 | Bước 2: mã TOTP / mã khôi phục |
+| POST | `/v1/auth/password/reset` | – | 2 | Đặt lại mật khẩu bằng OTP |
+| PUT | `/v1/me/password` | Bearer | 2 | Đổi / đặt mật khẩu |
+| POST | `/v1/me/2fa/totp/setup` · `/v1/me/2fa/totp/enable` | Bearer | 2 | Bật 2FA |
+| DELETE | `/v1/me/2fa/totp` | Bearer | 2 | Tắt 2FA |
+| POST | `/v1/me/2fa/recovery-codes` | Bearer | 2 | Sinh lại mã khôi phục |
+
+Dashboard `/admin` (Phase 1c) là trang HTML cho người vận hành, **không** thuộc API của client: design.md §8b.
 
 Đọc dữ liệu Pokémon **không cần đăng nhập** (người chưa đăng nhập vẫn xem được list / detail / search).
 
@@ -83,7 +88,7 @@ Push notification (Phase 1b) không phải endpoint: server gửi qua FCM tới 
 ```
 
 ```jsonc
-// Session (Phase 1e): cặp token của một phiên đăng nhập (plan.md §7.1)
+// Session (Phase 1e): cặp token của một phiên đăng nhập (design.md §7.1)
 { "accessToken": "eyJhbGciOiJIUzI1NiIs...",        // JWT, gửi qua Authorization: Bearer; sống 15 phút
   "accessTokenExpiresAt": "2026-12-22T08:15:00Z",
   "refreshToken": "q8V...",                          // chuỗi ngẫu nhiên, chỉ gửi tới /v1/auth/refresh và /v1/auth/logout
@@ -138,11 +143,11 @@ Sắp theo thứ tự PokeAPI (vị trí của item = `offset + index`, ổn đ�
 { "query": "pikahcu", "items": [ { "id": 25, "name": "pikachu", "...": "..." } ] }
 ```
 
-Không có kết quả → `items: []` (không phải 404). Cách xếp hạng: plan.md §6.
+Không có kết quả → `items: []` (không phải 404). Cách xếp hạng: design.md §6.
 
 ## 4. Auth
 
-Mục 4.1–4.5, 4.7, 4.8 thuộc **Phase 2**.
+Mục 4.1–4.5, 4.7, 4.8 thuộc **Phase 2, chưa làm**.
 
 ### 4.1. `POST /v1/auth/register`
 
@@ -150,7 +155,7 @@ Mục 4.1–4.5, 4.7, 4.8 thuộc **Phase 2**.
 { "email": "ash@example.com", "password": "pikachu-123", "displayName": "Ash" }
 ```
 
-→ `202 { "otpExpiresAt": "...", "resendAvailableAt": "..." }`. Email đã có cũng trả 202 (plan.md §7.2).
+→ `202 { "otpExpiresAt": "...", "resendAvailableAt": "..." }`. Email đã có cũng trả 202 (design.md §7.2).
 Lỗi: `400 invalid_email` / `invalid_password` / `invalid_display_name`, `429 rate_limited`.
 
 ### 4.2. `POST /v1/auth/email/verify`
@@ -173,8 +178,8 @@ Lỗi: `429 otp_cooldown` (kèm `Retry-After`), `429 rate_limited`.
 
 ### 4.6. `POST /v1/auth/google` (Phase 1)
 
-`{ "idToken": "eyJ..." }` → `200 LoginResult` (user mới được tạo nếu chưa có, plan.md §7.3).
-Lỗi: `401 invalid_google_token` (chữ ký / `aud` / hết hạn / `email_verified = false`), `409 account_conflict` (Phase 1: email đã thuộc user khác không có identity Google này; không nên xảy ra), `429 rate_limited`.
+`{ "idToken": "eyJ..." }` → `200 LoginResult` (user mới được tạo nếu chưa có, design.md §7.3).
+Lỗi: `401 invalid_google_token` (chữ ký / `aud` / hết hạn / `email_verified = false`), `409 account_conflict` (Phase 1: email đã thuộc user khác không có identity Google này; không nên xảy ra), `429 rate_limited`, `503 not_ready` (server chưa cấu hình đăng nhập Google).
 
 ### 4.7. `POST /v1/auth/mfa`
 
@@ -192,14 +197,14 @@ Lỗi: `invalid_otp`, `otp_expired`, `invalid_password`.
 
 ### 4.10. `POST /v1/auth/refresh` (Phase 1e)
 
-`{ "refreshToken": "q8V..." }` → `200 { "session": { /* Session */ } }` với **refresh token mới** (token cũ hết hiệu lực; xem plan.md §7.1 về cửa sổ 60 giây).
+`{ "refreshToken": "q8V..." }` → `200 { "session": { /* Session */ } }` với **refresh token mới** (token cũ hết hiệu lực; xem design.md §7.1 về cửa sổ 60 giây).
 Lỗi: `400 invalid_body` (body không phải JSON hoặc thiếu `refreshToken`), `401 unauthorized` (sai / hết hạn / phiên đã bị xóa / token cũ bị dùng lại sau 60 giây → phiên bị xóa), `429 rate_limited` (chung 10 / phút / IP của `/v1/auth/*`). Gặp `401` → đăng xuất cục bộ.
 
 ## 5. Tài khoản (`/v1/me`)
 
 Mọi endpoint (và favourite §6): thiếu / sai access token → `401 unauthorized`; access token hết hạn → `401 token_expired`; cả hai kèm `WWW-Authenticate: Bearer`. User đã bị xóa → `401 unauthorized`.
 
-**Xác minh lại** (`reauth`) dùng cho các thao tác nhạy cảm, một trong các dạng (plan.md §7.6a):
+**Xác minh lại** (`reauth`) dùng cho các thao tác nhạy cảm, một trong các dạng (design.md §7.6a):
 
 ```json
 { "googleIdToken": "eyJ..." }        // Phase 1: ID token MỚI (≤ 5 phút) của chính tài khoản Google đã liên kết
@@ -235,7 +240,7 @@ Dạng `emailOtp` dành cho user không có mật khẩu: client gọi `otp/requ
 
 | HTTP | `code` |
 |---|---|
-| 400 | `invalid_parameter`, `invalid_body`, `invalid_email`, `invalid_password`, `invalid_display_name`, `invalid_otp`, `otp_expired`, `invalid_mfa_code` |
+| 400 | `invalid_parameter`, `invalid_body`, `invalid_display_name`; (P2) `invalid_email`, `invalid_password`, `invalid_otp`, `otp_expired`, `invalid_mfa_code` |
 | 401 | `unauthorized`, `token_expired` (1e), `invalid_google_token`; (P2) `invalid_credentials`, `mfa_token_invalid` |
 | 403 | `reauth_failed`; (P2) `email_not_verified`; (P3) `feature_disabled`, `plan_required` |
 | 404 | `pokemon_not_found`, `not_found` |
@@ -245,16 +250,16 @@ Dạng `emailOtp` dành cho user không có mật khẩu: client gọi `otp/requ
 | 429 | `rate_limited` (kèm `Retry-After`); (P2) `otp_cooldown` |
 | 500 | `internal_error` (không lộ chi tiết) |
 | 502 | `upstream_unavailable` |
-| 503 | `not_ready` |
+| 503 | `not_ready` (danh mục Pokémon chưa sync xong lần đầu, hoặc chưa cấu hình đăng nhập Google) |
 
 Field phụ tùy lỗi: `attemptsLeft` (`invalid_otp`, `invalid_mfa_code`), `fields` (`invalid_body`: danh sách field sai), `minVersion` + `updateUrl` (`update_required`); Phase 3: `feature` (`feature_disabled`), `requiredPlan` (`plan_required`), `balance` + `required` (`insufficient_credit`), `resetsAt` (`quiz_daily_limit`), `rewardIds` (các lỗi `reward_*` của §18.2 / §18.3, `price_changed`).
 
 ## 8. Ghi chú cho client
 
-- **Session (Phase 1e)**: lưu `accessToken` và `refreshToken` ở nơi lưu trữ an toàn của nền tảng (Android Keystore / EncryptedStorage, iOS Keychain; web: bộ nhớ hoặc storage của trình duyệt, xem plan.md §7.8). Gửi `Authorization: Bearer <accessToken>`.
+- **Session (Phase 1e)**: lưu `accessToken` và `refreshToken` ở nơi lưu trữ an toàn của nền tảng (Android Keystore / EncryptedStorage, iOS Keychain; web: bộ nhớ hoặc storage của trình duyệt, xem design.md §7.8). Gửi `Authorization: Bearer <accessToken>`.
   - Gặp `401 token_expired` → gọi `POST /v1/auth/refresh` **một lần**, lưu cặp token mới (ghi đè cả refresh token), gửi lại request. Refresh trả `401` → xóa session cục bộ, coi như đã đăng xuất.
   - Gặp `401 unauthorized` → xóa session cục bộ, coi như đã đăng xuất.
-  - **Chỉ một luồng refresh tại một thời điểm** (mutex / single-flight): nhiều request cùng gặp `token_expired` thì đợi chung một lần refresh. Gửi một refresh token cũ sau khi đã xoay hơn 60 giây làm server **xóa phiên** (plan.md §7.1).
+  - **Chỉ một luồng refresh tại một thời điểm** (mutex / single-flight): nhiều request cùng gặp `token_expired` thì đợi chung một lần refresh. Gửi một refresh token cũ sau khi đã xoay hơn 60 giây làm server **xóa phiên** (design.md §7.1).
   - (Tùy chọn) refresh trước khi `accessTokenExpiresAt` tới khoảng 1 phút để tránh một lần 401.
 - **Đăng nhập nhiều bước (Phase 2)**: mọi endpoint trả `LoginResult` phải xử lý cả `authenticated` lẫn `mfa_required` (→ màn nhập mã TOTP / mã khôi phục → `POST /v1/auth/mfa`). Phase 1 chỉ có `authenticated`; `status` khác → coi như lỗi.
 - **Luồng màn hình tối thiểu (đủ Phase 2)**: chọn cách đăng nhập (Google / email + mật khẩu / mã qua email) → đăng ký → nhập OTP (đếm ngược theo `resendAvailableAt`) → nhập mã 2FA; quên mật khẩu; phần Bảo mật (bật / tắt 2FA, mã khôi phục, phiên đăng nhập, đổi mật khẩu, xóa tài khoản).
@@ -265,25 +270,15 @@ Field phụ tùy lỗi: `attemptsLeft` (`invalid_otp`, `invalid_mfa_code`), `fie
 - **Ảnh**: URL tuyệt đối, luôn thuộc server này, có thể cache lâu (nội dung ở một URL không bao giờ đổi). Dùng `thumbnailUrl` cho list, `imageUrl` cho detail. Ảnh chưa sẵn sàng thì URL là `/images/placeholder.png`; khi có ảnh thật, URL đổi theo, nên client không cần xử lý gì thêm.
 - **Favourite**: PUT / DELETE idempotent, nên có thể cập nhật UI lạc quan rồi gọi API; lỗi thì hoàn tác.
 
-## 9. Gợi ý tích hợp Android (Phase 1)
+## 9. Riêng cho Android
 
-Không phải task của backend; repo app tự lập task (Txx) từ danh sách này.
-
-1. **Base URL theo flavor** (`configs/env/config.toml`): `dev` → `https://dev.pokepoke-khang.duckdns.org/`, `qa` và `stg` → `https://qa.pokepoke-khang.duckdns.org/`, `prod` → `https://pokepoke-khang.duckdns.org/`. Mọi môi trường đều HTTPS nên không cần cho phép cleartext.
-2. **Dữ liệu Pokémon** (`:business:data`): đổi DTO / API sang §3 (list có sẵn ảnh + types, detail gộp 1 request, search). Bỏ phần tự dựng URL ảnh và 3 request detail. Không còn gọi PokeAPI.
-3. **Đăng nhập Google**: Credential Manager + Sign in with Google, `serverClientId` = **Web client ID** của Firebase project tương ứng (dev / qa / stg: `pokepoke2026`; prod: `pokepoke2026-prod`) → `POST /v1/auth/google` → lưu `session.accessToken` + `session.refreshToken` vào secure storage (Phase 1e, §2). Thay login username / password giả hiện tại.
-   - Android OAuth client (package + SHA-1) phải được khai báo cho **từng** package: `com.khangtm.pokepoke.dev` (khóa debug, chưa có trong Firebase → tạo Android OAuth client trong project `pokepoke2026`), `.qa`, `.stg` (khóa debug), `com.khangtm.pokepoke` (khóa release + khóa debug cho `prodDebug`; nếu lên Play thì thêm SHA-1 của khóa ký của Google Play).
-4. **Session (Phase 1e)**: interceptor OkHttp thêm `Authorization: Bearer <accessToken>`, `Accept-Language`, `X-Device-Name`; `okhttp3.Authenticator` (hoặc interceptor có `Mutex`) xử lý `401 token_expired` theo §8 (refresh một luồng, ghi đè cả hai token, gửi lại request); `401 unauthorized` hoặc refresh lỗi 401 → xóa session cục bộ (luồng logout hiện có). Logout gọi `POST /v1/auth/logout {refreshToken}` rồi xóa cục bộ dù API lỗi. Request refresh / logout không đi qua Authenticator (tránh vòng lặp).
-5. **Favourite**: chuyển nguồn sự thật lên server (§6); cập nhật lạc quan rồi hoàn tác khi lỗi; cache cục bộ để hiển thị offline (tùy chọn).
-6. **Tab Me**: hiển thị `User` từ `GET /v1/me`; (tùy chọn) danh sách phiên, xóa tài khoản (`reauth.googleIdToken`).
-7. **Lỗi**: map `error.code` (§7) sang string trong `:ui:translation` (en + vi).
-8. **Push (Phase 1b)**: xem §10 (đăng ký topic theo flavor, dựng notification từ `data`, bấm mở deeplink `pokemon/{id}`).
-9. **Heartbeat (Phase 1c)**: xem §11.
-10. **Kiểm phiên bản app**: interceptor OkHttp thêm `X-App-Platform: android` + `X-App-Version` (= `versionName`, hậu tố như `-dev` được phép); gọi `GET /v1/app-config?platform=android` lúc khởi động; xử lý `426` theo §8 và §12.
+- `serverClientId` của Credential Manager là **Web client ID** của Firebase project tương ứng (dev / qa / stg: `pokepoke2026`; prod: `pokepoke2026-prod`). Mỗi package + SHA-1 phải có một Android OAuth client: [deploy.md §6](ops/deploy.md#6-d04-google-cloud-đăng-nhập-google).
+- Request refresh và logout không đi qua `Authenticator` của OkHttp (tránh vòng lặp). Logout xóa session cục bộ dù API lỗi.
+- `X-App-Version` là `versionName`; hậu tố như `-dev` được phép.
 
 ## 10. Push notification: Pokémon ngẫu nhiên (Phase 1b)
 
-Server gửi qua **FCM HTTP v1** tới **topic** (không gửi theo token từng máy, server không lưu token). Client đăng ký topic của mình bằng SDK FCM; người chưa đăng nhập vẫn nhận.
+Server gửi qua **FCM HTTP v1** tới **topic** (không theo từng máy; push theo user là phần khác, §21.4). Client đăng ký topic của mình bằng SDK FCM; người chưa đăng nhập vẫn nhận.
 
 Chỉ Android. iOS không nhận push thật (FCM trên iOS cần APNs key, chỉ có với tài khoản Apple Developer trả phí); app iOS chỉ thử hiển thị / bấm notification bằng payload giả trên simulator, không đăng ký topic.
 
@@ -298,7 +293,7 @@ Mỗi flavor app một topic, **kể cả** khi nhiều flavor chung một Fireb
 | `stg` | `pokepoke2026` | `random-pokemon-stg` | qa (stg dùng backend qa) |
 | `prod` | `pokepoke2026-prod` | `random-pokemon-prod` | prod |
 
-Chu kỳ gửi cấu hình **riêng cho từng topic** ở server (`PUSH_TOPICS`, plan.md §10): mặc định 12 tiếng, dev có thể đặt 5 phút để thử.
+Chu kỳ gửi cấu hình **riêng cho từng topic** ở server (`PUSH_TOPICS`, design.md §10): mặc định 12 tiếng, dev có thể đặt 5 phút để thử.
 
 ### 10.2. Lịch gửi
 
@@ -331,7 +326,7 @@ Tin **chỉ có `data`** (không có khối `notification`): client tự dựng 
 
 ## 11. Heartbeat của client (Phase 1c)
 
-Client báo "đang hoạt động" để dashboard (plan.md §8b) đếm thiết bị theo nền tảng / flavor / phiên bản. Không bắt buộc đăng nhập.
+Client báo "đang hoạt động" để dashboard (design.md §8b) đếm thiết bị theo nền tảng / flavor / phiên bản. Không bắt buộc đăng nhập.
 
 ### 11.1. `POST /v1/heartbeat`
 
@@ -363,7 +358,7 @@ Client báo "đang hoạt động" để dashboard (plan.md §8b) đếm thiết
 
 ## 12. Phiên bản app tối thiểu
 
-Khi API đổi không tương thích, server đặt phiên bản tối thiểu để bản app cũ báo người dùng cập nhật thay vì hỏng âm thầm. Cấu hình theo môi trường và nền tảng, **người vận hành sửa trên `/admin/app`** (B24, plan.md §8b; lưu trong DB của môi trường), **có hiệu lực ngay, không cần restart**; response `GET /v1/app-config` có thể còn được cache tới 5 phút.
+Khi API đổi không tương thích, server đặt phiên bản tối thiểu để bản app cũ báo người dùng cập nhật thay vì hỏng âm thầm. Cấu hình theo môi trường và nền tảng, **người vận hành sửa trên `/admin/app`** (B24, design.md §8b; lưu trong DB của môi trường), **có hiệu lực ngay, không cần restart**; response `GET /v1/app-config` có thể còn được cache tới 5 phút.
 
 ### 12.1. `GET /v1/app-config?platform=android|ios`
 
@@ -982,7 +977,7 @@ Không có gói phù hợp để thao tác → `409 no_active_subscription`.
 
 ### 19.5. Trang web `/pay/{mã}`
 
-HTML responsive, không thuộc hợp đồng JSON của client: nhập thẻ, OTP, kết quả. Ghi rõ "Mô phỏng, không nhập thẻ thật". Mô tả: plan.md §13.6. Client chỉ mở URL, không đọc nội dung trang.
+HTML responsive, không thuộc hợp đồng JSON của client: nhập thẻ, OTP, kết quả. Ghi rõ "Mô phỏng, không nhập thẻ thật". Mô tả: design.md §13.6. Client chỉ mở URL, không đọc nội dung trang.
 
 - Không cần đăng nhập: ai có link thì trả được. Mã sai → trang `404`. Link còn đọc được kết quả thêm 24 giờ sau `expiresAt`, sau đó `404`.
 - Tiếng Việt / Anh theo `Accept-Language` (mặc định tiếng Anh). Không có JavaScript.

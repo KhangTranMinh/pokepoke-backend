@@ -1,6 +1,6 @@
 package campaign
 
-// Chữ của tin: vi bắt buộc, en tùy chọn (plan.md §13.8), lưu JSON. Biến cá nhân hóa {ten}, {so_credit},
+// Chữ của tin: vi bắt buộc, en tùy chọn (design.md §13.8), lưu JSON. Biến cá nhân hóa {ten}, {so_credit},
 // {ten_qua}; biến nào dùng thì phải có chữ thay thế của đúng ngôn ngữ đó.
 
 import (

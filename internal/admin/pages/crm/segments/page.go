@@ -1,4 +1,4 @@
-// Package segments keeps the user groups of docs/plan.md §13.8: a condition
+// Package segments keeps the user groups of docs/design.md §13.8: a condition
 // tree is edited with plain forms, counted without saving, and written in two
 // steps (CSRF + one-use nonce). Only masked emails are shown.
 package segments

@@ -1,5 +1,5 @@
 // Package push sends the random-Pokémon notification (docs/api.md §10,
-// docs/plan.md §8a): a Sender talking to FCM and the RandomPokemonJob that
+// docs/design.md §8a): a Sender talking to FCM and the RandomPokemonJob that
 // decides when and what to send.
 package push
 

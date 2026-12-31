@@ -98,7 +98,7 @@ var (
 
 	// code is what a text property of a server event may look like.
 	code = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,64}$`)
-	// topic is the FCM topic charset (docs/plan.md §10), no longer than 64.
+	// topic is the FCM topic charset (docs/design.md §10), no longer than 64.
 	topic = regexp.MustCompile(`^[A-Za-z0-9_.~%-]{1,64}$`)
 )
 

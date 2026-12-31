@@ -1,5 +1,5 @@
 // Package credit shows one account's balance and history and adds or takes away
-// credit (docs/plan.md §13). The account is found by its exact email sent in a
+// credit (docs/design.md §13). The account is found by its exact email sent in a
 // POST body, later steps carry the user id, and a write has two steps. The
 // confirmation carries a nonce, so confirming twice (double click, back button)
 // writes once.

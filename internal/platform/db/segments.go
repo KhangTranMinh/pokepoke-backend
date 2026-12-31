@@ -1,6 +1,6 @@
 package db
 
-// Nhóm user (docs/plan.md §13.8). Câu SELECT ra thành viên được ghép ở internal/feature/crm/segment từ các mảnh cố
+// Nhóm user (docs/design.md §13.8). Câu SELECT ra thành viên được ghép ở internal/feature/crm/segment từ các mảnh cố
 // định, giá trị là tham số; ở đây chỉ bọc nó vào câu đếm / liệt kê và đọc bằng pool đọc.
 
 import (

@@ -12,7 +12,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 )
 
-// DefaultCleanupInterval is how often expired sessions are deleted (plan.md §7.7: daily).
+// DefaultCleanupInterval is how often expired sessions are deleted (design.md §7.7: daily).
 const DefaultCleanupInterval = 24 * time.Hour
 
 // JobName is the job name on the /admin dashboard (internal/platform/monitor/jobstatus).
@@ -24,7 +24,7 @@ type Cleaner interface {
 }
 
 // ExtraCleanup is another daily cleanup that shares the job's schedule
-// (e.g. heartbeat installations silent for 90 days, plan.md §8b).
+// (e.g. heartbeat installations silent for 90 days, design.md §8b).
 type ExtraCleanup struct {
 	Name    string // used in log lines
 	Cleaner Cleaner

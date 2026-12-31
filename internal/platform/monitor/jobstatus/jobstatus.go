@@ -1,5 +1,5 @@
 // Package jobstatus is an in-memory registry of background job runs for the
-// /admin dashboard (docs/plan.md §8b). Nothing is persisted: a restart resets it.
+// /admin dashboard (docs/design.md §8b). Nothing is persisted: a restart resets it.
 //
 // Every method is safe on a nil *Registry (it does nothing), so a job built
 // without a registry (most tests) needs no special case.

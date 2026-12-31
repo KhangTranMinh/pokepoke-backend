@@ -22,7 +22,7 @@ const (
 // periodEdge is the start of the n-th period after anchor (n = 0 is anchor
 // itself), so period n runs from periodEdge(n) to periodEdge(n+1). It is always
 // counted from the anchor, never from the period before, so a short month does
-// not move the day for good: 31/01, 28/02, 31/03 (docs/plan.md §13.7). A day
+// not move the day for good: 31/01, 28/02, 31/03 (docs/design.md §13.7). A day
 // the month does not have becomes its last one; the time of day is kept; UTC.
 // test gives the short periods of a test account.
 func periodEdge(anchor time.Time, period string, n int, test bool) time.Time {

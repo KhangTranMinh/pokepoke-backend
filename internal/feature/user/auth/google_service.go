@@ -13,7 +13,7 @@ import (
 
 const (
 	providerGoogle = "google"
-	// ReauthMaxAge is how old a re-authentication ID token may be (plan.md §7.6a).
+	// ReauthMaxAge is how old a re-authentication ID token may be (design.md §7.6a).
 	ReauthMaxAge = 5 * time.Minute
 	// reauthSkew tolerates a Google clock slightly ahead of ours.
 	reauthSkew = time.Minute
@@ -38,7 +38,7 @@ func (s *Service) EnableGoogle(v GoogleVerifier, store GoogleStore) {
 	s.google, s.gstore = v, store
 }
 
-// LoginWithGoogle implements plan.md §7.3 for Phase 1: the Google identity
+// LoginWithGoogle implements design.md §7.3 for Phase 1: the Google identity
 // logs in its user; an unknown identity creates a new verified user without
 // password (display name = Google name); an email already owned by a user
 // without this identity is ErrAccountConflict (never linked automatically).
@@ -116,7 +116,7 @@ func (s *Service) googleUserID(ctx context.Context, c GoogleClaims) (string, err
 
 // DeleteAccount deletes the principal's user (sessions, identities and, later,
 // favourites cascade) after a reauth with a FRESH Google ID token of one of
-// the user's own Google identities (plan.md §7.6a).
+// the user's own Google identities (design.md §7.6a).
 func (s *Service) DeleteAccount(ctx context.Context, p Principal, googleIDToken string) error {
 	if s.google == nil {
 		return ErrNotConfigured

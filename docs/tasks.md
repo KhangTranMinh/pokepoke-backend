@@ -1,12 +1,27 @@
-# Poke Poke Backend — Danh sách task
+# Danh sách task
 
-> `Bxx` (backend) và `Dxx` (deploy) làm ở **repo backend** `pokepoke-backend`. Quy trình: mỗi task một branch + đúng 1 commit `Bxx: <tóm tắt>` + PR, chỉ user merge, quyết định ghi vào [decisions.md](decisions.md). Chi tiết quy trình: `CLAUDE.md` ở gốc repo. Không có task của client: client tự lập task từ [api.md](api.md) (Android: [api.md §9](api.md#9-gợi-ý-tích-hợp-android-phase-1)).
->
-> **Làm theo đúng thứ tự trong bảng dưới** (không theo số task): deploy sớm bản chỉ có `/health` để học deploy khi code còn đơn giản.
+> `Bxx` là backend, `Dxx` là deploy. Quy trình (mỗi task một branch, một commit, một PR, chỉ user merge): `CLAUDE.md` ở gốc repo. Quyết định trong lúc làm: [decisions.md](decisions.md). Task của app nằm ở repo của app.
 >
 > DoD chung của `Bxx`: `go vet ./...`, `golangci-lint run`, `go test -race -cover ./...` xanh, coverage ≥ 80% (không tính `cmd/`); API khớp [api.md](api.md); log không chứa secret / token. Test chỉ chạy local (PokeAPI / Google giả), không cần mạng.
 >
 > `Dxx`: agent viết file trong `deploy/` + hướng dẫn, chạy thử được phần nào ở local (vd. `caddy validate`, `shellcheck`, `systemd-analyze verify`); **user** chạy trên VPS và xác nhận DoD.
+
+## Trạng thái
+
+| Phase | Nội dung | Trạng thái |
+|---|---|---|
+| 1 | API Pokémon, đăng nhập Google, favourite, deploy 3 môi trường, backup | ✅ 2026-12-09 |
+| 1b | Push Pokémon ngẫu nhiên | ✅ 2026-12-15 |
+| 1c | Heartbeat, dashboard `/admin` | ✅ 2026-12-15 |
+| 1d | Dựng VPS và restore bằng script, backup tự động về Mac | ✅ |
+| 1e | Access token JWT, refresh token | ✅ 2026-12-22 |
+| 1f | Deploy tự động, secret từ Mac, giám sát, mỗi env một user | ✅ trừ diễn tập VPS mới của D21 (⏸ hoãn) |
+| 1g | Phiên bản app tối thiểu | ✅ 2026-12-24 |
+| 3 | Cờ tính năng, credit, sự kiện, quiz, chatbot, kho quà, thanh toán giả lập, CRM (B25–B57) | ✅ đã merge vào `main` |
+| – | [Kiểm hợp đồng API tự động](#hợp-đồng-api-kiểm-tra-tự-động) (B58, B59) | Chờ user nói làm |
+| 2 | Email + mật khẩu, OTP, 2FA, Litestream (D15, D18, B16, B17, D19) | ⏸ hoãn (user, 2026-12-31) |
+
+Ngoài phạm vi: Apple / Facebook login, OTP qua SMS, passkey, push thật trên iOS (cần tài khoản Apple Developer trả phí), nhiều tài khoản admin.
 
 ## Phase 1: app Android dùng được hoàn toàn với backend
 
@@ -20,7 +35,7 @@
 | 6 | B10 ✅ | Favourite trên server |
 | 7 | D05 ✅ | Backup prod + đã thử restore → **xong Phase 1** (2026-12-09) |
 
-Sau Phase 1 / 1b / 1c / 1d (đã xong): **Phase 1e (B11 → D06) làm trước Phase 2** (xong 2026-12-22). Tiếp theo: **Phase 1f (D16 → D21) làm trước Phase 2** (user ưu tiên 2026-12-23). Từ 2026-12-25: **Phase 3 (B25 → B43) làm trước Phase 2**. Ngày 2026-12-22 các task chưa làm được đánh số lại để task JWT lấy số sớm: Phase 2 cũ B11 / B12 → **B16 / B17**, D06–D10 → **D15–D19**.
+Ngày 2026-12-22 các task chưa làm được đánh số lại: B11 / B12 cũ → **B16 / B17**, D06–D10 cũ → **D15–D19**. Tài liệu viết trước ngày đó dùng số cũ.
 
 ### Deploy
 
@@ -33,23 +48,23 @@ Sau Phase 1 / 1b / 1c / 1d (đã xong): **Phase 1e (B11 → D06) làm trước P
 
 ### Backend
 
-- [x] **B01: Khung project.** `go.mod` (pin Go stable mới nhất), `cmd/server`, `internal/config` (env + validate, thiếu biến bắt buộc → thoát với thông báo rõ; `ENV` ∈ `local|dev|qa|prod`), `internal/httpx` (middleware request id, `slog` JSON, recover, giới hạn body 16 KB, `writeJSON` / `writeError` theo api.md §7), `/health/live`, graceful shutdown (`SIGTERM`, ≤ 10 s), `-X main.version` (log khi khởi động), `Makefile` (`run`, `test`, `lint`, `ci` = toàn bộ kiểm tra như CI, `build-linux`), `.golangci.yml`, `.env.example`, cập nhật bảng lệnh trong `CLAUDE.md` theo `Makefile`, GitHub Actions `ci.yml` (deploy.md §10.2 phần CI).
+- [x] **B01: Khung project.** `go.mod` (pin Go stable mới nhất), `cmd/server`, `internal/config` (env + validate, thiếu biến bắt buộc → thoát với thông báo rõ; `ENV` ∈ `local|dev|qa|prod`), `internal/httpx` (middleware request id, `slog` JSON, recover, giới hạn body 16 KB, `writeJSON` / `writeError` theo api.md §7), `/health/live`, graceful shutdown (`SIGTERM`, ≤ 10 s), `-X main.version` (log khi khởi động), `Makefile` (`run`, `test`, `lint`, `ci` = toàn bộ kiểm tra như CI, `build-linux`), `.golangci.yml`, `.env.example`, cập nhật bảng lệnh trong `CLAUDE.md` theo `Makefile`, GitHub Actions `ci.yml` (deploy.md §9a phần CI).
   Test: health 200; panic trong handler → 500 `internal_error`, không lộ chi tiết; mọi response có `X-Request-Id`; body quá lớn → 413; thiếu biến env → lỗi rõ ràng.
-- [x] **B02: SQLite + migration.** `internal/db` (`Open` với pragma plan.md §4, pool ghi 1 connection + pool đọc), `goose` nhúng, `sqlc.yaml`, migration `001_pokemon.sql`, `/health/ready`.
+- [x] **B02: SQLite + migration.** `internal/db` (`Open` với pragma design.md §4, pool ghi 1 connection + pool đọc), `goose` nhúng, `sqlc.yaml`, migration `001_pokemon.sql`, `/health/ready`.
   Test: migration chạy từ DB rỗng và chạy lại không lỗi; `/health/ready` 503 `not_ready` khi catalog chưa sync, 200 khi đã sync; ghi song song từ nhiều goroutine không gặp `SQLITE_BUSY`.
 - [x] **B03: PokeAPI client + mapper.** Timeout, retry (3 lần, backoff), giới hạn song song, User-Agent `pokepoke-backend`. DTO + mapper sang response api.md §3.2. JSON mẫu thật ở `testdata/pokeapi/`.
   Test: map đủ trường (types theo slot, ability hidden, stats, cây tiến hóa nhiều nhánh như Eevee, không tiến hóa, `evolution_details` rỗng); 404; 5xx → retry; timeout.
-- [x] **B04: Catalog sync + list.** `CatalogSync` (plan.md §5.1), job định kỳ có `context`, `GET /v1/pokemon`, `Cache-Control` + `ETag`. Smoke: thêm list.
+- [x] **B04: Catalog sync + list.** `CatalogSync` (design.md §5.1), job định kỳ có `context`, `GET /v1/pokemon`, `Cache-Control` + `ETag`. Smoke: thêm list.
   Test: upsert idempotent, item biến mất bị ẩn, phân trang, `offset >= total`, limit sai → 400, `If-None-Match` → 304.
 - [x] **B05: Detail read-through + warmup.** `GET /v1/pokemon/{id}`, TTL 30 ngày + làm mới nền, `singleflight`, warmup 4 song song, cập nhật `pokemon.types`. Smoke: thêm detail.
   Test: cache hit không gọi PokeAPI; 10 request song song cùng id chỉ gọi 3 API một lần; PokeAPI lỗi khi có / không có bản cũ (200 / 502); id lạ → 404; warmup bỏ qua id lỗi.
-- [x] **B06: Cache ảnh.** `internal/images` (tải, ghi nguyên tử, thumbnail 256 px, quyền file 644), `ImageCacheJob`, `image_status`, URL theo trạng thái (plan.md §5.3), `SERVE_IMAGES`. Smoke: thêm tải ảnh.
+- [x] **B06: Cache ảnh.** `internal/images` (tải, ghi nguyên tử, thumbnail 256 px, quyền file 644), `ImageCacheJob`, `image_status`, URL theo trạng thái (design.md §5.3), `SERVE_IMAGES`. Smoke: thêm tải ảnh.
   Test: tải OK → `cached` + file đúng kích thước; 404 → `missing` + placeholder; lỗi mạng → vẫn `pending` + placeholder; tải theo thứ tự `position`; mọi URL trong response đều bắt đầu bằng `PUBLIC_IMAGE_BASE_URL`; `placeholder.png` được ghi khi khởi động.
-- [x] **B07: Fuzzy search.** Index trong bộ nhớ, chấm điểm theo plan.md §6, `GET /v1/pokemon/search`. Smoke: thêm search.
+- [x] **B07: Fuzzy search.** Index trong bộ nhớ, chấm điểm theo design.md §6, `GET /v1/pokemon/search`. Smoke: thêm search.
   Test (bảng): `pikachu` exact đứng đầu, `pika` tiền tố, `pikahcu` / `charzard` / `bulbsaur` gõ sai vẫn ra, `25` theo id, `q` rỗng / quá dài → 400, không khớp → `[]`; index dựng lại sau sync.
-- [x] **B08: Session + `/v1/me`.** Migration `002_auth.sql` (Phase 1: `users`, `user_identities`, `sessions`; plan.md §4); session token (plan.md §7.1: 32 byte, lưu SHA-256, sliding 60 ngày, ghi `last_used_at` ≤ 1 lần / giờ); middleware Bearer (`401 unauthorized` + `WWW-Authenticate`); `POST /v1/auth/logout`, `GET` / `PATCH /v1/me`, `GET /v1/me/sessions`, `DELETE /v1/me/sessions/{id}`; rate limit theo IP thật sau Caddy (plan.md §7.7); job dọn session hết hạn. Smoke: thêm `/v1/me` không token → 401.
+- [x] **B08: Session + `/v1/me`.** Migration `002_auth.sql` (Phase 1: `users`, `user_identities`, `sessions`; design.md §4); session token (design.md §7.1: 32 byte, lưu SHA-256, sliding 60 ngày, ghi `last_used_at` ≤ 1 lần / giờ); middleware Bearer (`401 unauthorized` + `WWW-Authenticate`); `POST /v1/auth/logout`, `GET` / `PATCH /v1/me`, `GET /v1/me/sessions`, `DELETE /v1/me/sessions/{id}`; rate limit theo IP thật sau Caddy (design.md §7.7); job dọn session hết hạn. Smoke: thêm `/v1/me` không token → 401.
   Test (tạo user / session trực tiếp qua store, `Clock` giả): token đúng / sai / hết hạn / đã logout → 401; sliding gia hạn và chỉ ghi DB ≤ 1 lần / giờ; logout token lạ vẫn 204; danh sách phiên có `current`; xóa phiên của user khác → 404; `displayName` sai → 400; rate limit → 429 + `Retry-After`; `X-Forwarded-For` chỉ được tin khi đến từ `127.0.0.1`; log không chứa token (handler `slog` ghi vào buffer).
-- [x] **B09: Đăng nhập Google + xóa tài khoản.** Interface `GoogleVerifier` (bản thật dùng `idtoken.Validate`, kiểm `aud` thuộc `GOOGLE_CLIENT_IDS` theo plan.md §2), `POST /v1/auth/google` (nhánh Phase 1 của plan.md §7.3), `reauth` dạng `googleIdToken` (plan.md §7.6a), `DELETE /v1/me`.
+- [x] **B09: Đăng nhập Google + xóa tài khoản.** Interface `GoogleVerifier` (bản thật dùng `idtoken.Validate`, kiểm `aud` thuộc `GOOGLE_CLIENT_IDS` theo design.md §2), `POST /v1/auth/google` (nhánh Phase 1 của design.md §7.3), `reauth` dạng `googleIdToken` (design.md §7.6a), `DELETE /v1/me`.
   Test với verifier giả: token sai / `aud` không thuộc danh sách / hết hạn / `email_verified=false` → 401; identity có sẵn → đúng user, không tạo mới; user mới → tạo user (đã xác thực, không mật khẩu, `displayName` = `name`) + identity + session; email trùng user khác không có identity này → 409 `account_conflict`; `reauth` đúng → xóa user cascade (session, identity); `reauth` của tài khoản Google khác / `iat` quá 5 phút → 403 `reauth_failed`; log không chứa ID token.
   DoD thêm (user, sau deploy dev + D04): đăng nhập bằng app flavor `dev` thật → `authenticated`.
 - [x] **B10: Favourite.** Migration `003_favourite.sql`, 3 endpoint (api.md §6), giới hạn 2.000.
@@ -59,18 +74,18 @@ Sau Phase 1 / 1b / 1c / 1d (đã xong): **Phase 1e (B11 → D06) làm trước P
 
 Thứ tự: **B13 → D12** (D12 cài key + unit, rồi deploy B13 lần lượt dev → qa → prod). Repo app làm task push riêng (Txx) theo [api.md §10](api.md#10-push-notification-pokémon-ngẫu-nhiên-phase-1b).
 
-- [x] **B13: Push Pokémon ngẫu nhiên.** Đọc plan.md §4 (`004_push.sql`), §8a, §10 (`FCM_PROJECT_ID`, `FCM_CREDENTIALS_FILE`, `PUSH_TOPICS`), §11; api.md §10. Migration `004_push.sql`; `internal/push` (`Sender` + bản FCM HTTP v1 qua `google.golang.org/api/fcm/v1`, `RandomPokemonJob`); config + validate; nối vào `cmd/server` (tắt khi `PUSH_TOPICS` rỗng); `deploy/env/<env>.env.example` thêm biến (dạng comment), `deploy/pokepoke-backend@.service` thêm `LoadCredential` (deploy.md §8.1); smoke không đổi.
-  Test: như hàng "Push (1b)" ở plan.md §11; HTTP test bản FCM thật bằng `httptest.Server` (đúng URL `projects/<id>/messages:send`, đúng body api.md §10.3, map 4xx / 5xx).
+- [x] **B13: Push Pokémon ngẫu nhiên.** Đọc design.md §4 (`004_push.sql`), §8a, §10 (`FCM_PROJECT_ID`, `FCM_CREDENTIALS_FILE`, `PUSH_TOPICS`), §11; api.md §10. Migration `004_push.sql`; `internal/push` (`Sender` + bản FCM HTTP v1 qua `google.golang.org/api/fcm/v1`, `RandomPokemonJob`); config + validate; nối vào `cmd/server` (tắt khi `PUSH_TOPICS` rỗng); `deploy/env/<env>.env.example` thêm biến (dạng comment), `deploy/pokepoke-backend@.service` thêm `LoadCredential` (deploy.md §8.1); smoke không đổi.
+  Test: như hàng "Push (1b)" ở design.md §11; HTTP test bản FCM thật bằng `httptest.Server` (đúng URL `projects/<id>/messages:send`, đúng body api.md §10.3, map 4xx / 5xx).
 - [x] **D12: FCM service account + deploy push.** deploy.md §6a. DoD (user): 3 file key trên VPS (root 600), unit có `LoadCredential`, cả 3 env `active`; dev đặt `PUSH_TOPICS=random-pokemon-dev=5m` → app dev nhận push mỗi 5 phút, bấm mở đúng Details; trả dev về `12h`; qa / prod log có dòng gửi ở mốc kế tiếp (prod: app prod nhận tin).
 
 ## Phase 1c: heartbeat + dashboard giám sát
 
-Thứ tự: **B14 → B15 → D13**. Đọc plan.md §8b trước. App làm task gửi heartbeat riêng (Android: repo `pokepoke-android`; iOS: repo `pokepoke-ios`) theo [api.md §11](api.md#11-heartbeat-của-client-phase-1c).
+Thứ tự: **B14 → B15 → D13**. Đọc design.md §8b trước. App làm task gửi heartbeat riêng (Android: repo `pokepoke-android`; iOS: repo `pokepoke-ios`) theo [api.md §11](api.md#11-heartbeat-của-client-phase-1c).
 
-- [x] **B14: Heartbeat client.** Migration `005_heartbeat.sql` (plan.md §4); `internal/heartbeat` (handler, service, dọn > 90 ngày trong job dọn hằng ngày); `POST /v1/heartbeat` (api.md §11): auth tùy chọn (Bearer sai không 401); smoke thêm một heartbeat mẫu (`platform` = `android`, `flavor` = env, `deviceModel` = `smoke`).
-  Test: hàng "Heartbeat (1c)" ở plan.md §11.
-- [x] **B15: Dashboard `/admin`.** `internal/jobstatus` (nối vào mọi job nền hiện có), `internal/logbuf` (bọc slog handler, 2.000 dòng), `internal/admin` (đăng nhập + 4 trang theo plan.md §8b, template + CSS `embed`); config `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` (validate là bcrypt hợp lệ, sai → thoát lúc khởi động); `golang.org/x/crypto/bcrypt` (module đã có gián tiếp, chuyển thành trực tiếp); `deploy/env/<env>.env.example` + `.env.example` thêm biến (dạng comment); smoke thêm kiểm `/admin` không trả 200 khi chưa đăng nhập.
-  Test: hàng "Dashboard (1c)" ở plan.md §11.
+- [x] **B14: Heartbeat client.** Migration `005_heartbeat.sql` (design.md §4); `internal/heartbeat` (handler, service, dọn > 90 ngày trong job dọn hằng ngày); `POST /v1/heartbeat` (api.md §11): auth tùy chọn (Bearer sai không 401); smoke thêm một heartbeat mẫu (`platform` = `android`, `flavor` = env, `deviceModel` = `smoke`).
+  Test: hàng "Heartbeat (1c)" ở design.md §11.
+- [x] **B15: Dashboard `/admin`.** `internal/jobstatus` (nối vào mọi job nền hiện có), `internal/logbuf` (bọc slog handler, 2.000 dòng), `internal/admin` (đăng nhập + 4 trang theo design.md §8b, template + CSS `embed`); config `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` (validate là bcrypt hợp lệ, sai → thoát lúc khởi động); `golang.org/x/crypto/bcrypt` (module đã có gián tiếp, chuyển thành trực tiếp); `deploy/env/<env>.env.example` + `.env.example` thêm biến (dạng comment); smoke thêm kiểm `/admin` không trả 200 khi chưa đăng nhập.
+  Test: hàng "Dashboard (1c)" ở design.md §11.
 - [x] **D13: Bật dashboard.** deploy.md §6b. DoD (user): 3 env có `ADMIN_PASSWORD_HASH` riêng; deploy B14 + B15 dev → qa → prod, smoke xanh; đăng nhập `/admin` cả 3 env, thấy Tổng quan / Thiết bị / Push / Log; sai mật khẩu 6 lần liền → 429; app dev (Android hoặc iOS simulator) mở lên → hiện ở trang Thiết bị.
 - [x] **B18: Làm lại giao diện dashboard `/admin` + mô tả cho từng chỉ số.** Xong 2026-12-22: giao diện mới cho đăng nhập và 4 trang (thẻ chỉ số, pill trạng thái, màu theo env, dark mode, dùng được ở 390 px), mỗi chỉ số / cột có mô tả tiếng Anh, thời gian tương đối kèm UTC; không JavaScript, CSP và đăng nhập giữ nguyên; chỉ cần deploy như thường.
 - [x] **B19: Bớt log của `/admin` + cache CSS dashboard.** Xong 2026-12-22: request `/admin`, `/admin/*` có status < 400 không còn ghi log `request` (4xx / 5xx vẫn ghi; Caddy access log giữ đủ), CSS liên kết bằng `?v=<version>` và được cache `immutable`, trang HTML vẫn `no-store`; chỉ cần deploy như thường.
@@ -95,13 +110,13 @@ Một task duy nhất. Mục tiêu: sau D14, user tự làm được 3 việc ch
 
 ## Phase 1e: access token JWT + refresh token
 
-Ưu tiên làm **trước Phase 2** để app (Android / iOS) tích hợp hợp đồng đăng nhập mới sớm. Thứ tự: **B11 → D06**. App chưa có người dùng thật nên **không giữ tương thích** với session token cũ: sau B11, Bearer chỉ nhận JWT; `LoginResult.session` đổi hẳn sang dạng mới (api.md §2). Thiết kế: plan.md §7.1; quyết định: decisions.md (2026-12-22, Phase 1e).
+Ưu tiên làm **trước Phase 2** để app (Android / iOS) tích hợp hợp đồng đăng nhập mới sớm. Thứ tự: **B11 → D06**. App chưa có người dùng thật nên **không giữ tương thích** với session token cũ: sau B11, Bearer chỉ nhận JWT; `LoginResult.session` đổi hẳn sang dạng mới (api.md §2). Thiết kế: design.md §7.1; quyết định: decisions.md (2026-12-22, Phase 1e).
 
-- [x] **B11: Access token JWT + refresh token.** Đọc plan.md §2 (`golang-jwt/jwt/v5`), §4 (`006_session_rotation.sql`), §7.1, §7.7, §10 (`JWT_SIGNING_KEYS`, `ACCESS_TOKEN_TTL`), §11; api.md §2, §4.6, §4.9, §4.10, §5, §7, §8, §9.
+- [x] **B11: Access token JWT + refresh token.** Đọc design.md §2 (`golang-jwt/jwt/v5`), §4 (`006_session_rotation.sql`), §7.1, §7.7, §10 (`JWT_SIGNING_KEYS`, `ACCESS_TOKEN_TTL`), §11; api.md §2, §4.6, §4.9, §4.10, §5, §7, §8, §9.
   Phạm vi: migration `006_session_rotation.sql` (cột `prev_token_hash`, `rotated_at`); query sqlc xoay vòng / tra theo hash cũ / theo id; `internal/auth`: interface `TokenIssuer` (ký / kiểm JWT HS256 qua `Clock`, nhiều khóa theo `kid`, khóa đầu dùng để ký), `NewSession` trả cặp access + refresh, `Refresh` (xoay vòng, cửa sổ 60 s, dùng lại token cũ ngoài cửa sổ → xóa session), `Authenticate` chỉ nhận JWT, không đọc DB; `POST /v1/auth/refresh`, `POST /v1/auth/logout` theo `refreshToken` trong body; `GET` / `DELETE /v1/me/sessions` xác định phiên hiện tại theo claim `sid`; mã lỗi `token_expired`; user đã bị xóa mà access token còn hạn → `401` ở mọi endpoint cần đăng nhập (không `500` vì khóa ngoại); config + validate `JWT_SIGNING_KEYS` (bắt buộc), `ACCESS_TOKEN_TTL` (mặc định 15 phút, 1–60 phút); `.env.example` + `deploy/env/<env>.env.example` thêm biến (dạng comment, không có khóa thật); smoke thêm `POST /v1/auth/refresh` token rác → 401.
-  Test: hàng "Token (1e)" ở plan.md §11.
+  Test: hàng "Token (1e)" ở design.md §11.
   Xong 2026-12-22: access JWT HS256 (`golang-jwt/jwt/v5` v5.4.0) + refresh token xoay vòng (compare-and-swap trên hash hiện tại), migration 006, `POST /v1/auth/refresh`, logout theo body, `token_expired`, user đã xóa → 401 (heartbeat: không gắn user), `JWT_SIGNING_KEYS` / `ACCESS_TOKEN_TTL`, smoke thêm refresh rác → 401. Deploy cần D06 (khóa trên VPS) trước.
-- [x] **D06: Khóa ký JWT trên VPS + deploy B11.** Xong 2026-12-22 (user xác nhận DoD; agent kiểm chỉ-đọc: dev / qa / prod `active` trên bản `9db1c19`, `/health/live` + `/health/ready` 200, `POST /v1/auth/refresh` với token rác → 401 ở cả 3 env). deploy.md §6c. Agent viết: hướng dẫn sinh khóa / thêm vào env file (không in nội dung), `bootstrap.sh` kiểm env file có dòng `JWT_SIGNING_KEYS=` (chỉ `grep -q`, không in), `deploy/migrate.md` §0.3 thêm khóa vào danh sách secret, cách xoay khóa. DoD (user): 3 env có khóa riêng; deploy B11 lên **dev** → smoke xanh → app dev (bản đã tích hợp api mới) đăng nhập Google, dùng được favourite, sau 15 phút vẫn dùng tiếp (đã tự refresh), logout xong refresh token cũ → 401; rồi deploy qa → prod, smoke xanh. Script + tài liệu: [`docs/ops/runbook.md` §5](ops/runbook.md#5-khóa-ký-jwt-thêm--xoay--bỏ-khóa-cũ).
+- [x] **D06: Khóa ký JWT trên VPS + deploy B11.** Xong 2026-12-22 (user xác nhận DoD; agent kiểm chỉ-đọc: dev / qa / prod `active` trên bản `9db1c19`, `/health/live` + `/health/ready` 200, `POST /v1/auth/refresh` với token rác → 401 ở cả 3 env). deploy.md §6c. Agent viết: hướng dẫn sinh khóa / thêm vào env file (không in nội dung), `bootstrap.sh` kiểm env file có dòng `JWT_SIGNING_KEYS=` (chỉ `grep -q`, không in), `deploy/migrate.md` §0.3 thêm khóa vào danh sách secret, cách xoay khóa. DoD (user): 3 env có khóa riêng; deploy B11 lên **dev** → smoke xanh → app dev (bản đã tích hợp api mới) đăng nhập Google, dùng được favourite, sau 15 phút vẫn dùng tiếp (đã tự refresh), logout xong refresh token cũ → 401; rồi deploy qa → prod, smoke xanh. Script + tài liệu: [`docs/ops/runbook.md` §5](ops/runbook.md#52-xoay-khóa-jwt).
 
 ## Dọn dẹp
 
@@ -122,19 +137,19 @@ Thứ tự: **D16 → D21**. Thiết kế: [deploy.md §9a](ops/deploy.md#9a-pha
 ## Phase 1g: an toàn khi đổi API
 
 - [x] **B23: Kiểm phiên bản app tối thiểu.** Xong 2026-12-23: `GET /v1/app-config`, header `X-App-Platform` / `X-App-Version`, `426 update_required` cho bản thấp hơn `APP_MIN_VERSION_*` (api.md §12), dashboard hiện mức cấu hình và đánh dấu bản cài cũ. Không cần làm gì trên VPS; khi phát hành thay đổi không tương thích mới đặt biến (runbook). Repo app tích hợp theo api.md §8 / §12.
-- [x] **B24: Sửa cổng phiên bản app trên `/admin`.** Xong 2026-12-24: tab **App** sửa min / latest / update URL từng nền tảng (xác nhận hai bước, số thiết bị sẽ bị chặn, CSRF, lịch sử thay đổi), lưu trong bảng `app_config` + `app_config_history` (migration 007), hiệu lực ngay không cần restart; bỏ 6 biến `APP_*`. Hợp đồng API không đổi (api.md §12, plan.md §8b, runbook §5.5). Không cần làm gì trên VPS.
+- [x] **B24: Sửa cổng phiên bản app trên `/admin`.** Xong 2026-12-24: tab **App** sửa min / latest / update URL từng nền tảng (xác nhận hai bước, số thiết bị sẽ bị chặn, CSRF, lịch sử thay đổi), lưu trong bảng `app_config` + `app_config_history` (migration 007), hiệu lực ngay không cần restart; bỏ 6 biến `APP_*`. Hợp đồng API không đổi (api.md §12, design.md §8b, runbook §5.5). Không cần làm gì trên VPS.
 
 ## Phase 3: quiz, credit, chatbot, kho quà, thanh toán, CRM
 
-Đọc trước mọi task: [plan.md §13](plan.md#13-phase-3-quiz-credit-chatbot-kho-quà-thanh-toán-crm) (nhất là **§13.3 luật chung**) và mục api.md ghi trong task. Lý do, bối cảnh: [ideas-261225/](ideas-261225/ideas-overview.md). Thứ tự: B25 → B43; user ưu tiên phase này trước Phase 2. D15 làm xen lúc nào cũng được, **nên xong trước đợt 4** (từ đó DB có giao dịch).
+Đọc trước mọi task: [design.md §13](design.md#13-phase-3-quiz-credit-chatbot-kho-quà-thanh-toán-crm) (nhất là **§13.3 luật chung**) và mục api.md ghi trong task. Lý do, bối cảnh: [ideas/](ideas/README.md). Thứ tự: B25 → B43; user ưu tiên phase này trước Phase 2. D15 làm xen lúc nào cũng được, **nên xong trước đợt 4** (từ đó DB có giao dịch).
 
-Song song với Android (`../pokepoke-android/docs/tasks.md` giai đoạn 12–17) và iOS (`../pokepoke-ios/docs/tasks.md` I22–I35, mỗi task chờ API của nó lên dev). Merge xong là dev tự deploy; cờ mặc định tắt, user bật ở `/admin/features`.
+Android và iOS làm song song, mỗi task của app chờ API của nó lên dev. Merge xong là dev tự deploy; cờ mặc định tắt, user bật ở `/admin/features`.
 
 DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có trong test (so đúng tên field); `smoke.sh` thêm endpoint mới (không token → 401).
 
 ### Đợt 0: nền
 
-- [x] **B25: Bật/tắt tính năng.** Xong 2026-12-25. Đọc api.md §13, §12; plan.md §8b (cách làm trang App của B24).
+- [x] **B25: Bật/tắt tính năng.** Xong 2026-12-25. Đọc api.md §13, §12; design.md §8b (cách làm trang App của B24).
   - Migration `feature_flags` (key, bật chung, android, ios, phiên bản tối thiểu từng nền tảng, tỉ lệ 0–100, cập nhật lúc nào, bởi ai), `feature_flag_users`, `feature_flag_history`.
   - Key khai báo trong Go. Chưa có dòng trong DB là tắt; dòng có key không còn trong code thì bỏ qua.
   - `internal/feature/flags`: `Enabled(ctx, key, subject)` và middleware `Require(key)` trả `403 feature_disabled`.
@@ -154,7 +169,7 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 ### Đợt 1: quiz
 
-- [x] **B28: Quiz: dữ liệu, bóng đen, API.** Xong 2026-12-25. Đọc api.md §16; [idea-quiz.md](ideas-261225/idea-quiz.md).
+- [x] **B28: Quiz: dữ liệu, bóng đen, API.** Xong 2026-12-25. Đọc api.md §16; [idea-quiz.md](ideas/idea-quiz.md).
   - Migration `quizzes`, `quiz_options`, `quiz_answers`. Tạo bóng đen từ `artwork` bằng `image/png` (giữ alpha, tô một màu); ảnh không có nền trong suốt thì báo lỗi, không tạo quiz.
   - Hai endpoint §16. Số lượt thử lại lấy qua interface `Entitlements` (đợt này luôn trả 0, B38 nối thật).
   Test: response lấy quiz không chứa đáp án hay ID Pokémon; đủ 3 `result`; gửi lại cùng lựa chọn không cộng thêm; 20 request trả lời song song chỉ cộng một lần; hết lượt ngày; qua 0 giờ VN; quiz tắt giữa chừng; thiếu ảnh thì job tạo lại.
@@ -163,8 +178,8 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 ### Đợt 2: chatbot
 
-- [x] **B30: Bộ máy mẫu câu.** Xong 2026-12-25. Đọc [chat-rules.json](ideas-261225/chat-rules.json), api.md §17.3. Chưa có endpoint.
-  - Chép rule vào `internal/feature/chat/rules.json` (`embed`; bản ở `ideas-261225` thành tài liệu tham khảo). Rule sai cấu trúc → test đỏ và không khởi động.
+- [x] **B30: Bộ máy mẫu câu.** Xong 2026-12-25. Đọc `internal/feature/chatbot/rules.json`, api.md §17.3. Chưa có endpoint.
+  - Chép rule vào `internal/feature/chat/rules.json` (`embed`; bản ở `ideas` thành tài liệu tham khảo). Rule sai cấu trúc → test đỏ và không khởi động.
   - Normalize, tìm Pokémon / hệ / chỉ số / so sánh nhất, `when`, `needs`, `maxWords`, gõ sai tên, câu nối tiếp qua `context`. Chỉ mục chỉ số trong RAM từ `pokemon_detail`, nạp lại khi dữ liệu đổi.
   - Dựng đủ 7 loại bubble, mỗi intent 3–4 cách trả lời, gợi ý.
   Test: **mọi** `examples`, `negativeExamples`, `conversationExamples` trong file; mọi gợi ý sinh ra đều khớp một intent; tên có ký tự đặc biệt (`mr-mime`, `nidoran-f`, `farfetchd`); 1.000 câu < 1 giây; fuzz không panic.
@@ -175,7 +190,7 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 ### Đợt 3: kho quà
 
-- [x] **B32: Quà + ảnh thẻ + `/admin/rewards`.** Xong 2026-12-25. Đọc api.md §18 (Reward, §18.1); [idea-rewards.md](ideas-261225/idea-rewards.md).
+- [x] **B32: Quà + ảnh thẻ + `/admin/rewards`.** Xong 2026-12-25. Đọc api.md §18 (Reward, §18.1); [idea-rewards.md](ideas/idea-rewards.md).
   - Client TCGdex (đọc tài liệu API lúc làm; timeout, retry, giới hạn kích thước ảnh, chỉ tải từ host của TCGdex); JSON mẫu thật vào `testdata/`.
   - Trang admin: tìm thẻ, thêm quà, giá, bật / tắt, **cộng / bớt** kho (không ghi đè), đơn đã đổi.
   Test: TCGdex lỗi không tạo quà dở; bớt kho không âm; quà tắt vẫn có trong bộ sưu tập.
@@ -186,14 +201,14 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 ### Đợt 4: thanh toán và gói
 
-- [x] **B34: Thẻ ảo + cổng giả + `/admin/cards`.** Xong 2026-12-25. Đọc plan.md §13.6; [idea-payments.md](ideas-261225/idea-payments.md) (thẻ ảo, dashboard). Interface `Gateway`; 8 thẻ; chi tiết thẻ có lịch sử, nạp thêm, đặt lại số dư.
+- [x] **B34: Thẻ ảo + cổng giả + `/admin/cards`.** Xong 2026-12-25. Đọc design.md §13.6; [idea-payments.md](ideas/idea-payments.md) (thẻ ảo, dashboard). Interface `Gateway`; 8 thẻ; chi tiết thẻ có lịch sử, nạp thêm, đặt lại số dư.
   Test: đủ 8 kiểu kết quả; sai thông tin thẻ; số dư bằng tổng các dòng; giao dịch lỗi hiện nhưng không trừ.
 - [x] **B35: Thanh toán + trang `/pay` + nạp credit.** Xong 2026-12-25. Đọc api.md §19.1, §19.2, §19.5. `GET /v1/store`, `POST` / `GET /v1/payments`, trang web, job thẻ chậm / hết hạn.
   Test: bấm trả tiền hai lần song song chỉ thu và cộng một lần; `requestId` gửi lại; hết hạn; mã sai → 404; trang không chứa scheme / deeplink của app; số thẻ không bắt đầu 9999 bị từ chối; restart giữa lúc `processing` vẫn xong; log không có số thẻ, CVV, mã.
-- [x] **B36: Giao dịch + hoàn tiền.** Xong 2026-12-25. Đọc api.md §19.4; plan.md §13.7. `GET /v1/me/transactions`; `/admin/transactions` lọc theo user / trạng thái, hoàn tiền hai bước.
+- [x] **B36: Giao dịch + hoàn tiền.** Xong 2026-12-25. Đọc api.md §19.4; design.md §13.7. `GET /v1/me/transactions`; `/admin/transactions` lọc theo user / trạng thái, hoàn tiền hai bước.
   Test: hoàn hai lần chỉ một; không đủ credit thì không hoàn; hoàn tiền tạo dòng mới, không sửa dòng cũ; xóa user vẫn giữ dòng, số dư thẻ vẫn đúng.
   - B37 dùng sẵn: `db.InsertPaymentTransactionTx` (kỳ gói, `order_ref` riêng mỗi kỳ), `GET /v1/me/transactions` và `/admin/transactions` hiện mọi `kind`; hoàn tiền gói = thêm loại vào `payment.RefundBlock` và `Service.takeBack` (cho gói hết hạn ngay).
-- [x] **B37: Gói subscription + gia hạn + tài khoản test.** Xong 2026-12-25. Đọc api.md §19.2 (bảng mua gói), §19.3; plan.md §13.7. `/admin/subscriptions` (gói, đánh dấu tài khoản test).
+- [x] **B37: Gói subscription + gia hạn + tài khoản test.** Xong 2026-12-25. Đọc api.md §19.2 (bảng mua gói), §19.3; design.md §13.7. `/admin/subscriptions` (gói, đánh dấu tài khoản test).
   Test (`Clock` giả): **chế độ test: 6 lần gia hạn rồi tự hủy, mỗi kỳ đúng một lần thu**; chạy job song song / restart giữa kỳ không thu trùng; thẻ hết tiền → `past_due` → `expired`; đổi thẻ khi `past_due`; tháng → năm, năm → tháng; hủy / nối lại; ngày neo 31; server nghỉ 3 tháng.
   - B38 dùng sẵn: `payment.Service.CurrentPlan(ctx, userID)` (`""` = không gói; gồm `past_due` trong thời gian chờ và `canceled` chưa hết kỳ) và `payment.PlanEntitlements(planID)`; `quiz.Entitlements`, `rewards.Entitlements` chỉ cần một adapter ở `cmd/server`.
 - [x] **B38: Quyền lợi + avatar, khung, giao diện, icon.** Xong 2026-12-25. Đọc api.md §16 (`attemptsLeft`), §18 (`finalPrice`), §20. Nối `Entitlements` thật vào quiz và kho quà; `GET` / `PUT /v1/me/appearance`.
@@ -201,14 +216,14 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 ### Đợt 5: CRM mini
 
-- [x] **B39: Hành trình user.** Xong 2026-12-25. Đọc [idea-crm.md](ideas-261225/idea-crm.md) §1–§3; plan.md §13.8. `/admin/journeys`: dòng thời gian một user, sơ đồ luồng SVG (5 bước, 5 nhánh, chiều ngược), phễu 2–6 bước + 3 phễu có sẵn, hồ sơ user. Nút tạo dữ liệu giả, chỉ khi `ENV` là `local` hoặc `dev`; user giả có cờ riêng, không bao giờ nhận push.
+- [x] **B39: Hành trình user.** Xong 2026-12-25. Đọc [idea-crm.md](ideas/idea-crm.md) §1–§3; design.md §13.8. `/admin/journeys`: dòng thời gian một user, sơ đồ luồng SVG (5 bước, 5 nhánh, chiều ngược), phễu 2–6 bước + 3 phễu có sẵn, hồ sơ user. Nút tạo dữ liệu giả, chỉ khi `ENV` là `local` hoặc `dev`; user giả có cờ riêng, không bao giờ nhận push.
   Test: gộp màn lặp; "Thoát app"; phễu đúng thứ tự và thời hạn; 50.000 sự kiện trả trang < 2 giây; prod không có nút.
   - B40 dùng sẵn: cột `users.demo` / `events.demo`, index `client_installations(user_id)`, từ vựng bước `journey.Steps()` / `Label`, khoảng ngày giờ VN `journey.Filter`, `journey.Zone`, `events.Screens()`.
 - [x] **B40: Nhóm user.** Xong 2026-12-25. idea-crm.md §4. Điều kiện VÀ / HOẶC, đếm ngay số user khớp và số nhận được push. SQL dựng từ danh sách điều kiện cố định, giá trị luôn là tham số.
   Test: từng loại điều kiện; lồng nhau; chuỗi có ký tự SQL.
   - B41 dùng sẵn: `segment.Service.Get` (`Err` = điều kiện không đọc được, đừng gửi), `Members(ctx, def, at, after, limit)` (chỉ tài khoản thật, thứ tự id, giữ nguyên `at` giữa các trang), `IsMember(ctx, def, userID)`, `Count`; `segment.WithUsage` để chặn xóa nhóm đang dùng (nối ở `cmd/server`). B42 bổ sung `pushReachable` (`internal/feature/segment/sql.go`).
 
-- [x] **B44: Làm lại giao diện `/admin`.** Xong 2026-12-26. Chỉ đổi website (plan.md §8b): sidebar năm nhóm, header một hàng, form gọn, hộp thoại (`static/admin.js`) thay cho đi sâu vào từng trang, tab cùng tài khoản giữa các trang Money. Không đổi `/v1`, DB, luật nghiệp vụ, CSP.
+- [x] **B44: Làm lại giao diện `/admin`.** Xong 2026-12-26. Chỉ đổi website (design.md §8b): sidebar năm nhóm, header một hàng, form gọn, hộp thoại (`static/admin.js`) thay cho đi sâu vào từng trang, tab cùng tài khoản giữa các trang Money. Không đổi `/v1`, DB, luật nghiệp vụ, CSP.
   - B41–B43 dùng sẵn: trang mới là một dòng trong `internal/admin/nav.go` (nhóm **CRM**, cạnh Segments); danh sách mở / sửa mục bằng `data-dialog` + `data-dialog-content`, thông báo `data-flash data-dialog-also`, link Cancel của bước xem lại có `data-cancel`; có cột Actions.
 
 - [x] **B41: Chiến dịch + in-app.** idea-crm.md §5, §6; api.md §21.1–21.3. Hai kiểu chiến dịch, trạng thái, xem trước, gửi thử, dừng khẩn cấp; job 30 giây; header `X-InApp-Pending`; chế độ test cho tài khoản test.
@@ -224,11 +239,11 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 - [x] **B43: Báo cáo chiến dịch.** idea-crm.md §7. Đủ điều kiện → bị chặn (lý do) → đã gửi → mở → chuyển đổi 24 giờ, so với nhóm đối chứng, cảnh báo mẫu nhỏ (< 100 mỗi nhóm).
   Test: số liệu với dữ liệu dựng sẵn; chia cho 0; chuyển đổi đúng mốc 24 giờ.
 
-- [x] **B45: Tách `internal/admin` thành thư mục.** Xong 2026-12-26. Chỉ đổi cấu trúc: `auth/`, `ui/`, `pages/<nhóm menu>/<trang>/` (code, template, test ở một chỗ), `tests/`, `testsupport/`; bộ thu số liệu chuyển sang `internal/platform/monitor/`. HTML, URL, header, cookie giữ nguyên (plan.md §3).
+- [x] **B45: Tách `internal/admin` thành thư mục.** Xong 2026-12-26. Chỉ đổi cấu trúc: `auth/`, `ui/`, `pages/<nhóm menu>/<trang>/` (code, template, test ở một chỗ), `tests/`, `testsupport/`; bộ thu số liệu chuyển sang `internal/platform/monitor/`. HTML, URL, header, cookie giữ nguyên (design.md §3).
 
-- [x] **B46: Lịch sử thay đổi đọc được + hai điểm giao diện.** Xong 2026-12-27. Lịch sử và bước xác nhận chỉ ghi cái đã đổi (plan.md §8b); bỏ cột Actions chỉ lặp link tên; mở hộp thoại không đưa con trỏ vào ô nhập.
+- [x] **B46: Lịch sử thay đổi đọc được + hai điểm giao diện.** Xong 2026-12-27. Lịch sử và bước xác nhận chỉ ghi cái đã đổi (design.md §8b); bỏ cột Actions chỉ lặp link tên; mở hộp thoại không đưa con trỏ vào ô nhập.
 
-- [x] **B47: Chia `internal/admin/ui` theo loại.** Xong 2026-12-27. Chỉ đổi cấu trúc: root của `ui` còn khung trang, phần dùng chung vào `menu/`, `table/`, `form/`, `widget/`, `format/`, HTML vào `templates/` (plan.md §3). Giao diện giữ nguyên.
+- [x] **B47: Chia `internal/admin/ui` theo loại.** Xong 2026-12-27. Chỉ đổi cấu trúc: root của `ui` còn khung trang, phần dùng chung vào `menu/`, `table/`, `form/`, `widget/`, `format/`, HTML vào `templates/` (design.md §3). Giao diện giữ nguyên.
 
 - [x] **B48: Bỏ cờ `cross_platform_demo`.** Xong 2026-12-27. Màn demo của Android đã xoá (T58), iOS không có màn này; bỏ cờ và tên màn khỏi code và api.md §13, §15.
 
@@ -252,7 +267,7 @@ DoD chung thêm cho phase này: JSON mẫu của mục api.md tương ứng có 
 
 ## Hợp đồng API kiểm tra tự động
 
-Kế hoạch 2026-12-31, **chưa bắt đầu code: chờ user nói làm.** Thiết kế: [contract.md](contract.md). Thứ tự: B58 → B59, rồi các app (Android T77, iOS I52, cross-platform C15).
+Kế hoạch 2026-12-31, **chưa bắt đầu code: chờ user nói làm.** Thiết kế: [contract-testing.md](contract-testing.md). Thứ tự: B58 → B59, rồi tới các app.
 
 - [ ] **B58: Spec OpenAPI + kiểm response, phần nền.** `contract/openapi.yaml`, helper `contracttest`, sinh mẫu (`make contract-examples`), đưa vào `make ci`. Phạm vi: Pokémon, auth, `/v1/me`, phiên, favourite, heartbeat, app-config, features, credit, events, dạng lỗi chung.
   Test: thừa field, thiếu field, sai kiểu, status chưa khai đều đỏ; sinh mẫu hai lần ra cùng nội dung; thư viện OpenAPI không nằm trong binary.
@@ -266,10 +281,8 @@ Kế hoạch 2026-12-31, **chưa bắt đầu code: chờ user nói làm.** Thi�
 Trong lúc hoãn: đăng nhập chỉ có Google; backup vẫn là `pull-backup.sh` mỗi ngày, nên mất VPS thì mất dữ liệu từ lần backup gần nhất.
 
 - [ ] **D15: Litestream → R2** (deploy.md §10.1). DoD: có replica trên R2; restore thử thành công. Thay `pull-backup.sh` làm nguồn backup chính.
-- D16: chuyển lên Phase 1f.
-- D17: chuyển lên Phase 1f.
 - [ ] **D18: Gmail SMTP** (deploy.md §10.4). DoD: email thử từ VPS tới Gmail / Outlook không vào spam.
-- [ ] **B16: Email + mật khẩu + OTP.** Migration email + OTP (số kế tiếp lúc làm); Argon2id; `Mailer` (`log` + SMTP) với template en / vi; `register`, `email/verify`, `login`, `otp/request`, `otp/verify`, `password/reset`, `PUT /v1/me/password`; `reauth` dạng `password` / `emailOtp`; Google login nhánh 3 / 4 (liên kết với tài khoản email, plan.md §7.3) thay cho `409 account_conflict`; email thông báo sự kiện bảo mật; job dọn OTP.
+- [ ] **B16: Email + mật khẩu + OTP.** Migration email + OTP (số kế tiếp lúc làm); Argon2id; `Mailer` (`log` + SMTP) với template en / vi; `register`, `email/verify`, `login`, `otp/request`, `otp/verify`, `password/reset`, `PUT /v1/me/password`; `reauth` dạng `password` / `emailOtp`; Google login nhánh 3 / 4 (liên kết với tài khoản email, design.md §7.3) thay cho `409 account_conflict`; email thông báo sự kiện bảo mật; job dọn OTP.
   Test: validate email / mật khẩu / displayName; email trùng → vẫn 202 + email "đã có tài khoản"; OTP đúng / sai (`attemptsLeft`) / hết hạn / quá 5 lần / mã cũ bị hủy khi có mã mới / cooldown 60 s / giới hạn theo giờ; login sai email và sai mật khẩu trả cùng lỗi; `email_not_verified` tự gửi OTP; reset mật khẩu xóa mọi session; đổi mật khẩu giữ phiên hiện tại; `reauth` đủ dạng; liên kết Google đủ 5 nhánh; log không chứa mật khẩu / OTP.
 - [ ] **B17: 2FA TOTP.** Migration MFA (số kế tiếp lúc làm); mã hóa secret AES-GCM (`DATA_KEY`), `mfa_challenges`, `recovery_codes`, `setup` / `enable` / `DELETE` / `recovery-codes`, `POST /v1/auth/mfa`; mọi luồng đăng nhập (kể cả Google) trả `mfa_required` khi đã bật; `reauth` dạng `totpCode`.
   Test (`Clock` giả): mã đúng / lệch ±1 bước / lệch 2 bước bị từ chối / dùng lại cùng mã bị từ chối; `mfaToken` hết hạn / quá 5 lần; mã khôi phục dùng một lần, `recoveryCodesLeft` giảm; bật 2FA xóa session khác; setup lại khi đã bật → 409; secret trong DB không phải plaintext.

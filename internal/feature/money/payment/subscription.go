@@ -129,7 +129,7 @@ func startSale(userID string, plan Plan, order string, test bool, now time.Time)
 // renewSale is the period after the running one of sub. It goes on from the
 // anchor; a change of plan or of the test mark anchors anew at the end of the
 // running period. A period that is wholly over (the server was off) is not
-// charged: the new one starts now (docs/plan.md §13.7).
+// charged: the new one starts now (docs/design.md §13.7).
 func renewSale(sub db.Subscription, test bool, now time.Time) (sale, error) {
 	plan, ok := planByID(owedPlan(sub))
 	if !ok {

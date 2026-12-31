@@ -1,4 +1,4 @@
-// Package pokeapi is the client, DTOs and mapper for PokeAPI (docs/plan.md §5).
+// Package pokeapi is the client, DTOs and mapper for PokeAPI (docs/design.md §5).
 // The server is the only component that talks to PokeAPI.
 package pokeapi
 
@@ -29,7 +29,7 @@ var (
 	ErrUpstream = errors.New("pokeapi: upstream unavailable")
 )
 
-// Defaults (docs/plan.md §2, §5).
+// Defaults (docs/design.md §2, §5).
 const (
 	DefaultBaseURL       = "https://pokeapi.co/api/v2/"
 	DefaultUserAgent     = "pokepoke-backend"
@@ -38,7 +38,7 @@ const (
 	DefaultMaxConcurrent = 4
 	defaultBackoffBase   = 500 * time.Millisecond
 	maxBodyBytes         = 16 << 20
-	// catalogLimit asks for the whole catalog in one request (plan.md §5.1).
+	// catalogLimit asks for the whole catalog in one request (design.md §5.1).
 	catalogLimit = 100000
 )
 
@@ -111,7 +111,7 @@ func New(baseURL string, opts ...Option) (*Client, error) {
 	return c, nil
 }
 
-// ListPokemon returns the whole catalog in PokeAPI order (plan.md §5.1).
+// ListPokemon returns the whole catalog in PokeAPI order (design.md §5.1).
 func (c *Client) ListPokemon(ctx context.Context) ([]ListItem, error) {
 	var l pokemonList
 	if err := c.get(ctx, "/pokemon?offset=0&limit="+strconv.Itoa(catalogLimit), &l); err != nil {
@@ -149,7 +149,7 @@ func (c *Client) EvolutionChain(ctx context.Context, id int) (EvolutionChain, er
 	return e, err
 }
 
-// FetchDetail runs pokemon -> pokemon-species -> evolution-chain (plan.md §5.2,
+// FetchDetail runs pokemon -> pokemon-species -> evolution-chain (design.md §5.2,
 // species and chain ids come from the URLs in the previous response) and maps
 // the result. FetchedAt is left for the caller. ErrNotFound if the Pokémon
 // does not exist; a 404 on species / chain is an upstream inconsistency and is

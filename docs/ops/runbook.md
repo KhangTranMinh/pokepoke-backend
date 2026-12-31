@@ -1,6 +1,6 @@
 # Runbook vận hành: dựng / chuyển VPS, restore, backup, secret, release
 
-> Mỗi thao tác một mục, đọc từ đầu đến cuối mục là làm được: **(A) chuyển sang VPS mới khi VPS cũ còn sống**, **(B) dựng lại khi VPS cũ đã chết**, **(C) restore DB** (vào dev / qa / prod), **(D) backup prod tự kéo về Mac mỗi ngày** bằng launchd, **(E) secret trên Mac** (chuyển lần đầu, khóa JWT, mật khẩu `/admin`), **(F) CI/CD và release**, **(G) DuckDNS**, **(H) giám sát**, **(I) user riêng cho từng env**. Cuối trang: giải thích cách hoạt động, bảng sự cố. Bố cục VPS và thiết kế: [deploy.md](deploy.md).
+> Mỗi thao tác một mục, đọc từ đầu đến cuối mục là làm được. Vì sao thiết kế như vậy: [deploy.md](deploy.md).
 >
 > Mọi bước gắn nhãn **[MAC]** (gõ trong Terminal trên Mac, ở thư mục repo `pokepoke-backend`), **[VPS]** (gõ trên VPS qua `ssh`), **[TRÌNH DUYỆT]** (làm trên web). Dòng bắt đầu bằng `#` là chú thích: nó nói lệnh bên dưới làm gì và vì sao. **Agent không chạy gì trên VPS**: toàn bộ do bạn chạy. Không có bước nào bắt bạn copy output từ terminal: lệnh nào cần kiểm thì ghi sẵn "mong đợi".
 
@@ -11,13 +11,13 @@
 2. [Kịch bản B: VPS cũ đã chết (hoặc dựng VPS mới)](#2-kịch-bản-b-vps-cũ-đã-chết-hoặc-dựng-vps-mới)
 3. [Kịch bản C: chỉ restore DB](#3-kịch-bản-c-chỉ-restore-db)
 4. [Backup tự động ra Mac (launchd)](#4-backup-tự-động-ra-mac-launchd)
-5. [Secret trên Mac](#5-secret-trên-mac) (chuyển lần đầu, khóa JWT, mật khẩu `/admin`)
+5. [Secret trên Mac](#5-secret-trên-mac) và [việc trong `/admin`](#55-bắt-buộc-app-cập-nhật-đổi-api-không-tương-thích) (phiên bản app, cờ, quiz, quà, thanh toán, CRM)
 6. [CI/CD: cài lần đầu, release, deploy lại / rollback, xoay khóa CI](#6-cicd-cài-lần-đầu-release-deploy-lại--rollback-xoay-khóa-ci)
 7. [DuckDNS](#7-duckdns)
 8. [Giám sát](#8-giám-sát)
 9. [Mỗi env một user (D23)](#9-mỗi-env-một-user-d23)
-10. [Giải thích cách hoạt động](#giải-thích-cách-hoạt-động)
-11. [Xử lý sự cố](#xử-lý-sự-cố)
+10. [Giải thích cách hoạt động](#10-giải-thích-cách-hoạt-động)
+11. [Xử lý sự cố](#11-xử-lý-sự-cố)
 
 ---
 
@@ -35,12 +35,12 @@
 ### 0.2. Danh sách phải có sẵn (checklist)
 
 - [ ] Thư mục secret trên Mac đầy đủ: `deploy/scripts/secrets/secrets.sh check` xanh ([mục 5](#5-secret-trên-mac)). Mất Mac: chép lại thư mục từ password manager.
-- [ ] VPS Ubuntu LTS (22.04 / 24.04) mới, IPv4 riêng, ≥ 1 GB RAM, ≥ 15 GB đĩa ([deploy.md §1.2](deploy.md#12-yêu-cầu-khi-chọn-vps-dùng-lại-khi-đổi-nhà-cung-cấp)). **Khi tạo VPS, chọn SSH key của bạn** (nội dung `~/.ssh/pokepoke_vps.pub`) để `root` vào được bằng key, không cần mật khẩu root.
+- [ ] VPS Ubuntu 24.04 LTS mới, IPv4 riêng, ≥ 1 GB RAM, ≥ 15 GB đĩa ([deploy.md §1.2](deploy.md#12-yêu-cầu-khi-chọn-vps-dùng-lại-khi-đổi-nhà-cung-cấp)). **Khi tạo VPS, chọn SSH key của bạn** (nội dung `~/.ssh/pokepoke_vps.pub`) để `root` vào được bằng key, không cần mật khẩu root.
 - [ ] **Tường lửa của nhà cung cấp** (trang quản lý VPS, không phải `ufw`): mở **22, 80, 443** (TCP). Cổng 80 bắt buộc để Let's Encrypt cấp chứng chỉ.
 - [ ] Khóa SSH dùng được không hỏi passphrase: `ssh-add --apple-use-keychain ~/.ssh/pokepoke_vps`.
 - [ ] Khóa CI có trong `configs/credentials/pokepoke/ci/` (chưa có: `deploy/scripts/ci/ci-keys.sh pokepoke`).
 - [ ] Repo trên `main` mới nhất, working tree sạch: `git switch main && git pull --ff-only && git status`.
-- [ ] App `hanzi` (nếu còn chạy trên VPS): **dựng theo repo riêng của nó** ([`KhangTranMinh/hanzi-writing-sheet`](https://github.com/KhangTranMinh/hanzi-writing-sheet), xem [vps-setup.md §10c](../archive/vps-setup.md#10c-ứng-dụng-thứ-hai-trên-cùng-vps-hanzi)) sau khi pokepoke chạy. `bootstrap.sh` **không bao giờ** sửa / xóa file site của app khác trong `/etc/caddy/sites/`.
+- [ ] App khác trên cùng VPS (`hanzi`, `nuoibolac`): **dựng theo repo / thư mục riêng của nó** sau khi pokepoke chạy (hanzi: [`KhangTranMinh/hanzi-writing-sheet`](https://github.com/KhangTranMinh/hanzi-writing-sheet), xem [vps-setup.md §10c](../archive/vps-setup.md#10c-ứng-dụng-thứ-hai-trên-cùng-vps-hanzi)). `bootstrap.sh` **không bao giờ** sửa / xóa file site của app khác trong `/etc/caddy/sites/`.
 
 ### 0.3. Secret nằm ở đâu
 
@@ -204,9 +204,7 @@ Lưu ý: `.before-restore` chỉ giữ **một** bản (ngay trước lần rest
 
 ### C.5. Bản lệnh tay tương đương (không có Mac / script, hoặc để hiểu từng bước)
 
-Backup prod nằm ở `/var/backups/pokepoke/prod-YYYY-MM-DD.db.gz` trên VPS (giữ 14 ngày) và ở `~/pokepoke-backups/` trên Mac (`deploy/scripts/backup/pull-backup.sh`). Mỗi file là một bản chép nhất quán của SQLite (`.backup`), đã qua `integrity_check`, nén bằng gzip.
-
-**Luôn diễn tập trên `dev` trước**, vì restore thay cả DB. Dữ liệu Pokémon và ảnh không nằm trong luồng này (tự sync / tải lại sau restore).
+Backup nằm ở `/var/backups/pokepoke/prod-YYYY-MM-DD.db.gz` trên VPS và `~/pokepoke-backups/` trên Mac. **Thử trên `dev` trước**, vì restore thay cả DB.
 
 #### C.5.1. Kiểm bản backup (Mac hoặc VPS, không đụng gì; `restore.sh` tự làm bước này trên VPS)
 
@@ -244,14 +242,9 @@ systemctl is-active pokepoke-backend@$ENV
 sudo journalctl -u pokepoke-backend@$ENV -n 20 --no-pager
 ```
 
-**[MAC]** `deploy/scripts/release/smoke.sh "$(deploy/scripts/lib/env-url.sh $ENV)"` phải xanh.
+**[MAC]** `deploy/scripts/release/smoke.sh "$(deploy/scripts/lib/env-url.sh $ENV)"` phải xanh. Rồi kiểm dữ liệu như C.3.
 
-#### C.5.3. Kiểm dữ liệu đã quay lại
-
-- Đăng nhập Google bằng app (flavor trỏ vào env vừa restore) bằng **cùng tài khoản Google** đã dùng ở prod: identity `(google, sub)` nằm trong DB đã restore nên vào đúng user cũ (không tạo user mới), tab favourite còn đủ danh sách.
-- Hoặc trên VPS: `sudo -u pokepoke-$ENV sqlite3 /var/lib/pokepoke/$ENV/pokepoke.db 'SELECT count(*) FROM users; SELECT count(*) FROM favourites;'` khớp với C.5.1.
-
-#### C.5.4. Quay lại bản trước khi restore
+#### C.5.3. Quay lại bản trước khi restore
 
 ```sh
 sudo systemctl stop pokepoke-backend@$ENV
@@ -261,12 +254,7 @@ sudo chown pokepoke-$ENV:pokepoke-$ENV /var/lib/pokepoke/$ENV/pokepoke.db
 sudo systemctl start pokepoke-backend@$ENV
 ```
 
-Xóa `pokepoke.db.before-restore` khi chắc chắn không cần nữa (nó chứa dữ liệu thật nếu env là prod).
-
-#### C.5.5. Lưu ý
-
-- Restore **prod**: chỉ làm khi DB prod hỏng / mất; dừng backend trước (bước 2), nhớ rằng mọi thứ ghi sau thời điểm backup (tối đa 24 h) sẽ mất, và phiên đăng nhập của user quay về trạng thái lúc backup. Litestream (D15, Phase 2) thu hẹp khoảng mất dữ liệu còn vài giây.
-- Không bao giờ chép file `.db` đang chạy bằng `cp` (có thể hỏng vì WAL); luôn dùng `sqlite3 ... ".backup"` như `deploy/scripts/vps/backup-prod.sh`.
+Restore **prod**: mọi thứ ghi sau thời điểm backup (tối đa 24 giờ) sẽ mất, phiên đăng nhập quay về lúc backup.
 
 ---
 
@@ -320,7 +308,9 @@ Lưu ý: nếu repo nằm trong `~/Documents`, `~/Desktop` hay `~/Downloads`, ma
 
 Script: [`deploy/scripts/secrets/secrets.sh`](../../deploy/scripts/secrets/secrets.sh); thiết kế: [deploy.md §9a.3](deploy.md#9a3-secret-từ-file-trên-mac-d21). Không lệnh nào in giá trị secret. `install` / `pull` hỏi mật khẩu sudo của `deploy` một lần.
 
-### 5.1. Chuyển một lần từ VPS đang chạy (D21)
+### 5.1. Lấy secret về Mac (Mac mới, hoặc mất thư mục secret)
+
+Còn bản trong password manager thì chép lại từ đó. Không còn thì kéo từ VPS đang chạy:
 
 ```sh
 # [MAC] kéo /etc/pokepoke/*.env và *-fcm.json đang chạy về configs/credentials/pokepoke/ (600), rồi tự check.
@@ -375,20 +365,20 @@ Sửa file trên Mac (`open -e configs/credentials/pokepoke/dev/backend.env`, co
 Sửa trên web, **không cần restart, không cần SSH**. Mỗi env có giá trị riêng trong DB của nó: thử ở dev trước. Quy trình khuyến nghị:
 
 1. Phát hành bản app mới lên store (bản đó phải gửi header phiên bản, api.md §12).
-2. Mở `https://<tên miền của env>/admin` → tab **App** → nền tảng tương ứng → đặt **Latest version** và **Update URL** → **Review change** → **Confirm**. App chỉ hiện banner mời cập nhật.
+2. Mở `https://<tên miền của env>/admin` → tab **App versions** → nền tảng tương ứng → đặt **Latest version** và **Update URL** → **Review change** → **Confirm**. App chỉ hiện banner mời cập nhật.
 3. Sau này, khi đa số thiết bị đã cập nhật (tab **Devices**) và API đổi không tương thích: đặt **Minimum version** → **Review change**, xem số thiết bị sẽ bị chặn → **Confirm**.
 
-Kiểm: `curl 'https://dev.pokepoke-khang.duckdns.org/v1/app-config?platform=android'` (app / proxy có thể còn giữ câu trả lời cũ tới 5 phút). Gỡ chặn: đặt Minimum version về `0.0.0`. Trang App giữ 10 thay đổi gần nhất (ai, lúc nào, cũ → mới).
+Kiểm: `curl 'https://dev.pokepoke-khang.duckdns.org/v1/app-config?platform=android'` (app / proxy có thể còn giữ câu trả lời cũ tới 5 phút). Gỡ chặn: đặt Minimum version về `0.0.0`. Trang này giữ 10 thay đổi gần nhất (ai, lúc nào, cũ → mới).
 
-Giá trị nằm trong DB nên đi theo backup: restore DB của env này sang env khác ([Kịch bản C](#3-kịch-bản-c-chỉ-restore-db)) mang theo cả cổng phiên bản, restore xong nên mở tab App kiểm lại.
+Giá trị nằm trong DB nên đi theo backup: restore DB của env này sang env khác ([Kịch bản C](#3-kịch-bản-c-chỉ-restore-db)) mang theo cả cổng phiên bản, restore xong nên mở tab **App versions** kiểm lại.
 
 ### 5.6. Bật / tắt tính năng
 
-`https://<tên miền của env>/admin` → tab **Features** → chọn cờ → bật **Switched on**, chọn nền tảng, phiên bản tối thiểu, tỉ lệ mở → **Review change** → **Confirm**. Có hiệu lực ngay, không restart. Cờ chưa lưu lần nào là tắt. Thử riêng cho mình: để tỉ lệ `0`, thêm đúng email tài khoản ở "Add a user by exact email" (cờ vẫn phải bật). Kiểm: `curl -H 'X-App-Platform: android' -H 'X-App-Version: 9.9.9' https://dev.pokepoke-khang.duckdns.org/v1/features` (khách không có `X-Installation-Id` chỉ thấy cờ mở 100 %).
+`https://<tên miền của env>/admin` → tab **Feature flags** → chọn cờ → bật **Switched on**, chọn nền tảng, phiên bản tối thiểu, tỉ lệ mở → **Review change** → **Confirm**. Có hiệu lực ngay, không restart. Cờ chưa lưu lần nào là tắt. Thử riêng cho mình: để tỉ lệ `0`, thêm đúng email tài khoản ở "Add a user by exact email" (cờ vẫn phải bật). Kiểm: `curl -H 'X-App-Platform: android' -H 'X-App-Version: 9.9.9' https://dev.pokepoke-khang.duckdns.org/v1/features` (khách không có `X-Installation-Id` chỉ thấy cờ mở 100 %).
 
 ### 5.7. Sự kiện
 
-Bật cờ `event_tracking` ở tab **Features** (mục 5.6) thì app mới gửi được sự kiện; sự kiện server (đăng ký, đăng nhập) ghi kể cả khi cờ tắt. Xem ở tab **Events**: số lượng theo tên và 100 sự kiện mới nhất. Sự kiện cũ hơn 90 ngày tự xóa (job dọn hằng ngày).
+Bật cờ `event_tracking` ở tab **Feature flags** (mục 5.6) thì app mới gửi được sự kiện; sự kiện server (đăng ký, đăng nhập) ghi kể cả khi cờ tắt. Xem ở tab **Events**: số lượng theo tên và 100 sự kiện mới nhất. Sự kiện cũ hơn 90 ngày tự xóa (job dọn hằng ngày).
 
 ### 5.8. Thêm quiz
 
@@ -420,30 +410,19 @@ Báo "TCGdex could not be reached": chưa có gì được tạo, thử lại sa
 
 ### 5.11. Thẻ ảo (thanh toán giả lập)
 
-Không có tiền thật. `https://<tên miền của env>/admin/cards`: 8 thẻ có sẵn sau khi deploy (không phải làm gì thêm), kèm số thẻ, tên, hạn, CVV, mã OTP để nhập lúc thử thanh toán. Bấm số thẻ để xem lịch sử. Hết tiền: **Top up**; muốn về như ban đầu: **Set back to the initial balance** (thêm một dòng, lịch sử giữ nguyên). Restart / deploy không đổi số dư.
+Không có tiền thật. `https://<tên miền của env>/admin/cards`: 8 thẻ có sẵn, kèm số thẻ, tên, hạn, CVV, mã OTP để nhập lúc thử thanh toán. Bấm số thẻ để xem lịch sử. Hết tiền: **Top up**; muốn về như ban đầu: **Set back to the initial balance** (thêm một dòng, lịch sử giữ nguyên). Restart / deploy không đổi số dư.
 
 **Thử nạp credit** (cần cờ `topup` bật cho tài khoản thử ở `/admin/features`): trong app bấm mua gói nạp → trang `/pay/...` mở trong trình duyệt → **Chọn thẻ thử**, bấm một thẻ (form tự điền, mã OTP cũng vậy) → **Thanh toán** → đóng trang. Prod không có nút này. Trang trả tiền không cần đăng nhập, link sống 15 phút. Job `payments` (trang Overview) hoàn tất thẻ chậm và đóng thanh toán quá hạn.
 
-**Một lần sau khi merge B35, trước khi bật `topup`**: cập nhật cấu hình Caddy (che mã trang trả tiền khỏi log; CI không deploy Caddy):
-
-```bash
-# [MAC] trong repo backend, main mới nhất; hỏi mật khẩu sudo của VPS
-git switch main && git pull --ff-only
-deploy/scripts/setup/provision.sh pokepoke --from bootstrap --to bootstrap --dry-run   # chỉ xem: phải báo đổi "Caddy site pokepoke"
-deploy/scripts/setup/provision.sh pokepoke --from bootstrap --to bootstrap
-```
-
-Kiểm: `curl -s -o /dev/null -w '%{http_code}\n' https://dev.pokepoke-khang.duckdns.org/pay/thu-log` → `404`; `ssh -t pokepoke 'sudo grep -c thu-log /var/log/caddy/pokepoke-dev.access.log'` → `0`.
-
 ### 5.12. Giao dịch và hoàn tiền (thanh toán giả lập)
 
-`https://<tên miền của env>/admin/transactions`: mọi lần thu tiền (kể cả thất bại) và hoàn tiền, mới nhất trước. Lọc theo trạng thái, hoặc nhập đúng email của một tài khoản. Không cần làm gì trên VPS.
+`https://<tên miền của env>/admin/transactions`: mọi lần thu tiền (kể cả thất bại) và hoàn tiền, mới nhất trước. Lọc theo trạng thái, hoặc nhập đúng email của một tài khoản.
 
 Hoàn tiền (trên **[TRÌNH DUYỆT]**): bấm thời điểm của giao dịch → **Review refund** → **Confirm refund**. Toàn bộ số tiền về đúng thẻ đã trả, credit đã bán bị trừ lại, thêm một dòng mới; **không hoàn tác được**. Không hoàn được khi: giao dịch thất bại, đã hoàn, số dư credit của user nhỏ hơn số đã bán (trang báo số dư và số cần), hoặc tài khoản đã xóa.
 
 ### 5.13. Gói và tài khoản test (thanh toán giả lập)
 
-`https://<tên miền của env>/admin/subscriptions`: danh sách gói, lọc theo trạng thái / gói / tài khoản test; mở một tài khoản bằng đúng email. Không phải làm gì trên VPS (migration tự chạy khi deploy). Job `subscriptions` ở trang Overview.
+`https://<tên miền của env>/admin/subscriptions`: danh sách gói, lọc theo trạng thái / gói / tài khoản test; mở một tài khoản bằng đúng email. Job `subscriptions` ở trang Overview.
 
 **Thử trọn vòng đời trong khoảng 20 phút** (cần cờ `subscription` bật cho tài khoản thử ở `/admin/features`):
 
@@ -456,29 +435,29 @@ Xong thì **Review: make a normal account**. Gói đang chạy giữ hạn hiệ
 
 ### 5.14. Quyền lợi gói và giao diện
 
-Không có trang admin riêng và không phải làm gì trên VPS (migration tự chạy khi deploy). Bật cờ `appearance` ở `/admin/features` để app đổi được khung / giao diện / icon (đọc thì không cần cờ). Quyền lợi (giảm giá kho quà, lượt thử lại quiz) theo gói, không theo cờ: thử bằng tài khoản test (5.13), mua gói rồi xem `GET /v1/me/appearance`, `GET /v1/rewards`, quiz mới; gói hết thì tất cả về như không có gói.
+Không có trang admin riêng. Bật cờ `appearance` ở `/admin/features` để app đổi được khung / giao diện / icon (đọc thì không cần cờ). Quyền lợi (giảm giá kho quà, lượt thử lại quiz) theo gói, không theo cờ: thử bằng tài khoản test (5.13), mua gói rồi xem `GET /v1/me/appearance`, `GET /v1/rewards`, quiz mới; gói hết thì tất cả về như không có gói.
 
 ### 5.15. Hành trình user
 
-`https://<tên miền của env>/admin/journeys`: **Flow** (user đi đâu sau / trước một bước), **Funnel** (3 phễu có sẵn hoặc tự chọn 2–6 bước), **One user** (nhập đúng email: hồ sơ + dòng thời gian). Ngày tính theo giờ VN. Không phải làm gì trên VPS (migration `018` tự chạy khi deploy).
+`https://<tên miền của env>/admin/journeys`: **Flow** (user đi đâu sau / trước một bước), **Funnel** (3 phễu có sẵn hoặc tự chọn 2–6 bước), **One user** (nhập đúng email: hồ sơ + dòng thời gian). Ngày tính theo giờ VN.
 
 Thử bằng dữ liệu giả (chỉ **local / dev**): cuối trang **Demo data** → chọn số tài khoản → **Review demo data** → **Confirm** (1.000 tài khoản ≈ 55.000 sự kiện, vài giây). Xóa: **Review removal** → **Confirm**. Tài khoản giả không đăng nhập được, không nhận push, không tính ở trang khác. Đừng `restore.sh` một DB dev vào qa / prod (ở đó không có nút xóa).
 
 ### 5.16. Nhóm user
 
-`https://<tên miền của env>/admin/segments`: **New segment** → đặt tên, chọn loại ở ô **Add** → **Add condition** (hoặc **Add group** để lồng VÀ / HOẶC) → **Count** (đếm, chưa lưu) → **Review and save** → **Confirm**. Mở một nhóm để sửa, **Duplicate**, **Review deletion**. Cũng tạo được từ `/admin/journeys` → Funnel → **make segment**. Không phải làm gì trên VPS (migration `019` tự chạy khi deploy).
+`https://<tên miền của env>/admin/segments`: **New segment** → đặt tên, chọn loại ở ô **Add** → **Add condition** (hoặc **Add group** để lồng VÀ / HOẶC) → **Count** (đếm, chưa lưu) → **Review and save** → **Confirm**. Mở một nhóm để sửa, **Duplicate**, **Review deletion**. Cũng tạo được từ `/admin/journeys` → Funnel → **make segment**.
 
-"Can receive a push" hiện là: tài khoản thật có máy Android đang bật thông báo (chưa gửi push riêng từng user; B42 mới đăng ký token). Thử bằng dữ liệu giả (5.15): số giả hiện ở ô **Demo accounts** riêng.
+"Can receive a push": tài khoản thật có máy Android đã đăng ký token và chưa tắt thông báo. Thử bằng dữ liệu giả (5.15): số giả hiện ở ô **Demo accounts** riêng.
 
 ### 5.17. Chiến dịch (in-app và push)
 
-`https://<tên miền của env>/admin/campaigns`. Không phải làm gì trên VPS (migration `020`, `021` tự chạy khi deploy; push dùng chung khóa FCM của push Pokémon).
+`https://<tên miền của env>/admin/campaigns`.
 
 1. Bật cờ `inapp_message` ở `/admin/features` (hoặc thêm tài khoản test vào cờ).
 2. **New campaign** → điền → **Review** → **Confirm** (đang là `draft`, chưa gửi gì).
 3. **Preview** (giá trị mẫu hoặc của một tài khoản test) và **Test** (gửi thử cho tài khoản test; tài khoản đánh dấu ở `/admin/subscriptions`, 5.13).
 4. **Start**. Job chạy mỗi 30 giây; tài khoản test chờ ngắn 60 lần (30 phút → 30 giây).
-5. Kênh **Push** (Android): người nhận phải đăng nhập trên app bản có đăng ký token (T56) và bật thông báo; số máy đã đăng ký ghi cạnh nút **New campaign**. Giờ yên lặng 22:00–08:00, tin khuyến khích tối đa 2 / ngày, 5 / tuần (tài khoản test không bị giờ yên lặng). Job `campaign push` báo lỗi ở Overview = FCM từ chối (khóa / project), tin được giữ lại.
+5. Kênh **Push** (Android): người nhận phải đăng nhập trên app bản có đăng ký token và bật thông báo; số máy đã đăng ký ghi cạnh nút **New campaign**. Giờ yên lặng 22:00–08:00, tin khuyến khích tối đa 2 / ngày, 5 / tuần (tài khoản test không bị giờ yên lặng). Job `campaign push` báo lỗi ở Overview = FCM từ chối (khóa / project), tin được giữ lại.
 6. **Report** (ở dòng chiến dịch): người đủ điều kiện, giao tin, chuyển đổi 24 giờ so với đối chứng. Chỉ đáng tin khi đã qua 24 giờ và mỗi nhóm ≥ 100 người; sự kiện bị xóa sau 90 ngày nên lần gửi cũ hơn không còn được đo.
 7. Sự cố: **Stop all** (đầu trang) hủy mọi tin đang chờ và dừng mọi chiến dịch tới khi **Release**.
 
@@ -597,7 +576,7 @@ deploy/scripts/setup/provision.sh pokepoke --from bootstrap --to secrets
 
 | Cảnh báo | Nghĩa | Làm gì |
 |---|---|---|
-| UptimeRobot prod **Down** | Internet không gọi được prod | `deploy/scripts/release/smoke.sh https://pokepoke-khang.duckdns.org`; `ssh pokepoke 'systemctl is-active pokepoke-backend@prod caddy'`; `ssh pokepoke` không vào được → console nhà cung cấp |
+| UptimeRobot prod **Down** | Internet không gọi được prod | `deploy/scripts/release/smoke.sh https://pokepoke-khang.duckdns.org`; `ssh pokepoke 'systemctl is-active pokepoke-backend@prod caddy'`; `ssh pokepoke` không vào được → console nhà cung cấp. Smoke xanh và log prod không có lỗi lúc đó: có thể chỉ là đường mạng từ máy đo (ở nước ngoài) tới VPS |
 | `backup` **fail** | script backup lỗi ở bước ghi trong nội dung ping | `ssh pokepoke 'tail -n 20 /var/log/pokepoke-backup.log'`; chạy lại `ssh -t pokepoke 'sudo /usr/local/bin/pokepoke-backup'` |
 | `backup` **down** (không ping) | cron không chạy / VPS tắt | `ssh pokepoke 'systemctl is-active cron; cat /etc/cron.d/pokepoke-backup'` |
 | `vps-health`: `đĩa / đã dùng` | đĩa > 80% | `ssh pokepoke 'df -h /; du -sh /var/backups/pokepoke /opt/pokepoke/releases /srv/pokepoke'` |
@@ -614,20 +593,9 @@ Kiểm tay / diễn tập: `ssh -t pokepoke 'sudo pokepoke-vps-health'` (in kế
 
 ## 9. Mỗi env một user (D23)
 
-dev / qa / prod chạy bằng `pokepoke-dev` / `pokepoke-qa` / `pokepoke-prod` (deploy.md §5). Máy mới: `bootstrap.sh` tạo sẵn, không cần làm gì thêm. Máy đang chạy chung user `pokepoke`: chuyển một lần.
+dev / qa / prod chạy bằng `pokepoke-dev` / `pokepoke-qa` / `pokepoke-prod` (deploy.md §5). `bootstrap.sh` tạo sẵn; VPS hiện tại đã chuyển ngày 2026-12-24.
 
-### 9.1. [MAC] Chuyển
-
-```sh
-# xem trước (không đổi gì; hỏi mật khẩu sudo): 3 dòng "change: tạo user ...", 3 dòng "change: chuyển <env> ..."
-deploy/scripts/setup/provision.sh pokepoke --from bootstrap --to bootstrap --dry-run
-# chạy thật: từng env dừng vài giây. Mong đợi 3 dòng "ok: <env> chạy bằng pokepoke-<env>, /health/ready 200"
-deploy/scripts/setup/provision.sh pokepoke --from bootstrap --to bootstrap
-```
-
-Một env không lên được bằng user mới: script **tự trả env đó về `pokepoke`**, không đụng env sau, và thoát lỗi. Dừng lại, xem log (`ssh -t pokepoke 'sudo journalctl -u pokepoke-backend@<env> -n 50 --no-pager'`). Sửa xong chạy lại đúng lệnh trên (env đã chuyển được bỏ qua). Bị ngắt giữa chừng (mất mạng) cũng chạy lại lệnh đó.
-
-### 9.2. Kiểm
+### 9.1. Kiểm
 
 ```sh
 # 3 user khác nhau
@@ -636,7 +604,7 @@ ssh pokepoke 'ps -o user:32= -C pokepoke-backend'
 ssh -t pokepoke 'sudo -u pokepoke-dev cat /var/lib/pokepoke/prod/pokepoke.db'
 ```
 
-### 9.3. Quay lại user chung (chỉ khi cần)
+### 9.2. Quay lại user chung (chỉ khi cần)
 
 Đổi binary (rollback release) không liên quan: chỉ quyền file đổi, bản cũ chạy bình thường. Muốn bỏ việc tách user:
 
@@ -657,15 +625,15 @@ systemctl is-active pokepoke-backend@$ENV
 
 `pokepoke-backup` và `restore.sh` tự theo chủ thư mục DB, không cần sửa. **Lần chạy `bootstrap.sh` sau sẽ chuyển lại** sang user riêng; muốn giữ lâu dài thì phải revert D23 trong repo.
 
-User `pokepoke` cũ không còn process / file nào sau khi chuyển cả 3 env và chạy ổn một thời gian: xóa được bằng `sudo userdel pokepoke` (sau đó mục 9.3 cần `sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin pokepoke` trước).
+User `pokepoke` cũ vẫn còn nhưng không có process nào dùng: xóa được bằng `sudo userdel pokepoke` (sau đó mục 9.2 cần `sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin pokepoke` trước).
 
 ---
 
-## Giải thích cách hoạt động
+## 10. Giải thích cách hoạt động
 
 Phần này dành cho người không làm vận hành: mỗi script làm gì, vì sao làm như vậy.
 
-### 6.1. `bootstrap.sh`: "làm cho máy đúng", chạy bao nhiêu lần cũng được
+### 10.1. `bootstrap.sh`: "làm cho máy đúng", chạy bao nhiêu lần cũng được
 
 Script chạy **trên VPS**, bằng root. Nó không "cài đặt" theo kiểu chạy một lần, mà **mô tả máy phải trông như thế nào** rồi so với thực tế:
 
@@ -675,30 +643,30 @@ Script chạy **trên VPS**, bằng root. Nó không "cài đặt" theo kiểu c
 - Các an toàn có chủ đích: chỉ **thêm** luật tường lửa còn thiếu (không xóa luật nào); không đụng file Caddy của app khác (như `hanzi.caddy`); chỉ khóa đăng nhập root bằng mật khẩu **sau khi** chắc `deploy` có khóa SSH + mật khẩu sudo, và kiểm `sshd -t` (kiểm cú pháp cấu hình) **trước** khi restart ssh, có lỗi thì hoàn nguyên; sửa Caddy thì `caddy validate` trước khi reload, lỗi thì hoàn nguyên; **không bao giờ đọc / in / sinh secret**, chỉ kiểm file có mặt và quyền root 600.
 - Vì sao dặn "giữ phiên SSH cũ": restart `sshd` có thể làm bạn không vào lại được nếu sai cấu hình. Phiên đang mở không bị ngắt, nên là đường lui.
 
-### 6.2. `provision.sh`: người điều phối trên Mac
+### 10.2. `provision.sh`: người điều phối trên Mac
 
 Nối các bước thành một lệnh: `preflight` (secret, công cụ, git sạch trên `main`) → `bootstrap` → `secrets` → `ci-keys` → `dns` → `certs` → `deploy` → `restore` (chỉ khi `--restore`) → `github`. Dừng ở lỗi đầu tiên và in đúng lệnh **chạy lại từ bước đó**; `--from` / `--to` để chạy một đoạn; `--dry-run` chỉ kiểm (bootstrap dry-run + so secret). Chạy lại trên máy đang chạy là an toàn.
 
 Mật khẩu sudo chỉ hỏi một lần: máy trắng thì đặt mật khẩu mới (bootstrap đặt cho `deploy` qua stdin), máy đã dựng thì gõ mật khẩu hiện có. Script giữ nó trong bộ nhớ và đưa cho script con qua một "ống" (file descriptor), rồi thành dòng đầu tiên của stdin cho `sudo -S`: không nằm trên dòng lệnh, biến môi trường, file hay log.
 
-### 6.3. Secret đi lên VPS thế nào
+### 10.3. Secret đi lên VPS thế nào
 
 `secrets.sh install` mở **một** phiên ssh, gửi qua đường ống: dòng mật khẩu sudo, rồi nội dung các file. Trên VPS (bằng root) script ghi file tạm ngay trong `/etc/pokepoke/` (không bao giờ `/tmp`), chỉ đổi tên thành file thật khi đã nhận **đủ** (mất mạng giữa chừng thì không có gì đổi), quyền root 600, và chỉ in tên file `đổi` / `không đổi`.
 
-### 6.4. `restore.sh`: vì sao có nhiều bước "thừa"
+### 10.4. `restore.sh`: vì sao có nhiều bước "thừa"
 
 - Kiểm `integrity_check` bản backup **trước khi dừng backend**: backup hỏng thì dừng ngay, env vẫn chạy bình thường.
 - Dừng backend trước khi thay DB: không để backend đang ghi vào file bị thay.
 - Giữ DB hiện tại thành `pokepoke.db.before-restore`: để `--undo` quay lại. Nếu có lỗi **sau khi dừng**, script tự đặt lại DB cũ.
 - Xóa file `-wal` / `-shm` cũ: SQLite ghi tạm vào hai file này; chúng thuộc về DB cũ, để lại sẽ làm DB mới đọc sai.
-- Đặt chủ `pokepoke`, quyền 600: như DB thường, backend chạy bằng user `pokepoke`.
+- Đặt chủ `pokepoke-<env>`, quyền 600: như DB thường, backend của env đó chạy bằng user này.
 - Chạy smoke: chắc là env lên lại thật.
 
-### 6.5. Vì sao backup dùng `.backup` của SQLite, không `cp`
+### 10.5. Vì sao backup dùng `.backup` của SQLite, không `cp`
 
 Backend ghi liên tục vào DB (chế độ WAL: một phần dữ liệu nằm ở file `-wal`). `cp` file `.db` lúc đang ghi có thể ra bản **hỏng hoặc thiếu** mà không báo gì. Lệnh `.backup` của SQLite chép **nhất quán** ngay cả khi backend đang chạy, và `backup-prod.sh` còn kiểm `integrity_check` bản chép trước khi giữ.
 
-### 6.6. launchd: "bù giờ" khi Mac ngủ
+### 10.6. launchd: "bù giờ" khi Mac ngủ
 
 `cron` bỏ qua công việc nếu máy đang ngủ lúc đến giờ. `launchd` thì **không**: theo `man launchd.plist`, với `StartCalendarInterval`, nếu máy đang ngủ lúc đến giờ thì job chạy **ngay khi máy thức dậy** (nhiều lần lỡ gộp thành một). Trường hợp Mac **tắt hẳn** lúc 12:00 thì launchd không bù, nên mẫu plist có thêm `RunAtLoad`: job chạy một lần mỗi khi bạn đăng nhập. Hai cái cộng lại: mở máy lên là bản backup được kéo về. Log nằm ở `~/Library/Logs/pokepoke-pull-backup.log`, báo lỗi bằng thông báo macOS.
 
@@ -706,7 +674,7 @@ Backend ghi liên tục vào DB (chế độ WAL: một phần dữ liệu nằm
 
 ---
 
-## Xử lý sự cố
+## 11. Xử lý sự cố
 
 | Triệu chứng | Nguyên nhân thường gặp | Cách xử lý |
 |---|---|---|

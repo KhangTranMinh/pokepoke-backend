@@ -25,7 +25,7 @@ const (
 	MaxRows = 100_000
 	// TimelineRows is the events of one page of a timeline.
 	TimelineRows = 200
-	// CacheTTL is how long a flow or funnel is reused (docs/plan.md §13.8).
+	// CacheTTL is how long a flow or funnel is reused (docs/design.md §13.8).
 	CacheTTL     = 5 * time.Minute
 	cacheEntries = 32
 	queryTimeout = 10 * time.Second

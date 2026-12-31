@@ -15,7 +15,7 @@ import (
 )
 
 // sessions keeps live admin sessions in memory: sha256(token) -> absolute
-// expiry. A restart logs everyone out (plan.md §8b).
+// expiry. A restart logs everyone out (design.md §8b).
 type sessions struct {
 	clk clock.Clock
 	mu  sync.Mutex

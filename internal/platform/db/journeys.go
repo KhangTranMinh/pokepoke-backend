@@ -1,6 +1,6 @@
 package db
 
-// Câu đọc / ghi cho /admin/journeys và dữ liệu giả của local / dev (docs/plan.md §13.8). Luật (bước, phiên,
+// Câu đọc / ghi cho /admin/journeys và dữ liệu giả của local / dev (docs/design.md §13.8). Luật (bước, phiên,
 // phễu) ở internal/feature/crm/journey.
 
 import (

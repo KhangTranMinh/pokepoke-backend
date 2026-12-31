@@ -45,7 +45,7 @@ const (
 // MaxList is the most quizzes one request returns.
 const MaxList = 10
 
-// creditKey is the idempotency key of the credit of one quiz (plan.md §13.3).
+// creditKey is the idempotency key of the credit of one quiz (design.md §13.3).
 const creditKey = "quiz:%d"
 
 var (
@@ -109,7 +109,7 @@ type Store interface {
 	QuizSilhouettes(ctx context.Context) ([]db.QuizSilhouette, error)
 }
 
-// Config are the numbers of the game (plan.md §13.4).
+// Config are the numbers of the game (design.md §13.4).
 type Config struct {
 	DailyLimit          int   // QUIZ_DAILY_LIMIT
 	Credit, RetryCredit int64 // QUIZ_CREDIT, QUIZ_RETRY_CREDIT
