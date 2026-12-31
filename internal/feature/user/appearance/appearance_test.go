@@ -86,7 +86,7 @@ func newEnv(t *testing.T, users ...string) *env {
 	}
 	e := &env{db: d, plans: &plans{of: map[string]string{}}, flags: flagSet{flags.Appearance: true}}
 	log := slog.New(slog.DiscardHandler)
-	svc := NewService(d, e.plans, "https://x.test/images/", clock.System{})
+	svc := NewService(d, e.plans, "https://x.test/images/", clock.RealClock{})
 	e.handler = server.NewHandler(log, d, NewHandler(svc, tokenIsUser{}, e.flags, log).Register)
 	return e
 }
@@ -371,7 +371,7 @@ func (brokenPlans) CurrentPlanTx(context.Context, *sql.Tx, string) (string, erro
 func TestAppearance_FailuresAre500AndStoreNothing(t *testing.T) {
 	e := newEnv(t, "u1")
 	log := slog.New(slog.DiscardHandler)
-	svc := NewService(e.db, brokenPlans{}, "https://x.test/images", clock.System{})
+	svc := NewService(e.db, brokenPlans{}, "https://x.test/images", clock.RealClock{})
 	e.handler = server.NewHandler(log, e.db, NewHandler(svc, tokenIsUser{}, e.flags, log).Register)
 	for _, method := range []string{"GET", "PUT"} {
 		if code, out := e.do(t, "u1", method, body("25", "null", "null", "null")); code != 500 {

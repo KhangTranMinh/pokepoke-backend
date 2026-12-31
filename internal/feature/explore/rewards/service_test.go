@@ -96,7 +96,7 @@ func newEnv(t *testing.T, users ...string) *testEnv {
 	dir := t.TempDir()
 	e := &testEnv{db: d, cards: &fakeCards{art: art.Bytes()}, files: images.Store{Dir: dir}, dir: dir}
 	log := slog.New(slog.DiscardHandler)
-	e.svc = NewService(d, credit.NewService(d, 20, clock.System{}, log), events.NewService(d, clock.System{}), NoEntitlements{}, e.cards, e.files, "https://x.test/images/", clock.System{}, log)
+	e.svc = NewService(d, credit.NewService(d, 20, clock.RealClock{}, log), events.NewService(d, clock.RealClock{}), NoEntitlements{}, e.cards, e.files, "https://x.test/images/", clock.RealClock{}, log)
 	return e
 }
 

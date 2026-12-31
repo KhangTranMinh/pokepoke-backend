@@ -59,7 +59,7 @@ func wire(t *testing.T, extra map[string]string) (http.Handler, []job) {
 	}
 	// Registering panics when two features claim the same route.
 	h := server.NewHandlerWith(log, database, nil, append(featureRoutes(cfg, svc, log), dash...)...)
-	return h, backgroundJobs(cfg, database, svc, jobstatus.New(clock.System{}), log)
+	return h, backgroundJobs(cfg, database, svc, jobstatus.New(clock.RealClock{}), log)
 }
 
 func TestWiring_OptionalPartsFollowConfig(t *testing.T) {

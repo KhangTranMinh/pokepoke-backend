@@ -142,7 +142,7 @@ func TestHandler_Errors(t *testing.T) {
 		}
 	}
 	// Deleted while the access token was still valid.
-	e.svc.credits = credit.NewService(e.db, 20, clock.System{}, slog.New(slog.DiscardHandler))
+	e.svc.credits = credit.NewService(e.db, 20, clock.RealClock{}, slog.New(slog.DiscardHandler))
 	if rec := e.call(allFlags{}, "GET", "/v1/me/cart", "gone", ""); rec.Code != 401 {
 		t.Error(rec.Code, rec.Body)
 	}

@@ -110,7 +110,7 @@ func backgroundJobs(cfg config.Config, database *db.DB, s *services, status *job
 			topics[i] = push.Topic{Name: t.Name, Interval: t.Interval}
 		}
 		jobs = append(jobs, &push.RandomPokemonJob{
-			Repo: database, Sender: s.sender, Clock: clock.System{}, Topics: topics,
+			Repo: database, Sender: s.sender, Clock: clock.RealClock{}, Topics: topics,
 			ImageBaseURL: cfg.PublicImageBaseURL, Log: logger, Status: status,
 		})
 		logger.Info("push enabled", "topics", len(topics), "project", cfg.FCMProjectID)

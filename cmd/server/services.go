@@ -72,7 +72,7 @@ type services struct {
 //
 // Tương đương: màn hình / ViewModel -> UseCase -> Repository + DAO.
 func newServices(ctx context.Context, cfg config.Config, database *db.DB, logger *slog.Logger) (*services, error) {
-	clk := clock.System{}
+	clk := clock.RealClock{}
 	userAgent := "pokepoke-backend/" + version
 	s := &services{}
 
@@ -147,11 +147,11 @@ func newAuth(cfg config.Config, database *db.DB, activity auth.ActivityLog, logg
 		keys[i] = auth.SigningKey{ID: k.ID, Secret: k.Secret}
 	}
 	// tokens ký và kiểm access token (JWT). auth.Service dùng nó cho mọi việc đăng nhập.
-	tokens, err := auth.NewJWTIssuer(keys, cfg.PublicBaseURL, cfg.AccessTokenTTL, clock.System{})
+	tokens, err := auth.NewJWTIssuer(keys, cfg.PublicBaseURL, cfg.AccessTokenTTL, clock.RealClock{})
 	if err != nil {
 		return nil, err
 	}
-	svc := auth.NewService(database, tokens, clock.System{}, logger)
+	svc := auth.NewService(database, tokens, clock.RealClock{}, logger)
 	svc.EnableActivityLog(activity)
 	if len(cfg.GoogleClientIDs) > 0 {
 		svc.EnableGoogle(&auth.IDTokenVerifier{ClientIDs: cfg.GoogleClientIDs}, database)
@@ -163,7 +163,7 @@ func newAuth(cfg config.Config, database *db.DB, activity auth.ActivityLog, logg
 
 // addCRM tạo phần CRM: hành trình, nhóm user, chiến dịch (sửa ở /admin/campaigns) và push.
 func (s *services) addCRM(ctx context.Context, cfg config.Config, database *db.DB, logger *slog.Logger) error {
-	clk := clock.System{}
+	clk := clock.RealClock{}
 	var err error
 	s.journeys = journey.NewService(database, clk)
 	// Nhóm đang được chiến dịch dùng thì không xóa được.
