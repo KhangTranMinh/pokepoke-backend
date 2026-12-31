@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 // Refresh token lifetime (design.md §7.1).
@@ -63,8 +64,8 @@ func (s *Service) tokenPair(userID, sessionID, refresh string, refreshExpires ti
 		return Session{}, err
 	}
 	return Session{
-		AccessToken: access, AccessTokenExpiresAt: formatTime(accessExpires.UnixMilli()),
-		RefreshToken: refresh, RefreshTokenExpiresAt: formatTime(refreshExpires.UnixMilli()),
+		AccessToken: access, AccessTokenExpiresAt: text.ISOMillis(accessExpires.UnixMilli()),
+		RefreshToken: refresh, RefreshTokenExpiresAt: text.ISOMillis(refreshExpires.UnixMilli()),
 	}, nil
 }
 

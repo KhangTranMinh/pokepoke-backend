@@ -21,6 +21,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/pokeapi"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/flags"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/user/account"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/user/appearance"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/user/auth"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/user/favourite"
@@ -34,6 +35,7 @@ import (
 type services struct {
 	// Người dùng
 	auth       *auth.Service
+	accounts   *account.Service // tìm tài khoản, cho /admin
 	favourites *favourite.Service
 	heartbeat  *heartbeat.Service
 	looks      *appearance.Service
@@ -85,6 +87,7 @@ func newServices(ctx context.Context, cfg config.Config, database *db.DB, logger
 	if s.auth, err = newAuth(cfg, database, s.events, logger); err != nil {
 		return nil, err
 	}
+	s.accounts = account.NewService(database)
 	s.favourites = favourite.NewService(database, s.pokemon, clk)
 	s.heartbeat = heartbeat.NewService(database, clk)
 

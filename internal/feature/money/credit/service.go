@@ -14,7 +14,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
@@ -83,8 +82,6 @@ type Store interface {
 	InTx(ctx context.Context, fn func(tx *sql.Tx) error) error
 	CreditAccount(ctx context.Context, userID string) (db.CreditAccount, bool, error)
 	CreditEntries(ctx context.Context, userID string, beforeID int64, limit int) ([]db.CreditEntry, error)
-	GetUser(ctx context.Context, id string) (db.User, bool, error)
-	GetUserByEmail(ctx context.Context, email string) (db.User, bool, error)
 }
 
 // Service implements the ledger.
@@ -249,22 +246,4 @@ func (s *Service) Adjust(ctx context.Context, userID string, amount int64, note,
 			slog.Int64("amount", res.Entry.Amount), slog.Int64("balance", res.Entry.BalanceAfter))
 	}
 	return res, nil
-}
-
-// UserByEmail finds an account by its exact email; false when there is none.
-func (s *Service) UserByEmail(ctx context.Context, email string) (db.User, bool, error) {
-	u, ok, err := s.store.GetUserByEmail(ctx, strings.ToLower(strings.TrimSpace(email)))
-	if err != nil {
-		return db.User{}, false, fmt.Errorf("find user by email: %w", err)
-	}
-	return u, ok, nil
-}
-
-// User returns an account by id; false when there is none.
-func (s *Service) User(ctx context.Context, id string) (db.User, bool, error) {
-	u, ok, err := s.store.GetUser(ctx, id)
-	if err != nil {
-		return db.User{}, false, fmt.Errorf("find user: %w", err)
-	}
-	return u, ok, nil
 }

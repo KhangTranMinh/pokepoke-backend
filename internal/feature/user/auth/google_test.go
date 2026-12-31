@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"google.golang.org/api/idtoken"
+
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 // fakeVerifier maps an ID token string to claims; unknown tokens are invalid.
@@ -60,8 +62,8 @@ func TestGoogleLogin_NewUserIsCreatedVerifiedWithoutPasswordAndGetsSession(t *te
 	sess := res.Session
 	now := e.clk.Now().UTC()
 	if res.Status != "authenticated" || sess.RefreshToken == "" || strings.Count(sess.AccessToken, ".") != 2 ||
-		sess.AccessTokenExpiresAt != now.Add(DefaultAccessTokenTTL).Format(timeLayout) ||
-		sess.RefreshTokenExpiresAt != now.Add(SessionTTL).Format(timeLayout) {
+		sess.AccessTokenExpiresAt != now.Add(DefaultAccessTokenTTL).Format(text.ISOLayout) ||
+		sess.RefreshTokenExpiresAt != now.Add(SessionTTL).Format(text.ISOLayout) {
 		t.Fatalf("%+v", res)
 	}
 	u := res.User

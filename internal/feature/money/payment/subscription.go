@@ -21,6 +21,7 @@ import (
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 // Statuses of a subscription (api.md §19.3).
@@ -253,11 +254,11 @@ func current(sub db.Subscription, found bool, now time.Time) Current {
 		return Current{}
 	}
 	v := &SubscriptionView{
-		PlanID: sub.PlanID, Status: statusAt(sub, now), CurrentPeriodStart: isoTime(sub.PeriodStart),
-		CurrentPeriodEnd: isoTime(sub.PeriodEnd), CardLast4: sub.CardLast4, TestMode: sub.TestMode,
+		PlanID: sub.PlanID, Status: statusAt(sub, now), CurrentPeriodStart: text.ISOMillis(sub.PeriodStart),
+		CurrentPeriodEnd: text.ISOMillis(sub.PeriodEnd), CardLast4: sub.CardLast4, TestMode: sub.TestMode,
 	}
 	if v.Status == SubscriptionPastDue {
-		g := isoTime(sub.GraceEndsAt)
+		g := text.ISOMillis(sub.GraceEndsAt)
 		v.GraceEndsAt = &g
 	}
 	if sub.NextPlanID != "" && v.Status != SubscriptionExpired {

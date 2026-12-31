@@ -10,6 +10,7 @@ import (
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/server"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 func decodeRefresh(t *testing.T, rec *httpRecorder) Session {
@@ -43,8 +44,8 @@ func TestRefresh_RotatesAndSlidesTheSession(t *testing.T) {
 	next := decodeRefresh(t, e.refresh(first.RefreshToken))
 	now := e.clk.Now().UTC()
 	if next.RefreshToken == first.RefreshToken || next.AccessToken == first.AccessToken ||
-		next.AccessTokenExpiresAt != now.Add(DefaultAccessTokenTTL).Format(timeLayout) ||
-		next.RefreshTokenExpiresAt != now.Add(SessionTTL).Format(timeLayout) {
+		next.AccessTokenExpiresAt != now.Add(DefaultAccessTokenTTL).Format(text.ISOLayout) ||
+		next.RefreshTokenExpiresAt != now.Add(SessionTTL).Format(text.ISOLayout) {
 		t.Fatalf("%+v", next)
 	}
 	r := sessionRow(t, e)

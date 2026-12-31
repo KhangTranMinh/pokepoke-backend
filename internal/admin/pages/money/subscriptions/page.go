@@ -33,7 +33,7 @@ type Subscriptions interface {
 	SetTestAccount(ctx context.Context, userID string, on bool, actor, requestID string) (bool, error)
 }
 
-// Accounts finds accounts (implemented by *credit.Service).
+// Accounts finds accounts (implemented by *account.Service).
 type Accounts interface {
 	User(ctx context.Context, id string) (db.User, bool, error)
 	UserByEmail(ctx context.Context, email string) (db.User, bool, error)

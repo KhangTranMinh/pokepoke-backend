@@ -27,6 +27,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 // Results of an answer (api.md §16.2).
@@ -183,7 +184,7 @@ func today(now time.Time) (day string, resetsAt time.Time) {
 }
 
 func (s *Service) daily(used int, resetsAt time.Time) Daily {
-	return Daily{Limit: s.cfg.DailyLimit, Used: used, ResetsAt: resetsAt.Format("2006-01-02T15:04:05Z")}
+	return Daily{Limit: s.cfg.DailyLimit, Used: used, ResetsAt: text.ISOTime(resetsAt)}
 }
 
 func (s *Service) silhouetteURL(name string) string {

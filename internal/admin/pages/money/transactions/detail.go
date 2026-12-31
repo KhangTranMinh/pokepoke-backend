@@ -54,7 +54,7 @@ func (h *Page) txDetailOf(r *http.Request, t payment.TransactionDetail, v txView
 		EndsPlan: t.EndsPlan}
 	if t.Line.UserID != "" {
 		d.UserURL = menu.PathCredit + "?" + url.Values{"user": {t.Line.UserID}}.Encode()
-		a, ok, err := h.accounts.Account(r.Context(), t.Line.UserID)
+		a, ok, err := h.credits.Account(r.Context(), t.Line.UserID)
 		if err != nil {
 			h.LoadErr(r, "balance", err, errs)
 		} else if ok {

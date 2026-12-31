@@ -89,8 +89,6 @@ type Store interface {
 	SetFeatureFlagUser(ctx context.Context, c db.FlagChange, userID string, on bool) (bool, error)
 	FeatureFlagUsers(ctx context.Context, key string) ([]db.FlagUser, error)
 	FeatureFlagHistory(ctx context.Context, key string, limit int) ([]db.FlagHistoryEntry, error)
-	GetUser(ctx context.Context, id string) (db.User, bool, error)
-	GetUserByEmail(ctx context.Context, email string) (db.User, bool, error)
 }
 
 // snapshot is immutable once published.
@@ -250,24 +248,6 @@ func (s *Service) Users(ctx context.Context, key string) ([]db.FlagUser, error) 
 		return nil, fmt.Errorf("feature flag users: %w", err)
 	}
 	return u, nil
-}
-
-// UserByEmail finds an account by its exact email; false when there is none.
-func (s *Service) UserByEmail(ctx context.Context, email string) (db.User, bool, error) {
-	u, ok, err := s.store.GetUserByEmail(ctx, strings.ToLower(strings.TrimSpace(email)))
-	if err != nil {
-		return db.User{}, false, fmt.Errorf("find user by email: %w", err)
-	}
-	return u, ok, nil
-}
-
-// User returns an account by id; false when there is none.
-func (s *Service) User(ctx context.Context, id string) (db.User, bool, error) {
-	u, ok, err := s.store.GetUser(ctx, id)
-	if err != nil {
-		return db.User{}, false, fmt.Errorf("find user: %w", err)
-	}
-	return u, ok, nil
 }
 
 // History returns the newest changes of key, or of every flag when key is "".

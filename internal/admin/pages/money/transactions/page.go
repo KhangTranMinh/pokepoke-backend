@@ -29,9 +29,13 @@ type Transactions interface {
 	Refund(ctx context.Context, id, actor, requestID string) (payment.Refunded, error)
 }
 
-// Accounts finds accounts and their balance (implemented by *credit.Service).
-type Accounts interface {
+// Credits reads a balance (implemented by *credit.Service).
+type Credits interface {
 	Account(ctx context.Context, userID string) (db.CreditAccount, bool, error)
+}
+
+// Accounts finds accounts (implemented by *account.Service).
+type Accounts interface {
 	User(ctx context.Context, id string) (db.User, bool, error)
 	UserByEmail(ctx context.Context, email string) (db.User, bool, error)
 }
@@ -43,6 +47,7 @@ type Cards interface {
 
 // Deps is what the page needs.
 type Deps struct {
+	Credits      Credits
 	Transactions Transactions
 	Accounts     Accounts
 	Cards        Cards
@@ -51,6 +56,7 @@ type Deps struct {
 // Page is the Transactions page.
 type Page struct {
 	*sharedui.Screen
+	credits  Credits
 	svc      Transactions
 	accounts Accounts
 	cards    Cards
@@ -63,7 +69,7 @@ func New(site *sharedui.Site, d Deps) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Page{Screen: screen, svc: d.Transactions, accounts: d.Accounts, cards: d.Cards}, nil
+	return &Page{Screen: screen, svc: d.Transactions, credits: d.Credits, accounts: d.Accounts, cards: d.Cards}, nil
 }
 
 // Routes registers the routes of the page.

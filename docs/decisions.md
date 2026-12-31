@@ -448,3 +448,4 @@
 | 2026-12-31 | docs | `CORS_ALLOWED_ORIGINS` bỏ khỏi docs và env mẫu | Code chưa từng đọc biến này; làm khi có web client |
 | 2026-12-31 | admin | Handler của `/admin` tên `get...Page` (GET) / `post...` (POST), trang chính luôn là `getPage`, có test kiểm; `internal/admin/ui` → `sharedui` | Đọc tên là biết hàm đã đăng ký route; tên thư mục nói rõ là phần dùng chung |
 | 2026-12-31 | code | File đặt tên theo thứ nó chứa: endpoint của app luôn ở `http.go`, middleware ở `middleware.go`; file gộp nhiều việc thì tách (`checkout.go`, `stop.go`, `virtual_cards.go`...) | Nhìn tên file là biết mở đâu. `favourite.go`, `heartbeat.go` ngắn và một việc nên để nguyên |
+| 2026-12-31 | code | `user/account` tìm tài khoản theo id / email cho `/admin` (trước nằm ở cả `credit` lẫn `flags`); `platform/text` viết giờ ISO và VND, thay các bản chép | Mỗi việc một chỗ. Hàm `distance` của chatbot và quiz tính khác nhau nên giữ riêng |

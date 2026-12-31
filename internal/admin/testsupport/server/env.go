@@ -25,6 +25,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/flags"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/user/account"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/logbuf"
@@ -125,6 +126,7 @@ func New(t *testing.T, mutate ...func(*admin.Config)) *Env {
 		BaseURL: BaseURL + "/", DBPath: path, StartedAt: clk.Now().Add(-90 * time.Minute),
 		PushTopics: []admin.Topic{{Name: "random-pokemon-dev", Interval: 12 * time.Hour}},
 		Credits:    credits,
+		Accounts:   account.NewService(d),
 		Quizzes:    quizzes,
 		Journeys:   journey.NewService(d, clk),
 		Segments:   segments,

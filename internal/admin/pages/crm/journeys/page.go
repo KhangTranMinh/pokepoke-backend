@@ -42,9 +42,13 @@ type Journeys interface {
 	RemoveDemo(ctx context.Context) error
 }
 
-// Accounts finds accounts and their balance (implemented by *credit.Service).
-type Accounts interface {
+// Credits reads a balance (implemented by *credit.Service).
+type Credits interface {
 	Account(ctx context.Context, userID string) (db.CreditAccount, bool, error)
+}
+
+// Accounts finds accounts (implemented by *account.Service).
+type Accounts interface {
 	User(ctx context.Context, id string) (db.User, bool, error)
 	UserByEmail(ctx context.Context, email string) (db.User, bool, error)
 }
@@ -56,6 +60,7 @@ type Plans interface {
 
 // Deps is what the page needs.
 type Deps struct {
+	Credits  Credits
 	Journeys Journeys
 	Accounts Accounts
 	Plans    Plans
@@ -64,6 +69,7 @@ type Deps struct {
 // Page is the Journeys page.
 type Page struct {
 	*sharedui.Screen
+	credits  Credits
 	svc      Journeys
 	accounts Accounts
 	plans    Plans
@@ -76,7 +82,7 @@ func New(site *sharedui.Site, d Deps) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Page{Screen: screen, svc: d.Journeys, accounts: d.Accounts, plans: d.Plans}, nil
+	return &Page{Screen: screen, svc: d.Journeys, credits: d.Credits, accounts: d.Accounts, plans: d.Plans}, nil
 }
 
 // Routes registers the routes of the page.

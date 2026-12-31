@@ -11,12 +11,12 @@ import (
 	"strings"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/format"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 type cardChange struct {
@@ -42,7 +42,7 @@ func (h *Page) cardForm(w http.ResponseWriter, r *http.Request) (cardChange, boo
 		typed := strings.TrimSpace(r.PostFormValue("amount"))
 		n, err := strconv.ParseInt(typed, 10, 64)
 		if err != nil || n < 1 || n > payment.MaxTopUp {
-			h.renderCard(w, r, http.StatusBadRequest, card, 0, cardsData{Amount: typed, Error: "Amount must be a whole number of VND from 1 to " + format.VND(payment.MaxTopUp) + "."})
+			h.renderCard(w, r, http.StatusBadRequest, card, 0, cardsData{Amount: typed, Error: "Amount must be a whole number of VND from 1 to " + text.VND(payment.MaxTopUp) + "."})
 			return c, false
 		}
 		c.amount = n
@@ -54,7 +54,7 @@ func (h *Page) cardForm(w http.ResponseWriter, r *http.Request) (cardChange, boo
 }
 
 func cardTooHigh() string {
-	return "Nothing was changed: a card holds at most " + format.VND(payment.MaxBalance) + "."
+	return "Nothing was changed: a card holds at most " + text.VND(payment.MaxBalance) + "."
 }
 
 const cardNothingToReset = "Nothing to change: the balance already is the initial one."
@@ -67,7 +67,7 @@ func (h *Page) postReview(w http.ResponseWriter, r *http.Request) {
 	}
 	id := strconv.FormatInt(c.card.ID, 10)
 	next := c.card.Balance + c.amount
-	title := "Top up card ending " + c.card.Last4() + " with " + format.VND(c.amount)
+	title := "Top up card ending " + c.card.Last4() + " with " + text.VND(c.amount)
 	note := "The amount is added to whatever the balance is when you confirm."
 	if c.op == cardReset {
 		if c.card.Balance == c.card.InitialBalance {
@@ -75,7 +75,7 @@ func (h *Page) postReview(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		next = c.card.InitialBalance
-		title = "Set card ending " + c.card.Last4() + " back to " + format.VND(next)
+		title = "Set card ending " + c.card.Last4() + " back to " + text.VND(next)
 		note = "A new line is added to the history; no line is changed. The balance ends at the initial one even if it moves before you confirm."
 	}
 	if next > payment.MaxBalance {
@@ -89,7 +89,7 @@ func (h *Page) postReview(w http.ResponseWriter, r *http.Request) {
 	}
 	h.renderCards(w, r, http.StatusOK, cardsData{Confirm: &form.Confirm{
 		Key: id, Title: title, Action: menu.PathCards + "/apply",
-		Changes: []widget.Change{{Name: "Balance", Old: format.VND(c.card.Balance), New: format.VND(next)}},
+		Changes: []widget.Change{{Name: "Balance", Old: text.VND(c.card.Balance), New: text.VND(next)}},
 		Note:    note,
 		Fields: []form.Field{
 			{Name: "id", Value: id}, {Name: "operation", Value: c.op}, {Name: "amount", Value: strconv.FormatInt(c.amount, 10)}, {Name: "nonce", Value: nonce},

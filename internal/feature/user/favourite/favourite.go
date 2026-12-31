@@ -15,13 +15,13 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
-	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/user/auth"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 // MaxFavourites is the per-user limit (design.md §8).
@@ -125,7 +125,7 @@ func (s *Service) List(ctx context.Context, userID string) ([]Entry, error) {
 	}
 	out := make([]Entry, len(rows))
 	for i, r := range rows {
-		out[i] = Entry{Pokemon: s.items.ItemOf(r.ListedPokemon), AddedAt: time.UnixMilli(r.AddedAt).UTC().Format("2006-01-02T15:04:05Z")}
+		out[i] = Entry{Pokemon: s.items.ItemOf(r.ListedPokemon), AddedAt: text.ISOMillis(r.AddedAt)}
 	}
 	return out, nil
 }
