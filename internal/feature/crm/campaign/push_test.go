@@ -334,7 +334,7 @@ func TestPush_OneChannelReachingTheUserDropsTheOther(t *testing.T) {
 	// Seen in the app first: not pushed.
 	e.did(u, events.CartAdded)
 	e.run()
-	if err := e.svc.Act(t.Context(), u, e.inbox(u)[0].ID, campaign.Shown, httpx.Client{}); err != nil {
+	if err := e.svc.RecordAction(t.Context(), u, e.inbox(u)[0].ID, campaign.Shown, httpx.Client{}); err != nil {
 		t.Fatal(err)
 	}
 	e.push(s)

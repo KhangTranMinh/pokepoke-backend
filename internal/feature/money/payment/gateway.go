@@ -4,7 +4,7 @@
 // code are public test data by design (this repository is public).
 package payment
 
-// Cổng thanh toán đứng sau interface Gateway. Bản giả lập (fake.go) trừ tiền thẻ ảo trong DB, nên "thu tiền" và
+// Cổng thanh toán đứng sau interface Gateway. Bản giả lập (virtual_gateway.go) trừ tiền thẻ ảo trong DB, nên "thu tiền" và
 // "cộng credit / bật gói" gộp được vào cùng một transaction của người gọi.
 
 import (

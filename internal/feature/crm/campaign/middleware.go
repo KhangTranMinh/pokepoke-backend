@@ -1,6 +1,6 @@
 package campaign
 
-// Header X-InApp-Pending trên response của mọi API đã đăng nhập. User lấy từ auth.Require (auth.Seen, mỗi request
+// Header X-InApp-Pending trên response của mọi API đã đăng nhập. User lấy từ auth.Require (auth.RequestUser, mỗi request
 // một biến riêng nên không lẫn giữa các user). Request không có Authorization thì không làm gì.
 
 import (
@@ -25,9 +25,9 @@ type noted map[string]map[string]bool
 
 type notedKey struct{}
 
-// Noted is the listener of server and app events (events.Service.Listen). It is
+// OnEvent is the listener of server and app events (events.Service.Listen). It is
 // called inside a transaction, so it only takes a note.
-func (s *Service) Noted(ctx context.Context, userID, name string) {
+func (s *Service) OnEvent(ctx context.Context, userID, name string) {
 	n, ok := ctx.Value(notedKey{}).(noted)
 	if !ok || userID == "" || !s.isInstant(name) {
 		return
@@ -46,11 +46,11 @@ func (s *Service) Middleware(f flags.Checker) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			ctx, seen := auth.WithSeen(r.Context())
+			ctx, user := auth.WithRequestUser(r.Context())
 			n := noted{}
 			r = r.WithContext(context.WithValue(ctx, notedKey{}, n))
 			next.ServeHTTP(&headerWriter{ResponseWriter: w, before: func() {
-				s.announce(r, f, seen.UserID, n, w.Header())
+				s.announce(r, f, user.UserID, n, w.Header())
 			}}, r)
 		})
 	}
@@ -65,7 +65,7 @@ func (s *Service) announce(r *http.Request, f flags.Checker, userID string, n no
 		// The handler's transaction is committed; a client that left does not stop it.
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), instantTimeout)
 		defer cancel()
-		if err := s.Instant(ctx, userID, names); err != nil {
+		if err := s.RunInstant(ctx, userID, names); err != nil {
 			s.log.ErrorContext(ctx, "campaigns: instant message failed", "requestId", httpx.RequestIDFrom(ctx), "error", err)
 		}
 	}

@@ -33,7 +33,7 @@ type Apps interface {
 	Policy() appconfig.Policy
 }
 
-// Machine reads the host (implemented by machine.System).
+// Machine reads the host (implemented by machine.Reader).
 type Machine interface {
 	Read() machine.Info
 }

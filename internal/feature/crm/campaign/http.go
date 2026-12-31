@@ -90,7 +90,7 @@ func (h *Handler) act(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, ErrNotFound)
 		return
 	}
-	if err := h.svc.Act(r.Context(), userOf(r), id, body.Action, httpx.ClientOf(r)); err != nil {
+	if err := h.svc.RecordAction(r.Context(), userOf(r), id, body.Action, httpx.ClientOf(r)); err != nil {
 		h.fail(w, r, err)
 		return
 	}

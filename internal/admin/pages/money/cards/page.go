@@ -23,7 +23,7 @@ import (
 //go:embed *.html
 var files embed.FS
 
-// Cards reads and changes the virtual cards (implemented by *payment.Fake).
+// Cards reads and changes the virtual cards (implemented by *payment.VirtualGateway).
 type Cards interface {
 	Cards(ctx context.Context) ([]db.VirtualCard, error)
 	Card(ctx context.Context, id int64) (db.VirtualCard, bool, error)

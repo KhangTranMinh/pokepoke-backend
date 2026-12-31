@@ -28,7 +28,7 @@ func TestSystem_ReadsProcDiskAndGoRuntime(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "proc", "self", "status"), procStatus)
 	write(t, filepath.Join(dir, "proc", "meminfo"), meminfo)
-	in := System{DBPath: filepath.Join(dir, "x.db"), ProcDir: filepath.Join(dir, "proc")}.Read()
+	in := Reader{DBPath: filepath.Join(dir, "x.db"), ProcDir: filepath.Join(dir, "proc")}.Read()
 	if in.RSS != 48128*1024 || in.MemTotal != 983040*1024 || in.MemAvailable != 491520*1024 {
 		t.Errorf("memory: %+v", in)
 	}
@@ -41,7 +41,7 @@ func TestSystem_ReadsProcDiskAndGoRuntime(t *testing.T) {
 }
 
 func TestSystem_UnknownWithoutProc(t *testing.T) {
-	in := System{ProcDir: filepath.Join(t.TempDir(), "none")}.Read()
+	in := Reader{ProcDir: filepath.Join(t.TempDir(), "none")}.Read()
 	if in.RSS != 0 || in.MemTotal != 0 || in.MemAvailable != 0 || in.DiskTotal != 0 {
 		t.Errorf("%+v", in)
 	}

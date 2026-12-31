@@ -116,9 +116,9 @@ const (
 	Dismissed = "dismissed"
 )
 
-// Act records what the user did with a message of theirs, once per action;
+// RecordAction records what the user did with a message of theirs, once per action;
 // ErrNotFound for an unknown message or one of somebody else.
-func (s *Service) Act(ctx context.Context, userID, id, action string, client httpx.Client) error {
+func (s *Service) RecordAction(ctx context.Context, userID, id, action string, client httpx.Client) error {
 	now := millis(s.clk.Now())
 	err := s.store.InTx(ctx, func(tx *sql.Tx) error {
 		q := sqlc.New(tx)
