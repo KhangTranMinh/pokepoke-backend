@@ -36,20 +36,26 @@ type Flags interface {
 	Save(ctx context.Context, key string, v featureflags.Settings, actor, requestID string) (bool, error)
 	SetUser(ctx context.Context, key, userID string, on bool, actor, requestID string) (bool, error)
 	Users(ctx context.Context, key string) ([]db.FlagUser, error)
+	History(ctx context.Context, key string, limit int) ([]db.FlagHistoryEntry, error)
+}
+
+// Accounts finds accounts (implemented by *account.Service).
+type Accounts interface {
 	User(ctx context.Context, id string) (db.User, bool, error)
 	UserByEmail(ctx context.Context, email string) (db.User, bool, error)
-	History(ctx context.Context, key string, limit int) ([]db.FlagHistoryEntry, error)
 }
 
 // Deps is what the page needs.
 type Deps struct {
-	Flags Flags
+	Flags    Flags
+	Accounts Accounts
 }
 
 // Page is the Feature flags page.
 type Page struct {
 	*sharedui.Screen
-	flags Flags
+	flags    Flags
+	accounts Accounts
 }
 
 // New parses the templates of the page.
@@ -58,7 +64,7 @@ func New(site *sharedui.Site, d Deps) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Page{Screen: screen, flags: d.Flags}, nil
+	return &Page{Screen: screen, flags: d.Flags, accounts: d.Accounts}, nil
 }
 
 // Routes registers the routes of the page.

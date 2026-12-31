@@ -89,10 +89,17 @@ type (
 		flags.Flags
 		campaigns.Flags
 	}
-	// Credits is the credit ledger and the accounts it finds (*credit.Service).
+	// Credits is the credit ledger (*credit.Service).
 	Credits interface {
 		credit.Credits
+		journeys.Credits
+		transactions.Credits
+	}
+	// Accounts finds user accounts (*account.Service).
+	Accounts interface {
+		flags.Accounts
 		journeys.Accounts
+		credit.Accounts
 		transactions.Accounts
 		subscriptions.Accounts
 	}
@@ -130,12 +137,13 @@ type Config struct {
 	PushTopics []Topic
 	TrustProxy bool
 
-	Apps    AppVersions  // app version gate: shown on Overview and Devices, edited on App
-	Flags   FeatureFlags // feature flags, edited on Features
-	Credits Credits      // credit balances, edited on Credit
-	Quizzes quizzes.Quizzes
-	Rewards rewards.Rewards // the card shop
-	Cards   Cards
+	Apps     AppVersions  // app version gate: shown on Overview and Devices, edited on App
+	Flags    FeatureFlags // feature flags, edited on Features
+	Credits  Credits      // credit balances, edited on Credit
+	Accounts Accounts     // finds an account by id or email
+	Quizzes  quizzes.Quizzes
+	Rewards  rewards.Rewards // the card shop
+	Cards    Cards
 	// Transactions are the charges and refunds of the payment.
 	Transactions  transactions.Transactions
 	Subscriptions Subscriptions
@@ -226,17 +234,17 @@ func (h *Handler) build(cfg Config) error {
 	add(accounts.New(s, accounts.Deps{Source: cfg.Source}))
 	add(devices.New(s, devices.Deps{Source: cfg.Source, Apps: cfg.Apps}))
 	add(events.New(s, events.Deps{Source: cfg.Source}))
-	add(journeys.New(s, journeys.Deps{Journeys: cfg.Journeys, Accounts: cfg.Credits, Plans: cfg.Subscriptions}))
+	add(journeys.New(s, journeys.Deps{Journeys: cfg.Journeys, Credits: cfg.Credits, Accounts: cfg.Accounts, Plans: cfg.Subscriptions}))
 	add(segments.New(s, segments.Deps{Segments: cfg.Segments}))
 	add(campaigns.New(s, campaigns.Deps{Campaigns: cfg.Campaigns, Flags: cfg.Flags, Segments: cfg.Segments, Testers: cfg.Subscriptions}))
-	add(flags.New(s, flags.Deps{Flags: cfg.Flags}))
+	add(flags.New(s, flags.Deps{Flags: cfg.Flags, Accounts: cfg.Accounts}))
 	add(appversions.New(s, appversions.Deps{Apps: cfg.Apps, Source: cfg.Source}))
 	add(quizzes.New(s, quizzes.Deps{Quizzes: cfg.Quizzes}))
 	add(chatbot.New(s, chatbot.Deps{Chatbot: cfg.Chatbot, Cost: cfg.ChatbotCost, Source: cfg.Source}))
 	add(rewards.New(s, rewards.Deps{Rewards: cfg.Rewards}))
-	add(credit.New(s, credit.Deps{Credits: cfg.Credits}))
-	add(transactions.New(s, transactions.Deps{Transactions: cfg.Transactions, Accounts: cfg.Credits, Cards: cfg.Cards}))
-	add(subscriptions.New(s, subscriptions.Deps{Subscriptions: cfg.Subscriptions, Accounts: cfg.Credits}))
+	add(credit.New(s, credit.Deps{Credits: cfg.Credits, Accounts: cfg.Accounts}))
+	add(transactions.New(s, transactions.Deps{Transactions: cfg.Transactions, Credits: cfg.Credits, Accounts: cfg.Accounts, Cards: cfg.Cards}))
+	add(subscriptions.New(s, subscriptions.Deps{Subscriptions: cfg.Subscriptions, Accounts: cfg.Accounts}))
 	add(cards.New(s, cards.Deps{Cards: cfg.Cards}))
 	if len(errs) > 0 {
 		return errs[0]

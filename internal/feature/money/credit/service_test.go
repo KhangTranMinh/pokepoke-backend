@@ -285,13 +285,6 @@ func TestDeletingAUserRemovesTheirCredit(t *testing.T) {
 
 func TestAdjust_SameFormWritesOnceAndLogsNoEmailOrNote(t *testing.T) {
 	e := newEnv(t, 20, "u1")
-	u, ok, err := e.svc.UserByEmail(t.Context(), " U1@Example.com ")
-	if err != nil || !ok || u.ID != "u1" {
-		t.Fatal(u, ok, err)
-	}
-	if u, ok, err = e.svc.User(t.Context(), "u1"); err != nil || !ok || u.Email == "" {
-		t.Fatal(u, ok, err)
-	}
 	for i := range 2 {
 		res, err := e.svc.Adjust(t.Context(), "u1", 50, "refund for secret@example.com", "n1", "admin", "r")
 		if err != nil || res.Duplicate != (i == 1) || res.Entry.BalanceAfter != 70 || res.Entry.Reason != ReasonAdminAdjust {
@@ -322,11 +315,5 @@ func TestService_DatabaseErrorsAreReturned(t *testing.T) {
 	}
 	if _, err := e.svc.Adjust(ctx, "u1", 1, "n", "n1", "admin", "r"); err == nil {
 		t.Error("adjust")
-	}
-	if _, _, err := e.svc.UserByEmail(ctx, "x@y.z"); err == nil {
-		t.Error("by email")
-	}
-	if _, _, err := e.svc.User(ctx, "u1"); err == nil {
-		t.Error("user")
 	}
 }

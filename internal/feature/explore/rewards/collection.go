@@ -6,6 +6,7 @@ import (
 	"context"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 // Redeemed is one card of the collection.
@@ -33,7 +34,7 @@ func (s *Service) Collection(ctx context.Context, userID string) (Collection, er
 	out := Collection{Items: []Redeemed{}}
 	for _, r := range rows {
 		out.Items = append(out.Items, Redeemed{
-			Reward: s.Item(db.UserReward{Reward: r.Reward, Owned: true}, percent), RedeemedAt: isoTime(r.RedeemedAt),
+			Reward: s.Item(db.UserReward{Reward: r.Reward, Owned: true}, percent), RedeemedAt: text.ISOMillis(r.RedeemedAt),
 		})
 	}
 	return out, nil

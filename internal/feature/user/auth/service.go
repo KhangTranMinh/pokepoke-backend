@@ -20,16 +20,15 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 const (
 	maxDisplayName = 50
-	timeLayout     = "2006-01-02T15:04:05Z"
 )
 
 // Errors mapped to api.md §7 codes by the handler.
@@ -187,7 +186,7 @@ func (s *Service) Sessions(ctx context.Context, p Principal) ([]SessionView, err
 	}
 	out := make([]SessionView, len(rows))
 	for i, r := range rows {
-		v := SessionView{ID: r.ID, CreatedAt: formatTime(r.CreatedAt), LastUsedAt: formatTime(r.LastUsedAt), Current: r.ID == p.SessionID}
+		v := SessionView{ID: r.ID, CreatedAt: text.ISOMillis(r.CreatedAt), LastUsedAt: text.ISOMillis(r.LastUsedAt), Current: r.ID == p.SessionID}
 		if r.DeviceName != "" {
 			name := r.DeviceName
 			v.DeviceName = &name
@@ -225,11 +224,9 @@ func userView(u db.User) UserView {
 	}
 	return UserView{
 		ID: u.ID, Email: u.Email, EmailVerified: u.EmailVerified, DisplayName: u.DisplayName,
-		HasPassword: u.HasPassword, LinkedProviders: providers, TwoFactor: false, CreatedAt: formatTime(u.CreatedAt),
+		HasPassword: u.HasPassword, LinkedProviders: providers, TwoFactor: false, CreatedAt: text.ISOMillis(u.CreatedAt),
 	}
 }
-
-func formatTime(millis int64) string { return time.UnixMilli(millis).UTC().Format(timeLayout) }
 
 func truncate(s string, n int) string {
 	if utf8.RuneCountInString(s) <= n {

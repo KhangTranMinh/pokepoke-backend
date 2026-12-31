@@ -116,7 +116,7 @@ func (h *Page) postUserAddReview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	u, found, err := h.flags.UserByEmail(r.Context(), r.PostFormValue("email"))
+	u, found, err := h.accounts.UserByEmail(r.Context(), r.PostFormValue("email"))
 	if err != nil {
 		h.saveFailed(w, r, d.Key, err)
 		return
@@ -154,7 +154,7 @@ func (h *Page) userForm(w http.ResponseWriter, r *http.Request) (*flagDetail, db
 	if !ok {
 		return nil, db.User{}, false
 	}
-	u, found, err := h.flags.User(r.Context(), r.PostFormValue("user_id"))
+	u, found, err := h.accounts.User(r.Context(), r.PostFormValue("user_id"))
 	if err != nil {
 		h.saveFailed(w, r, d.Key, err)
 		return nil, db.User{}, false

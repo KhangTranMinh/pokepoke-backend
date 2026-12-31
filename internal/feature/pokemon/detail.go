@@ -19,6 +19,7 @@ import (
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/pokeapi"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 // Detail cache timing (design.md §5.2).
@@ -35,8 +36,6 @@ const (
 	// maxBackgroundRefreshes bounds concurrent background refreshes; a request
 	// that finds the limit reached just serves the stored copy.
 	maxBackgroundRefreshes = 4
-	// timeLayout is fetchedAt on the wire: ISO-8601 UTC, second precision.
-	timeLayout = "2006-01-02T15:04:05Z"
 )
 
 // Errors of the detail use case; the handler maps them to api.md §7 codes.
@@ -295,7 +294,7 @@ func (s *Service) view(ctx context.Context, rec db.PokemonRecord, stored db.Deta
 		HeightDecimeters: d.HeightDecimeters, WeightHectograms: d.WeightHectograms, BaseExperience: d.BaseExperience,
 		Types: nonNil(d.Types), Abilities: nonNil(d.Abilities), Stats: nonNil(d.Stats),
 		EvolutionChain: chain,
-		FetchedAt:      fetched.UTC().Format(timeLayout),
+		FetchedAt:      text.ISOTime(fetched),
 	}, nil
 }
 

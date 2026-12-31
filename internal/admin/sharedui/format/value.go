@@ -2,7 +2,6 @@ package format
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -19,18 +18,6 @@ func Bytes(n uint64) string {
 		i++
 	}
 	return fmt.Sprintf("%.1f %ciB", f, "KMGT"[i])
-}
-
-// VND writes whole VND grouped: -99.000đ.
-func VND(n int64) string {
-	sign, s := "", strconv.FormatInt(n, 10)
-	if s[0] == '-' {
-		sign, s = "-", s[1:]
-	}
-	for i := len(s) - 3; i > 0; i -= 3 {
-		s = s[:i] + "." + s[i:]
-	}
-	return sign + s + "đ"
 }
 
 // MaskEmail keeps the first character and the domain: a***@example.com.

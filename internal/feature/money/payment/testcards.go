@@ -11,6 +11,7 @@ import (
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 // TestCards lists the cards the page offers to fill in (implemented by *Fake).
@@ -33,7 +34,7 @@ func newTestCard(c db.VirtualCard, t pageText) testCard {
 	return testCard{
 		ID: c.ID, Last4: c.Last4(), Number: number, Holder: c.Holder, CVV: c.CVV,
 		Expiry: fmt.Sprintf("%02d/%02d", c.ExpiryMonth, c.ExpiryYear%100),
-		Result: t.CardResults[Behaviour(c.Behaviour)], Balance: vnd(c.Balance),
+		Result: t.CardResults[Behaviour(c.Behaviour)], Balance: text.VND(c.Balance),
 	}
 }
 

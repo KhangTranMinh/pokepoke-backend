@@ -32,19 +32,25 @@ type Credits interface {
 	Account(ctx context.Context, userID string) (db.CreditAccount, bool, error)
 	History(ctx context.Context, userID string, beforeID int64, limit int) ([]db.CreditEntry, int64, error)
 	Adjust(ctx context.Context, userID string, amount int64, note, nonce, actor, requestID string) (ledger.Result, error)
+}
+
+// Accounts finds accounts (implemented by *account.Service).
+type Accounts interface {
 	User(ctx context.Context, id string) (db.User, bool, error)
 	UserByEmail(ctx context.Context, email string) (db.User, bool, error)
 }
 
 // Deps is what the page needs.
 type Deps struct {
-	Credits Credits
+	Credits  Credits
+	Accounts Accounts
 }
 
 // Page is the Credit page.
 type Page struct {
 	*sharedui.Screen
-	svc Credits
+	svc      Credits
+	accounts Accounts
 }
 
 // New parses the templates of the page.
@@ -53,7 +59,7 @@ func New(site *sharedui.Site, d Deps) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Page{Screen: screen, svc: d.Credits}, nil
+	return &Page{Screen: screen, svc: d.Credits, accounts: d.Accounts}, nil
 }
 
 // Routes registers the routes of the page.
@@ -141,7 +147,7 @@ func (h *Page) creditAccount(r *http.Request, u db.User, before int64) (*creditD
 
 // creditUser looks up the account of a user id. false = it has answered.
 func (h *Page) creditUser(w http.ResponseWriter, r *http.Request, id string) (db.User, bool) {
-	u, found, err := h.svc.User(r.Context(), id)
+	u, found, err := h.accounts.User(r.Context(), id)
 	if err != nil {
 		h.creditFailed(w, r, err)
 		return db.User{}, false
@@ -180,7 +186,7 @@ func (h *Page) postFind(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}
-	u, found, err := h.svc.UserByEmail(r.Context(), r.PostFormValue("email"))
+	u, found, err := h.accounts.UserByEmail(r.Context(), r.PostFormValue("email"))
 	if err != nil {
 		h.creditFailed(w, r, err)
 		return

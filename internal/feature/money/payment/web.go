@@ -26,6 +26,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 const (
@@ -258,15 +259,6 @@ func (pg *Page) sameOrigin(r *http.Request) bool {
 	return o == "" || o == "null" || o == pg.origin
 }
 
-// vnd writes an amount as 99.000đ.
-func vnd(v int64) string {
-	s := strconv.FormatInt(v, 10)
-	for i := len(s) - 3; i > 0; i -= 3 {
-		s = s[:i] + "." + s[i:]
-	}
-	return s + "đ"
-}
-
 func count(format string, n int64) string {
 	return strings.Replace(format, "%d", strconv.FormatInt(n, 10), 1)
 }
@@ -278,7 +270,7 @@ func (pg *Page) show(w http.ResponseWriter, r *http.Request) {
 	}
 	t := language(r)
 	d := pageData{
-		T: t, View: p.Status, Amount: vnd(p.AmountVND), Product: count(t.Product, p.Credits),
+		T: t, View: p.Status, Amount: text.VND(p.AmountVND), Product: count(t.Product, p.Credits),
 		Added: count(t.CreditAdded, p.Credits), CSRF: csrfToken(r.PathValue("token")), Version: p.Failures,
 	}
 	if p.Kind != KindTopUpPurchase {

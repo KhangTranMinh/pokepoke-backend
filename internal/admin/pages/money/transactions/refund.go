@@ -13,6 +13,7 @@ import (
 	ledger "github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 // refundForm reads the CSRF token and the transaction of a refund step. false =
@@ -40,7 +41,7 @@ func (h *Page) postReview(w http.ResponseWriter, r *http.Request) {
 		h.renderTxDetail(w, r, http.StatusBadRequest, t, transactionsData{View: v, Error: "Nothing was changed: this transaction can not be refunded."})
 		return
 	}
-	a, _, err := h.accounts.Account(r.Context(), t.Line.UserID)
+	a, _, err := h.credits.Account(r.Context(), t.Line.UserID)
 	if err != nil {
 		h.transactionsFailed(w, r, err)
 		return
@@ -67,11 +68,11 @@ func (h *Page) postReview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.renderTransactions(w, r, http.StatusOK, transactionsData{View: v, Confirm: &form.Confirm{
-		Title:  "Refund " + format.VND(t.Line.AmountVND) + " (" + t.Line.ProductID + ")",
+		Title:  "Refund " + text.VND(t.Line.AmountVND) + " (" + t.Line.ProductID + ")",
 		Action: menu.PathTransactions + "/apply",
 		Key:    v.url("id", t.Line.ID), // of the Cancel button
 		Changes: []widget.Change{
-			{Name: "Card ending " + t.Line.CardLast4, Old: format.VND(card.Balance), New: format.VND(card.Balance + t.Line.AmountVND)},
+			{Name: "Card ending " + t.Line.CardLast4, Old: text.VND(card.Balance), New: text.VND(card.Balance + t.Line.AmountVND)},
 			bought,
 		},
 		Note:   format.MaskEmail(t.Line.Email) + ". The whole amount goes back and a new line is added; no line is changed. This can not be undone.",

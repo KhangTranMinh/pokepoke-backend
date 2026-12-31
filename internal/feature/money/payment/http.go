@@ -11,6 +11,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/user/auth"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 // Handler serves GET /v1/payments/products, POST /v1/payments/orders, GET /v1/payments/orders/{id},
@@ -184,12 +185,12 @@ func newTransactionBody(t db.PaymentTransaction) transactionBody {
 		if ms == 0 {
 			return nil
 		}
-		s := isoTime(ms)
+		s := text.ISOMillis(ms)
 		return &s
 	}
 	b := transactionBody{
 		ID: t.ID, Kind: t.Kind, ProductID: t.ProductID, AmountVND: t.AmountVND, Status: t.Status, CardLast4: t.CardLast4,
-		PeriodStart: optional(t.PeriodStart), PeriodEnd: optional(t.PeriodEnd), CreatedAt: isoTime(t.CreatedAt),
+		PeriodStart: optional(t.PeriodStart), PeriodEnd: optional(t.PeriodEnd), CreatedAt: text.ISOMillis(t.CreatedAt),
 	}
 	if t.FailureCode != "" {
 		b.FailureCode = &t.FailureCode

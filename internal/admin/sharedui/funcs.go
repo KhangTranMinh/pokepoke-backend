@@ -9,6 +9,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 // funcs are the functions every template can call, ví dụ {{bytes .DBSize}}.
@@ -23,7 +24,7 @@ func funcs() template.FuncMap {
 		"when":      format.NewMoment,
 		"next":      format.NextMoment,
 		"ms":        format.MsTime,
-		"vnd":       format.VND,
+		"vnd":       text.VND,
 		"cols":      func(string) []table.Column { return nil },
 		"state":     widget.JobPill,
 		"push":      widget.PushPill,

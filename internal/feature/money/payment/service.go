@@ -28,6 +28,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 // Statuses of a payment (api.md §19.2).
@@ -157,8 +158,6 @@ type View struct {
 	ExpiresAt       string  `json:"expiresAt"`
 }
 
-func isoTime(ms int64) string { return time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05Z") }
-
 // status is the status of p now: the job writes "expired" a little later.
 func (s *Service) status(p db.Payment) string {
 	if p.Status == PaymentPending && s.clk.Now().UnixMilli() >= p.ExpiresAt {
@@ -170,7 +169,7 @@ func (s *Service) status(p db.Payment) string {
 func (s *Service) view(ctx context.Context, p db.Payment) (View, error) {
 	v := View{
 		ID: p.ID, ProductID: p.ProductID, AmountVND: p.AmountVND, Status: s.status(p),
-		CreatedAt: isoTime(p.CreatedAt), ExpiresAt: isoTime(p.ExpiresAt),
+		CreatedAt: text.ISOMillis(p.CreatedAt), ExpiresAt: text.ISOMillis(p.ExpiresAt),
 	}
 	if p.FailureCode != "" {
 		v.LastFailureCode = &p.FailureCode

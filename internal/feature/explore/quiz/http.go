@@ -10,6 +10,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/user/auth"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 // Handler serves /v1/quizzes/*.
@@ -50,7 +51,7 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, what string, err 
 		httpx.WriteError(w, r, http.StatusConflict, httpx.CodeQuizAlreadyAnswered, "This quiz is already answered")
 	case errors.As(err, &limit):
 		httpx.WriteErrorDetail(w, r, http.StatusConflict, httpx.ErrorDetail{
-			Code: httpx.CodeQuizDailyLimit, Message: "No more quizzes today", ResetsAt: limit.ResetsAt.Format("2006-01-02T15:04:05Z"),
+			Code: httpx.CodeQuizDailyLimit, Message: "No more quizzes today", ResetsAt: text.ISOTime(limit.ResetsAt),
 		})
 	case errors.Is(err, credit.ErrUnknownUser): // deleted while the access token was still valid
 		auth.Unauthorized(w, r)

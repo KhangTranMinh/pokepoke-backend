@@ -74,7 +74,7 @@ func (h *Page) userView(r *http.Request, v journeyView, errs *[]string) userView
 			p.Plan, p.PlanState = plan.Sub.PlanID, plan.Sub.Status
 		}
 	}
-	if account, ok, err := h.accounts.Account(ctx, u.ID); err != nil {
+	if account, ok, err := h.credits.Account(ctx, u.ID); err != nil {
 		h.LoadErr(r, "credit", err, errs)
 	} else if ok {
 		p.Balance = strconv.FormatInt(account.Balance, 10)

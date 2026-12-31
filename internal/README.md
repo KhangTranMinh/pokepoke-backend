@@ -28,6 +28,7 @@ Tính năng xếp theo nhóm: `feature/<nhóm>/<tên>`. Test `internal/feature/s
 | Package | Làm gì | App dùng qua |
 |---|---|---|
 | `auth` | Đăng nhập Google, token, phiên, tài khoản | `/v1/auth/...`, `/v1/me` |
+| `account` | Tìm tài khoản theo id / email cho `/admin` | |
 | `appearance` | Avatar Pokémon, khung, giao diện, icon app; phần gói còn cho dùng | `GET` / `PUT /v1/me/appearance` |
 | `favourite` | Pokémon yêu thích | `/v1/me/favourites` |
 | `heartbeat` | App báo đang hoạt động | `POST /v1/heartbeat` |
@@ -93,6 +94,7 @@ Giống module `core/*` bên Android. Không chứa nghiệp vụ.
 | `httpx` | Middleware, định dạng JSON và lỗi |
 | `db` | Mở SQLite, migration, câu SQL (`db/sqlc` là code sinh ra, không sửa tay) |
 | `clock` | Đồng hồ, thay được khi test |
+| `text` | Viết giờ ISO-8601 cho JSON, số tiền VND |
 | `monitor/jobstatus` | Job nền ghi trạng thái vào đây để `/admin` hiển thị |
 | `monitor/logbuf` | Giữ các dòng log gần nhất trong RAM |
 | `monitor/traffic` | Đếm request theo route |

@@ -4,10 +4,10 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/user/auth"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 // Handler serves GET /v1/me/credit and /v1/me/credit/entries. The
@@ -48,8 +48,6 @@ type entriesBody struct {
 	NextCursor *string     `json:"nextCursor"`
 }
 
-func isoTime(ms int64) string { return time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05Z") }
-
 func (h *Handler) fail(w http.ResponseWriter, r *http.Request, what string, err error) {
 	// The account was deleted while its access token was still valid.
 	if errors.Is(err, ErrUnknownUser) {
@@ -68,7 +66,7 @@ func (h *Handler) balance(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, "read credit", err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, balanceBody{Balance: a.Balance, UpdatedAt: isoTime(a.UpdatedAt)})
+	httpx.WriteJSON(w, http.StatusOK, balanceBody{Balance: a.Balance, UpdatedAt: text.ISOMillis(a.UpdatedAt)})
 }
 
 func (h *Handler) entries(w http.ResponseWriter, r *http.Request) {
@@ -85,7 +83,7 @@ func (h *Handler) entries(w http.ResponseWriter, r *http.Request) {
 	}
 	out := entriesBody{Items: make([]entryBody, len(rows))}
 	for i, e := range rows {
-		out.Items[i] = entryBody{ID: e.ID, Amount: e.Amount, BalanceAfter: e.BalanceAfter, Reason: e.Reason, CreatedAt: isoTime(e.CreatedAt)}
+		out.Items[i] = entryBody{ID: e.ID, Amount: e.Amount, BalanceAfter: e.BalanceAfter, Reason: e.Reason, CreatedAt: text.ISOMillis(e.CreatedAt)}
 	}
 	if next > 0 {
 		c := httpx.Cursor(next)

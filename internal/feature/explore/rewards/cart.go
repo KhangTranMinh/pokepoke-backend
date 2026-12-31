@@ -7,11 +7,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 // Limits of the cart and of one checkout (api.md §18).
@@ -41,8 +41,6 @@ type Cart struct {
 	DiscountPercent int         `json:"discountPercent"`
 	CreditBalance   int64       `json:"creditBalance"`
 }
-
-func isoTime(ms int64) string { return time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05Z") }
 
 func (s *Service) discount(ctx context.Context, userID string) (int, error) {
 	percent, err := s.plans.RewardDiscountPercent(ctx, userID)
@@ -78,7 +76,7 @@ func (s *Service) Cart(ctx context.Context, userID string) (Cart, error) {
 	out := Cart{Items: []CartEntry{}, DiscountPercent: percent, CreditBalance: account.Balance}
 	for _, r := range rows {
 		item := s.Item(r.UserReward, percent)
-		out.Items = append(out.Items, CartEntry{Reward: item, AddedAt: isoTime(r.AddedAt)})
+		out.Items = append(out.Items, CartEntry{Reward: item, AddedAt: text.ISOMillis(r.AddedAt)})
 		if item.Available && item.Stock > 0 && !item.Owned {
 			out.TotalPrice += item.Price
 			out.TotalFinalPrice += item.FinalPrice
