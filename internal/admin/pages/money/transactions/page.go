@@ -9,11 +9,11 @@ import (
 	"embed"
 	"net/http"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -50,7 +50,7 @@ type Deps struct {
 
 // Page is the Transactions page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	svc      Transactions
 	accounts Accounts
 	cards    Cards
@@ -58,8 +58,8 @@ type Page struct {
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("transactions", files, ui.Options{Columns: Columns()})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("transactions", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err
 	}
@@ -67,11 +67,11 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathTransactions, h.transactions)
-	handle("POST "+menu.PathTransactions, h.refundReview)
-	handle("POST "+menu.PathTransactions+"/find", h.transactionsFind)
-	handle("POST "+menu.PathTransactions+"/apply", h.refundApply)
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathTransactions, h.getPage)
+	handle("POST "+menu.PathTransactions, h.postReview)
+	handle("POST "+menu.PathTransactions+"/find", h.postFind)
+	handle("POST "+menu.PathTransactions+"/apply", h.postApply)
 }
 
 type transactionsData struct {
@@ -139,7 +139,7 @@ func (h *Page) renderTxList(w http.ResponseWriter, r *http.Request, status int, 
 	h.renderTransactions(w, r, status, d, errs)
 }
 
-func (h *Page) transactions(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	v := newTxView(q.Get)
 	id := q.Get("id")
@@ -152,9 +152,9 @@ func (h *Page) transactions(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// transactionsFind turns an exact email into the list of that account. The
+// postFind turns an exact email into the list of that account. The
 // email stays in the request body.
-func (h *Page) transactionsFind(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postFind(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}

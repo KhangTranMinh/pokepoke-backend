@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	ledger "github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -25,8 +25,8 @@ func (h *Page) refundForm(w http.ResponseWriter, r *http.Request) (payment.Trans
 	return t, newTxView(r.PostFormValue), ok
 }
 
-// refundReview is step one: what will happen; nothing is written.
-func (h *Page) refundReview(w http.ResponseWriter, r *http.Request) {
+// postReview is step one: what will happen; nothing is written.
+func (h *Page) postReview(w http.ResponseWriter, r *http.Request) {
 	t, v, ok := h.refundForm(w, r)
 	if !ok {
 		return
@@ -79,8 +79,8 @@ func (h *Page) refundReview(w http.ResponseWriter, r *http.Request) {
 	}}, nil)
 }
 
-// refundApply is step two: the confirmed refund, done once.
-func (h *Page) refundApply(w http.ResponseWriter, r *http.Request) {
+// postApply is step two: the confirmed refund, done once.
+func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 	t, v, ok := h.refundForm(w, r)
 	if !ok {
 		return

@@ -4,11 +4,11 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -28,8 +28,8 @@ func (h *Page) testForm(w http.ResponseWriter, r *http.Request) (u db.User, v su
 	return u, v, value == "on", ok
 }
 
-// testReview is step one: what will happen; nothing is written.
-func (h *Page) testReview(w http.ResponseWriter, r *http.Request) {
+// postReview is step one: what will happen; nothing is written.
+func (h *Page) postReview(w http.ResponseWriter, r *http.Request) {
 	u, v, on, ok := h.testForm(w, r)
 	if !ok {
 		return
@@ -61,8 +61,8 @@ func (h *Page) testReview(w http.ResponseWriter, r *http.Request) {
 	}}, nil)
 }
 
-// testApply is step two: the confirmed switch.
-func (h *Page) testApply(w http.ResponseWriter, r *http.Request) {
+// postApply is step two: the confirmed switch.
+func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 	u, v, on, ok := h.testForm(w, r)
 	if !ok {
 		return

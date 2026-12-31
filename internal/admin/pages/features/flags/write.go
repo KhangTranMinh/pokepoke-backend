@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
 	featureflags "github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -66,7 +66,7 @@ func (h *Page) settingsForm(w http.ResponseWriter, r *http.Request) (*flagDetail
 	return d, s, true
 }
 
-func (h *Page) featureReview(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postReview(w http.ResponseWriter, r *http.Request) {
 	d, s, ok := h.settingsForm(w, r)
 	if !ok {
 		return
@@ -98,7 +98,7 @@ func redirectFeature(w http.ResponseWriter, r *http.Request, key, done string) {
 	http.Redirect(w, r, menu.PathFeatures+"?"+url.Values{"key": {key}, "done": {done}}.Encode(), http.StatusSeeOther)
 }
 
-func (h *Page) featureApply(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 	d, s, ok := h.settingsForm(w, r)
 	if !ok {
 		return
@@ -110,8 +110,8 @@ func (h *Page) featureApply(w http.ResponseWriter, r *http.Request) {
 	redirectFeature(w, r, d.Key, "saved")
 }
 
-// featureUserAdd is step one of adding a user: find the account by its email.
-func (h *Page) featureUserAdd(w http.ResponseWriter, r *http.Request) {
+// postUserAddReview is step one of adding a user: find the account by its email.
+func (h *Page) postUserAddReview(w http.ResponseWriter, r *http.Request) {
 	d, ok := h.featureForm(w, r)
 	if !ok {
 		return
@@ -130,8 +130,8 @@ func (h *Page) featureUserAdd(w http.ResponseWriter, r *http.Request) {
 		"They get this feature whatever the rollout percentage is, as long as it is switched on and their platform and version qualify.")
 }
 
-// featureUserRemove is step one of removing a user.
-func (h *Page) featureUserRemove(w http.ResponseWriter, r *http.Request) {
+// postUserRemoveReview is step one of removing a user.
+func (h *Page) postUserRemoveReview(w http.ResponseWriter, r *http.Request) {
 	d, u, ok := h.userForm(w, r)
 	if !ok {
 		return
@@ -178,10 +178,10 @@ func (h *Page) setFeatureUser(w http.ResponseWriter, r *http.Request, on bool, d
 	redirectFeature(w, r, d.Key, done)
 }
 
-func (h *Page) featureUserAddApply(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postUserAddApply(w http.ResponseWriter, r *http.Request) {
 	h.setFeatureUser(w, r, true, "added")
 }
 
-func (h *Page) featureUserRemoveApply(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postUserRemoveApply(w http.ResponseWriter, r *http.Request) {
 	h.setFeatureUser(w, r, false, "removed")
 }

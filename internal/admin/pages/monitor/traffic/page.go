@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	recorder "github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/traffic"
 )
 
@@ -28,13 +28,13 @@ type Deps struct {
 
 // Page is the Traffic page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	stats Traffic
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("traffic", files, ui.Options{Columns: Columns()})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("traffic", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err
 	}
@@ -42,8 +42,8 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathTraffic, h.traffic)
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathTraffic, h.getPage)
 }
 
 type routeRow struct {
@@ -76,7 +76,7 @@ func ratePct(n, total int64) string {
 	return fmt.Sprintf("%.1f%%", p)
 }
 
-func (h *Page) traffic(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	s := h.stats.Snapshot()
 	d := trafficData{
 		Snapshot: s,

@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	cardshop "github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/rewards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -80,8 +80,8 @@ func (h *Page) newRewardForm(w http.ResponseWriter, r *http.Request) (newReward,
 	return n, true
 }
 
-// rewardCreateReview is step one of adding a reward.
-func (h *Page) rewardCreateReview(w http.ResponseWriter, r *http.Request) {
+// postReview is step one of adding a reward.
+func (h *Page) postReview(w http.ResponseWriter, r *http.Request) {
 	n, ok := h.newRewardForm(w, r)
 	if !ok {
 		return
@@ -106,7 +106,7 @@ func (h *Page) rewardCreateReview(w http.ResponseWriter, r *http.Request) {
 	}}, nil)
 }
 
-func (h *Page) rewardCreate(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 	n, ok := h.newRewardForm(w, r)
 	if !ok {
 		return

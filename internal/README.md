@@ -71,10 +71,16 @@ Chỉ người vận hành mở bằng trình duyệt; app không gọi. Đọc 
 |---|---|
 | `admin` | Chỉ nối dây: dựng các trang, đăng ký route |
 | `admin/auth` | Đăng nhập, phiên, CSRF |
-| `admin/ui` | Khung trang (layout, `Screen`); phần dùng chung theo loại: `menu/`, `table/`, `form/`, `widget/`, `format/` |
+| `admin/sharedui` | Khung trang (layout, `Screen`); phần dùng chung theo loại: `menu/`, `table/`, `form/`, `widget/`, `format/` |
 | `admin/pages/<nhóm>/<trang>` | Mỗi trang một package (Go, `*.html`, test); nhóm trùng nhóm trên menu; trang không import trang khác |
 | `admin/tests` | Test nhìn cả dashboard (menu, hộp thoại, cấu trúc) |
 | `admin/testsupport/*` | Đồ dùng cho test: dựng server, dữ liệu mẫu, bản giả |
+
+Tên hàm trong `pages/` và `auth/` cho biết nó có phải route không (`tests/handlers_test.go` kiểm):
+
+- `getPage`: mở trang chính, trang nào cũng có. Trang con: `getNewPage`, `getEditPage`...
+- `post...`: gửi form. `Review` là bước xem lại, `Apply` là bước ghi thật.
+- Hàm phụ không đặt tên theo hai kiểu trên.
 
 ## `platform/`: nền dùng chung
 

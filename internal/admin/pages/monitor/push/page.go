@@ -9,9 +9,9 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
 	pushfeature "github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
@@ -42,15 +42,15 @@ type Deps struct {
 
 // Page is the Push page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	source Source
 	jobs   *jobstatus.Registry
 	topics []Topic
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("push", files, ui.Options{Columns: Columns()})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("push", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err
 	}
@@ -58,8 +58,8 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathPush, h.push)
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathPush, h.getPage)
 }
 
 type topicRow struct {
@@ -85,7 +85,7 @@ type pushData struct {
 	PushConfigured bool
 }
 
-func (h *Page) push(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	ctx, now := r.Context(), h.Clock.Now()
 	q := r.URL.Query()
 	d := pushData{PushConfigured: len(h.topics) > 0, StatusOptions: []string{db.PushSent, db.PushFailed, db.PushPending}}

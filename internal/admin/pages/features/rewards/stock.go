@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	cardshop "github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/rewards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -53,8 +53,8 @@ func stockRefused(stock int64) string {
 	return "Nothing was changed: the stock is " + strconv.FormatInt(stock, 10) + " and must stay between 0 and 100000."
 }
 
-// rewardStockReview is step one of adding or removing stock.
-func (h *Page) rewardStockReview(w http.ResponseWriter, r *http.Request) {
+// postStockReview is step one of adding or removing stock.
+func (h *Page) postStockReview(w http.ResponseWriter, r *http.Request) {
 	c, ok := h.stockForm(w, r)
 	if !ok {
 		return
@@ -82,8 +82,8 @@ func (h *Page) rewardStockReview(w http.ResponseWriter, r *http.Request) {
 	}}, nil)
 }
 
-// rewardStock is step two: the confirmed amount is added once.
-func (h *Page) rewardStock(w http.ResponseWriter, r *http.Request) {
+// postStockApply is step two: the confirmed amount is added once.
+func (h *Page) postStockApply(w http.ResponseWriter, r *http.Request) {
 	c, ok := h.stockForm(w, r)
 	if !ok {
 		return

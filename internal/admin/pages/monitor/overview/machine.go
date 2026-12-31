@@ -3,7 +3,7 @@ package overview
 import (
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/machine"
 )
 

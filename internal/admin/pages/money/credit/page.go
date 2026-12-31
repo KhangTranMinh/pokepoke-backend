@@ -18,12 +18,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	ledger "github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -49,13 +49,13 @@ type Deps struct {
 
 // Page is the Credit page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	svc Credits
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("credit", files, ui.Options{Columns: Columns()})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("credit", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err
 	}
@@ -63,11 +63,11 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathCredit, h.credit)
-	handle("POST "+menu.PathCredit, h.creditReview)
-	handle("POST "+menu.PathCredit+"/find", h.creditFind)
-	handle("POST "+menu.PathCredit+"/apply", h.creditApply)
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathCredit, h.getPage)
+	handle("POST "+menu.PathCredit, h.postReview)
+	handle("POST "+menu.PathCredit+"/find", h.postFind)
+	handle("POST "+menu.PathCredit+"/apply", h.postApply)
 }
 
 const (
@@ -164,7 +164,7 @@ func (h *Page) creditFailed(w http.ResponseWriter, r *http.Request, err error) {
 	http.Error(w, "something failed, nothing was changed (see the log page)", http.StatusInternalServerError)
 }
 
-func (h *Page) credit(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	id := q.Get("user")
 	if id == "" {
@@ -180,9 +180,9 @@ func (h *Page) credit(w http.ResponseWriter, r *http.Request) {
 	h.renderCredit(w, r, http.StatusOK, creditData{Detail: d, Notice: creditNotices[q.Get("done")]}, errs)
 }
 
-// creditFind turns an exact email into the account page. The email stays in the
+// postFind turns an exact email into the account page. The email stays in the
 // request body.
-func (h *Page) creditFind(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postFind(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}
@@ -256,8 +256,8 @@ func notEnough(balance int64) string {
 	return "Not enough credit: the balance is " + strconv.FormatInt(balance, 10) + "."
 }
 
-// creditReview is step one: what will happen; nothing is written.
-func (h *Page) creditReview(w http.ResponseWriter, r *http.Request) {
+// postReview is step one: what will happen; nothing is written.
+func (h *Page) postReview(w http.ResponseWriter, r *http.Request) {
 	a, ok := h.adjustForm(w, r)
 	if !ok {
 		return
@@ -296,8 +296,8 @@ func (h *Page) creditReview(w http.ResponseWriter, r *http.Request) {
 	}}, nil)
 }
 
-// creditApply is step two: the confirmed adjustment is written once.
-func (h *Page) creditApply(w http.ResponseWriter, r *http.Request) {
+// postApply is step two: the confirmed adjustment is written once.
+func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 	a, ok := h.adjustForm(w, r)
 	if !ok {
 		return

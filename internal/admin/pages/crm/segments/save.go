@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/segment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -20,8 +20,8 @@ func badSegmentForm(w http.ResponseWriter) {
 	http.Error(w, "bad form, start again from the Segments page", http.StatusBadRequest)
 }
 
-// segmentPost is every button of the edit form, and "back" of a confirmation.
-func (h *Page) segmentPost(w http.ResponseWriter, r *http.Request) {
+// postForm is every button of the edit form, and "back" of a confirmation.
+func (h *Page) postForm(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}
@@ -131,8 +131,8 @@ func (h *Page) segmentReview(w http.ResponseWriter, r *http.Request, f *segmentF
 	h.renderSegments(w, r, http.StatusOK, segmentsData{Confirm: c, Back: append(fields, form.Field{Name: "do", Value: "back"})}, nil)
 }
 
-// segmentApply is step two of saving.
-func (h *Page) segmentApply(w http.ResponseWriter, r *http.Request) {
+// postApply is step two of saving.
+func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}

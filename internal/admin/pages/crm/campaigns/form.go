@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
 )
@@ -188,13 +188,13 @@ func (h *Page) renderCampaignForm(w http.ResponseWriter, r *http.Request, status
 	h.renderCampaigns(w, r, status, campaignsData{Form: f}, errs)
 }
 
-func (h *Page) campaignNew(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getNewPage(w http.ResponseWriter, r *http.Request) {
 	v := valuesOf(campaign.Definition{Kind: campaign.KindBehaviour, Category: campaign.CategoryPromotion, Template: campaign.TemplatePopup,
 		Wait: 30 * time.Minute, Expiry: campaign.DefaultExpiry, InApp: true})
 	h.renderCampaignForm(w, r, http.StatusOK, &campaignForm{V: v})
 }
 
-func (h *Page) campaignEdit(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getEditPage(w http.ResponseWriter, r *http.Request) {
 	c, ok := h.storedCampaign(w, r, r.URL.Query().Get("id"))
 	if !ok {
 		return
@@ -210,8 +210,8 @@ func (h *Page) campaignEdit(w http.ResponseWriter, r *http.Request) {
 	h.renderCampaignForm(w, r, http.StatusOK, f)
 }
 
-// postedCampaign reads the form. false = it has answered.
-func (h *Page) postedCampaign(w http.ResponseWriter, r *http.Request) (*campaignForm, bool) {
+// readCampaign reads the form. false = it has answered.
+func (h *Page) readCampaign(w http.ResponseWriter, r *http.Request) (*campaignForm, bool) {
 	if !h.CSRFForm(w, r) {
 		return nil, false
 	}
@@ -260,9 +260,9 @@ func (h *Page) describe(r *http.Request, d campaign.Definition) []widget.Change 
 	}
 }
 
-// campaignReview is step one of saving.
-func (h *Page) campaignReview(w http.ResponseWriter, r *http.Request) {
-	f, ok := h.postedCampaign(w, r)
+// postReview is step one of saving.
+func (h *Page) postReview(w http.ResponseWriter, r *http.Request) {
+	f, ok := h.readCampaign(w, r)
 	if !ok {
 		return
 	}
@@ -319,9 +319,9 @@ func (h *Page) campaignReview(w http.ResponseWriter, r *http.Request) {
 	h.confirmCampaign(w, r, &form.Confirm{Title: title, Action: menu.PathCampaigns + "/apply", Changes: kept, Note: note, Fields: fields})
 }
 
-// campaignApply is step two of saving.
-func (h *Page) campaignApply(w http.ResponseWriter, r *http.Request) {
-	f, ok := h.postedCampaign(w, r)
+// postApply is step two of saving.
+func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
+	f, ok := h.readCampaign(w, r)
 	if !ok {
 		return
 	}

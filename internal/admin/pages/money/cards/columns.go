@@ -1,7 +1,7 @@
 package cards
 
 import (
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
 )
 
 // Columns explains every column of the tables of this page, by table id.

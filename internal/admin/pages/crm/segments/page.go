@@ -12,11 +12,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/segment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -49,14 +49,14 @@ type Deps struct {
 
 // Page is the Segments page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	svc  Segments
 	runs form.OnceRuns // one run per confirmed save or delete
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("segments", files, ui.Options{Columns: Columns()})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("segments", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err
 	}
@@ -64,14 +64,14 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathSegments, h.segments)
-	handle("GET "+menu.PathSegments+"/new", h.segmentNew)
-	handle("GET "+menu.PathSegments+"/edit", h.segmentEdit)
-	handle("POST "+menu.PathSegments, h.segmentPost)
-	handle("POST "+menu.PathSegments+"/apply", h.segmentApply)
-	handle("POST "+menu.PathSegments+"/delete", h.segmentDelete)
-	handle("POST "+menu.PathSegments+"/delete/apply", h.segmentDeleteApply)
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathSegments, h.getPage)
+	handle("GET "+menu.PathSegments+"/new", h.getNewPage)
+	handle("GET "+menu.PathSegments+"/edit", h.getEditPage)
+	handle("POST "+menu.PathSegments, h.postForm)
+	handle("POST "+menu.PathSegments+"/apply", h.postApply)
+	handle("POST "+menu.PathSegments+"/delete", h.postDeleteReview)
+	handle("POST "+menu.PathSegments+"/delete/apply", h.postDeleteApply)
 }
 
 type segmentRow struct {
@@ -177,7 +177,7 @@ func (h *Page) renderSegments(w http.ResponseWriter, r *http.Request, status int
 	h.Render(w, r, status, h.WithErrors(h.View(r, "segments", d), errs))
 }
 
-func (h *Page) segments(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	d := segmentsData{Notice: segmentNotices[r.URL.Query().Get("done")]}
 	var errs []string
 	list, err := h.svc.List(r.Context())
@@ -239,7 +239,7 @@ func (h *Page) storedSegment(w http.ResponseWriter, r *http.Request, id string) 
 	return segment.Segment{}, false
 }
 
-func (h *Page) segmentNew(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getNewPage(w http.ResponseWriter, r *http.Request) {
 	f := h.prefill(w, r)
 	if f == nil {
 		return
@@ -268,7 +268,7 @@ func (h *Page) editData(r *http.Request, s segment.Segment, message string) segm
 	return d
 }
 
-func (h *Page) segmentEdit(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getEditPage(w http.ResponseWriter, r *http.Request) {
 	s, ok := h.storedSegment(w, r, r.URL.Query().Get("id"))
 	if !ok {
 		return

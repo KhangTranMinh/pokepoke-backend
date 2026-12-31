@@ -11,11 +11,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	featureflags "github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
@@ -48,13 +48,13 @@ type Deps struct {
 
 // Page is the Feature flags page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	flags Flags
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("features", files, ui.Options{Columns: Columns()})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("features", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err
 	}
@@ -62,14 +62,14 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathFeatures, h.features)
-	handle("POST "+menu.PathFeatures, h.featureReview)
-	handle("POST "+menu.PathFeatures+"/apply", h.featureApply)
-	handle("POST "+menu.PathFeatures+"/users", h.featureUserAdd)
-	handle("POST "+menu.PathFeatures+"/users/apply", h.featureUserAddApply)
-	handle("POST "+menu.PathFeatures+"/users/remove", h.featureUserRemove)
-	handle("POST "+menu.PathFeatures+"/users/remove/apply", h.featureUserRemoveApply)
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathFeatures, h.getPage)
+	handle("POST "+menu.PathFeatures, h.postReview)
+	handle("POST "+menu.PathFeatures+"/apply", h.postApply)
+	handle("POST "+menu.PathFeatures+"/users", h.postUserAddReview)
+	handle("POST "+menu.PathFeatures+"/users/apply", h.postUserAddApply)
+	handle("POST "+menu.PathFeatures+"/users/remove", h.postUserRemoveReview)
+	handle("POST "+menu.PathFeatures+"/users/remove/apply", h.postUserRemoveApply)
 }
 
 // flagRow is one flag in the list.
@@ -180,7 +180,7 @@ func (h *Page) renderFeatures(w http.ResponseWriter, r *http.Request, status int
 	h.Render(w, r, status, h.WithErrors(h.View(r, "features", d), errs))
 }
 
-func (h *Page) features(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	var detail *flagDetail
 	if key := q.Get("key"); key != "" {

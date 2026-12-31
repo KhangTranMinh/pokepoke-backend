@@ -9,9 +9,9 @@ import (
 	"embed"
 	"net/http"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/segment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/flags"
@@ -61,7 +61,7 @@ type Deps struct {
 
 // Page is the Campaigns page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	svc     Campaigns
 	flags   Flags
 	groups  Segments
@@ -70,8 +70,8 @@ type Page struct {
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("campaigns", files, ui.Options{Columns: Columns()})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("campaigns", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err
 	}
@@ -79,21 +79,21 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathCampaigns, h.campaigns)
-	handle("GET "+menu.PathCampaigns+"/new", h.campaignNew)
-	handle("GET "+menu.PathCampaigns+"/edit", h.campaignEdit)
-	handle("GET "+menu.PathCampaigns+"/preview", h.campaignPreview)
-	handle("GET "+menu.PathCampaigns+"/test", h.campaignTestForm)
-	handle("GET "+menu.PathCampaigns+"/report", h.campaignReport)
-	handle("POST "+menu.PathCampaigns, h.campaignReview)
-	handle("POST "+menu.PathCampaigns+"/apply", h.campaignApply)
-	handle("POST "+menu.PathCampaigns+"/status", h.campaignStatus)
-	handle("POST "+menu.PathCampaigns+"/status/apply", h.campaignStatusApply)
-	handle("POST "+menu.PathCampaigns+"/stop", h.campaignStop)
-	handle("POST "+menu.PathCampaigns+"/stop/apply", h.campaignStopApply)
-	handle("POST "+menu.PathCampaigns+"/test", h.campaignTestReview)
-	handle("POST "+menu.PathCampaigns+"/test/apply", h.campaignTestApply)
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathCampaigns, h.getPage)
+	handle("GET "+menu.PathCampaigns+"/new", h.getNewPage)
+	handle("GET "+menu.PathCampaigns+"/edit", h.getEditPage)
+	handle("GET "+menu.PathCampaigns+"/preview", h.getPreviewPage)
+	handle("GET "+menu.PathCampaigns+"/test", h.getTestPage)
+	handle("GET "+menu.PathCampaigns+"/report", h.getReportPage)
+	handle("POST "+menu.PathCampaigns, h.postReview)
+	handle("POST "+menu.PathCampaigns+"/apply", h.postApply)
+	handle("POST "+menu.PathCampaigns+"/status", h.postStatusReview)
+	handle("POST "+menu.PathCampaigns+"/status/apply", h.postStatusApply)
+	handle("POST "+menu.PathCampaigns+"/stop", h.postStopReview)
+	handle("POST "+menu.PathCampaigns+"/stop/apply", h.postStopApply)
+	handle("POST "+menu.PathCampaigns+"/test", h.postTestReview)
+	handle("POST "+menu.PathCampaigns+"/test/apply", h.postTestApply)
 }
 
 var campaignNotices = map[string]string{

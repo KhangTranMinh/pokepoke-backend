@@ -12,8 +12,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
 	bot "github.com/KhangTranMinh/pokepoke-backend/internal/feature/chatbot"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -43,15 +43,15 @@ type Deps struct {
 
 // Page is the Chatbot page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	engine Chatbot
 	cost   int64
 	source Source
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("chatbot", files, ui.Options{Columns: Columns()})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("chatbot", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err
 	}
@@ -59,9 +59,9 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathChatbot, h.chatbot)
-	handle("POST "+menu.PathChatbot, h.chatbotTry)
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathChatbot, h.getPage)
+	handle("POST "+menu.PathChatbot, h.postTry)
 }
 
 // chatbotTried is what the engine made of one sentence.
@@ -94,11 +94,11 @@ func (h *Page) renderChatbot(w http.ResponseWriter, r *http.Request, status int,
 	h.Render(w, r, status, h.WithErrors(h.View(r, "chatbot", d), errs))
 }
 
-func (h *Page) chatbot(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	h.renderChatbot(w, r, http.StatusOK, chatbotData{})
 }
 
-func (h *Page) chatbotTry(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postTry(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}

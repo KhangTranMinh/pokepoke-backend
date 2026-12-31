@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/quiz"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -25,9 +25,9 @@ type quizDraft struct {
 	Error   string
 }
 
-// quizNew is the form of one quiz about ?pokemon=, with suggested wrong names.
+// getNewPage is the form of one quiz about ?pokemon=, with suggested wrong names.
 // Loading it again suggests other names.
-func (h *Page) quizNew(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getNewPage(w http.ResponseWriter, r *http.Request) {
 	catalog, err := h.svc.Catalog(r.Context())
 	if err != nil {
 		h.quizFailed(w, r, err)
@@ -98,8 +98,8 @@ func (h *Page) quizForm(w http.ResponseWriter, r *http.Request) (*quizDraft, []s
 	return d, wrong, true
 }
 
-// quizCreateReview is step one of one quiz.
-func (h *Page) quizCreateReview(w http.ResponseWriter, r *http.Request) {
+// postReview is step one of one quiz.
+func (h *Page) postReview(w http.ResponseWriter, r *http.Request) {
 	d, wrong, ok := h.quizForm(w, r)
 	if !ok {
 		return
@@ -121,7 +121,7 @@ func (h *Page) quizCreateReview(w http.ResponseWriter, r *http.Request) {
 	}}, nil)
 }
 
-func (h *Page) quizCreate(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 	d, wrong, ok := h.quizForm(w, r)
 	if !ok {
 		return
