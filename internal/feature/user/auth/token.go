@@ -40,7 +40,7 @@ type SigningKey struct {
 	Secret []byte
 }
 
-// JWTIssuer is the HS256 JWT TokenIssuer (plan.md §7.1).
+// JWTIssuer is the HS256 JWT TokenIssuer (design.md §7.1).
 type JWTIssuer struct {
 	signing SigningKey
 	keys    map[string][]byte

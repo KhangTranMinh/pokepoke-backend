@@ -1,4 +1,4 @@
--- Read-only queries for the /admin dashboard (docs/plan.md s.8b).
+-- Read-only queries for the /admin dashboard (docs/design.md s.8b).
 
 -- name: CountImagesByStatus :many
 SELECT image_status, COUNT(*) AS n FROM pokemon WHERE position >= 0 GROUP BY image_status;

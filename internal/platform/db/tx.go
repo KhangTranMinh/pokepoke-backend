@@ -9,7 +9,7 @@ import (
 // InTx runs fn in one write transaction: committed when fn returns nil, rolled
 // back otherwise.
 //
-// The write pool has exactly ONE connection (docs/plan.md §13.3): inside fn use
+// The write pool has exactly ONE connection (docs/design.md §13.3): inside fn use
 // only tx. Calling WriteQ, Write or InTx again waits for that connection
 // forever. Do not call the network while the transaction is open.
 func (d *DB) InTx(ctx context.Context, fn func(tx *sql.Tx) error) error {

@@ -20,7 +20,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 )
 
-// Job constants (docs/plan.md §8a).
+// Job constants (docs/design.md §8a).
 const (
 	// MessageType is the `type` of the data payload (api.md §10.3).
 	MessageType = "random_pokemon"

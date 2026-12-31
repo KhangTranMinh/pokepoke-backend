@@ -27,7 +27,7 @@ func Handler(dir string) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		// Image content at a URL never changes (plan.md §5.3).
+		// Image content at a URL never changes (design.md §5.3).
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		http.ServeFile(w, r, file) //nolint:gosec // name is validated by the servable regexp (no traversal)
 	})

@@ -1,4 +1,4 @@
--- CRM campaigns: the push messages to send (docs/plan.md s.13.8).
+-- CRM campaigns: the push messages to send (docs/design.md s.13.8).
 
 -- name: ListDuePushMessages :many
 SELECT m.id, m.entry_id, m.campaign_id, m.user_id, m.test, m.expires_at, m.send_state, m.counted_at, m.sent_at, e.occurred_at,

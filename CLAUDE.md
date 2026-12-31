@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Backend của app Poke Poke (Go + SQLite, chạy trên VPS). Tài liệu: [`docs/README.md`](docs/README.md). App Android ở repo riêng `KhangTranMinh/pokepoke-android` (thư mục local `../pokepoke-android`), app iOS ở `KhangTranMinh/pokepoke-ios` (`../pokepoke-ios`).
+Backend của app Poke Poke (Go + SQLite, chạy trên VPS). Giới thiệu, cách chạy: [`README.md`](README.md); mục lục tài liệu: [`docs/README.md`](docs/README.md). App Android ở repo riêng `KhangTranMinh/pokepoke-android` (thư mục local `../pokepoke-android`), app iOS ở `KhangTranMinh/pokepoke-ios` (`../pokepoke-ios`).
 
 ## Git / GitHub authentication (BẮT BUỘC)
 
@@ -24,7 +24,7 @@ Backend của app Poke Poke (Go + SQLite, chạy trên VPS). Tài liệu: [`docs
 
 ## Implement project (dành cho agent)
 
-- **Bắt đầu từ [`docs/tasks.md`](docs/tasks.md)**: làm task chưa tick **theo thứ tự ở bảng đầu file** (không theo số task), đủ DoD rồi mới sang task sau.
+- **Bắt đầu từ [`docs/tasks.md`](docs/tasks.md)**: làm task chưa tick theo bảng **Trạng thái** ở đầu file (không theo số task; mục ghi ⏸ hoặc "chờ user" thì không tự bắt đầu), đủ DoD rồi mới sang task sau.
 - **Mỗi lần chỉ làm 1 task** (bắt buộc), mỗi task một branch + một PR:
   1. Bắt đầu: các task làm nối tiếp, không chờ merge. `git switch -c task/Bxx-<slug>` hoặc `task/Dxx-<slug>` (vd. `task/B01-skeleton`) từ branch của task trước nếu PR của nó chưa merge; đã merge thì từ `main` mới nhất (`git switch main && git pull --ff-only`). Commit docs-only: branch `docs/<slug>`.
   2. Implement → DoD xanh ở local (lệnh "Giống CI" bên dưới) → tick `[x]` trong `docs/tasks.md` → commit (quy tắc bên dưới).
@@ -39,18 +39,18 @@ Backend của app Poke Poke (Go + SQLite, chạy trên VPS). Tài liệu: [`docs
   - Phát hiện lỗi của task trước khi đang làm task sau: sửa luôn trong commit của task hiện tại, ghi `Fix Byy: <mô tả>` trong body.
   - **Không bao giờ** amend / rebase / force push commit đã nằm trên `main`. Riêng branch task **chưa merge**: sửa sau review / CI đỏ bằng `git commit --fixup=<commit task>` → `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash main` → `git push --force-with-lease`, để PR vẫn đúng 1 commit. `main` đổi trong lúc chờ → `git rebase main` rồi `--force-with-lease`.
 - **Release (từ D16, `docs/ops/deploy.md` §9a.1)**: merge `main` → CI tự deploy dev. qa / prod **chỉ** deploy khi merge **PR bump** vào `release`: branch `bump/vX.Y.Z` từ `release`, diff **chỉ có file `VERSION`** (tăng so với tag `v*` mới nhất), tiêu đề `Release vX.Y.Z`. Không bao giờ sửa `VERSION` trong PR vào `main` hay trộn với code; không tạo PR bump / tag / nhánh `release` trừ khi user yêu cầu; prod luôn chờ user Approve.
-- Tài liệu (thứ tự ưu tiên khi mâu thuẫn): `docs/api.md` > `docs/plan.md` > `docs/ops/deploy.md` > `docs/tasks.md` > `docs/README.md`. Chỉ làm phạm vi **phase hiện tại**; mục đánh dấu **(P2)** để sau.
+- Tài liệu (thứ tự ưu tiên khi mâu thuẫn): `docs/api.md` > `docs/design.md` > `docs/ops/deploy.md` > `docs/tasks.md` > `docs/README.md`. Chỉ làm phạm vi **phase hiện tại**; mục đánh dấu **(P2)** để sau.
 - **Không dừng lại để hỏi.** Chỗ tài liệu chưa nói rõ: chọn phương án đơn giản nhất, nhất quán với tài liệu, rồi ghi vào `docs/decisions.md`. Lệch khỏi tài liệu (version, API thư viện khác thực tế) cũng phải ghi.
-- Thư viện: chỉ dùng thư viện đã nêu trong `docs/plan.md` §2; cần thêm thư viện khác thì ghi lý do vào `decisions.md`. Pin version trong `go.mod`; công cụ (`sqlc`, `goose`, `golangci-lint`) pin version trong `Makefile` / `go.mod` (`tool` directive), không phụ thuộc bản cài global.
+- Thư viện: chỉ dùng thư viện đã nêu trong `docs/design.md` §2; cần thêm thư viện khác thì ghi lý do vào `decisions.md`. Pin version trong `go.mod`; công cụ (`sqlc`, `goose`, `golangci-lint`) pin version trong `Makefile` / `go.mod` (`tool` directive), không phụ thuộc bản cài global.
 - API thư viện không chắc (vd. `idtoken.Validate`, `goose` nhúng, `sqlc` config): đọc source / doc của version đã pin trong module cache (`go env GOMODCACHE`), không đoán.
 
 ## Quy ước code
 
-- Cấu trúc theo `docs/plan.md` §3: `cmd/server` (chỉ wiring), `internal/feature/<nhóm>/<module>` (phục vụ app; nhóm `user`, `explore`, `money`, `crm`, `release`, riêng `pokemon`, `chatbot` không nhóm), `internal/admin` (trang `/admin`: mỗi trang một thư mục `pages/<nhóm menu>/<trang>/`, plan.md §3), `internal/platform` (nền dùng chung); chọn nhóm và chiều import theo `internal/README.md`. Phân lớp **handler → service → store (sqlc)**: handler chỉ parse / validate / map lỗi sang api.md §7; service chứa nghiệp vụ, nhận **interface** (store, `Clock`, `GoogleVerifier`, PokeAPI client) để test bằng fake; store là code sqlc sinh ra.
+- Cấu trúc theo `docs/design.md` §3: `cmd/server` (chỉ wiring), `internal/feature/<nhóm>/<module>` (phục vụ app; nhóm `user`, `explore`, `money`, `crm`, `release`, riêng `pokemon`, `chatbot` không nhóm), `internal/admin` (trang `/admin`: mỗi trang một thư mục `pages/<nhóm menu>/<trang>/`, design.md §3), `internal/platform` (nền dùng chung); chọn nhóm và chiều import theo `internal/README.md`. Phân lớp **handler → service → store (sqlc)**: handler chỉ parse / validate / map lỗi sang api.md §7; service chứa nghiệp vụ, nhận **interface** (store, `Clock`, `GoogleVerifier`, PokeAPI client) để test bằng fake; store là code sqlc sinh ra.
 - Lỗi: trả `error`, bọc ngữ cảnh bằng `fmt.Errorf("...: %w", err)`; lỗi nghiệp vụ là giá trị / sentinel (`errors.Is` / `errors.As`), handler map sang `code` của api.md §7. Không `panic` cho lỗi thường (middleware recover chỉ là lưới an toàn). Không bỏ qua `error` (trừ khi ghi chú lý do).
 - `context.Context` là tham số đầu cho mọi hàm có I/O; job nền dừng theo `context` khi shutdown. Không goroutine "mồ côi": mọi goroutine có cách dừng.
 - Thời gian: luôn qua interface `Clock` (không gọi `time.Now()` trực tiếp trong service); lưu epoch millis UTC; JSON ISO-8601 UTC.
-- Cấu hình chỉ từ biến môi trường (`internal/platform/config`, `docs/plan.md` §10); không hardcode URL / port / đường dẫn theo môi trường. Code không biết có bao nhiêu môi trường.
+- Cấu hình chỉ từ biến môi trường (`internal/platform/config`, `docs/design.md` §10); không hardcode URL / port / đường dẫn theo môi trường. Code không biết có bao nhiêu môi trường.
 - Log: `log/slog` JSON, có `requestId`. **Không bao giờ** log token, ID token, header `Authorization`, mật khẩu, OTP, secret.
 - SQL: viết trong `internal/platform/db/queries/*.sql`, sinh bằng `sqlc`; migration `goose` **chỉ thêm file mới**, không sửa migration đã merge, luôn tương thích ngược (rollback binary không vỡ DB).
 - **Đang trong giai đoạn phát triển, chưa có người dùng:** không cần quan tâm tương thích với app bản cũ hay chuyển đổi dữ liệu đã lưu (deeplink, đường dẫn API, tên sự kiện, chiến dịch...). Đổi thẳng, không giữ tên cũ song song. Schema vẫn đổi bằng file migration mới như dòng trên, vì server tự chạy migration khi deploy. Bỏ quy tắc này khi phát hành prod lần đầu.

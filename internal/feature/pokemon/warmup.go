@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	// WarmupWorkers is the number of details fetched in parallel (plan.md §5.2).
+	// WarmupWorkers is the number of details fetched in parallel (design.md §5.2).
 	WarmupWorkers = 4
 	// warmupMaxConsecutiveFailures aborts a warmup while PokeAPI is clearly
 	// down (each failed id already costs 3 retries); the next run continues.

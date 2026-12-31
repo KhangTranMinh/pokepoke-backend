@@ -1,6 +1,8 @@
-# Poke Poke Backend — Kế hoạch kỹ thuật
+# Thiết kế kỹ thuật
 
-> Trạng thái: **Phase 1 xong** (2026-12-09) (phạm vi phase: [README.md](README.md#phase)). API: [api.md](api.md). Deploy: [deploy.md](ops/deploy.md). Task: [tasks.md](tasks.md). Mục / bảng / cột chỉ dùng ở Phase 2 được đánh dấu **(P2)**.
+> Backend được dựng thế nào và vì sao. Endpoint và JSON: [api.md](api.md). VPS và deploy: [ops/deploy.md](ops/deploy.md). Phase và task: [tasks.md](tasks.md). Mới đọc code: [code-tour.md](code-tour.md). Phần chưa làm, để Phase 2 (đang hoãn), đánh dấu **(P2)**.
+
+Mục lục: [1. Kiến trúc](#1-kiến-trúc) · [2. Tech stack](#2-tech-stack) · [3. Cấu trúc repo](#3-cấu-trúc-repo-backend) · [4. Storage](#4-storage-sqlite) · [5. PokeAPI](#5-cache--đồng-bộ-pokeapi) · [6. Search](#6-search-fuzzy-trong-bộ-nhớ) · [7. Auth](#7-auth) · [8. Favourite](#8-favourite) · [8a. Push](#8a-push-pokémon-ngẫu-nhiên-phase-1b) · [8b. Dashboard](#8b-giám-sát-heartbeat--dashboard-phase-1c) · [9. Quy ước API](#9-quy-ước-api-chung) · [10. Cấu hình](#10-cấu-hình-biến-môi-trường) · [11. Testing](#11-testing) · [12. Tài nguyên](#12-tài-nguyên) · [13. Phase 3](#13-phase-3-quiz-credit-chatbot-kho-quà-thanh-toán-crm)
 
 ## 1. Kiến trúc
 
@@ -14,17 +16,17 @@ pokepoke-khang.duckdns.org     ─┘   │   <host>/*        → 127.0.0.1:<por
                                     │ pokepoke-backend@dev  :8081 ─ /var/lib/pokepoke/dev/pokepoke.db   │
                                     │ pokepoke-backend@qa   :8082 ─ /var/lib/pokepoke/qa/pokepoke.db    │
                                     │ pokepoke-backend@prod :8083 ─ /var/lib/pokepoke/prod/pokepoke.db  │
-                                    │   (cùng một binary; mỗi instance: REST /v1, job nền sync / ảnh / dọn)│
-                                    │ cron: backup DB prod → ngoài VPS  (P2: Litestream → Cloudflare R2) │
+                                    │   (cùng một binary; mỗi instance: REST /v1, /admin, /pay, job nền)  │
+                                    │ cron: backup DB prod, Mac kéo về mỗi ngày (P2: Litestream → R2)   │
                                     └──────────────────────────────────────────────────────────────────┘
                                                │                         │
-                                 PokeAPI + GitHub sprites        Google certs, FCM (push, 1b)  (P2: Gmail SMTP)
+                                 PokeAPI + GitHub sprites, TCGdex   Google certs, FCM   (P2: Gmail SMTP)
 ```
 
 Nguyên tắc:
 
 1. **Client không gọi PokeAPI trực tiếp**; server là nơi duy nhất nói chuyện với PokeAPI.
-2. **Dữ liệu Pokémon là cache** (mất thì sync lại được). **Dữ liệu user** (tài khoản, session, favourite) là dữ liệu thật, phải backup (prod).
+2. **Dữ liệu Pokémon là cache** (mất thì sync lại được). **Dữ liệu user** (tài khoản, phiên, favourite, credit, quà, giao dịch) và thứ người vận hành tạo (quiz, quà, chiến dịch, cờ) là dữ liệu thật, phải backup (prod).
 3. **Mỗi môi trường một process, một file DB**, hoàn toàn tách biệt (chỉ chung binary và Caddy). Không Redis, không message queue, không Docker bắt buộc.
 4. **Ảnh không đi qua process Go**: Go chỉ ghi file, Caddy phục vụ với header cache dài (client tự cache).
 5. Chỉ mở port 22 / 80 / 443 (ở cả tường lửa nhà cung cấp lẫn `ufw`). Backend listen `127.0.0.1:<port>`.
@@ -34,17 +36,21 @@ Nguyên tắc:
 
 | Thành phần | Chọn | Ghi chú |
 |---|---|---|
-| Ngôn ngữ | Go (bản stable mới nhất lúc làm B01) | Pin trong `go.mod`, ghi vào decisions.md |
+| Ngôn ngữ | Go | Phiên bản pin trong `go.mod` |
 | HTTP | `net/http` + `ServeMux` (pattern `GET /v1/pokemon/{id}`) | Middleware tự viết: request id, log, recover, rate limit, auth, giới hạn body |
 | JSON | `encoding/json` | |
 | Log | `log/slog` JSON ra stdout → journald | |
-| SQLite | `modernc.org/sqlite` (thuần Go, không cgo → cross-compile `arm64` dễ) | `journal_mode=WAL`, `busy_timeout=5000`, `foreign_keys=ON`, `synchronous=NORMAL`; 1 connection ghi + pool đọc |
+| SQLite | `modernc.org/sqlite` (thuần Go, không cgo → build trên Mac cho Linux x86-64 được ngay) | `journal_mode=WAL`, `busy_timeout=5000`, `foreign_keys=ON`, `synchronous=NORMAL`; 1 connection ghi + pool đọc |
 | SQL | `sqlc` sinh code từ `queries/*.sql` | Không ORM |
 | Migration | `goose`, file SQL nhúng bằng `embed`, chạy lúc khởi động | Chỉ tiến, không sửa migration đã merge |
-| HTTP client | `net/http` + timeout + retry tự viết (3 lần, backoff) | Giới hạn song song bằng channel / `semaphore` |
-| Mật khẩu **(P2)** | `golang.org/x/crypto/argon2` (Argon2id, m=19 MiB, t=2, p=1) | Lưu dạng PHC string |
+| HTTP client | `net/http` + timeout + retry tự viết (3 lần, backoff) | Giới hạn song song; gọi trùng gộp bằng `golang.org/x/sync/singleflight` |
+| ID | `github.com/google/uuid`, UUID v7 | |
+| Push | `google.golang.org/api/fcm/v1` + `golang.org/x/oauth2` | Service account riêng, chỉ có quyền gửi tin (§8a) |
+| Mật khẩu `/admin` | `golang.org/x/crypto/bcrypt` | Hash trong env file (§8b) |
+| Bỏ dấu tiếng Việt | `golang.org/x/text` | Chatbot hiểu câu có dấu và không dấu |
+| Mật khẩu user **(P2)** | `golang.org/x/crypto/argon2` (Argon2id, m=19 MiB, t=2, p=1) | Lưu dạng PHC string |
 | Access token **(1e)** | `github.com/golang-jwt/jwt/v5`, HS256 | Kiểm bằng `jwt.WithValidMethods(["HS256"])` (chặn `alg=none` / đổi thuật toán), `WithIssuer`, `WithAudience`, `WithExpirationRequired`, `WithLeeway(30s)`, `WithTimeFunc` lấy từ `Clock`; chọn khóa theo header `kid` |
-| Google login | `google.golang.org/api/idtoken` (`Validate` ID token) | `Validate` chỉ nhận **một** audience, mà `GOOGLE_CLIENT_IDS` có thể nhiều giá trị: gọi với audience rỗng rồi tự kiểm `aud` thuộc danh sách (đọc source của version đã pin để chắc audience rỗng thì bỏ qua kiểm `aud`; nếu không, gọi lần lượt từng client ID) |
+| Google login | `google.golang.org/api/idtoken` (`Validate` ID token) | `Validate` chỉ nhận **một** audience, mà `GOOGLE_CLIENT_IDS` có thể nhiều giá trị: gọi với audience rỗng rồi tự kiểm `aud` thuộc danh sách |
 | TOTP **(P2)** | `github.com/pquerna/otp` | RFC 6238, 6 số, 30 s |
 | Mã hóa secret TOTP **(P2)** | AES-256-GCM (`crypto/aes`, `crypto/cipher`) | Key từ env `DATA_KEY` |
 | Rate limit | `golang.org/x/time/rate`, bucket trong bộ nhớ theo IP / email | Mất khi restart: chấp nhận được |
@@ -66,154 +72,71 @@ Không dùng framework (Gin / Echo / Fiber): stdlib Go từ 1.22 đã có router
 | Concurrency | Goroutine; job nền (sync, tải ảnh) chạy song song tự nhiên trong cùng process | Event loop một luồng; CPU nặng (Argon2, resize ảnh) phải dùng worker thread / module native để không chặn request khác |
 | Kiểu dữ liệu | Static, compiler bắt lỗi; không null safety như Kotlin | TypeScript tốt, nhưng chỉ kiểm lúc compile; dữ liệu runtime cần thêm thư viện validate (`zod`) |
 | Thư viện auth | Đủ: `x/crypto/argon2`, `pquerna/otp`, `api/idtoken` | Nhiều hơn: `otplib`, `google-auth-library`, cả framework auth (Better Auth, Lucia...) |
-| Dùng chung code với web | Không (sinh type từ OpenAPI) | Có thể chia sẻ type với web frontend TypeScript |
+| Dùng chung code với web | Không | Có thể chia sẻ type với web frontend TypeScript |
 | Học từ nền Kotlin | Cú pháp khác, đơn giản, ít khái niệm; phải quen xử lý lỗi `if err != nil` | Quen thuộc hơn (lambda, async / await gần coroutine); bẫy `this`, `any`, cấu hình tool (tsconfig, ESM / CJS) |
 | Tài liệu / cộng đồng | Nhiều | Nhiều nhất |
 
-**Chọn Go**: VPS nhỏ (1 GB chạy 3 môi trường), deploy một file binary hợp với bài học "deploy từ nền tảng", ít dependency phải bảo trì. Node.js chỉ đáng chọn hơn nếu sau này viết web frontend bằng TypeScript **và** muốn chia sẻ code với backend. Lý do này yếu, vì client nào cũng có thể sinh type từ `openapi.yaml`.
+**Chọn Go**: VPS nhỏ (1 GB chạy 3 môi trường), deploy một file binary hợp với bài học "deploy từ nền tảng", ít dependency phải bảo trì. Node.js chỉ đáng chọn hơn nếu sau này viết web frontend bằng TypeScript **và** muốn chia sẻ code với backend.
 
 **Phương án nhẹ hơn nữa đã cân nhắc:** PocketBase (Go + SQLite, có sẵn OAuth2, OTP, MFA). Không chọn vì MFA của nó là "hai phương thức đăng nhập" chứ không phải TOTP authenticator app, phải viết hook để wrap PokeAPI, và ít bài học backend hơn. **Kotlin / Ktor** (phương án cũ) cần JVM ~300 MB RAM, VPS phải ≥ 1 GB.
 
 ## 3. Cấu trúc repo backend
 
 ```
-pokepoke-backend/
-  cmd/server/                  ← main.go: đọc config, mở DB, migrate, start, graceful shutdown; services / routes / jobs / admin / push.go: nối dependency
-  internal/                    ← 3 nhóm, giải thích từng package: internal/README.md
-    feature/                   ← phục vụ app: <nhóm>/<tính năng>/ (B55); pokemon/ (nhiều tính năng cùng đọc) và chatbot/ đứng riêng
-      pokemon/                 ← handler, service, sync jobs
-        pokeapi/               ← PokeAPI client + DTO + mapper; testdata/ là JSON mẫu thật
-        search/                ← search index (tìm gần đúng)
-        images/                ← Store (ghi file nguyên tử, thumbnail), CacheJob
-      user/                    ← auth/ (handler, service, session, google, reauth; (P2) password, otp, totp, recovery, mailer),
-                                 appearance/, favourite/, heartbeat/ (1c: handler + service + dọn bản ghi cũ)
-      chatbot/                 ← trả lời theo mẫu câu (rules.json); đứng riêng vì sẽ lớn thêm khi dùng AI
-      explore/                 ← quiz/, rewards/
-      money/                   ← payment/ (nạp, gói, lịch sử, cổng giả), credit/ (sổ credit)
-      crm/                     ← events/, segment/, journey/, campaign/, push/ (Sender FCM HTTP v1, RandomPokemonJob)
-      release/                 ← flags/, appconfig/ (B23: phiên bản app tối thiểu, middleware 426)
-    admin/                     ← (1c) dashboard /admin; admin.go chỉ nối các phần (B45)
-      auth/                    ← đăng nhập, phiên, CSRF, giới hạn số lần đăng nhập
-      ui/                      ← khung trang: site.go, screen.go, funcs.go (hàm cho template), templates/, static/ (B47)
-        menu/                  ← sidebar, đường dẫn các trang, tab Money
-        table/                 ← cột, bộ lọc, phân trang
-        form/                  ← bước xác nhận, ô chọn, chống gửi hai lần
-        widget/                ← nhãn trạng thái, biểu đồ, dòng "cũ → mới"
-        format/                ← chữ cho giờ, tiền, dung lượng, email che
-      pages/<nhóm>/<trang>/    ← mỗi trang một thư mục = một package: code Go, *.html, test
-        monitor/ users/ crm/ features/ money/   ← đúng năm nhóm của menu
-      tests/                   ← test nhìn cả dashboard: menu, hộp thoại, file tĩnh, cột, cấu trúc
-      testsupport/             ← server/ (dựng dashboard, gửi request), seed/ (dữ liệu mẫu), fakes/; chỉ test được import
-    platform/                  ← nền dùng chung, không biết nghiệp vụ
-      config/                  ← Config struct + Load() từ env
-      server/                  ← router, health, graceful shutdown
-      httpx/                   ← middleware, writeJSON, writeError (api.md §7), parse/validate query
-      db/                      ← Open(), migrations/*.sql (embed), queries/*.sql, sqlc output (db/sqlc)
-      clock/                   ← interface Clock (test được thời gian)
-      monitor/                 ← bộ thu số liệu cho dashboard, không import admin / feature
-        jobstatus/             ← (1c) registry trạng thái job nền (lần chạy / lỗi gần nhất)
-        logbuf/                ← (1c) slog handler giữ N dòng log gần nhất trong RAM
-        machine/               ← (B21) bộ nhớ, đĩa, trạng thái backup
-        traffic/               ← (B20) middleware đếm request theo route
-  deploy/scripts/              ← setup/, secrets/, release/, backup/, ci/, vps/, lib/ (từng script: README.md trong đó)
-  deploy/config/               ← caddy/, systemd/, env/<env>.env.example, launchd/; (P2) litestream.yml
-  deploy/test/run.sh           ← kiểm script (make deploy-check)
-  docs/                        ← README, plan, api, tasks, decisions; ops/ (deploy, runbook); archive/ (lịch sử)
-  sqlc.yaml, Makefile, .golangci.yml, .env.example, CLAUDE.md
+cmd/server/          main.go (khởi động, tắt) + services / routes / jobs / admin / push.go (nối dependency)
+internal/
+  feature/           phục vụ app: <nhóm>/<tính năng>/; pokemon/ và chatbot/ đứng riêng
+  admin/             dashboard /admin (§8b)
+  platform/          nền dùng chung, không biết nghiệp vụ: config, server, httpx, db, clock, monitor
+deploy/
+  scripts/           setup/, secrets/, release/, backup/, ci/, vps/, lib/
+  config/            caddy/, systemd/, env/<env>.env.example, launchd/, ci/
+  test/run.sh        kiểm script (make deploy-check)
+docs/                mục lục: README.md
 ```
 
-Phân lớp **handler → service → store (sqlc)**. Handler chỉ parse / validate / map lỗi; service chứa nghiệp vụ và nhận interface (store, clock, mailer, pokeapi client) để test bằng fake.
+Từng package làm gì, code mới đặt ở đâu, chiều import: [internal/README.md](../internal/README.md). Từng script: [deploy/scripts/README.md](../deploy/scripts/README.md).
+
+Phân lớp **handler → service → store (sqlc)**. Handler chỉ parse / validate / map lỗi; service chứa nghiệp vụ và nhận interface (store, clock, Google verifier, PokeAPI client) để test bằng fake.
 
 ## 4. Storage (SQLite)
 
+Schema thật nằm ở [`internal/platform/db/migrations/`](../internal/platform/db/migrations/) (cột có comment giải thích). Bảng theo migration:
+
+| Migration | Bảng | Dùng cho |
+|---|---|---|
+| `001` | `pokemon`, `pokemon_detail`, `sync_state` | Cache PokeAPI (§5) |
+| `002`, `006` | `users`, `user_identities`, `sessions` | Tài khoản, phiên, xoay refresh token (§7) |
+| `003` | `favourites` | §8 |
+| `004` | `push_sends` | Push Pokémon ngẫu nhiên (§8a) |
+| `005` | `client_installations` | Heartbeat (§8b) |
+| `007` | `app_config`, `app_config_history` | Phiên bản app tối thiểu (§9) |
+| `008` | `feature_flags`, `feature_flag_users`, `feature_flag_history` | Cờ tính năng |
+| `009` | `credit_accounts`, `credit_entries` | Sổ credit |
+| `010` | `events` | Sự kiện |
+| `011` | `quizzes`, `quiz_options`, `quiz_answers` | Quiz |
+| `012`, `024` | `chatbot_replies` | Chatbot (`024` đổi tên từ `chat_replies`) |
+| `013` | `rewards`, `cart_items`, `reward_orders`, `reward_order_items` | Kho quà |
+| `014` | `virtual_cards`, `virtual_card_entries` | Thẻ ảo |
+| `015` | `payments`, `payment_transactions` | Thanh toán giả lập |
+| `016` | `subscriptions`, `subscription_periods`, `test_accounts` | Gói |
+| `017` | `user_appearance` | Avatar, khung, giao diện, icon |
+| `018` | cột `demo` ở `users`, `events`, `client_installations` | Dữ liệu giả ở local / dev |
+| `019` | `segments`, `segment_history` | Nhóm user |
+| `020`, `021` | `campaigns`, `campaign_entries`, `campaign_messages`, `campaign_push_deliveries`, `message_preferences`, `device_tokens`, `crm_state` | Chiến dịch |
+
+`022`, `023` chỉ sửa dữ liệu (đổi deeplink và tên cờ). Ràng buộc quan trọng của các bảng Phase 3: §13.2.
+
+- Migration **chỉ tiến**, không sửa file đã merge, luôn tương thích ngược để rollback binary không vỡ DB.
+- Thời gian lưu epoch millis UTC. `users.password_hash` luôn NULL cho tới Phase 2.
+- URL ảnh **không lưu trong DB**, dựng từ `PUBLIC_IMAGE_BASE_URL` khi trả response.
+- Ghi DB qua **một** `*sql.DB` có `SetMaxOpenConns(1)` (SQLite chỉ một writer); đọc qua pool riêng. Tránh lỗi `SQLITE_BUSY`.
+- Giới hạn của SQLite: chỉ chạy được trên **một máy**. Nếu sau này cần nhiều instance thì chuyển Postgres.
+
+**(P2)** Bảng dự kiến, migration lấy số kế tiếp lúc làm:
+
 ```sql
--- 001_pokemon.sql
-CREATE TABLE pokemon (
-  id           INTEGER PRIMARY KEY,           -- id PokeAPI
-  name         TEXT NOT NULL UNIQUE,
-  position     INTEGER NOT NULL UNIQUE,       -- thứ tự trong /pokemon của PokeAPI (không sắp theo id: form 10001+ nằm cuối)
-  types        TEXT NOT NULL DEFAULT '[]',    -- JSON array key, điền khi có detail
-  image_status TEXT NOT NULL DEFAULT 'pending' CHECK (image_status IN ('pending','cached','missing')),
-  updated_at   INTEGER NOT NULL               -- epoch millis (toàn bộ thời gian lưu kiểu này)
-);
-CREATE TABLE pokemon_detail (
-  pokemon_id INTEGER PRIMARY KEY REFERENCES pokemon(id) ON DELETE CASCADE,
-  payload    TEXT NOT NULL,                   -- JSON đã map sẵn theo api.md §3.2 (không có URL ảnh)
-  fetched_at INTEGER NOT NULL
-);
-CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL);
-
--- 002_auth.sql (Phase 1)
-CREATE TABLE users (
-  id                TEXT PRIMARY KEY,         -- UUID v7
-  email             TEXT NOT NULL UNIQUE COLLATE NOCASE,  -- đã trim + lowercase
-  email_verified_at INTEGER,                  -- NULL = chưa xác thực (Phase 1: user Google luôn đã xác thực)
-  password_hash     TEXT,                     -- NULL = không có mật khẩu (Phase 1: luôn NULL; P2 mới dùng)
-  display_name      TEXT NOT NULL,
-  created_at        INTEGER NOT NULL
-);
-CREATE TABLE user_identities (                -- tài khoản liên kết bên ngoài
-  provider   TEXT NOT NULL,                   -- 'google'
-  subject    TEXT NOT NULL,                   -- claim `sub` của Google
-  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  email      TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  PRIMARY KEY (provider, subject)
-);
-CREATE TABLE sessions (
-  id           TEXT PRIMARY KEY,
-  user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  token_hash   BLOB NOT NULL UNIQUE,          -- SHA-256(token), không lưu token gốc
-  device_name  TEXT,                          -- từ header X-Device-Name do client gửi
-  created_at   INTEGER NOT NULL,
-  last_used_at INTEGER NOT NULL,
-  expires_at   INTEGER NOT NULL
-);
-CREATE INDEX sessions_user ON sessions(user_id);
-
--- 003_favourite.sql (Phase 1)
-CREATE TABLE favourites (
-  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  pokemon_id INTEGER NOT NULL REFERENCES pokemon(id),   -- giữ được vì Phase 1 đã có bảng pokemon (B04)
-  added_at   INTEGER NOT NULL,
-  PRIMARY KEY (user_id, pokemon_id)
-);
-
--- 004_push.sql (Phase 1b)
-CREATE TABLE push_sends (                     -- một hàng = một mốc của một topic đã xử lý (kể cả khi gửi lỗi)
-  topic      TEXT NOT NULL,
-  slot_at    INTEGER NOT NULL,                -- mốc gửi (epoch millis, 00:00 UTC + k × interval)
-  pokemon_id INTEGER NOT NULL,
-  status     TEXT NOT NULL CHECK (status IN ('pending','sent','failed')),
-  message_id TEXT,                            -- name FCM trả về khi sent
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL,
-  PRIMARY KEY (topic, slot_at)
-);
-
--- 005_heartbeat.sql (Phase 1c)
-CREATE TABLE client_installations (           -- một hàng = một bản cài app (api.md §11)
-  installation_id TEXT PRIMARY KEY,           -- UUID client tự sinh
-  platform        TEXT NOT NULL CHECK (platform IN ('android','ios')),
-  flavor          TEXT NOT NULL,
-  app_version     TEXT NOT NULL,
-  build_number    INTEGER NOT NULL,
-  os_version      TEXT NOT NULL,
-  device_model    TEXT NOT NULL,
-  locale          TEXT NOT NULL,
-  push_enabled    INTEGER NOT NULL,           -- 0 / 1
-  user_id         TEXT REFERENCES users(id) ON DELETE SET NULL,  -- NULL = chưa đăng nhập
-  first_seen_at   INTEGER NOT NULL,
-  last_seen_at    INTEGER NOT NULL
-);
-CREATE INDEX client_installations_last_seen ON client_installations(last_seen_at);
-
--- 006_session_rotation.sql (Phase 1e): refresh token xoay vòng (§7.1). sessions.token_hash từ nay là hash của refresh token hiện tại
-ALTER TABLE sessions ADD COLUMN prev_token_hash BLOB;    -- hash refresh token ngay trước lần xoay gần nhất
-ALTER TABLE sessions ADD COLUMN rotated_at      INTEGER; -- lúc xoay gần nhất (epoch millis); NULL = chưa xoay
-CREATE INDEX sessions_prev_token ON sessions(prev_token_hash);
-
--- (P2) email + OTP: migration lấy số kế tiếp lúc làm (007 đã là app_config, B24)
+-- email + OTP
 CREATE TABLE otp_codes (
   id          TEXT PRIMARY KEY,
   email       TEXT NOT NULL COLLATE NOCASE,
@@ -226,7 +149,7 @@ CREATE TABLE otp_codes (
 );
 CREATE INDEX otp_email_purpose ON otp_codes(email, purpose, created_at);
 
--- (P2) MFA: migration lấy số kế tiếp lúc làm
+-- MFA
 ALTER TABLE users ADD COLUMN totp_secret_enc BLOB;     -- AES-GCM; có khi đang setup hoặc đã bật
 ALTER TABLE users ADD COLUMN totp_enabled_at INTEGER;  -- NULL = chưa bật 2FA
 ALTER TABLE users ADD COLUMN totp_last_step  INTEGER;  -- chống dùng lại cùng một mã TOTP
@@ -245,12 +168,6 @@ CREATE TABLE recovery_codes (
   PRIMARY KEY (user_id, code_hash)
 );
 ```
-
-- Migration **chỉ tiến**, không sửa file đã merge: Phase 1 chỉ tạo bảng cần dùng; Phase 2 thêm bảng / cột bằng migration mới (`ALTER TABLE ... ADD COLUMN` nullable, tương thích ngược). Số thứ tự file thực tế theo thứ tự merge.
-
-- URL ảnh **không lưu trong DB**, dựng từ `PUBLIC_IMAGE_BASE_URL` khi trả response.
-- Ghi DB qua **một** `*sql.DB` có `SetMaxOpenConns(1)` (SQLite chỉ một writer); đọc qua pool riêng. Tránh lỗi `SQLITE_BUSY`.
-- Giới hạn của SQLite: chỉ chạy được trên **một máy**. Nếu sau này cần nhiều instance thì chuyển Postgres; schema trên viết SQL chuẩn nên chuyển dễ.
 
 ## 5. Cache & đồng bộ PokeAPI
 
@@ -276,6 +193,7 @@ CREATE TABLE recovery_codes (
   - `pending` (chưa tải xong) hoặc `missing` (nguồn không có ảnh) → `{PUBLIC_IMAGE_BASE_URL}/placeholder.png` cho cả `imageUrl` lẫn `thumbnailUrl`. Không trả `null`.
 - `placeholder.png` nằm trong repo backend (nhúng bằng `embed`), được ghi vào `IMAGE_DIR` lúc khởi động nếu chưa có.
 - Khi ảnh tải xong, URL trong response đổi từ placeholder sang URL thật. Client tải ảnh mới vì URL khác (list có `max-age=300`, nên chậm nhất 5 phút sau sẽ thấy). Ảnh thật và placeholder đều không bao giờ đổi nội dung, nên giữ được header `immutable`.
+- Cùng thư mục còn có `quiz/` (bóng đen) và `cards/` (thẻ bài), §13.3.
 - Dung lượng ≈ 200–400 MB (artwork) + ~50 MB (thumbnail).
 - Caddy phục vụ `/images/*` với `Cache-Control: public, max-age=31536000, immutable`. Local: `SERVE_IMAGES=true` để Go tự phục vụ bằng `http.FileServer`.
 
@@ -368,17 +286,15 @@ Phase 1 chỉ `DELETE /v1/me` cần `reauth`. Không cần SMTP ở Phase 1 nh�
 ### 7.7. Bảo vệ chung
 
 - (1c) Dashboard `/admin`: đăng nhập riêng, 5 lần / phút / IP (§8b).
-- Rate limit theo IP: IP thật lấy từ `X-Forwarded-For` (Caddy tự thêm) **chỉ khi** kết nối đến từ `127.0.0.1` và `TRUSTED_PROXY=true`; ngược lại dùng địa chỉ kết nối. Không có Cloudflare nên không dùng `CF-Connecting-IP`. Giới hạn: `/v1/auth/*` (cả `refresh`) 10 / phút; còn lại 120 / phút. (P2) Thêm giới hạn theo email ở login (10 lần sai / 15 phút → `429`).
+- Rate limit theo IP: IP thật lấy từ `X-Forwarded-For` (Caddy tự thêm) **chỉ khi** kết nối đến từ `127.0.0.1` và `TRUSTED_PROXY=true`; ngược lại dùng địa chỉ kết nối. Không có Cloudflare nên không dùng `CF-Connecting-IP`. Giới hạn: `/v1/auth/*` (cả `refresh`) 10 / phút; còn lại 120 / phút; gửi form trang `/pay` thêm giới hạn 30 / phút. (P2) Thêm giới hạn theo email ở login (10 lần sai / 15 phút → `429`).
 - Body tối đa 16 KB.
 - Log **không bao giờ** ghi mật khẩu, OTP, token (access / refresh / session), khóa ký JWT, secret TOTP, ID token, header `Authorization`.
-- Job dọn dẹp hằng ngày: session hết hạn; (P2) OTP / mfa challenge hết hạn.
+- Job dọn dẹp hằng ngày (§13.5): session hết hạn; (P2) OTP / mfa challenge hết hạn.
 - (P2) Email gửi khi có sự kiện bảo mật: bật / tắt 2FA, đổi mật khẩu, liên kết Google.
 
-### 7.8. CORS (cho web client sau này)
+### 7.8. CORS (chưa làm)
 
-- `CORS_ALLOWED_ORIGINS` rỗng (mặc định) → không trả header CORS; app native không cần CORS.
-- Có giá trị → middleware CORS chỉ cho phép đúng các origin đó, cho phép header `Authorization`, `Content-Type`, `Accept-Language`, `X-Device-Name`.
-- Web client cũng dùng `Authorization: Bearer` như mobile. Nếu muốn lưu token bằng cookie `HttpOnly` thay vì JS storage thì đó là thay đổi API, làm sau (thêm `/v2` hoặc endpoint riêng).
+Server không trả header CORS: app native không cần. Khi có web client gọi API từ trình duyệt mới thêm: chỉ cho đúng các origin đã khai, header `Authorization`, `Content-Type`, `Accept-Language`, `X-Device-Name` và các header `X-App-*`, `X-Installation-Id`, `X-Session-Id` (api.md). Web client cũng dùng `Authorization: Bearer`.
 
 ## 8. Favourite
 
@@ -392,15 +308,15 @@ Phase 1 chỉ `DELETE /v1/me` cần `reauth`. Không cần SMTP ở Phase 1 nh�
 
 Hợp đồng tin (topic, lịch, payload): [api.md §10](api.md#10-push-notification-pokémon-ngẫu-nhiên-phase-1b).
 
-- **Gửi theo topic**, không lưu FCM token: không cần bảng thiết bị, không cần API đăng ký, người chưa đăng nhập vẫn nhận. Gửi theo user (vd. "Pokémon trong favourite của bạn") để phase sau.
-- **`push.Sender`** (interface `Send(ctx, Message) (messageID string, err error)`): bản thật gọi `POST https://fcm.googleapis.com/v1/projects/<FCM_PROJECT_ID>/messages:send` qua `google.golang.org/api/fcm/v1` (đã có module `google.golang.org/api`, không thêm dependency), xác thực bằng service account (scope `https://www.googleapis.com/auth/firebase.messaging`). Test dùng fake. Lỗi 4xx (sai topic / payload) không retry; 5xx / 429 / mạng retry 3 lần backoff (≤ thời gian còn lại của mốc).
+- **Gửi theo topic**, không lưu FCM token: không cần bảng thiết bị, không cần API đăng ký, người chưa đăng nhập vẫn nhận. Push theo từng user là phần khác, thuộc chiến dịch CRM (§13.8).
+- **`push.Sender`** (interface `Send(ctx, Message) (messageID string, err error)`): bản thật gọi `POST https://fcm.googleapis.com/v1/projects/<FCM_PROJECT_ID>/messages:send` qua `google.golang.org/api/fcm/v1`, xác thực bằng service account (scope `https://www.googleapis.com/auth/firebase.messaging`). Test dùng fake. Lỗi 4xx (sai topic / payload) không retry; 5xx / 429 / mạng retry 3 lần backoff (≤ thời gian còn lại của mốc).
 - **`RandomPokemonJob`** (một goroutine, dừng theo `context` như các job khác; mỗi topic trong `PUSH_TOPICS` một lịch riêng):
   1. Mốc hiện tại `slot = floor((now - 00:00 UTC hôm nay) / interval) × interval` (dùng `Clock`); ngủ tới mốc kế tiếp.
   2. Tới mốc: `INSERT INTO push_sends (topic, slot_at, pokemon_id, status='pending')`; trùng khóa → mốc này đã xử lý (instance trước, trước khi restart) → bỏ qua. **Ghi trước rồi mới gửi**: crash giữa chừng thì lần sau thấy hàng `pending` và không gửi lại (thà mất một tin còn hơn gửi trùng).
   3. Chọn Pokémon: ngẫu nhiên trong `pokemon` có `position >= 0`, trừ `pokemon_id` của 50 hàng mới nhất của topic đó; catalog chưa sync (rỗng) → bỏ mốc, log warn, không ghi hàng.
   4. Gửi; cập nhật `status = 'sent'` + `message_id`, hoặc `'failed'` (log lỗi, không gửi lại ở mốc này).
   5. Khởi động: mốc hiện tại chưa có hàng và `now - slot <= min(interval / 2, 15 phút)` → gửi ngay (restart / deploy ngay sau mốc không làm mất tin); quá hạn → chờ mốc sau.
-- Dọn `push_sends` cũ hơn 30 ngày (chung job dọn hiện có hoặc trong job này).
+- Job này cũng dọn `push_sends` cũ hơn 30 ngày.
 - Log mỗi lần gửi: topic, slot, pokemon id, message id hoặc lỗi. Không log nội dung credential.
 
 ## 8b. Giám sát: heartbeat + dashboard (Phase 1c)
@@ -409,9 +325,9 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 
 **Heartbeat client** (`internal/feature/user/heartbeat`, hợp đồng api.md §11): validate → upsert `client_installations` theo `installation_id` (giữ `first_seen_at`); Bearer hợp lệ → gắn `user_id`, sai → bỏ qua (không 401). Job dọn hằng ngày xóa hàng có `last_seen_at` cũ hơn 90 ngày.
 
-**Heartbeat backend** (`internal/platform/monitor/jobstatus`): mỗi job nền (catalog sync, warmup, image cache, push theo từng topic, dọn dẹp) báo `Start` / `Finish(err)` vào một registry trong RAM; dashboard hiện lần chạy gần nhất, thời lượng, lỗi gần nhất, lần chạy kế (nếu job biết). Không lưu DB (restart thì reset, có ghi thời điểm khởi động).
+**Heartbeat backend** (`internal/platform/monitor/jobstatus`): mỗi job nền (§13.5) báo `Start` / `Finish(err)` vào một registry trong RAM; dashboard hiện lần chạy gần nhất, thời lượng, lỗi gần nhất, lần chạy kế (nếu job biết). Không lưu DB (restart thì reset, có ghi thời điểm khởi động).
 
-**Log gần nhất** (`internal/platform/monitor/logbuf`): `slog.Handler` bọc handler JSON hiện có, ghi thêm mỗi record vào ring buffer **2.000 dòng** trong RAM (mất khi restart; lịch sử đầy đủ vẫn ở `journalctl`). Lý do không đọc journald: user `pokepoke` không có quyền đọc journal, cấp quyền thì đọc được log của cả máy. Log vốn không chứa secret (§7.7) nên hiển thị được nguyên văn. (B19) Request `/admin` và `/admin/*` có status < 400 **không** ghi log `request` (trang Tổng quan tự tải lại 30 s sẽ đẩy log thật khỏi buffer); 4xx / 5xx và log sự kiện của dashboard vẫn ghi, Caddy access log vẫn có mọi request.
+**Log gần nhất** (`internal/platform/monitor/logbuf`): `slog.Handler` bọc handler JSON hiện có, ghi thêm mỗi record vào ring buffer **2.000 dòng** trong RAM (mất khi restart; lịch sử đầy đủ vẫn ở `journalctl`). Lý do không đọc journald: user của backend không có quyền đọc journal, cấp quyền thì đọc được log của cả máy. Log vốn không chứa secret (§7.7) nên hiển thị được nguyên văn. (B19) Request `/admin` và `/admin/*` có status < 400 **không** ghi log `request` (trang Tổng quan tự tải lại 30 s sẽ đẩy log thật khỏi buffer); 4xx / 5xx và log sự kiện của dashboard vẫn ghi, Caddy access log vẫn có mọi request.
 
 **Đăng nhập** (`internal/admin/auth`):
 - Một tài khoản: `ADMIN_USERNAME` (mặc định `admin`) + `ADMIN_PASSWORD_HASH` (bcrypt, tạo bằng `deploy/scripts/secrets/secrets.sh gen-admin <env>` trên Mac, deploy.md §6b). `ADMIN_PASSWORD_HASH` rỗng → mọi path `/admin*` trả 404 (tắt dashboard). Chưa có phân quyền.
@@ -420,9 +336,7 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 - Rate limit `POST /admin/login`: 5 / phút / IP (cùng cách lấy IP §7.7) → `429`. Log mỗi lần đăng nhập thành công / thất bại (không log mật khẩu).
 - Mọi trang `/admin*` (trừ login): chưa đăng nhập → 303 về `/admin/login`. Header: `Cache-Control: no-store` (riêng `/admin/static/*`: `public, max-age=31536000, immutable`, trang liên kết bằng `?v=<version>`), `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'`, `Referrer-Policy: same-origin`. Form POST chỉ nhận khi `Origin` (nếu có) trùng `PUBLIC_BASE_URL`, hoặc `Origin: null` kèm `Sec-Fetch-Site: same-origin` (chống CSRF thêm cho `SameSite`).
 
-**Trang** (HTML render ở server bằng `html/template`, CSS nhúng, một script nhỏ tự viết, không thư viện JS; bảng có phân trang đơn giản bằng query `?page=`):
-
-**Trình bày** (B18, B44): chữ trên giao diện bằng tiếng Anh, CSS thuần + `<details>` + `title`, một script nhỏ tự viết (`ui/static/admin.js`, không thư viện), hỗ trợ dark mode (`prefers-color-scheme`). Làm cho **desktop trước** (1280–1920 px); cửa sổ hẹp chỉ cần không vỡ. **Mỗi chỉ số** có một dòng mô tả luôn hiện dưới giá trị (đo cái gì, cửa sổ thời gian, nguồn, khi nào là có vấn đề); mỗi mục có câu giới thiệu; **mỗi cột** của mọi bảng có giải thích (`title` trên `<th>` + khối "What do these columns mean?" dưới bảng, chữ giải thích nằm ở `columns.go` của từng trang (`internal/admin/pages/<nhóm>/<trang>`)). Thời gian hiện dạng tương đối ("3 min ago", "in 12 min", tính theo `Clock`) kèm UTC tuyệt đối. Màu nhấn theo env: dev xanh dương, qa hổ phách, prod đỏ.
+**Trình bày** (B18, B44): HTML render ở server bằng `html/template`, chữ trên giao diện bằng tiếng Anh, CSS thuần + `<details>` + `title`, một script nhỏ tự viết (`ui/static/admin.js`, không thư viện), hỗ trợ dark mode (`prefers-color-scheme`). Làm cho **desktop trước** (1280–1920 px); cửa sổ hẹp chỉ cần không vỡ. **Mỗi chỉ số** có một dòng mô tả luôn hiện dưới giá trị (đo cái gì, cửa sổ thời gian, nguồn, khi nào là có vấn đề); mỗi mục có câu giới thiệu; **mỗi cột** của mọi bảng có giải thích (`title` trên `<th>` + khối "What do these columns mean?" dưới bảng, chữ giải thích nằm ở `columns.go` của từng trang (`internal/admin/pages/<nhóm>/<trang>`)). Thời gian hiện dạng tương đối ("3 min ago", "in 12 min", tính theo `Clock`) kèm UTC tuyệt đối. Màu nhấn theo env: dev xanh dương, qa hổ phách, prod đỏ.
 
 **Lịch sử thay đổi** (B46): chỉ ghi cái gì đã đổi, mỗi trường một dòng, chữ như trên form (`Rollout 0% → 100%`, `iOS minimum version 1.6.0 → 1.7.0`, `Feature off → on`; `0.0.0` đọc là "any version"), giá trị cũ mờ, mới đậm; lần lưu đầu của một flag là một câu "First set up: …"; trạng thái đầy đủ sau khi đổi nằm trong `<details>`. Dùng chung template `ui/templates/changes.html` (flag, phiên bản app, segment). Dòng cũ trong DB giữ nguyên định dạng, dòng không đọc được thì hiện nguyên văn.
 
@@ -434,7 +348,7 @@ Danh sách mà hành động duy nhất của một dòng là mở đúng thứ 
 |---|---|
 | Monitor (chỉ backend) | Overview, Traffic, Log, Push |
 | Users | Users, Devices |
-| CRM | Events, Journeys, Segments (chiến dịch B41–B43 vào đây) |
+| CRM | Events, Journeys, Segments, Campaigns |
 | Features | Feature flags, App versions, Quizzes, Chatbot, Rewards |
 | Money | Credit, Transactions, Subscriptions, Test cards |
 
@@ -457,8 +371,8 @@ Header một hàng mảnh (tên, nhãn env, Log out) với dải màu env. Ba tr
 | `/admin/users` | **Users** (B22, tab riêng để Tổng quan không quá dài): tổng user, user mới 24 giờ / 7 ngày / 30 ngày, phiên còn hạn và user đang đăng nhập (`sessions.expires_at`), tổng favourite, user có ≥ 1 favourite, trung bình mỗi user; top 10 Pokémon được thích (id, tên, số user); biểu đồ 30 ngày (ngày UTC) user mới (`users.created_at`) và bản cài mới (`client_installations.first_seen_at`). Không hiện tên / email. Không có lịch sử thiết bị hoạt động theo ngày (chỉ lưu `last_seen_at`), không thêm bảng / migration |
 | `/admin/push` | **Push**: mỗi topic trong `PUSH_TOPICS` (interval, mốc kế tiếp, kết quả mốc gần nhất); bảng `push_sends` gần nhất (topic, mốc, Pokémon, trạng thái, `message_id`), lọc theo topic / trạng thái; đếm sent / failed 7 ngày |
 | `/admin/traffic` | **Traffic** (B20): request 24 giờ gần nhất (giờ UTC hiện tại + 23 giờ trước), đếm trong RAM bởi `internal/platform/monitor/traffic` (middleware), gom theo **mẫu route** của `ServeMux` (không theo path thô; không khớp route → `(unmatched)`), bỏ `/admin*`, tính cả `/health/*`: tổng 24 giờ / 60 phút, tỉ lệ 4xx / 5xx, p95; biểu đồ cột theo giờ (CSS); bảng theo route (4xx, 5xx, % lỗi = 5xx / request, p50, p95 = cận trên của bucket histogram 5–5000 ms) |
-| `/admin/app` | **App** (B24, sửa dữ liệu): mỗi nền tảng hiện giá trị đang dùng, form sửa min / latest / update URL (`MAJOR.MINOR.PATCH`, min ≤ latest, URL `https://` ≤ 512 ký tự) và cảnh báo số thiết bị hoạt động 30 ngày thấp hơn mức tối thiểu. Lưu hai bước: `POST /admin/app` hiện tóm tắt (diff cũ → mới, số thiết bị sẽ bị chặn), `POST /admin/app/apply` mới ghi. Cả hai cần token CSRF của phiên (HMAC, so hằng thời gian) cộng kiểm `Origin` / `Sec-Fetch-Site` sẵn có → 403. Dưới form: 10 thay đổi gần nhất |
-| `/admin/features` | **Features** (B25): mọi cờ khai báo trong code (bật chung, Android / iOS + phiên bản tối thiểu, tỉ lệ mở, số user bật riêng); cờ bật mà chưa ai thấy (0% và không có user riêng, hoặc tắt cả hai nền tảng) thì cảnh báo; `?key=` để sửa một cờ, thêm user bằng email chính xác (gửi qua POST), gỡ user; 20 thay đổi gần nhất. Mọi lần ghi hai bước + CSRF, email hiện dạng che. Cờ giữ trong RAM (`flags.Service`, một process mỗi env nên không nạp lại định kỳ: sửa tay DB thì phải restart); bảng ở migration `008` |
+| `/admin/app` | **App versions** (B24, sửa dữ liệu): mỗi nền tảng hiện giá trị đang dùng, form sửa min / latest / update URL (`MAJOR.MINOR.PATCH`, min ≤ latest, URL `https://` ≤ 512 ký tự) và cảnh báo số thiết bị hoạt động 30 ngày thấp hơn mức tối thiểu. Lưu hai bước: `POST /admin/app` hiện tóm tắt (diff cũ → mới, số thiết bị sẽ bị chặn), `POST /admin/app/apply` mới ghi. Cả hai cần token CSRF của phiên (HMAC, so hằng thời gian) cộng kiểm `Origin` / `Sec-Fetch-Site` sẵn có → 403. Dưới form: 10 thay đổi gần nhất |
+| `/admin/features` | **Feature flags** (B25): mọi cờ khai báo trong code (bật chung, Android / iOS + phiên bản tối thiểu, tỉ lệ mở, số user bật riêng); cờ bật mà chưa ai thấy (0% và không có user riêng, hoặc tắt cả hai nền tảng) thì cảnh báo; `?key=` để sửa một cờ, thêm user bằng email chính xác (gửi qua POST), gỡ user; 20 thay đổi gần nhất. Mọi lần ghi hai bước + CSRF, email hiện dạng che. Cờ giữ trong RAM (`flags.Service`, một process mỗi env nên không nạp lại định kỳ: sửa tay DB thì phải restart); bảng ở migration `008` |
 | `/admin/credit` | **Credit** (B26): tìm tài khoản bằng email chính xác (POST), số dư + lịch sử (50 dòng mỗi trang, `?user=&before=`), cộng / trừ 1–10.000 kèm ghi chú bắt buộc; lưu hai bước + CSRF, form xác nhận mang mã dùng một lần (`admin:<nonce>`) nên gửi hai lần chỉ ghi một lần. Xem trang không tạo tài khoản credit; bảng ở migration `009` |
 | `/admin/events` | **Events** (B27, chỉ đọc): số sự kiện theo tên + nguồn trong 24 giờ / 7 ngày (theo giờ xảy ra), 100 sự kiện mới nhất, lọc `?name=&source=` (chỉ nhận giá trị trong danh sách); user hiện email dạng che, ID bản cài / phiên rút còn 8 ký tự. Bảng ở migration `010` |
 | `/admin/journeys` | **Journeys** (B39, §13.8): sơ đồ luồng SVG, phễu, dòng thời gian + hồ sơ một user (tìm bằng email đúng qua POST); bộ lọc ngày (giờ VN, tối đa 30), nền tảng, dữ liệu thật / giả; chỉ đọc. Riêng `ENV` `local` / `dev`: tạo / xóa dữ liệu giả (hai bước + CSRF + mã dùng một lần; qa / prod không có route). Migration `018` |
@@ -467,8 +381,9 @@ Header một hàng mảnh (tên, nhãn env, Log out) với dải màu env. Ba tr
 | `/admin/quizzes` | **Quizzes** (B29): tạo một quiz (tên hoặc số Pokédex, 3 tên sai được gợi ý, sửa được), tạo hàng loạt tối đa 50 (ngẫu nhiên hoặc theo danh sách, luôn ở trạng thái tắt, báo Pokémon bị bỏ qua), bảng có bóng đen cạnh đáp án và 4 lựa chọn, lọc theo trạng thái (chờ duyệt / bật / tắt), 50 quiz mỗi trang (`?state=&before=`), bật / tắt nhiều quiz một lúc, tỉ lệ trả lời đúng. Không sửa được quiz. Mọi lần ghi hai bước + CSRF, form tạo mang mã dùng một lần (giữ trong RAM). CSP của trang thêm `img-src` theo origin của `PUBLIC_IMAGE_BASE_URL` |
 | `/admin/chatbot` | **Chatbot** (B31, không sửa dữ liệu): thử một câu bằng đúng bộ máy của app (form POST + CSRF nên câu không nằm trong URL; không trừ credit, không lưu, không log; hiện intent, giá, bubble, gợi ý, cách hiểu; câu sau nối tiếp câu trước), số tin theo intent 24 giờ / 7 ngày (từ sự kiện `chatbot_asked`), bảng mẫu câu từ `rules.json` |
 | `/admin/rewards` | **Rewards** (B32): tìm thẻ trên TCGdex (server gọi), thêm làm quà (tên, độ hiếm gợi ý sẵn, giá, số lượng; tạo ở trạng thái tắt), sửa tên / độ hiếm / giá, **cộng / bớt** kho 1..10.000 (một câu `UPDATE` có điều kiện, không xuống dưới 0, không ghi đè), bật / tắt, 50 đơn đã đổi mới nhất (email che). Mọi lần ghi hai bước + CSRF; thêm quà và đổi kho mang mã dùng một lần (RAM). CSP thêm `img-src` theo origin ảnh của server, và **chỉ** ở màn kết quả tìm / thêm quà thêm `https://assets.tcgdex.net` |
-| `/admin/cards` | **Cards** (B34, thanh toán giả lập): 8 thẻ ảo với số thẻ, tên, hạn, CVV, mã OTP, số dư, kiểu kết quả; `?id=&before=` chi tiết một thẻ và lịch sử (50 dòng mỗi trang, email che, giao dịch bị từ chối hiện mà không trừ); nạp thêm 1..100.000.000đ (số dư tối đa 1 tỷ) và đặt lại số dư ban đầu bằng một dòng mới. Hai bước + CSRF, form xác nhận mang mã dùng một lần (`admin:<nonce>`). Bảng ở migration `014` |
+| `/admin/cards` | **Test cards** (B34, thanh toán giả lập): 8 thẻ ảo với số thẻ, tên, hạn, CVV, mã OTP, số dư, kiểu kết quả; `?id=&before=` chi tiết một thẻ và lịch sử (50 dòng mỗi trang, email che, giao dịch bị từ chối hiện mà không trừ); nạp thêm 1..100.000.000đ (số dư tối đa 1 tỷ) và đặt lại số dư ban đầu bằng một dòng mới. Hai bước + CSRF, form xác nhận mang mã dùng một lần (`admin:<nonce>`). Bảng ở migration `014` |
 | `/admin/transactions` | **Transactions** (B36): mọi lần thu và hoàn, mới nhất trước, 50 dòng mỗi trang (`?before=`), lọc trạng thái, lọc một tài khoản bằng email đúng (POST, URL chỉ có `?user=<id>`), link giữ bộ lọc và vị trí; `?id=` chi tiết một giao dịch; hoàn tiền hai bước (CSRF + nonce). Email che |
+| `/admin/subscriptions` | **Subscriptions** (B37): danh sách gói, lọc theo trạng thái / gói / tài khoản test; mở một tài khoản bằng email đúng (POST); đánh dấu / bỏ tài khoản test bằng hai bước + CSRF. Bảng ở migration `016` |
 | `/admin/logs` | **Log**: ring buffer mới nhất trước, lọc theo mức (`INFO` / `WARN` / `ERROR`), theo `requestId`, theo chuỗi con; xem JSON đầy đủ của một dòng |
 
 ## 9. Quy ước API chung
@@ -476,10 +391,9 @@ Header một hàng mảnh (tên, nhãn env, Log out) với dải màu env. Ba tr
 - Prefix `/v1`. JSON `camelCase`, thời gian ISO-8601 UTC, id user là UUID string.
 - Lỗi: `{ "error": { "code": "...", "message": "...", "requestId": "..." } }`. `code` là hợp đồng ổn định để client map sang text đã dịch của mình; `message` chỉ để debug (tiếng Anh), client **không** hiển thị.
 - Header `X-Request-Id` ở mọi response, cũng có trong log.
-- Phân trang offset / limit, `limit` mặc định 20, tối đa 100.
+- Phân trang: danh sách Pokémon theo offset / limit (mặc định 20, tối đa 100); các danh sách của user theo cursor (mặc định 20, tối đa 50, api.md §14.2).
 - `/v1/pokemon*`: `Cache-Control: public, max-age=300` + `ETag`. `/v1/me/*`, `/v1/payments/*` và `/v1/auth/*`: `no-store`.
-- Tài liệu OpenAPI viết tay `openapi.yaml` trong repo backend (nguồn: api.md).
-
+- OpenAPI: chưa có, đã lên kế hoạch ở [contract-testing.md](contract-testing.md) (B58, B59).
 - Cổng phiên bản app (B23, `internal/feature/release/appconfig`, api.md §12): middleware chạy sau request id / log / rate limit, trước xác thực; `GET /v1/app-config`.
 - (B24) Giá trị của cổng **không phải biến môi trường** mà là dữ liệu vận hành trong DB: bảng `app_config` (mỗi nền tảng một hàng; không có hàng = `0.0.0`, không có `latestVersion` / `updateUrl`) và `app_config_history` (giá trị cũ / mới, thời điểm, người sửa, request id), migration `007`. `appconfig.Service` giữ bản chụp trong RAM, nạp lúc khởi động và thay ngay sau mỗi lần lưu; mỗi env một process và chỉ nó ghi nên không nạp lại định kỳ (sửa tay DB thì phải restart).
 
@@ -498,15 +412,15 @@ Mỗi môi trường một env file (`/etc/pokepoke/<env>.env`, deploy.md §5). 
 | `POKEAPI_BASE_URL` | `https://pokeapi.co/api/v2/` | | 1 |
 | `SYNC_ENABLED` / `SERVE_IMAGES` / `TRUSTED_PROXY` | `true` / `false` / `true` | | 1 |
 | `GOOGLE_CLIENT_IDS` | dev, qa: Web client ID của Firebase project `pokepoke2026`; prod: Web client ID của `pokepoke2026-prod` (phân tách bằng dấu phẩy nếu nhiều) | | 1 |
-| `CORS_ALLOWED_ORIGINS` | rỗng | | 1 |
 | `JWT_SIGNING_KEYS` | `kid:base64(32 byte)`, nhiều khóa ngăn cách bằng dấu phẩy, khóa đầu dùng để ký (vd. `k2026a:3q2+7w…=`). **Bắt buộc**, **mỗi môi trường một khóa** (sinh: `openssl rand -base64 32`). Mỗi khóa ≥ 32 byte sau giải mã, `kid` `[A-Za-z0-9_-]{1,32}` không trùng | ✅ | 1e |
 | `ACCESS_TOKEN_TTL` | rỗng = `15m` (Go duration, 1m–60m) | | 1e |
-| `CREDIT_WELCOME` | rỗng = `20` (0–1000000): credit tặng ở lần dùng đầu (§13.4) | | 3 |
-| `QUIZ_DAILY_LIMIT` / `QUIZ_CREDIT` / `QUIZ_RETRY_CREDIT` | rỗng = `10` (0–1000) / `10` / `5` (0–1000000) (§13.4) | | 3 |
+| `CREDIT_WELCOME` | rỗng = `20` (0–1000000): credit tặng ở lần dùng đầu | | 3 |
+| `QUIZ_DAILY_LIMIT` / `QUIZ_CREDIT` / `QUIZ_RETRY_CREDIT` | rỗng = `10` (0–1000) / `10` / `5` (0–1000000): số quiz mới mỗi ngày, credit khi đúng lần đầu / khi thử lại | | 3 |
+| `CHATBOT_CREDIT_COST` | rỗng = `1` (0–1000000): giá một câu chatbot được trả lời | | 3 |
 | `FCM_PROJECT_ID` | dev, qa: `pokepoke2026`; prod: `pokepoke2026-prod` (bắt buộc khi `PUSH_TOPICS` khác rỗng) | | 1b |
 | `FCM_CREDENTIALS_FILE` | rỗng = `$CREDENTIALS_DIRECTORY/fcm.json` (systemd `LoadCredential`, deploy.md §6a); local / test: đường dẫn file JSON | (file là bí mật) | 1b |
 | `ADMIN_USERNAME` | `admin` (mặc định khi rỗng) | | 1c |
-| `ADMIN_PASSWORD_HASH` | bcrypt (`$2a$…` / `$2b$…`), **mỗi môi trường một mật khẩu**; đặt trong dấu nháy đơn trong env file (hash có ký tự `$`). Rỗng = tắt dashboard | ✅ | 1c |
+| `ADMIN_PASSWORD_HASH` | bcrypt, **mỗi môi trường một mật khẩu**; đặt trong dấu nháy đơn trong env file (hash có ký tự `$`). Rỗng = tắt dashboard | ✅ | 1c |
 | `BACKUP_STATUS_FILE` | prod: `/var/lib/pokepoke/backup-status.json`; dev, qa: rỗng. File trạng thái do `deploy/scripts/vps/backup-prod.sh` ghi, dashboard đọc; rỗng = "not configured" | | 1c |
 | `PUSH_TOPICS` | `topic=interval`, ngăn cách bằng dấu phẩy. dev: `random-pokemon-dev=12h` (thử: `=5m`); qa: `random-pokemon-qa=12h,random-pokemon-stg=12h`; prod: `random-pokemon-prod=12h`. Rỗng = tắt push | | 1b |
 | `DATA_KEY` | 32 byte base64 (mã hóa secret TOTP), **mỗi môi trường một key** | ✅ | 2 |
@@ -516,26 +430,27 @@ Mỗi môi trường một env file (`/etc/pokepoke/<env>.env`, deploy.md §5). 
 | `SMTP_PASSWORD` | App Password 16 ký tự của Gmail | ✅ | 2 |
 | `MAIL_FROM` | `PokePoke <your.name@gmail.com>` (phải trùng tài khoản Gmail) | | 2 |
 
-- Biến nào thiếu / sai định dạng → backend thoát ngay lúc khởi động với thông báo rõ (không chạy với cấu hình nửa vời). Biến Phase 2 chỉ bắt buộc khi tính năng Phase 2 được bật.
+- Biến bắt buộc mà thiếu, hoặc biến nào sai định dạng → backend thoát ngay lúc khởi động với thông báo rõ (không chạy với cấu hình nửa vời). Biến Phase 2 chỉ bắt buộc khi tính năng Phase 2 được bật.
 - Local: `.env` (gitignore) + `.env.example`. VPS: `/etc/pokepoke/<env>.env` quyền `600`, owner `root` (systemd đọc bằng root trước khi hạ quyền). Mẫu không có bí mật: `deploy/config/env/<env>.env.example` (commit).
 - `PUSH_TOPICS`: interval dạng Go duration (`5m`, `6h`), ≥ 1 phút và **chia hết 24 tiếng** (để mốc luôn bắt đầu từ 00:00 UTC mỗi ngày); topic theo luật tên topic của FCM (`[a-zA-Z0-9-_.~%]+`), không trùng nhau. Sai → thoát lúc khởi động.
-- Phase 1e: `JWT_SIGNING_KEYS` là bí mật **trong env file** (lưu thêm một bản trong password manager). Lộ khóa → ai cũng ký được access token: thay khóa mới (bỏ khóa cũ ngay) và restart. Mất khóa → đặt khóa mới: access token đang có chết (client tự refresh), refresh token vẫn dùng được nên không ai bị đăng xuất.
-- Phase 1 **không có biến bí mật nào** (Web client ID không phải bí mật). Phase 1b: key JSON của service account FCM là bí mật, nhưng **không** nằm trong env file (systemd nạp riêng, deploy.md §6a). Phase 2: **mất `DATA_KEY` thì mọi user bật 2FA không đăng nhập được** → backup key riêng, an toàn (password manager), không để chung chỗ với backup DB.
+- Bí mật trong env file: `JWT_SIGNING_KEYS`, `ADMIN_PASSWORD_HASH`. Key service account FCM cũng là bí mật nhưng **không** nằm trong env file (systemd nạp riêng, deploy.md §6a). Web client ID không phải bí mật. Nguồn gốc của mọi secret là thư mục trên Mac (deploy.md §9a.3).
+- `JWT_SIGNING_KEYS`: lộ khóa → ai cũng ký được access token: thay khóa mới (bỏ khóa cũ ngay) và restart. Mất khóa → đặt khóa mới: access token đang có chết (client tự refresh), refresh token vẫn dùng được nên không ai bị đăng xuất.
+- (P2) **Mất `DATA_KEY` thì mọi user bật 2FA không đăng nhập được** → backup key riêng, an toàn (password manager), không để chung chỗ với backup DB.
 
 ## 11. Testing
 
 | Loại | Cách | Phạm vi |
 |---|---|---|
-| Unit | `testing`, table-driven | Mapper PokeAPI, chuẩn hóa / chấm điểm search, token (JWT, refresh, xoay vòng), Google login (nhánh §7.3), reauth Google với `Clock` giả; (P2) validate email / mật khẩu, OTP, TOTP, recovery code |
+| Unit | `testing`, table-driven | Mapper PokeAPI, chuẩn hóa / chấm điểm search, luật chatbot (kèm fuzz), Google login (nhánh §7.3), reauth |
 | PokeAPI client | `httptest.Server` trả JSON mẫu thật | Retry, timeout, 404 |
 | Store | SQLite file tạm (`t.TempDir()`), chạy migration thật | Mọi query sqlc, cascade |
-| HTTP | `httptest` + server dựng đủ với fake Google verifier (P2: fake mailer) | Mọi endpoint của phase hiện tại trong api.md: thành công, validate, 401 / 403 / 404 / 429 |
-| Token (1e) | `Clock` giả, SQLite tạm, `httptest` | JWT hợp lệ → vào được; hết hạn → `401 token_expired` (lệch ≤ 30 s vẫn nhận); sai chữ ký / `alg=none` / `alg` khác HS256 / sai `iss` / sai `aud` / `kid` lạ / chuỗi không phải JWT / refresh token dùng làm Bearer → `401 unauthorized`; khóa cũ còn trong danh sách vẫn kiểm được, khóa đã bỏ → 401; login trả đủ 4 field; refresh xoay vòng (token mới khác, `expires_at` + 60 ngày, `last_used_at` cập nhật); token cũ trong 60 s → vẫn cấp, ngoài 60 s → 401 + session bị xóa (token mới nhất cũng chết); refresh token hết hạn / sau logout / sau xóa phiên → 401; logout token lạ → 204; `GET /v1/me/sessions` đánh dấu `current` theo `sid`; xóa user → access token còn hạn gọi `/v1/me`, favourite → 401 (không 500); heartbeat với JWT hết hạn vẫn 204 không gắn user; validate `JWT_SIGNING_KEYS` / `ACCESS_TOKEN_TTL` sai → thoát; log không chứa token / khóa |
-| Phiên bản app (B23) | `httptest`, table-driven | So sánh phiên bản (hậu tố, sai định dạng); `/v1/app-config` (nền tảng đúng / thiếu / sai, mặc định, `Cache-Control`); middleware dưới / bằng / trên mức tối thiểu, thiếu / sai header, path ngoại lệ, cả hai nền tảng; (B24) mặc định khi chưa có hàng, lưu + lịch sử, bảng validate, cache đổi ngay sau khi lưu, `426` không cần restart, migration chạy được với binary cũ; tab App: render, CSRF thiếu / sai → 403, bước xác nhận hiện số thiết bị, áp dụng, lỗi validate, chưa đăng nhập → 303; dashboard hiện mức cấu hình + đánh dấu bản cài cũ |
-| Push (1b) | Fake `Sender`, `Clock` giả, SQLite tạm | Tính mốc (12h, 5m, qua nửa đêm UTC); restart trước / sau hạn `min(interval/2, 15m)`; không gửi trùng khi đã có hàng `pending` / `sent`; không lặp 50 Pokémon gần nhất; bỏ item ẩn; catalog rỗng; payload đúng api.md §10.3 (`ttl` = interval); 4xx không retry, 5xx retry; validate `PUSH_TOPICS` |
-| Heartbeat (1c) | `httptest` + SQLite tạm, `Clock` giả | Hợp lệ → 204 + upsert (giữ `first_seen_at`, cập nhật phần còn lại); từng field sai / thiếu / quá dài → 400 `invalid_body` + `fields`; Bearer hợp lệ gắn `user_id`, sai / hết hạn vẫn 204 không gắn; xóa user → `user_id` NULL; dọn > 90 ngày |
-| Dashboard (1c) | `httptest`, `Clock` giả | Hash rỗng → `/admin*` 404; chưa đăng nhập → 303; sai username / mật khẩu → cùng lỗi; đúng → cookie đủ cờ; hết 12 giờ → 303; logout xóa phiên; quá 5 lần / phút → 429; `Origin` lạ → 403; header bảo mật có mặt; mỗi trang render với dữ liệu mẫu; ring buffer giữ đúng N dòng mới nhất + lọc; log không chứa mật khẩu |
-| Smoke | `deploy/scripts/release/smoke.sh <base-url>` chạy **sau mỗi lần deploy** lên VPS | Health, list, detail, search, ảnh, `/v1/me` không token → 401; (1e) `POST /v1/auth/refresh` token rác → 401; (1c) `/admin` → 303 hoặc 404 (không bao giờ 200 khi chưa đăng nhập) |
+| HTTP | `httptest` + server dựng đủ với fake Google verifier | Mọi endpoint đang chạy trong api.md: thành công, validate, 401 / 403 / 404 / 429 |
+| Token | `Clock` giả, SQLite tạm | Từng cách JWT sai (chữ ký, thuật toán, `iss`, `aud`, `kid`, hết hạn), xoay khóa, xoay refresh token trong / ngoài 60 giây, user đã xóa → 401 |
+| Job nền | `Clock` giả, SQLite tạm, `Sender` / cổng thanh toán giả | Tính mốc, restart giữa chừng không làm hai lần, thử lại đúng loại lỗi, dọn dữ liệu cũ |
+| Tiền, credit, kho | SQLite tạm, nhiều goroutine | Gửi lại cùng mã không trừ hai lần; tranh món cuối chỉ một người được; hỏng giữa chừng thì không ghi gì |
+| Dashboard | `httptest`, `Clock` giả | Chưa đăng nhập → 303, CSRF, hai bước xác nhận, mỗi trang render với dữ liệu mẫu, cấu trúc menu khớp thư mục |
+| Bảo mật log | Handler `slog` ghi vào buffer | Log không chứa token, khóa, mật khẩu, số thẻ, câu hỏi của user |
+| Smoke | `deploy/scripts/release/smoke.sh <base-url>` chạy **sau mỗi lần deploy** lên VPS | Health, list, detail, search, ảnh; endpoint cần đăng nhập mà không có token → 401; token rác → 401; `/admin` → 303 hoặc 404 (không bao giờ 200 khi chưa đăng nhập) |
 
 - Local **chỉ** chạy test (`go test`), không cần mạng / Google / PokeAPI thật. Tích hợp thật (Google, PokeAPI, app Android) kiểm trên môi trường **dev** của VPS.
 
@@ -565,28 +480,25 @@ VPS: 1 vCPU, 1 GB RAM (954 MiB dùng được), 20 GB disk, swap 1 GB.
 
 ## 13. Phase 3: quiz, credit, chatbot, kho quà, thanh toán, CRM
 
-Ý tưởng và lý do: [ideas-261225/](ideas-261225/ideas-overview.md). Hợp đồng với client: api.md §13–§22. Khi mâu thuẫn: api.md > mục này > các file idea.
+**Đã làm xong cả 6 đợt** (B25–B43, sửa thêm tới B57). Ý tưởng và lý do: [ideas/](ideas/README.md). Hợp đồng với client: api.md §13–§22. Khi mâu thuẫn: api.md > mục này > các file idea.
 
-### 13.1. Đợt và cách chạy song song
+### 13.1. Các đợt
 
-| Đợt | Nội dung | Backend | Android | iOS |
-|---|---|---|---|---|
-| 0 | Cờ tính năng, sổ credit, sự kiện | B25–B27 | T36a–T38, T40 (T39: thử CMP) | I22–I26 |
-| 1 | Tab Explore, quiz | B28, B29 | T40a, T41, T42 | I26a, I27 |
-| 2 | Chatbot | B30, B31 | T43–T45 | I28 |
-| 3 | Kho quà; 3b: bộ sưu tập | B32, B33 | T46–T48 | I29, I30 |
-| 4 | Thanh toán, gói, quyền lợi | B34–B38 | T49–T54 | I31–I34 |
-| 5 | CRM mini | B39–B43 | T55–T57 | I35 |
+| Đợt | Nội dung | Backend |
+|---|---|---|
+| 0 | Cờ tính năng, sổ credit, sự kiện | B25–B27 |
+| 1 | Tab Explore, quiz | B28, B29 |
+| 2 | Chatbot | B30, B31 |
+| 3 | Kho quà; 3b: bộ sưu tập | B32, B33 |
+| 4 | Thanh toán, gói, quyền lợi | B34–B38 |
+| 5 | CRM mini | B39–B43 |
 
-- **Ba luồng cùng lúc: backend, Android, iOS.** Trong một repo vẫn làm từng task một. Hợp đồng đã đủ cả 6 đợt nên Android không chờ backend: làm với mock (JSON của api.md), rồi có một task "ghép" ở cuối mỗi đợt.
-- Android có thể chạy trước backend nhiều nhất một đợt, để hợp đồng sai thì phát hiện sớm.
-- iOS đi sau backend từng task: mỗi task bắt đầu khi API của nó đã có trên dev, nên không cần mock hay bước ghép, và không chờ Android. Thứ tự task backend vì vậy quyết định nhịp của iOS.
-- Trang CMP / Flutter ở repo `pokepoke-crossplatform` (`docs/tasks.md`, `docs/host-api.md` của repo đó). Chỉ đợt 3 phụ thuộc repo này.
+- Trang kho quà và bộ sưu tập nằm ở repo cross-platform. Chỉ đợt 3 dùng repo này.
 - Mọi tính năng merge lên `main` khi cờ còn tắt; bật bằng `/admin/features`. Vì vậy phát hành được giữa chừng một đợt.
 
 ### 13.2. Package và migration
 
-| Package (`internal/feature/<nhóm>/`) | Đợt | Bảng (migration lấy **số kế tiếp lúc làm**, hiện bắt đầu từ 008) |
+| Package (`internal/feature/<nhóm>/`) | Đợt | Bảng và ràng buộc (migration: §4) |
 |---|---|---|
 | `flags` | 0 | `feature_flags`, `feature_flag_users`, `feature_flag_history` |
 | `credit` | 0 | `credit_accounts` (`CHECK (balance >= 0)`), `credit_entries` (`amount <> 0`, duy nhất (user, `idempotency_key`)) |
@@ -608,31 +520,31 @@ Gói, gói nạp, quyền lợi, danh sách khung / giao diện / icon là **h�
 - **Chống trùng** luôn dựa vào ràng buộc duy nhất trong DB, không dựa vào kiểm trước khi ghi. Mã của credit: `welcome`, `quiz:<quiz>`, `chatbot:<messageId>` (cùng mã gửi lại sau khi câu đã lưu hết hạn: `chatbot:<messageId>:<millis>`), `order:<id>`, `payment:<id>`, `refund:<id>`, `admin:<nonce form>`.
 - **Thiếu credit** không ghi gì và không để lại dòng nào trong sổ.
 - **Xóa user:** mọi bảng của user `ON DELETE CASCADE`, trừ `payment_transactions` và `virtual_card_entries`: `user_id` thành NULL, để số dư thẻ ảo vẫn bằng tổng các dòng.
-- **Ảnh** bóng đen ở `IMAGE_DIR/quiz/`, thẻ bài ở `IMAGE_DIR/cards/`, tên file ngẫu nhiên. Caddy phục vụ sẵn `/images/*`, không đổi cấu hình; cập nhật danh sách đường dẫn cho phép của `images.Register` (chạy local). Backup DB không gồm ảnh: job lúc khởi động tạo lại file còn thiếu từ DB.
+- **Ảnh** bóng đen ở `IMAGE_DIR/quiz/`, thẻ bài ở `IMAGE_DIR/cards/`, tên file ngẫu nhiên. Caddy phục vụ sẵn `/images/*`, không đổi cấu hình; ở local, `images.Handler` chỉ phục vụ đúng các dạng đường dẫn này. Backup DB không gồm ảnh: job lúc khởi động tạo lại file còn thiếu từ DB.
 - **Giờ Việt Nam** dùng `time.FixedZone("ICT", 7*3600)`, không dùng `time.LoadLocation` (binary không kèm tzdata).
-- **Log** không chứa thuộc tính sự kiện, câu chatbot, số thẻ, CVV, OTP, mã `/pay/`, email. Câu chatbot không khớp mẫu **không** được lưu (khác bước 6 trong `chat-rules.json`): chỉ đếm theo `intent`.
-- **Trang `/admin`** theo B18 / B24 / B44: tiếng Anh, có mô tả từng cột (`help.go`), sửa dữ liệu qua hai bước + CSRF, nằm trong một nhóm menu và dùng hộp thoại chung (§8b); không có script vẫn chạy. Trang mới được hiện tên và email **đã che** (`a***@example.com`); tìm user bằng email chính xác qua POST, không đưa email vào URL.
+- **Log** không chứa thuộc tính sự kiện, câu chatbot, số thẻ, CVV, OTP, mã `/pay/`, email. Câu chatbot không khớp mẫu **không** được lưu : chỉ đếm theo `intent`.
+- **Trang `/admin`** theo B18 / B24 / B44: tiếng Anh, có mô tả từng cột (`columns.go`), sửa dữ liệu qua hai bước + CSRF, nằm trong một nhóm menu và dùng hộp thoại chung (§8b); không có script vẫn chạy. Trang mới được hiện tên và email **đã che** (`a***@example.com`); tìm user bằng email chính xác qua POST, không đưa email vào URL.
 
 ### 13.4. Cấu hình thêm
 
-| Biến | Mặc định | Đợt |
-|---|---|---|
-| `CREDIT_WELCOME` | `20` | 0 |
-| `QUIZ_DAILY_LIMIT` / `QUIZ_CREDIT` / `QUIZ_RETRY_CREDIT` | `10` / `10` / `5` | 1 |
-| `CHATBOT_CREDIT_COST` | `1` | 2 |
-
-Đều có mặc định, không biến nào là bí mật: **không phải sửa gì trên VPS**. `checkoutUrl` dựng từ `PUBLIC_BASE_URL` có sẵn.
+`CREDIT_WELCOME`, `QUIZ_*`, `CHATBOT_CREDIT_COST`: xem §10. Đều có mặc định và không phải bí mật. `checkoutUrl` dựng từ `PUBLIC_BASE_URL` có sẵn.
 
 ### 13.5. Job nền
 
-| Job | Chu kỳ | Đợt |
+Mọi job chạy trong cùng process với HTTP server, khai ở `cmd/server/jobs.go`:
+
+| Job (tên ở `/admin`) | Chu kỳ | Việc |
 |---|---|---|
-| Quiz: vẽ lại bóng đen thiếu file | 10 phút (và lúc khởi động) | 1 |
-| Kho quà: tải lại ảnh thẻ thiếu file (`reward images`) | 10 phút (và lúc khởi động) | 3 |
-| Dọn sự kiện > 90 ngày, `chatbot_replies` > 24 giờ | Gộp vào job dọn hằng ngày | 0, 2 |
-| Thanh toán (`payments`): hoàn tất thẻ chậm, hết hạn sau 15 phút | 5 giây | 4 |
-| Gia hạn gói | 10 giây | 4 |
-| CRM: tìm người đủ điều kiện, gửi tin | 30 giây | 5 |
+| `catalog sync`, `detail warmup` | Lúc khởi động nếu cần, rồi 24 giờ (lỗi: 5 phút) | §5.1, §5.2; tắt bằng `SYNC_ENABLED=false` |
+| `image cache` | 1 phút (lỗi: 5 phút) | Tải ảnh `pending` (§5.3); chỉ khi có `IMAGE_DIR` |
+| `quiz silhouettes` | Lúc khởi động, rồi 10 phút | Vẽ lại bóng đen thiếu file; chỉ khi có `IMAGE_DIR` |
+| `reward images` | Lúc khởi động, rồi 10 phút | Tải lại ảnh thẻ thiếu file; chỉ khi có `IMAGE_DIR` |
+| Push Pokémon ngẫu nhiên | Theo `PUSH_TOPICS` | §8a |
+| `daily cleanup` | Lúc khởi động, rồi 24 giờ | Dọn phiên hết hạn, bản cài im lặng 90 ngày, sự kiện quá 90 ngày, `chatbot_replies` quá 24 giờ |
+| `payments` | 5 giây | Hoàn tất thẻ chậm, đóng thanh toán quá 15 phút (§13.6) |
+| `subscriptions` | 10 giây | Gia hạn hoặc kết thúc gói đến hạn (§13.7) |
+| `campaigns` | 30 giây | Ghi danh, quyết định, tạo tin (§13.8) |
+| `campaign push` | 30 giây | Gửi push theo user (§13.8) |
 
 Trạng thái nằm trong DB nên restart giữa chừng thì chạy tiếp, không lặp. Mọi job báo vào `jobstatus`.
 
@@ -652,7 +564,7 @@ Trạng thái nằm trong DB nên restart giữa chừng thì chạy tiếp, kh�
   - `Charge(tx, ...)`, `Refund(tx, order)` chạy trọn trong transaction của nơi gọi. Bị từ chối là kết quả, không phải lỗi: commit thì dòng lịch sử mới được giữ.
   - `Order` (`payment:<id>`, mỗi kỳ gói một mã) thu tối đa một lần; `Key` là một lần thử (`payment:<id>:<lần>`), gửi lại trả kết quả cũ.
   - Thẻ OTP / chậm trả `otp_required` / `processing`, không ghi gì; gọi lại kèm mã / sau `ReadyAt` (giữ `SubmittedAt`). `Renewal: true` (B37) không hỏi OTP, không chậm.
-- 8 thẻ ảo tạo bằng migration, đúng bảng trong [idea-payments.md](ideas-261225/idea-payments.md); CVV và ngày hết hạn là dữ liệu giả, được commit.
+- 8 thẻ ảo tạo bằng migration, đúng bảng trong [idea-payments.md](ideas/idea-payments.md); CVV và ngày hết hạn là dữ liệu giả, được commit.
 
 ### 13.7. Gói
 
@@ -671,7 +583,7 @@ Trạng thái nằm trong DB nên restart giữa chừng thì chạy tiếp, kh�
   - Lưu JSON `{"version":1,"root":{...}}`: nhóm `match` = `all` (VÀ) / `any` (HOẶC) + `items`; tối đa 3 tầng nhóm, 8 nhóm, 20 điều kiện, nhóm rỗng bị từ chối. Kiểm khi lưu **và khi đọc**; phiên bản / loại / trường lạ → không chạy.
   - Điều kiện: gói (`is` / `is_not`: `none`, `monthly`, `yearly`), số credit (chưa có sổ credit thì không khớp), nền tảng / phiên bản app / ngôn ngữ (theo **bản cài dùng gần nhất**), ngày đăng ký (ngày giờ VN hoặc N ngày), đã làm bước X ≥ N lần (1–1000) trong D ngày, chưa làm X trong D ngày. D = 1–90 (sự kiện giữ 90 ngày), tính lùi D × 24 giờ. Bước = `journey.Steps()`.
   - SQL ghép từ mảnh cố định, mọi giá trị là tham số; đọc bằng pool đọc, một lần đếm một lúc, tối đa 5 giây. Index `events(user_id, name, occurred_at)`.
-  - **Nhận được push** (`pushReachable`, một chỗ): tài khoản thật có bản cài Android đang bật thông báo. (B42) và đã đăng ký token (`device_tokens`). Tài khoản giả đếm riêng, không bao giờ là thành viên của `Members` / `IsMember`, không nhận push.
+  - **Nhận được push** (`pushReachable`, một chỗ): tài khoản thật đã đăng ký token (`device_tokens`) trên máy Android chưa tắt thông báo. Tài khoản giả đếm riêng, không bao giờ là thành viên của `Members` / `IsMember`, không nhận push.
   - Từ phễu: "make segment" ở bước có người rớt → form điền sẵn (đã làm các bước trước, chưa làm bước đó, N ngày); không xét thứ tự / thời hạn.
 - **Hành trình** (`internal/feature/crm/journey`, B39): đọc bằng pool đọc, một phân tích một lúc, tối đa 100.000 sự kiện mới nhất (quá thì trang báo; unit có `MemoryMax=200M`), tính trong Go.
   - **Ngày** là ngày giờ VN (UTC+7), tính cả hai đầu; mặc định 7 ngày, tối đa 30.
@@ -681,7 +593,7 @@ Trạng thái nằm trong DB nên restart giữa chừng thì chạy tiếp, kh�
   - **Phễu:** đếm người (user; sự kiện chưa có user thì tính theo bản cài, không đoán nối với user); 2–6 bước đúng thứ tự, được xen sự kiện khác, một sự kiện chỉ tính một bước; bước 1 trong khoảng ngày, bước cuối cách bước 1 không quá thời hạn (1 giờ / 1 / 7 / 30 ngày; có thể rơi sau khoảng ngày). Lọc nền tảng: người có ít nhất một sự kiện của các bước đó từ nền tảng ấy. Thời gian giữa hai bước: trung vị, tính từ lần gần nhất của bước trước.
   - **Dòng thời gian:** 200 sự kiện một trang, lọc nền tảng theo lượt; màn lặp liền nhau gộp "×n"; thời gian ở màn = đến màn kế tiếp của lượt (màn cuối không có).
   - **Tài khoản đã xóa:** sự kiện bị xóa theo (cascade) nên biến khỏi mọi số.
-  - **Dữ liệu giả** (`local` / `dev`): 100 / 300 / 1.000 tài khoản, cố định theo số lượng và giờ tạo; ghi từng gói ~1.000 sự kiện một transaction; đã có thì không tạo thêm. Cột `demo` ở `users`, `events`, `client_installations`: trang Users / Devices / Events / Overview không tính; trigger chặn tạo session / identity; push tắt, không có token. **B42 và chiến dịch phải lọc `users.demo = 0`.** Backup chỉ chạy ở prod (không có dữ liệu giả); đừng restore DB dev vào qa / prod.
+  - **Dữ liệu giả** (`local` / `dev`): 100 / 300 / 1.000 tài khoản, cố định theo số lượng và giờ tạo; ghi từng gói ~1.000 sự kiện một transaction; đã có thì không tạo thêm. Cột `demo` ở `users`, `events`, `client_installations`: trang Users / Devices / Events / Overview không tính; trigger chặn tạo session / identity; push tắt, không có token. Truy vấn mới về user thật phải lọc `users.demo = 0`. Backup chỉ chạy ở prod (không có dữ liệu giả); đừng restore DB dev vào qa / prod.
 - Chiến dịch có nội dung vi (bắt buộc) và en (tùy chọn); chọn theo `locale` của bản cài gần nhất.
 - Ngay trước khi gửi luôn kiểm lại: còn đủ điều kiện, chưa đạt đích, bật nhận tin, giới hạn tần suất (2 push / ngày, 5 / tuần), giờ yên lặng 22:00–8:00 giờ VN.
 - Nhóm đối chứng 10%: `SHA-256("<campaign>:<user>") % 100 < 10`.

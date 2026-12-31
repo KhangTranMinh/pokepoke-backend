@@ -1,5 +1,5 @@
 // Package subscriptions lists the plans of the simulated payment and marks an
-// account as test, in two steps (docs/plan.md §13.7). An account is found by
+// account as test, in two steps (docs/design.md §13.7). An account is found by
 // its exact email sent in a POST body, links carry the user id, and every link
 // keeps the filters and the page.
 package subscriptions

@@ -11,7 +11,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 )
 
-// Job timing defaults (plan.md §5.1: every 24 h).
+// Job timing defaults (design.md §5.1: every 24 h).
 const (
 	DefaultSyncInterval = 24 * time.Hour
 	// DefaultRetryInterval is the wait after a failed sync (e.g. PokeAPI down

@@ -237,7 +237,7 @@ type ListDuePushMessagesRow struct {
 	GoalEvent  string
 }
 
-// CRM campaigns: the push messages to send (docs/plan.md s.13.8).
+// CRM campaigns: the push messages to send (docs/design.md s.13.8).
 func (q *Queries) ListDuePushMessages(ctx context.Context, arg ListDuePushMessagesParams) ([]ListDuePushMessagesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listDuePushMessages, arg.Now, arg.RowLimit)
 	if err != nil {

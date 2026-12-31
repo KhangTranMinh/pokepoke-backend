@@ -1,5 +1,5 @@
 // Package cards shows the virtual cards of the simulated payment gateway
-// (docs/plan.md §13.6) with everything needed to pay with one, the history of a
+// (docs/design.md §13.6) with everything needed to pay with one, the history of a
 // card, and tops it up or sets its balance back. A write has two steps and
 // carries a nonce, so confirming twice writes once. The card data is public
 // test data.

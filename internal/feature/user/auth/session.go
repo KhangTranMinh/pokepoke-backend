@@ -17,7 +17,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 
-// Refresh token lifetime (plan.md §7.1).
+// Refresh token lifetime (design.md §7.1).
 const (
 	// SessionTTL is the idle lifetime of a refresh token: every refresh extends
 	// the session to now + SessionTTL.
@@ -95,7 +95,7 @@ func (s *Service) NewSession(ctx context.Context, userID, deviceName string) (Se
 }
 
 // Authenticate verifies an access token. It never reads the database, so a
-// revoked session stays usable until its access token expires (plan.md §7.1).
+// revoked session stays usable until its access token expires (design.md §7.1).
 func (s *Service) Authenticate(_ context.Context, token string) (Principal, error) {
 	return s.tokens.Verify(token)
 }

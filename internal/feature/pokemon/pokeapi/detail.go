@@ -7,7 +7,7 @@ import "time"
 // Detail is the Pokémon detail payload of docs/api.md §3.2 as stored in
 // pokemon_detail.payload. It has no image URLs, and evolution nodes carry only
 // id and name: the service adds imageUrl / thumbnailUrl / types per request
-// from its own tables (plan.md §4, §5.3).
+// from its own tables (design.md §4, §5.3).
 type Detail struct {
 	ID               int           `json:"id"`
 	Name             string        `json:"name"`

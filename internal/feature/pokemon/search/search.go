@@ -1,5 +1,5 @@
 // Package search is the in-memory fuzzy index over Pokémon names
-// (docs/plan.md §6). ~1,300 entries are scanned per query, well under 1 ms.
+// (docs/design.md §6). ~1,300 entries are scanned per query, well under 1 ms.
 package search
 
 // Tìm gần đúng, ví dụ "pikahcu" vẫn ra pikachu. Chỉ ~1.300 tên nên duyệt hết trong RAM, không cần search engine.
@@ -17,7 +17,7 @@ const (
 	MaxQueryLen = 50
 )
 
-// Score tiers (plan.md §6). The fuzzy tier stays below "contains".
+// Score tiers (design.md §6). The fuzzy tier stays below "contains".
 const (
 	scoreID       = 2.0
 	scoreExact    = 1.0

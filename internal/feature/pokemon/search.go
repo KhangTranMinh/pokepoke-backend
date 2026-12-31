@@ -39,7 +39,7 @@ func (s *Service) rebuildIndex(ctx context.Context) (*search.Index, error) {
 	return idx, nil
 }
 
-// Search returns the best matches for q (plan.md §6) in the shape of list
+// Search returns the best matches for q (design.md §6) in the shape of list
 // items. ErrInvalidQuery for a bad q, ErrNotReady before the first sync.
 func (s *Service) Search(ctx context.Context, q string, limit int) (SearchResult, error) {
 	norm, ok := search.Normalize(q)

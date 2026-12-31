@@ -26,7 +26,7 @@ const (
 	MaxCheckoutItems = 20
 )
 
-const orderKey = "order:%d" // credit idempotency key (plan.md §13.3)
+const orderKey = "order:%d" // credit idempotency key (design.md §13.3)
 
 var (
 	// ErrOwned means the user already has the card.

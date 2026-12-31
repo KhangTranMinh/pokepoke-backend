@@ -1,4 +1,4 @@
-// Package db opens the SQLite database (docs/plan.md §4), runs the embedded
+// Package db opens the SQLite database (docs/design.md §4), runs the embedded
 // goose migrations and exposes the sqlc queries.
 //
 // SQLite allows a single writer, so the DB has two pools: Write holds exactly

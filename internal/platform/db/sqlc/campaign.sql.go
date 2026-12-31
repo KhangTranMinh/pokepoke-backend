@@ -335,7 +335,7 @@ const listCampaigns = `-- name: ListCampaigns :many
 SELECT id, name, kind, status, segment_id, send_at, trigger_event, wait_seconds, goal_event, category, template, content, link, image_url, expiry_seconds, channel_inapp, channel_push, revision, started_at, scanned_until, member_cursor, enrolled_at, created_at, created_by, updated_at, updated_by FROM campaigns ORDER BY status = 'ended', id DESC LIMIT ?1
 `
 
-// CRM campaigns: definitions, status, numbers (docs/plan.md 13.8).
+// CRM campaigns: definitions, status, numbers (docs/design.md 13.8).
 func (q *Queries) ListCampaigns(ctx context.Context, rowLimit int64) ([]Campaign, error) {
 	rows, err := q.db.QueryContext(ctx, listCampaigns, rowLimit)
 	if err != nil {

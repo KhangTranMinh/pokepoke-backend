@@ -1,6 +1,6 @@
 package campaign
 
-// Báo cáo một chiến dịch. Luật (docs/plan.md §13.8):
+// Báo cáo một chiến dịch. Luật (docs/design.md §13.8):
 //   - đơn vị là NGƯỜI. Một người vào nhiều lần được tính một lần, theo lần quyết định 'sent' / 'control' đầu tiên
 //     (nhóm đối chứng cố định theo user nên không đổi nhóm);
 //   - chuyển đổi = sự kiện đích trong [decided_at, decided_at + 24 giờ], cùng mốc cho cả hai nhóm;

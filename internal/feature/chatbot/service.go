@@ -33,7 +33,7 @@ const (
 	ActionOpenTopup = "open_topup"
 )
 
-// creditKey is the idempotency key of the credit of one message (plan.md §13.3).
+// creditKey is the idempotency key of the credit of one message (design.md §13.3).
 const creditKey = "chatbot:"
 
 const insufficientText = "Bạn đã hết credit"

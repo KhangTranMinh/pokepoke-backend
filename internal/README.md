@@ -37,13 +37,13 @@ Tính năng xếp theo nhóm: `feature/<nhóm>/<tên>`. Test `internal/feature/s
 | Package | Làm gì | App dùng qua |
 |---|---|---|
 | `quiz` | Đoán Pokémon qua bóng đen: tạo bóng đen, chấm điểm, cộng credit | `/v1/quizzes/...` |
-| `rewards` | Kho quà: thẻ bài đổi bằng credit, ảnh thẻ (`rewards/tcgdex`: client TCGdex) | `GET /v1/rewards` |
+| `rewards` | Kho quà: thẻ bài đổi bằng credit, ảnh thẻ, giỏ, đổi quà, bộ sưu tập (`rewards/tcgdex`: client TCGdex) | `GET /v1/rewards`, `/v1/me/cart...`, `/v1/me/checkout`, `/v1/me/rewards` |
 
 ### `money/`: tiền và credit
 
 | Package | Làm gì | App dùng qua |
 |---|---|---|
-| `payment` | Thanh toán giả lập: interface `Gateway` và bản giả trừ tiền 8 thẻ ảo (không có tiền thật) | `GET /v1/payments/products`, `POST` / `GET /v1/payments/orders`, trang `/pay/{mã}`, job `payments` |
+| `payment` | Thanh toán giả lập: interface `Gateway` và bản giả trừ tiền 8 thẻ ảo (không có tiền thật); nạp credit, gói, gia hạn, hoàn tiền | `/v1/payments/...`, trang `/pay/{mã}` |
 | `credit` | Sổ credit: số dư, lịch sử, tặng lần đầu | `GET /v1/me/credit...` |
 
 ### `crm/`: hiểu người dùng và gửi tin cho họ
@@ -53,8 +53,8 @@ Tính năng xếp theo nhóm: `feature/<nhóm>/<tên>`. Test `internal/feature/s
 | `events` | Sự kiện sử dụng: nhận từ app, server tự ghi cùng transaction, giữ 90 ngày | `POST /v1/events` |
 | `segment` | Nhóm user theo điều kiện VÀ / HOẶC cho `/admin/segments` và chiến dịch | (chỉ admin) |
 | `journey` | Hành trình user cho `/admin/journeys`: luồng, phễu, dòng thời gian; dữ liệu giả ở local / dev | (chỉ admin) |
-| `campaign` | Chiến dịch CRM: tin in-app và push theo user, `/admin/campaigns` (kể cả báo cáo), header `X-InApp-Pending` | `/v1/me/inapp-messages`, `/v1/me/message-preferences`, job `campaigns`, `campaign push` (30 giây) |
-| `push` | Gửi Pokémon ngẫu nhiên theo lịch | Thông báo FCM |
+| `campaign` | Chiến dịch CRM: tin in-app và push theo user, `/admin/campaigns` (kể cả báo cáo), header `X-InApp-Pending` | `/v1/me/inapp-messages`, `/v1/me/message-preferences`, thông báo FCM |
+| `push` | Gửi Pokémon ngẫu nhiên theo lịch; nhận FCM token của máy; nơi duy nhất gọi FCM | Thông báo FCM, `/v1/me/devices/{installationId}/push-token` |
 
 ### `release/`: bản app nào được thấy gì
 

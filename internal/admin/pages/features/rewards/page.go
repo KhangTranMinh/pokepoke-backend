@@ -1,4 +1,4 @@
-// Package rewards manages the card shop (docs/plan.md §8b): search TCGdex, add
+// Package rewards manages the card shop (docs/design.md §8b): search TCGdex, add
 // a card as a reward, edit it, add or remove stock, switch it on or off, and
 // see the redeemed orders. Every write has two steps; adding a reward and
 // changing stock carry a nonce, so confirming twice writes once.

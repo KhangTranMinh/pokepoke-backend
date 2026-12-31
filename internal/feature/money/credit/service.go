@@ -1,4 +1,4 @@
-// Package credit is the credit ledger (docs/api.md §14, docs/plan.md §13.3):
+// Package credit is the credit ledger (docs/api.md §14, docs/design.md §13.3):
 // balances change only through Apply, which records every change once.
 package credit
 
@@ -38,7 +38,7 @@ const (
 	ReasonRefund = "refund"
 )
 
-// Idempotency keys of phase 0 (plan.md §13.3).
+// Idempotency keys of phase 0 (design.md §13.3).
 const (
 	welcomeKey = "welcome"
 	adminKey   = "admin:" // + nonce of the form

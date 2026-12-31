@@ -1,5 +1,5 @@
 // Package machine reads the health of the host for the /admin dashboard
-// (docs/plan.md §8b): the Go process, system memory, the disk of the database
+// (docs/design.md §8b): the Go process, system memory, the disk of the database
 // and the status file the prod backup script writes. Read-only; a value that
 // cannot be read is left zero.
 package machine

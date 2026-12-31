@@ -39,7 +39,7 @@ Người chơi nhìn bóng đen của một Pokémon và chọn đúng tên. Tr�
 - Đúng: +10. Sai: 0, không trừ điểm.
 - Tối đa **10 quiz mỗi ngày** cho mỗi user, tính theo giờ Việt Nam, reset lúc 0 giờ. Câu sai cũng tính vào 10 câu.
 - Tặng 20 credit lần đầu, để user thử được chatbot trước khi chơi.
-- Các con số nằm trong cấu hình. Bảng đầy đủ: [ideas-overview.md](ideas-overview.md).
+- Các con số nằm trong cấu hình. Bảng đầy đủ: [README.md](README.md).
 - Lưu lịch sử từng lần cộng/trừ kèm lý do, không chỉ lưu số dư.
 
 **Khi hết quiz**
@@ -64,7 +64,7 @@ Credit dùng chung `credit_accounts` và `credit_entries` của đợt 0.
 | GET | `/v1/quizzes/random?limit=10` | Lấy quiz ngẫu nhiên chưa trả lời |
 | POST | `/v1/quizzes/{id}/answer` | Gửi lựa chọn, nhận kết quả |
 
-Số dư và lịch sử credit: [wave-0-api.md](wave-0-api.md) §14.
+Số dư và lịch sử credit: [api.md §14](../api.md#14-credit-phase-3-đợt-0).
 
 ## Còn mở
 

@@ -1,4 +1,4 @@
-// Package segment answers who a group of users is (docs/plan.md §13.8,
+// Package segment answers who a group of users is (docs/design.md §13.8,
 // idea-crm.md §4): conditions joined by AND / OR, stored as versioned JSON,
 // turned into SQL from a fixed list of pieces.
 package segment

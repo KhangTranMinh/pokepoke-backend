@@ -1,4 +1,4 @@
-// Package pokemon holds the catalog use cases (docs/plan.md §5.1): syncing the
+// Package pokemon holds the catalog use cases (docs/design.md §5.1): syncing the
 // catalog from PokeAPI, the periodic sync job and the paginated list endpoint.
 package pokemon
 
@@ -149,7 +149,7 @@ func (s *Service) List(ctx context.Context, offset, limit int) (Page, error) {
 	return Page{Offset: offset, Limit: limit, Total: total, Items: items}, nil
 }
 
-// imageURLs always point at this server (plan.md §5.3): the cached files, or
+// imageURLs always point at this server (design.md §5.3): the cached files, or
 // the placeholder while the image is pending / missing. Never empty.
 func (s *Service) imageURLs(r db.ListedPokemon) (image, thumb string) {
 	return ImageURLs(s.imageBaseURL, r.ID, r.ImageStatus)

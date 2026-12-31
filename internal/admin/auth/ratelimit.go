@@ -10,7 +10,7 @@ import (
 )
 
 // attemptLimiter allows at most limit attempts per IP in any sliding window.
-// Every attempt counts, successful or not (plan.md §8b: 5 / minute / IP).
+// Every attempt counts, successful or not (design.md §8b: 5 / minute / IP).
 type attemptLimiter struct {
 	clk    clock.Clock
 	limit  int

@@ -1,4 +1,4 @@
-// Package images caches Pokémon artwork on disk (docs/plan.md §5.3): it
+// Package images caches Pokémon artwork on disk (docs/design.md §5.3): it
 // downloads the official artwork, writes it with a 256 px thumbnail
 // atomically, and records the result in pokemon.image_status.
 package images

@@ -1,4 +1,4 @@
-// Package journey answers where users go (docs/plan.md §13.8): the timeline of
+// Package journey answers where users go (docs/design.md §13.8): the timeline of
 // one account, the flow between screens and events, and funnels. It only reads
 // events, except for the demo data of local and dev.
 package journey

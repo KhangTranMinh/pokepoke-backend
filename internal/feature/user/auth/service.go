@@ -1,5 +1,5 @@
 // Package auth implements sessions and the signed-in user's account
-// (docs/plan.md §7.1): short-lived JWT access tokens, rotating refresh tokens
+// (docs/design.md §7.1): short-lived JWT access tokens, rotating refresh tokens
 // stored as SHA-256, /v1/me, session management and the expired-session cleanup
 // job. Google login (B09) creates users and sessions through this service.
 package auth

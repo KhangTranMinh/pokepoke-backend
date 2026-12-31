@@ -199,7 +199,7 @@ Ví dụ hết credit: user hỏi chatbot, server trừ về 0 và tạo tin. Re
 
 ## API dự kiến
 
-Phần sự kiện làm ở đợt 0, chi tiết chính xác ở [wave-0-api.md](wave-0-api.md) §15.
+Phần sự kiện làm ở đợt 0, chi tiết chính xác ở [api.md §15](../api.md#15-sự-kiện-phase-3-đợt-0).
 
 | Method | Đường dẫn | Việc |
 |---|---|---|
