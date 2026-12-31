@@ -9,8 +9,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
@@ -52,7 +52,7 @@ type Deps struct {
 
 // Page is the Overview page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	source    Source
 	apps      Apps
 	machine   Machine
@@ -62,8 +62,8 @@ type Page struct {
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("overview", files, ui.Options{Columns: Columns(), Funcs: template.FuncMap{"job": jobHelp}})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("overview", files, sharedui.Options{Columns: Columns(), Funcs: template.FuncMap{"job": jobHelp}})
 	if err != nil {
 		return nil, err
 	}
@@ -71,9 +71,9 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathOverview, h.overview)
-	handle("GET "+menu.PathOverview+"/{$}", h.overview)
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathOverview, h.getPage)
+	handle("GET "+menu.PathOverview+"/{$}", h.getPage)
 }
 
 type overviewData struct {
@@ -95,7 +95,7 @@ type overviewData struct {
 	Apps           []appconfig.Info // android, ios
 }
 
-func (h *Page) overview(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	ctx, now := r.Context(), h.Clock.Now()
 	d := overviewData{Env: h.Env, Version: h.Version, StartedAt: h.startedAt, Uptime: now.Sub(h.startedAt), DBSize: h.dbSize(), Jobs: h.jobs.Snapshot(),
 		Machine: newMachineData(now, h.machine.Read())}

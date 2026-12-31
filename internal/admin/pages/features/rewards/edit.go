@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -20,9 +20,9 @@ func (h *Page) rewardTarget(w http.ResponseWriter, r *http.Request) (db.RewardSt
 	return h.rewardByID(w, r, r.PostFormValue("id"))
 }
 
-// rewardEdit is both steps of changing name, rarity and price. It sets values,
+// postEdit is both steps of changing name, rarity and price. It sets values,
 // so repeating it is harmless.
-func (h *Page) rewardEdit(apply bool) http.HandlerFunc {
+func (h *Page) postEdit(apply bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		s, ok := h.rewardTarget(w, r)
 		if !ok {
@@ -66,8 +66,8 @@ func (h *Page) rewardEdit(apply bool) http.HandlerFunc {
 	}
 }
 
-// rewardSwitch is both steps of switching a reward on or off.
-func (h *Page) rewardSwitch(apply bool) http.HandlerFunc {
+// postSwitch is both steps of switching a reward on or off.
+func (h *Page) postSwitch(apply bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		s, ok := h.rewardTarget(w, r)
 		if !ok {

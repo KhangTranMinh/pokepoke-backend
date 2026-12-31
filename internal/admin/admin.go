@@ -3,7 +3,7 @@
 // sessions, and nineteen server-rendered pages. This package only wires them:
 //
 //   - auth: login, session, CSRF, security headers;
-//   - ui: layout, menu, formatting, dialogs, form helpers;
+//   - sharedui: layout, menu, formatting, dialogs, form helpers;
 //   - pages/<menu group>/<page>: one folder per page, with its templates and
 //     tests. A page declares what it needs and never imports another page.
 //
@@ -14,9 +14,9 @@ package admin
 // Dashboard web cho người vận hành, ở https://<env>/admin. App mobile KHÔNG dùng package này, nên đọc cuối cùng.
 //
 // Trả HTML dựng sẵn ở server (template của từng trang), không phải JSON. Chỉ có một script tự viết
-// (ui/static/admin.js, mở hộp thoại); không có nó thì mọi link và form vẫn chạy như trang thường.
+// (sharedui/static/admin.js, mở hộp thoại); không có nó thì mọi link và form vẫn chạy như trang thường.
 //
-// Thêm một trang = một thư mục trong pages/<nhóm>/, một dòng ở ui/menu/menu.go, một dòng ở Register bên dưới.
+// Thêm một trang = một thư mục trong pages/<nhóm>/, một dòng ở sharedui/menu/menu.go, một dòng ở Register bên dưới.
 
 import (
 	"fmt"
@@ -47,8 +47,8 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/monitor/traffic"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/users/accounts"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/users/devices"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/logbuf"
@@ -163,7 +163,7 @@ type route struct {
 // Handler is the dashboard.
 type Handler struct {
 	guard  *auth.Guard
-	site   *ui.Site
+	site   *sharedui.Site
 	routes []route
 }
 
@@ -176,7 +176,7 @@ func Validate(hash string) error {
 }
 
 // page is what every page package gives.
-type page interface{ Routes(handle ui.Handle) }
+type page interface{ Routes(handle sharedui.Handle) }
 
 // New builds the dashboard and parses every template. The password hash must
 // be a valid bcrypt hash.
@@ -195,7 +195,7 @@ func New(cfg Config) (*Handler, error) {
 		Username: cfg.Username, PasswordHash: cfg.PasswordHash, Origin: u.Scheme + "://" + u.Host, Secure: u.Scheme == "https",
 		TrustProxy: cfg.TrustProxy, Clock: cfg.Clock, Log: cfg.Log,
 	})}
-	h.site, err = ui.NewSite(ui.Config{Env: cfg.Env, Version: cfg.Version, Username: cfg.Username, Clock: cfg.Clock, Log: cfg.Log, Session: h.guard})
+	h.site, err = sharedui.NewSite(sharedui.Config{Env: cfg.Env, Version: cfg.Version, Username: cfg.Username, Clock: cfg.Clock, Log: cfg.Log, Session: h.guard})
 	if err != nil {
 		return nil, err
 	}
@@ -246,8 +246,8 @@ func (h *Handler) build(cfg Config) error {
 
 // Register adds the /admin routes to mux.
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /admin/static/style.css", h.guard.Secured(ui.Static("static/style.css", "text/css; charset=utf-8")))
-	mux.HandleFunc("GET /admin/static/admin.js", h.guard.Secured(ui.Static("static/admin.js", "text/javascript; charset=utf-8")))
+	mux.HandleFunc("GET /admin/static/style.css", h.guard.Secured(sharedui.Static("static/style.css", "text/css; charset=utf-8")))
+	mux.HandleFunc("GET /admin/static/admin.js", h.guard.Secured(sharedui.Static("static/admin.js", "text/javascript; charset=utf-8")))
 	h.guard.Routes(mux)
 	for _, r := range h.routes {
 		mux.HandleFunc(r.pattern, h.guard.Secured(h.guard.Authed(r.handler)))

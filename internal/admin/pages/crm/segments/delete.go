@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/segment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -19,8 +19,8 @@ func usedMessage(by []string) string {
 	return "Not deleted: this segment is used by " + strings.Join(by, ", ") + "."
 }
 
-// segmentDelete is step one of deleting.
-func (h *Page) segmentDelete(w http.ResponseWriter, r *http.Request) {
+// postDeleteReview is step one of deleting.
+func (h *Page) postDeleteReview(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}
@@ -55,8 +55,8 @@ func (h *Page) segmentDelete(w http.ResponseWriter, r *http.Request) {
 	}}, nil)
 }
 
-// segmentDeleteApply is step two of deleting.
-func (h *Page) segmentDeleteApply(w http.ResponseWriter, r *http.Request) {
+// postDeleteApply is step two of deleting.
+func (h *Page) postDeleteApply(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}

@@ -7,16 +7,16 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
 
-// quizSwitch is both steps of switching the ticked quizzes on or off. Switching
+// postSwitch is both steps of switching the ticked quizzes on or off. Switching
 // is safe to repeat, so it needs no nonce.
-func (h *Page) quizSwitch(apply bool) http.HandlerFunc {
+func (h *Page) postSwitch(apply bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !h.CSRFForm(w, r) {
 			return

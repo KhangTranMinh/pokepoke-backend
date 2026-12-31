@@ -10,12 +10,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -47,15 +47,15 @@ type Deps struct {
 
 // Page is the Subscriptions page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	svc      Subscriptions
 	accounts Accounts
 	runs     form.OnceRuns // one run per submitted test account form
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("subscriptions", files, ui.Options{Columns: Columns()})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("subscriptions", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err
 	}
@@ -63,11 +63,11 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathSubscriptions, h.subscriptions)
-	handle("POST "+menu.PathSubscriptions, h.testReview)
-	handle("POST "+menu.PathSubscriptions+"/find", h.subscriptionsFind)
-	handle("POST "+menu.PathSubscriptions+"/apply", h.testApply)
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathSubscriptions, h.getPage)
+	handle("POST "+menu.PathSubscriptions, h.postReview)
+	handle("POST "+menu.PathSubscriptions+"/find", h.postFind)
+	handle("POST "+menu.PathSubscriptions+"/apply", h.postApply)
 }
 
 type subRow struct {
@@ -168,7 +168,7 @@ func (h *Page) renderSubscriptionList(w http.ResponseWriter, r *http.Request, st
 	h.renderSubscriptions(w, r, status, d, errs)
 }
 
-func (h *Page) subscriptions(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	v := newSubView(q.Get)
 	if v.UserID == "" {
@@ -180,9 +180,9 @@ func (h *Page) subscriptions(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// subscriptionsFind turns an exact email into that account. The email stays in
+// postFind turns an exact email into that account. The email stays in
 // the request body.
-func (h *Page) subscriptionsFind(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postFind(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}

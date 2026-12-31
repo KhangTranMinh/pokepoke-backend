@@ -17,7 +17,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -47,13 +47,13 @@ type Config struct {
 	Log          *slog.Logger
 }
 
-// Guard keeps the sessions and protects the pages (implements ui.Session).
+// Guard keeps the sessions and protects the pages (implements sharedui.Session).
 type Guard struct {
 	cfg      Config
 	userSum  [32]byte
 	sessions *sessions
 	limiter  *attemptLimiter
-	screen   *ui.Screen // of the login page, set by Parse
+	screen   *sharedui.Screen // of the login page, set by Parse
 }
 
 // New builds the guard.
@@ -67,8 +67,8 @@ func New(cfg Config) *Guard {
 }
 
 // Parse parses the login page, drawn by site. Call it before Routes.
-func (g *Guard) Parse(site *ui.Site) error {
-	screen, err := site.Screen("login", files, ui.Options{})
+func (g *Guard) Parse(site *sharedui.Site) error {
+	screen, err := site.Screen("login", files, sharedui.Options{})
 	if err != nil {
 		return err
 	}
@@ -78,9 +78,9 @@ func (g *Guard) Parse(site *ui.Site) error {
 
 // Routes adds the login and logout routes.
 func (g *Guard) Routes(mux *http.ServeMux) {
-	mux.HandleFunc("GET "+loginPath, g.Secured(g.loginForm))
-	mux.HandleFunc("POST "+loginPath, g.Secured(g.login))
-	mux.HandleFunc("POST /admin/logout", g.Secured(g.logout))
+	mux.HandleFunc("GET "+loginPath, g.Secured(g.getLoginPage))
+	mux.HandleFunc("POST "+loginPath, g.Secured(g.postLogin))
+	mux.HandleFunc("POST /admin/logout", g.Secured(g.postLogout))
 }
 
 // Secured adds the security headers and the same-origin check for POST.
@@ -92,7 +92,7 @@ func (g *Guard) Secured(next http.HandlerFunc) http.HandlerFunc {
 		hd.Set("Cache-Control", "no-store")
 		hd.Set("X-Frame-Options", "DENY")
 		hd.Set("X-Content-Type-Options", "nosniff")
-		hd.Set("Content-Security-Policy", ui.ContentPolicy)
+		hd.Set("Content-Security-Policy", sharedui.ContentPolicy)
 		hd.Set("Referrer-Policy", "same-origin")
 		if r.Method == http.MethodPost && !g.sameOrigin(r) {
 			g.cfg.Log.WarnContext(r.Context(), "admin: cross-origin POST rejected", "requestId", httpx.RequestIDFrom(r.Context()), "path", r.URL.Path)
@@ -141,9 +141,9 @@ func (g *Guard) LoggedIn(r *http.Request) bool {
 	return err == nil && g.sessions.valid(c.Value)
 }
 
-func (g *Guard) page(r *http.Request) ui.Data { return g.screen.View(r, "", nil) }
+func (g *Guard) page(r *http.Request) sharedui.Data { return g.screen.View(r, "", nil) }
 
-func (g *Guard) loginForm(w http.ResponseWriter, r *http.Request) {
+func (g *Guard) getLoginPage(w http.ResponseWriter, r *http.Request) {
 	if g.LoggedIn(r) {
 		http.Redirect(w, r, "/admin", http.StatusSeeOther)
 		return
@@ -151,7 +151,7 @@ func (g *Guard) loginForm(w http.ResponseWriter, r *http.Request) {
 	g.screen.Render(w, r, http.StatusOK, g.page(r))
 }
 
-func (g *Guard) login(w http.ResponseWriter, r *http.Request) {
+func (g *Guard) postLogin(w http.ResponseWriter, r *http.Request) {
 	ip := httpx.ClientIP(r, g.cfg.TrustProxy)
 	rid := httpx.RequestIDFrom(r.Context())
 	if wait, ok := g.limiter.allow(ip); !ok {
@@ -188,7 +188,7 @@ func (g *Guard) login(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/admin", http.StatusSeeOther)
 }
 
-func (g *Guard) logout(w http.ResponseWriter, r *http.Request) {
+func (g *Guard) postLogout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(CookieName); err == nil {
 		g.sessions.delete(c.Value)
 	}

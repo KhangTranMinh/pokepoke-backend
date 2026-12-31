@@ -7,15 +7,15 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
 
-// demoReview is step one of making (users > 0) or removing demo data.
-func (h *Page) demoReview(remove bool) http.HandlerFunc {
+// postDemoReview is step one of making (users > 0) or removing demo data.
+func (h *Page) postDemoReview(remove bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		v, ok := h.journeyForm(w, r)
 		if !ok {
@@ -64,8 +64,8 @@ func demoSize(w http.ResponseWriter, r *http.Request, remove bool) (int, bool) {
 	return n, true
 }
 
-// demoApply is step two: the confirmed change, once.
-func (h *Page) demoApply(remove bool) http.HandlerFunc {
+// postDemoApply is step two: the confirmed change, once.
+func (h *Page) postDemoApply(remove bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		v, ok := h.journeyForm(w, r)
 		if !ok {

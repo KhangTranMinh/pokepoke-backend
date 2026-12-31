@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
 )
 
 const (
@@ -92,14 +92,14 @@ func TestStructure_OnlyTheWiringLiesBesideAdminGo(t *testing.T) {
 	for _, f := range files {
 		names = append(names, filepath.Base(f))
 	}
-	want := []string{"admin.go", "admin_test.go", "auth", "pages", "tests", "testsupport", "ui"}
+	want := []string{"admin.go", "admin_test.go", "auth", "pages", "sharedui", "tests", "testsupport"}
 	if !slices.Equal(names, want) {
 		t.Errorf("internal/admin holds %v, want %v: a page goes to pages/<group>/<page>/", names, want)
 	}
 }
 
 func TestStructure_OnlyTheScreenLiesInTheRootOfUI(t *testing.T) {
-	files, err := filepath.Glob("../ui/*")
+	files, err := filepath.Glob("../sharedui/*")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestStructure_OnlyTheScreenLiesInTheRootOfUI(t *testing.T) {
 	}
 	want := []string{"form", "format", "funcs.go", "menu", "screen.go", "site.go", "static", "table", "templates", "widget"}
 	if !slices.Equal(names, want) {
-		t.Errorf("internal/admin/ui holds %v, want %v: what pages put on a screen goes to the folder of its kind", names, want)
+		t.Errorf("internal/admin/sharedui holds %v, want %v: what pages put on a screen goes to the folder of its kind", names, want)
 	}
 }
 
@@ -132,8 +132,8 @@ func TestStructure_WhoMayImportWhom(t *testing.T) {
 			if other, ok := strings.CutPrefix(imp, pagesPkg); ok && page != "" && other != page {
 				t.Errorf("%s: a page does not import another page (%s)", rel, other)
 			}
-			if strings.HasPrefix(rel, "admin/ui/") && strings.HasPrefix(imp, adminPkg) && !strings.HasPrefix(imp, adminPkg+"/ui/") {
-				t.Errorf("%s: ui knows nothing of the rest of the dashboard, its folders nothing of ui itself (%s)", rel, imp)
+			if strings.HasPrefix(rel, "admin/sharedui/") && strings.HasPrefix(imp, adminPkg) && !strings.HasPrefix(imp, adminPkg+"/sharedui/") {
+				t.Errorf("%s: sharedui knows nothing of the rest of the dashboard, its folders nothing of sharedui itself (%s)", rel, imp)
 			}
 			if strings.HasPrefix(rel, "admin/auth/") && strings.HasPrefix(imp, pagesPkg) {
 				t.Errorf("%s: auth knows no page (%s)", rel, imp)

@@ -1,4 +1,4 @@
-package ui
+package sharedui
 
 import (
 	"bytes"
@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
 

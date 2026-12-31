@@ -159,7 +159,7 @@ func (v *campaignReport) channels(r campaign.Report) {
 	v.ChannelRows = rows
 }
 
-func (h *Page) campaignReport(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getReportPage(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.URL.Query().Get("id"), 10, 64)
 	if err != nil {
 		http.Error(w, "no such campaign", http.StatusNotFound)

@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -48,14 +48,14 @@ type Deps struct {
 
 // Page is the App versions page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	apps   Apps
 	source Source
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("app", files, ui.Options{Columns: Columns(), Funcs: template.FuncMap{"changed": changedAt, "changes": changedSettings, "version": version}})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("app", files, sharedui.Options{Columns: Columns(), Funcs: template.FuncMap{"changed": changedAt, "changes": changedSettings, "version": version}})
 	if err != nil {
 		return nil, err
 	}
@@ -63,10 +63,10 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathApp, h.app)
-	handle("POST "+menu.PathApp, h.appReview)
-	handle("POST "+menu.PathApp+"/apply", h.appApply)
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathApp, h.getPage)
+	handle("POST "+menu.PathApp, h.postReview)
+	handle("POST "+menu.PathApp+"/apply", h.postApply)
 }
 
 // appCard is the current rules of one platform and its edit form.
@@ -149,7 +149,7 @@ func (h *Page) renderApp(w http.ResponseWriter, r *http.Request, status int, edi
 	h.Render(w, r, status, h.WithErrors(h.View(r, "app", d), errs))
 }
 
-func (h *Page) app(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	h.renderApp(w, r, http.StatusOK, nil)
 }
 
@@ -173,8 +173,8 @@ func (h *Page) appForm(w http.ResponseWriter, r *http.Request) (platform string,
 	return platform, s, true
 }
 
-// appReview is step one: the summary of the change, nothing is stored.
-func (h *Page) appReview(w http.ResponseWriter, r *http.Request) {
+// postReview is step one: the summary of the change, nothing is stored.
+func (h *Page) postReview(w http.ResponseWriter, r *http.Request) {
 	platform, s, ok := h.appForm(w, r)
 	if !ok {
 		return
@@ -205,10 +205,10 @@ func (h *Page) appReview(w http.ResponseWriter, r *http.Request) {
 	h.Render(w, r, http.StatusOK, h.WithErrors(h.View(r, "app", appData{CSRF: h.SessionCSRF(r), Confirm: c}), errs))
 }
 
-// appApply is step two: the confirmed values are stored.
+// postApply is step two: the confirmed values are stored.
 //
 // Lưu xong thì redirect (303) thay vì trả HTML luôn, để user bấm F5 không gửi lại form lần nữa.
-func (h *Page) appApply(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 	platform, s, ok := h.appForm(w, r)
 	if !ok {
 		return

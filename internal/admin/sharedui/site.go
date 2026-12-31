@@ -1,7 +1,7 @@
-// Package ui draws the pages of /admin: the layout, the static files and the
+// Package sharedui draws the pages of /admin: the layout, the static files and the
 // Screen every page has. What pages put on it is in the folders below: menu,
 // table, form, widget, format. None of them knows a page.
-package ui
+package sharedui
 
 // Mỗi trang là một Screen: bộ template riêng (layout chung + *.html của trang) và các việc trang nào cũng làm.
 

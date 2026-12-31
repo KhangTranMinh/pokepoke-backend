@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -117,7 +117,7 @@ var campaignActions = map[string]struct{ Title, Note, Done string }{
 	campaign.ActionEnd:   {"End", "This can not be undone. Waiting entries and messages are cancelled.", "ended"},
 }
 
-func (h *Page) campaignStatus(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postStatusReview(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}
@@ -141,7 +141,7 @@ func (h *Page) campaignStatus(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Page) campaignStatusApply(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postStatusApply(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}
@@ -157,7 +157,7 @@ func (h *Page) campaignStatusApply(w http.ResponseWriter, r *http.Request) {
 	}, campaignRefusal)
 }
 
-func (h *Page) campaignStop(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postStopReview(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}
@@ -177,7 +177,7 @@ func (h *Page) campaignStop(w http.ResponseWriter, r *http.Request) {
 	h.confirmCampaign(w, r, c)
 }
 
-func (h *Page) campaignStopApply(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postStopApply(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}

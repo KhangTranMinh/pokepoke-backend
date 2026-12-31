@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
 )
 
@@ -58,7 +58,7 @@ func (h *Page) testAccounts(r *http.Request, selected string, errs *[]string) []
 	return out
 }
 
-func (h *Page) campaignPreview(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPreviewPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	id, err := strconv.ParseInt(q.Get("id"), 10, 64)
 	if err != nil {
@@ -92,7 +92,7 @@ func (h *Page) campaignPreview(w http.ResponseWriter, r *http.Request) {
 	h.renderCampaigns(w, r, http.StatusOK, campaignsData{Preview: v}, errs)
 }
 
-func (h *Page) campaignTestForm(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getTestPage(w http.ResponseWriter, r *http.Request) {
 	c, ok := h.storedCampaign(w, r, r.URL.Query().Get("id"))
 	if !ok {
 		return
@@ -118,8 +118,8 @@ func (h *Page) testTarget(w http.ResponseWriter, r *http.Request) (campaign.Camp
 	return c, accounts[i], true
 }
 
-// postedChannel is the channel choice of a test. false = it has answered.
-func (h *Page) postedChannel(w http.ResponseWriter, r *http.Request, c campaign.Campaign) (campaignOption, bool) {
+// readChannel is the channel choice of a test. false = it has answered.
+func (h *Page) readChannel(w http.ResponseWriter, r *http.Request, c campaign.Campaign) (campaignOption, bool) {
 	options := testChannels(c.Definition)
 	i := slices.IndexFunc(options, func(o campaignOption) bool { return o.Value == r.PostFormValue("channel") })
 	if i < 0 {
@@ -129,7 +129,7 @@ func (h *Page) postedChannel(w http.ResponseWriter, r *http.Request, c campaign.
 	return options[i], true
 }
 
-func (h *Page) campaignTestReview(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postTestReview(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}
@@ -137,7 +137,7 @@ func (h *Page) campaignTestReview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	channel, ok := h.postedChannel(w, r, c)
+	channel, ok := h.readChannel(w, r, c)
 	if !ok {
 		return
 	}
@@ -150,7 +150,7 @@ func (h *Page) campaignTestReview(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Page) campaignTestApply(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postTestApply(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}
@@ -158,7 +158,7 @@ func (h *Page) campaignTestApply(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	channel, ok := h.postedChannel(w, r, c)
+	channel, ok := h.readChannel(w, r, c)
 	if !ok {
 		return
 	}

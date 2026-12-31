@@ -9,9 +9,9 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/quiz"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -69,8 +69,8 @@ func (h *Page) bulkForm(w http.ResponseWriter, r *http.Request) (bulkRequest, bo
 	return b, true
 }
 
-// quizBulkReview is step one of a bulk creation.
-func (h *Page) quizBulkReview(w http.ResponseWriter, r *http.Request) {
+// postBulkReview is step one of a bulk creation.
+func (h *Page) postBulkReview(w http.ResponseWriter, r *http.Request) {
 	b, ok := h.bulkForm(w, r)
 	if !ok {
 		return
@@ -92,7 +92,7 @@ func (h *Page) quizBulkReview(w http.ResponseWriter, r *http.Request) {
 	}}, nil)
 }
 
-func (h *Page) quizBulk(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postBulkApply(w http.ResponseWriter, r *http.Request) {
 	// A repeat must be answered before the form is checked again: after the
 	// first run there may be nothing left to pick.
 	if !h.CSRFForm(w, r) {

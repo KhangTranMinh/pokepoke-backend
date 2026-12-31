@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 
@@ -32,13 +32,13 @@ type Deps struct {
 
 // Page is the Users page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	source Source
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("users", files, ui.Options{Columns: Columns()})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("users", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err
 	}
@@ -46,8 +46,8 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathUsers, h.users)
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathUsers, h.getPage)
 }
 
 const (
@@ -92,7 +92,7 @@ func newDailyChart(now time.Time, perDay map[int64]int64, noun string) dailyChar
 	return c
 }
 
-func (h *Page) users(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	ctx, now := r.Context(), h.Clock.Now()
 	src := h.source
 	var (

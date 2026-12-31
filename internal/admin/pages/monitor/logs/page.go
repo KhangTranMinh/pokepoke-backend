@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/logbuf"
 )
 
@@ -25,13 +25,13 @@ type Deps struct {
 
 // Page is the Log page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	buffer *logbuf.Buffer
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("logs", files, ui.Options{Columns: Columns()})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("logs", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err
 	}
@@ -39,8 +39,8 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathLogs, h.logs)
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathLogs, h.getPage)
 }
 
 type logsData struct {
@@ -70,7 +70,7 @@ type logDetail struct {
 	CloseURL string // the same list without the detail
 }
 
-func (h *Page) logs(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	d := logsData{
 		Level:     table.OneOf(strings.ToUpper(q.Get("level")), "DEBUG", "INFO", "WARN", "ERROR"),

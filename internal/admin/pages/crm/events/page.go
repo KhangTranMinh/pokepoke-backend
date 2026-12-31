@@ -9,10 +9,10 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
 	eventlog "github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
@@ -33,13 +33,13 @@ type Deps struct {
 
 // Page is the Events page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	source Source
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("events", files, ui.Options{Columns: Columns()})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("events", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err
 	}
@@ -47,8 +47,8 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathEvents, h.events)
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathEvents, h.getPage)
 }
 
 type eventRow struct {
@@ -66,7 +66,7 @@ type eventsData struct {
 	Limit          int
 }
 
-func (h *Page) events(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	sources := []string{eventlog.SourceClient, eventlog.SourceServer}
 	d := eventsData{Names: eventlog.Names(), Sources: sources, Limit: eventsRows}

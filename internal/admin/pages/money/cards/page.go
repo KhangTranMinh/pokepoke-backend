@@ -16,12 +16,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -46,14 +46,14 @@ type Deps struct {
 
 // Page is the Test cards page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	svc  Cards
 	runs form.OnceRuns // one run per submitted balance form
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("cards", files, ui.Options{Columns: Columns()})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("cards", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err
 	}
@@ -61,10 +61,10 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathCards, h.cards)
-	handle("POST "+menu.PathCards, h.cardReview)
-	handle("POST "+menu.PathCards+"/apply", h.cardApply)
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathCards, h.getPage)
+	handle("POST "+menu.PathCards, h.postReview)
+	handle("POST "+menu.PathCards+"/apply", h.postApply)
 }
 
 const (
@@ -196,7 +196,7 @@ func (h *Page) cardByID(w http.ResponseWriter, r *http.Request, raw string) (db.
 	return c, true
 }
 
-func (h *Page) cards(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	if id := q.Get("id"); id != "" {
 		if c, ok := h.cardByID(w, r, id); ok {
@@ -257,8 +257,8 @@ func cardTooHigh() string {
 
 const cardNothingToReset = "Nothing to change: the balance already is the initial one."
 
-// cardReview is step one: what will happen; nothing is written.
-func (h *Page) cardReview(w http.ResponseWriter, r *http.Request) {
+// postReview is step one: what will happen; nothing is written.
+func (h *Page) postReview(w http.ResponseWriter, r *http.Request) {
 	c, ok := h.cardForm(w, r)
 	if !ok {
 		return
@@ -295,8 +295,8 @@ func (h *Page) cardReview(w http.ResponseWriter, r *http.Request) {
 	}}, nil)
 }
 
-// cardApply is step two: the confirmed change is written once.
-func (h *Page) cardApply(w http.ResponseWriter, r *http.Request) {
+// postApply is step two: the confirmed change is written once.
+func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 	c, ok := h.cardForm(w, r)
 	if !ok {
 		return

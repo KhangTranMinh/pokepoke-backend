@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	cardshop "github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/rewards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/rewards/tcgdex"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
@@ -61,14 +61,14 @@ type Deps struct {
 
 // Page is the Rewards page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	shop Rewards
 	runs form.OnceRuns // one run per submitted add or stock form
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("rewards", files, ui.Options{Columns: Columns()})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("rewards", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err
 	}
@@ -76,16 +76,16 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathRewards, h.rewards)
-	handle("POST "+menu.PathRewards, h.rewardCreateReview)
-	handle("POST "+menu.PathRewards+"/apply", h.rewardCreate)
-	handle("POST "+menu.PathRewards+"/edit", h.rewardEdit(false))
-	handle("POST "+menu.PathRewards+"/edit/apply", h.rewardEdit(true))
-	handle("POST "+menu.PathRewards+"/stock", h.rewardStockReview)
-	handle("POST "+menu.PathRewards+"/stock/apply", h.rewardStock)
-	handle("POST "+menu.PathRewards+"/switch", h.rewardSwitch(false))
-	handle("POST "+menu.PathRewards+"/switch/apply", h.rewardSwitch(true))
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathRewards, h.getPage)
+	handle("POST "+menu.PathRewards, h.postReview)
+	handle("POST "+menu.PathRewards+"/apply", h.postApply)
+	handle("POST "+menu.PathRewards+"/edit", h.postEdit(false))
+	handle("POST "+menu.PathRewards+"/edit/apply", h.postEdit(true))
+	handle("POST "+menu.PathRewards+"/stock", h.postStockReview)
+	handle("POST "+menu.PathRewards+"/stock/apply", h.postStockApply)
+	handle("POST "+menu.PathRewards+"/switch", h.postSwitch(false))
+	handle("POST "+menu.PathRewards+"/switch/apply", h.postSwitch(true))
 }
 
 type rewardView struct {
@@ -162,7 +162,7 @@ func (h *Page) rewardCSP(w http.ResponseWriter, previews bool) {
 	if u, err := url.Parse(h.shop.ImageURL(db.Reward{})); err == nil && u.Host != "" {
 		src += " " + u.Scheme + "://" + u.Host
 	}
-	w.Header().Set("Content-Security-Policy", ui.ContentPolicy+"; img-src "+src)
+	w.Header().Set("Content-Security-Policy", sharedui.ContentPolicy+"; img-src "+src)
 }
 
 func (h *Page) renderRewards(w http.ResponseWriter, r *http.Request, status int, d rewardsData, errs []string) {
@@ -258,7 +258,7 @@ func (h *Page) renderReward(w http.ResponseWriter, r *http.Request, status int, 
 	h.renderRewards(w, r, status, d, nil)
 }
 
-func (h *Page) rewards(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	d := rewardsData{Notice: rewardNotices[q.Get("done")]}
 	ctx, cancel := context.WithTimeout(r.Context(), rewardBudget)

@@ -11,9 +11,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
@@ -63,7 +63,7 @@ type Deps struct {
 
 // Page is the Journeys page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	svc      Journeys
 	accounts Accounts
 	plans    Plans
@@ -71,8 +71,8 @@ type Page struct {
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("journeys", files, ui.Options{Columns: Columns()})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("journeys", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err
 	}
@@ -80,15 +80,15 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathJourneys, h.journeys)
-	handle("POST "+menu.PathJourneys+"/find", h.journeysFind)
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathJourneys, h.getPage)
+	handle("POST "+menu.PathJourneys+"/find", h.postFind)
 	// Not merely hidden elsewhere: in qa and prod these paths do not exist.
 	if h.demoAllowed() {
-		handle("POST "+menu.PathJourneys+"/demo", h.demoReview(false))
-		handle("POST "+menu.PathJourneys+"/demo/apply", h.demoApply(false))
-		handle("POST "+menu.PathJourneys+"/demo/remove", h.demoReview(true))
-		handle("POST "+menu.PathJourneys+"/demo/remove/apply", h.demoApply(true))
+		handle("POST "+menu.PathJourneys+"/demo", h.postDemoReview(false))
+		handle("POST "+menu.PathJourneys+"/demo/apply", h.postDemoApply(false))
+		handle("POST "+menu.PathJourneys+"/demo/remove", h.postDemoReview(true))
+		handle("POST "+menu.PathJourneys+"/demo/remove/apply", h.postDemoApply(true))
 	}
 }
 
@@ -182,7 +182,7 @@ func (h *Page) renderJourneys(w http.ResponseWriter, r *http.Request, status int
 	h.Render(w, r, status, h.WithErrors(h.View(r, "journeys", d), errs))
 }
 
-func (h *Page) journeys(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	h.renderJourneys(w, r, http.StatusOK, journeysData{View: newJourneyView(q, h.Clock.Now()), Notice: journeyNotices[q.Get("done")]})
 }
@@ -195,9 +195,9 @@ func (h *Page) journeyForm(w http.ResponseWriter, r *http.Request) (journeyView,
 	return newJourneyView(r.PostForm, h.Clock.Now()), true
 }
 
-// journeysFind turns an exact email into that account's timeline. The email
+// postFind turns an exact email into that account's timeline. The email
 // stays in the request body.
-func (h *Page) journeysFind(w http.ResponseWriter, r *http.Request) {
+func (h *Page) postFind(w http.ResponseWriter, r *http.Request) {
 	v, ok := h.journeyForm(w, r)
 	if !ok {
 		return

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/server"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
 )
 
 func TestMenu_GroupsAndTheActivePageOnEveryPage(t *testing.T) {

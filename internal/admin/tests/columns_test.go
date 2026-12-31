@@ -13,9 +13,9 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/monitor/traffic"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/users/accounts"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/users/devices"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/seed"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/server"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/logbuf"
 )
 

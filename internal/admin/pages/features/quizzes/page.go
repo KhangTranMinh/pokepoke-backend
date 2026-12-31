@@ -14,12 +14,12 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/form"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/format"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/table"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/ui/widget"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/format"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/quiz"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
@@ -56,14 +56,14 @@ type Deps struct {
 
 // Page is the Quizzes page.
 type Page struct {
-	*ui.Screen
+	*sharedui.Screen
 	svc  Quizzes
 	runs form.OnceRuns // one run per submitted creation form
 }
 
 // New parses the templates of the page.
-func New(site *ui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("quizzes", files, ui.Options{Columns: Columns()})
+func New(site *sharedui.Site, d Deps) (*Page, error) {
+	screen, err := site.Screen("quizzes", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err
 	}
@@ -71,15 +71,15 @@ func New(site *ui.Site, d Deps) (*Page, error) {
 }
 
 // Routes registers the routes of the page.
-func (h *Page) Routes(handle ui.Handle) {
-	handle("GET "+menu.PathQuizzes, h.quizzes)
-	handle("GET "+menu.PathQuizzes+"/new", h.quizNew)
-	handle("POST "+menu.PathQuizzes, h.quizCreateReview)
-	handle("POST "+menu.PathQuizzes+"/apply", h.quizCreate)
-	handle("POST "+menu.PathQuizzes+"/bulk", h.quizBulkReview)
-	handle("POST "+menu.PathQuizzes+"/bulk/apply", h.quizBulk)
-	handle("POST "+menu.PathQuizzes+"/switch", h.quizSwitch(false))
-	handle("POST "+menu.PathQuizzes+"/switch/apply", h.quizSwitch(true))
+func (h *Page) Routes(handle sharedui.Handle) {
+	handle("GET "+menu.PathQuizzes, h.getPage)
+	handle("GET "+menu.PathQuizzes+"/new", h.getNewPage)
+	handle("POST "+menu.PathQuizzes, h.postReview)
+	handle("POST "+menu.PathQuizzes+"/apply", h.postApply)
+	handle("POST "+menu.PathQuizzes+"/bulk", h.postBulkReview)
+	handle("POST "+menu.PathQuizzes+"/bulk/apply", h.postBulkApply)
+	handle("POST "+menu.PathQuizzes+"/switch", h.postSwitch(false))
+	handle("POST "+menu.PathQuizzes+"/switch/apply", h.postSwitch(true))
 }
 
 type quizView struct {
@@ -151,7 +151,7 @@ func (h *Page) quizCSP(w http.ResponseWriter) {
 	if err != nil || u.Host == "" {
 		return
 	}
-	w.Header().Set("Content-Security-Policy", ui.ContentPolicy+"; img-src 'self' "+u.Scheme+"://"+u.Host)
+	w.Header().Set("Content-Security-Policy", sharedui.ContentPolicy+"; img-src 'self' "+u.Scheme+"://"+u.Host)
 }
 
 func (h *Page) quizView(r *http.Request, s db.QuizStats) (quizView, error) {
@@ -232,7 +232,7 @@ func (h *Page) renderQuizList(w http.ResponseWriter, r *http.Request, status int
 	h.renderQuizzes(w, r, status, d, errs)
 }
 
-func (h *Page) quizzes(w http.ResponseWriter, r *http.Request) {
+func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	d := quizzesData{Notice: quizNotices[q.Get("done")]}
 	if raw := q.Get("id"); raw != "" {
