@@ -21,8 +21,8 @@ const JobName = "payments"
 // DefaultJobInterval is how often slow and expired payments are looked at.
 const DefaultJobInterval = 5 * time.Second
 
-// Job runs RunOnce at startup and then every Interval.
-type Job struct {
+// PendingJob runs RunOnce at startup and then every Interval.
+type PendingJob struct {
 	Service  *Service
 	Interval time.Duration
 	Log      *slog.Logger
@@ -30,7 +30,7 @@ type Job struct {
 }
 
 // Run blocks until ctx is cancelled.
-func (j *Job) Run(ctx context.Context) {
+func (j *PendingJob) Run(ctx context.Context) {
 	j.Status.Register(JobName)
 	for {
 		j.Status.Start(JobName)

@@ -14,7 +14,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
-// TestCards lists the cards the page offers to fill in (implemented by *Fake).
+// TestCards lists the cards the page offers to fill in (implemented by *VirtualGateway).
 type TestCards interface {
 	Cards(ctx context.Context) ([]db.VirtualCard, error)
 }

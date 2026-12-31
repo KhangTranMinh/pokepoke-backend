@@ -131,7 +131,7 @@ func (e *env) start() {
 	log := slog.New(slog.NewJSONHandler(e.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	e.db = d
 	e.credits = credit.NewService(d, 20, e.clk, log)
-	gateway := payment.NewFake(d, e.clk, log)
+	gateway := payment.NewVirtualGateway(d, e.clk, log)
 	var offered payment.TestCards
 	if !e.prod {
 		offered = gateway
@@ -915,7 +915,7 @@ func TestJob_RunsAndStops(t *testing.T) {
 	e.clk.add(payment.PaymentTTL)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
-	job := &payment.Job{Service: e.svc, Interval: time.Millisecond, Log: slog.New(slog.DiscardHandler)}
+	job := &payment.PendingJob{Service: e.svc, Interval: time.Millisecond, Log: slog.New(slog.DiscardHandler)}
 	go func() { defer close(done); job.Run(ctx) }()
 	for i := 0; e.count("SELECT COUNT(*) FROM payments WHERE status = 'expired' AND id = ?", id) == 0; i++ {
 		if i > 2000 {

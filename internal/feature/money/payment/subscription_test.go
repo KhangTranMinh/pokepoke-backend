@@ -457,7 +457,7 @@ func TestPastDue_TheRetryWinsOverAnOpenPayment(t *testing.T) {
 	e.at("2027-02-23T07:59:00Z")
 	id, page := e.buy("u1", nextRequest(), "monthly")
 	form := cardOK.fill(e.form(page))
-	if _, err := payment.NewFake(e.db, e.clk, discard()).TopUp(t.Context(), 8, 100_000, "00000000000000000000000000000001", "admin", "r"); err != nil {
+	if _, err := payment.NewVirtualGateway(e.db, e.clk, discard()).TopUp(t.Context(), 8, 100_000, "00000000000000000000000000000001", "admin", "r"); err != nil {
 		t.Fatal(err)
 	}
 	e.at("2027-02-23T08:00:00Z")
@@ -662,7 +662,7 @@ func TestDowntime_ALongOverdueRetryStartsNow(t *testing.T) {
 	e.subscribe("u1", "monthly", cardMonth)
 	e.at("2027-02-20T08:00:00Z")
 	e.renew()
-	if _, err := payment.NewFake(e.db, e.clk, discard()).TopUp(t.Context(), 8, 100_000, "00000000000000000000000000000002", "admin", "r"); err != nil {
+	if _, err := payment.NewVirtualGateway(e.db, e.clk, discard()).TopUp(t.Context(), 8, 100_000, "00000000000000000000000000000002", "admin", "r"); err != nil {
 		t.Fatal(err)
 	}
 	e.at("2027-05-25T10:00:00Z")

@@ -164,7 +164,7 @@ func (h *Handler) optionalUser(r *http.Request) string {
 		}
 		return ""
 	}
-	auth.Saw(r.Context(), p.UserID)
+	auth.SetRequestUser(r.Context(), p.UserID)
 	return p.UserID
 }
 

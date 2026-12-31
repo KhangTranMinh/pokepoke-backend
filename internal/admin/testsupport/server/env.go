@@ -105,7 +105,7 @@ func New(t *testing.T, mutate ...func(*admin.Config)) *Env {
 	}
 	e.Cards = fakes.NewCards(fakes.Artwork(t, true))
 	shop := rewards.NewService(d, credits, events.NewService(d, clk), rewards.NoEntitlements{}, e.Cards, e.Images, BaseURL+"/images", clk, logger)
-	gateway := payment.NewFake(d, clk, logger)
+	gateway := payment.NewVirtualGateway(d, clk, logger)
 	plans := payment.NewService(d, gateway, credits, events.NewService(d, clk),
 		payment.Config{BaseURL: BaseURL, LinkSecret: []byte("0123456789abcdef0123456789abcdef")}, clk, logger)
 	segments := segment.NewService(d, clk, segment.WithUsage(campaign.SegmentUsage))

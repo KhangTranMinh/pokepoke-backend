@@ -134,7 +134,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 }
 
 // subscription answers with what op returns for the signed-in user.
-func (h *Handler) subscription(what string, op func(context.Context, string) (Current, error)) http.HandlerFunc {
+func (h *Handler) subscription(what string, op func(context.Context, string) (CurrentSubscription, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		p, _ := auth.PrincipalFrom(r.Context())
@@ -161,7 +161,7 @@ func (h *Handler) planChange(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	h.subscription("change plan", func(ctx context.Context, userID string) (Current, error) {
+	h.subscription("change plan", func(ctx context.Context, userID string) (CurrentSubscription, error) {
 		return h.svc.ChangePlan(ctx, userID, body.PlanID)
 	})(w, r)
 }

@@ -40,7 +40,7 @@ type Accounts interface {
 	UserByEmail(ctx context.Context, email string) (db.User, bool, error)
 }
 
-// Cards reads a virtual card (implemented by *payment.Fake).
+// Cards reads a virtual card (implemented by *payment.VirtualGateway).
 type Cards interface {
 	Card(ctx context.Context, id int64) (db.VirtualCard, bool, error)
 }

@@ -89,7 +89,7 @@ func (e *env) restart() {
 		e.t.Fatal(err)
 	}
 	e.svc = svc
-	e.events.Listen(svc.Noted)
+	e.events.Listen(svc.OnEvent)
 	e.events.OnPushOpened(svc.PushOpened)
 	// POST /do/{event} is a stand-in for any action that records an event.
 	action := func(mux *http.ServeMux) {

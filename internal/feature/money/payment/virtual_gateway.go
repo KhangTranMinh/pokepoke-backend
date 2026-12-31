@@ -74,24 +74,24 @@ type Store interface {
 	VirtualCardEntries(ctx context.Context, cardID, beforeID int64, limit int) ([]db.VirtualCardEntry, error)
 }
 
-// Fake is the Gateway over the virtual cards, plus what /admin/cards does with them.
-type Fake struct {
+// VirtualGateway is the Gateway over the virtual cards, plus what /admin/cards does with them.
+type VirtualGateway struct {
 	store Store
 	clk   clock.Clock
 	log   *slog.Logger
 }
 
-var _ Gateway = (*Fake)(nil)
+var _ Gateway = (*VirtualGateway)(nil)
 
-// NewFake builds the simulated gateway.
-func NewFake(store Store, clk clock.Clock, log *slog.Logger) *Fake {
-	return &Fake{store: store, clk: clk, log: log}
+// NewVirtualGateway builds the simulated gateway.
+func NewVirtualGateway(store Store, clk clock.Clock, log *slog.Logger) *VirtualGateway {
+	return &VirtualGateway{store: store, clk: clk, log: log}
 }
 
 func cardOf(c db.VirtualCard) Card { return Card{ID: c.ID, Last4: c.Last4()} }
 
 // Verify implements Gateway.
-func (f *Fake) Verify(ctx context.Context, d Details) (Card, error) {
+func (g *VirtualGateway) Verify(ctx context.Context, d Details) (Card, error) {
 	number := strings.NewReplacer(" ", "", "-", "").Replace(d.Number)
 	// Before anything else: another number may be a real one, so it goes nowhere.
 	if !strings.HasPrefix(number, TestPrefix) {
@@ -100,7 +100,7 @@ func (f *Fake) Verify(ctx context.Context, d Details) (Card, error) {
 	if len(number) != numberLength {
 		return Card{}, ErrWrongCard
 	}
-	c, ok, err := f.store.VirtualCardByNumber(ctx, number)
+	c, ok, err := g.store.VirtualCardByNumber(ctx, number)
 	if err != nil {
 		return Card{}, fmt.Errorf("verify card: %w", err)
 	}
@@ -135,7 +135,7 @@ func parseExpiry(s string) (month, year int64, ok bool) {
 func secretEqual(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
 
 // Charge implements Gateway.
-func (f *Fake) Charge(ctx context.Context, tx *sql.Tx, c Charge) (Result, error) {
+func (g *VirtualGateway) Charge(ctx context.Context, tx *sql.Tx, c Charge) (Result, error) {
 	if c.CardID <= 0 || c.Amount <= 0 || c.Key == "" || c.Order == "" {
 		return Result{}, ErrInvalidCharge
 	}
@@ -148,14 +148,14 @@ func (f *Fake) Charge(ctx context.Context, tx *sql.Tx, c Charge) (Result, error)
 		if old.CardID != c.CardID || old.OrderRef != c.Order || old.Requested != c.Amount {
 			return Result{}, ErrKeyReused
 		}
-		return f.earlier(ctx, tx, old, old.Requested)
+		return g.earlier(ctx, tx, old, old.Requested)
 	}
 	paid, found, err := db.SucceededVirtualCardEntryTx(ctx, tx, c.Order, KindCharge)
 	if err != nil {
 		return Result{}, err
 	}
 	if found {
-		return f.earlier(ctx, tx, paid, paid.Requested)
+		return g.earlier(ctx, tx, paid, paid.Requested)
 	}
 	card, ok, err := db.VirtualCardTx(ctx, tx, c.CardID)
 	if err != nil {
@@ -164,7 +164,7 @@ func (f *Fake) Charge(ctx context.Context, tx *sql.Tx, c Charge) (Result, error)
 	if !ok {
 		return Result{}, ErrUnknownCard
 	}
-	now := f.clk.Now()
+	now := g.clk.Now()
 	res := Result{Status: StatusSucceeded, Card: cardOf(card), Amount: c.Amount}
 	behaviour := Behaviour(card.Behaviour)
 	switch {
@@ -213,7 +213,7 @@ func expired(c db.VirtualCard, now time.Time) bool {
 }
 
 // earlier is the Result of a line written before.
-func (f *Fake) earlier(ctx context.Context, tx *sql.Tx, e db.VirtualCardEntry, amount int64) (Result, error) {
+func (g *VirtualGateway) earlier(ctx context.Context, tx *sql.Tx, e db.VirtualCardEntry, amount int64) (Result, error) {
 	card, ok, err := db.VirtualCardTx(ctx, tx, e.CardID)
 	if err != nil {
 		return Result{}, err
@@ -225,13 +225,13 @@ func (f *Fake) earlier(ctx context.Context, tx *sql.Tx, e db.VirtualCardEntry, a
 }
 
 // Refund implements Gateway.
-func (f *Fake) Refund(ctx context.Context, tx *sql.Tx, order string) (Result, error) {
+func (g *VirtualGateway) Refund(ctx context.Context, tx *sql.Tx, order string) (Result, error) {
 	done, found, err := db.SucceededVirtualCardEntryTx(ctx, tx, order, KindRefund)
 	if err != nil {
 		return Result{}, err
 	}
 	if found {
-		return f.earlier(ctx, tx, done, done.Amount)
+		return g.earlier(ctx, tx, done, done.Amount)
 	}
 	paid, found, err := db.SucceededVirtualCardEntryTx(ctx, tx, order, KindCharge)
 	if err != nil {
@@ -242,12 +242,12 @@ func (f *Fake) Refund(ctx context.Context, tx *sql.Tx, order string) (Result, er
 	}
 	e, err := db.AddVirtualCardEntryTx(ctx, tx, db.VirtualCardEntry{
 		CardID: paid.CardID, UserID: paid.UserID, Kind: KindRefund, Status: string(StatusSucceeded), Amount: -paid.Amount,
-		OrderRef: order, IdempotencyKey: refundPrefix + order, Product: paid.Product, CreatedAt: f.clk.Now().UnixMilli(),
+		OrderRef: order, IdempotencyKey: refundPrefix + order, Product: paid.Product, CreatedAt: g.clk.Now().UnixMilli(),
 	})
 	if err != nil {
 		return Result{}, err
 	}
-	res, err := f.earlier(ctx, tx, e, e.Amount)
+	res, err := g.earlier(ctx, tx, e, e.Amount)
 	res.Duplicate = false
 	return res, err
 }
@@ -255,17 +255,19 @@ func (f *Fake) Refund(ctx context.Context, tx *sql.Tx, order string) (Result, er
 // ---- the operator's side (/admin/cards) ----
 
 // Cards returns every card.
-func (f *Fake) Cards(ctx context.Context) ([]db.VirtualCard, error) { return f.store.VirtualCards(ctx) }
+func (g *VirtualGateway) Cards(ctx context.Context) ([]db.VirtualCard, error) {
+	return g.store.VirtualCards(ctx)
+}
 
 // Card returns one card; false when there is none.
-func (f *Fake) Card(ctx context.Context, id int64) (db.VirtualCard, bool, error) {
-	return f.store.VirtualCard(ctx, id)
+func (g *VirtualGateway) Card(ctx context.Context, id int64) (db.VirtualCard, bool, error) {
+	return g.store.VirtualCard(ctx, id)
 }
 
 // History returns one page of a card's lines, newest first, and the id to
 // continue from (0 = no more).
-func (f *Fake) History(ctx context.Context, cardID, beforeID int64, limit int) ([]db.VirtualCardEntry, int64, error) {
-	rows, err := f.store.VirtualCardEntries(ctx, cardID, beforeID, limit+1) // one more tells whether there is a next page
+func (g *VirtualGateway) History(ctx context.Context, cardID, beforeID int64, limit int) ([]db.VirtualCardEntry, int64, error) {
+	rows, err := g.store.VirtualCardEntries(ctx, cardID, beforeID, limit+1) // one more tells whether there is a next page
 	if err != nil {
 		return nil, 0, fmt.Errorf("card history: %w", err)
 	}
@@ -284,11 +286,11 @@ type Change struct {
 
 // TopUp puts amount VND on a card. nonce identifies the submitted form, so
 // sending it twice adds once.
-func (f *Fake) TopUp(ctx context.Context, cardID, amount int64, nonce, actor, requestID string) (Change, error) {
+func (g *VirtualGateway) TopUp(ctx context.Context, cardID, amount int64, nonce, actor, requestID string) (Change, error) {
 	if amount < 1 || amount > MaxTopUp {
 		return Change{}, ErrBalanceLimit
 	}
-	return f.adjust(ctx, cardID, KindTopUp, nonce, actor, requestID, func(c db.VirtualCard) (int64, error) {
+	return g.adjust(ctx, cardID, KindTopUp, nonce, actor, requestID, func(c db.VirtualCard) (int64, error) {
 		if c.Balance+amount > MaxBalance {
 			return 0, ErrBalanceLimit
 		}
@@ -298,8 +300,8 @@ func (f *Fake) TopUp(ctx context.Context, cardID, amount int64, nonce, actor, re
 
 // Reset brings a card back to its initial balance with a new line: nothing of
 // the history is rewritten.
-func (f *Fake) Reset(ctx context.Context, cardID int64, nonce, actor, requestID string) (Change, error) {
-	return f.adjust(ctx, cardID, KindReset, nonce, actor, requestID, func(c db.VirtualCard) (int64, error) {
+func (g *VirtualGateway) Reset(ctx context.Context, cardID int64, nonce, actor, requestID string) (Change, error) {
+	return g.adjust(ctx, cardID, KindReset, nonce, actor, requestID, func(c db.VirtualCard) (int64, error) {
 		if c.Balance == c.InitialBalance {
 			return 0, ErrNothingToReset
 		}
@@ -307,12 +309,12 @@ func (f *Fake) Reset(ctx context.Context, cardID int64, nonce, actor, requestID 
 	})
 }
 
-func (f *Fake) adjust(ctx context.Context, cardID int64, kind, nonce, actor, requestID string, amount func(db.VirtualCard) (int64, error)) (Change, error) {
+func (g *VirtualGateway) adjust(ctx context.Context, cardID int64, kind, nonce, actor, requestID string, amount func(db.VirtualCard) (int64, error)) (Change, error) {
 	if nonce == "" {
 		return Change{}, ErrInvalidCharge
 	}
 	var res Change
-	err := f.store.InTx(ctx, func(tx *sql.Tx) error {
+	err := g.store.InTx(ctx, func(tx *sql.Tx) error {
 		key := adminPrefix + nonce
 		old, found, err := db.VirtualCardEntryByKeyTx(ctx, tx, key)
 		if err != nil {
@@ -335,7 +337,7 @@ func (f *Fake) adjust(ctx context.Context, cardID int64, kind, nonce, actor, req
 		}
 		e, err := db.AddVirtualCardEntryTx(ctx, tx, db.VirtualCardEntry{
 			CardID: cardID, Kind: kind, Status: string(StatusSucceeded), Amount: n, IdempotencyKey: key, Actor: actor,
-			CreatedAt: f.clk.Now().UnixMilli(),
+			CreatedAt: g.clk.Now().UnixMilli(),
 		})
 		res = Change{Amount: e.Amount, Balance: e.BalanceAfter}
 		return err
@@ -344,7 +346,7 @@ func (f *Fake) adjust(ctx context.Context, cardID int64, kind, nonce, actor, req
 		return Change{}, fmt.Errorf("%s card: %w", kind, err)
 	}
 	if !res.Duplicate {
-		f.log.LogAttrs(ctx, slog.LevelInfo, "virtual card balance changed",
+		g.log.LogAttrs(ctx, slog.LevelInfo, "virtual card balance changed",
 			slog.String("requestId", requestID), slog.String("actor", actor), slog.Int64("cardId", cardID),
 			slog.String("kind", kind), slog.Int64("amount", res.Amount), slog.Int64("balance", res.Balance))
 	}

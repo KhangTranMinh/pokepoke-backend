@@ -29,7 +29,7 @@ const price = 99_000
 
 type testEnv struct {
 	db   *db.DB
-	gw   *Fake
+	gw   *VirtualGateway
 	clk  *fakeClock
 	logs *bytes.Buffer
 }
@@ -48,7 +48,7 @@ func newEnv(t *testing.T) *testEnv {
 		t.Fatal(err)
 	}
 	clk, logs := &fakeClock{t: testNow}, &bytes.Buffer{}
-	return &testEnv{db: d, clk: clk, logs: logs, gw: NewFake(d, clk, slog.New(slog.NewJSONHandler(logs, nil)))}
+	return &testEnv{db: d, clk: clk, logs: logs, gw: NewVirtualGateway(d, clk, slog.New(slog.NewJSONHandler(logs, nil)))}
 }
 
 func (e *testEnv) charge(ctx context.Context, c Charge) (res Result, err error) {

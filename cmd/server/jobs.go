@@ -52,7 +52,7 @@ func startJobs(ctx context.Context, cfg config.Config, database *db.DB, s *servi
 func backgroundJobs(cfg config.Config, database *db.DB, s *services, status *jobstatus.Registry, logger *slog.Logger) []job {
 	jobs := []job{
 		// 5 giây: hoàn tất thẻ xử lý chậm, đóng thanh toán quá 15 phút.
-		&payment.Job{Service: s.payments, Interval: payment.DefaultJobInterval, Log: logger, Status: status},
+		&payment.PendingJob{Service: s.payments, Interval: payment.DefaultJobInterval, Log: logger, Status: status},
 		// 10 giây: gia hạn hoặc kết thúc gói đến hạn (tài khoản test có kỳ 3 phút).
 		&payment.RenewalJob{Service: s.payments, Interval: payment.DefaultRenewalInterval, Log: logger, Status: status},
 		// Mỗi ngày: dọn phiên đăng nhập cũ, thiết bị im lặng, sự kiện quá 90 ngày và câu trả lời chatbot quá 24 giờ.

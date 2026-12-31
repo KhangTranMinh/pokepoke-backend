@@ -46,22 +46,22 @@ func Unauthorized(w http.ResponseWriter, r *http.Request) {
 	writeUnauthorized(w, r, httpx.CodeUnauthorized, "Missing or invalid token")
 }
 
-// Seen tells a middleware outside the router who the request turned out to be:
+// RequestUser tells a middleware outside the router who the request turned out to be:
 // the Principal lives in a context the middleware never sees.
-type Seen struct{ UserID string }
+type RequestUser struct{ UserID string }
 
-type seenKey struct{}
+type requestUserKey struct{}
 
-// WithSeen returns ctx in which Require notes the user, and where to read it.
-func WithSeen(ctx context.Context) (context.Context, *Seen) {
-	s := &Seen{}
-	return context.WithValue(ctx, seenKey{}, s), s
+// WithRequestUser returns ctx in which Require notes the user, and where to read it.
+func WithRequestUser(ctx context.Context) (context.Context, *RequestUser) {
+	u := &RequestUser{}
+	return context.WithValue(ctx, requestUserKey{}, u), u
 }
 
-// Saw notes userID; for handlers that check a token themselves (heartbeat).
-func Saw(ctx context.Context, userID string) {
-	if s, ok := ctx.Value(seenKey{}).(*Seen); ok {
-		s.UserID = userID
+// SetRequestUser notes userID; for handlers that check a token themselves (heartbeat).
+func SetRequestUser(ctx context.Context, userID string) {
+	if u, ok := ctx.Value(requestUserKey{}).(*RequestUser); ok {
+		u.UserID = userID
 	}
 }
 
@@ -89,7 +89,7 @@ func Require(a Authenticator, log *slog.Logger, next http.HandlerFunc) http.Hand
 			httpx.WriteError(w, r, http.StatusInternalServerError, httpx.CodeInternalError, "Internal server error")
 			return
 		}
-		Saw(r.Context(), p.UserID)
+		SetRequestUser(r.Context(), p.UserID)
 		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, p)))
 	}
 }

@@ -14,9 +14,9 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db/sqlc"
 )
 
-// Instant enters and decides, for one user, the running campaigns without a
+// RunInstant enters and decides, for one user, the running campaigns without a
 // wait whose trigger is one of the event names.
-func (s *Service) Instant(ctx context.Context, userID string, names map[string]bool) error {
+func (s *Service) RunInstant(ctx context.Context, userID string, names map[string]bool) error {
 	list, err := s.store.Reading().ListRunningCampaigns(ctx, MaxCampaigns)
 	if err != nil {
 		return fmt.Errorf("list running campaigns: %w", err)

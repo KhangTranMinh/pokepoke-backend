@@ -49,7 +49,7 @@ type services struct {
 
 	// Tiền
 	credits  *credit.Service
-	gateway  *payment.Fake
+	gateway  *payment.VirtualGateway
 	payments *payment.Service
 
 	// CRM
@@ -103,7 +103,7 @@ func newServices(ctx context.Context, cfg config.Config, database *db.DB, logger
 	// Sổ credit: chỉnh tay ở /admin/credit.
 	s.credits = credit.NewService(database, cfg.CreditWelcome, clk, logger)
 	// Cổng thanh toán giả lập (không có tiền thật): 8 thẻ ảo, xem và nạp ở /admin/cards.
-	s.gateway = payment.NewFake(database, clk, logger)
+	s.gateway = payment.NewVirtualGateway(database, clk, logger)
 	// Thanh toán và gói: tạo trước quiz, kho quà và appearance vì chúng hỏi nó quyền lợi của gói.
 	// Mã của trang /pay/{mã} suy ra từ khóa JWT đầu tiên.
 	s.payments = payment.NewService(database, s.gateway, s.credits, s.events,
@@ -172,7 +172,7 @@ func (s *services) addCRM(ctx context.Context, cfg config.Config, database *db.D
 		return err
 	}
 	// Sự kiện của một request có thể tạo tin ngay (chờ 0 phút).
-	s.events.Listen(s.campaigns.Noted)
+	s.events.Listen(s.campaigns.OnEvent)
 	s.events.OnPushOpened(s.campaigns.PushOpened)
 	s.pushTokens = push.NewTokens(database, clk)
 	// Không có cấu hình FCM (local, CI): sender chỉ ghi log. Có PUSH_TOPICS thì FCM bắt buộc phải chạy được.

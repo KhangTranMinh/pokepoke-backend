@@ -51,7 +51,7 @@ func Sale(t *testing.T, e *server.Env, id, status string) string {
 // pay25 charges card 1 25.000đ for order.
 func pay25(t *testing.T, e *server.Env, order string) {
 	t.Helper()
-	gw := payment.NewFake(e.DB, e.Clk, e.Cfg.Log)
+	gw := payment.NewVirtualGateway(e.DB, e.Clk, e.Cfg.Log)
 	err := e.DB.InTx(context.Background(), func(tx *sql.Tx) error {
 		_, err := gw.Charge(t.Context(), tx, payment.Charge{CardID: 1, Amount: 25_000, Order: order, Key: order, UserID: FlagUser, Product: "credit_300"})
 		return err
@@ -83,7 +83,7 @@ func Plan(t *testing.T, e *server.Env) {
 // Charge charges a card the price of a monthly plan.
 func Charge(t *testing.T, e *server.Env, card int64, order string) {
 	t.Helper()
-	gw := payment.NewFake(e.DB, e.Clk, e.Cfg.Log)
+	gw := payment.NewVirtualGateway(e.DB, e.Clk, e.Cfg.Log)
 	err := e.DB.InTx(context.Background(), func(tx *sql.Tx) error {
 		_, err := gw.Charge(t.Context(), tx, payment.Charge{CardID: card, Amount: 99_000, Order: order, Key: order, UserID: FlagUser, Product: "monthly"})
 		return err

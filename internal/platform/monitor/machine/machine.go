@@ -40,17 +40,17 @@ type Backup struct {
 	FinishedAt time.Time
 }
 
-// System reads the real machine.
+// Reader reads the state of the real machine.
 //
 // /proc là thư mục ảo của Linux chứa số liệu hệ thống. Chạy local trên Mac không có, nên các số đó hiện "không rõ".
-type System struct {
+type Reader struct {
 	DBPath           string
 	BackupStatusFile string // "" = not configured
 	ProcDir          string // default /proc
 }
 
 // Read takes a reading.
-func (s System) Read() Info {
+func (s Reader) Read() Info {
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)
 	in := Info{HeapInUse: ms.HeapInuse, Sys: ms.Sys, Goroutines: runtime.NumGoroutine(), NumGC: ms.NumGC}

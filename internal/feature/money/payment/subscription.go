@@ -243,15 +243,15 @@ type Entitlements struct {
 	QuizRetries           int `json:"quizRetries"`
 }
 
-// Current is the body of GET /v1/payments/subscription.
-type Current struct {
+// CurrentSubscription is the body of GET /v1/payments/subscription.
+type CurrentSubscription struct {
 	Subscription *SubscriptionView `json:"subscription"`
 	Entitlements Entitlements      `json:"entitlements"`
 }
 
-func current(sub db.Subscription, found bool, now time.Time) Current {
+func current(sub db.Subscription, found bool, now time.Time) CurrentSubscription {
 	if !found {
-		return Current{}
+		return CurrentSubscription{}
 	}
 	v := &SubscriptionView{
 		PlanID: sub.PlanID, Status: statusAt(sub, now), CurrentPeriodStart: text.ISOMillis(sub.PeriodStart),
@@ -264,7 +264,7 @@ func current(sub db.Subscription, found bool, now time.Time) Current {
 	if sub.NextPlanID != "" && v.Status != SubscriptionExpired {
 		v.NextPlanID = &sub.NextPlanID
 	}
-	out := Current{Subscription: v}
+	out := CurrentSubscription{Subscription: v}
 	if v.Status != SubscriptionExpired {
 		out.Entitlements = PlanEntitlements(sub.PlanID)
 	}
@@ -272,18 +272,18 @@ func current(sub db.Subscription, found bool, now time.Time) Current {
 }
 
 // Subscription returns the plan of userID.
-func (s *Service) Subscription(ctx context.Context, userID string) (Current, error) {
+func (s *Service) Subscription(ctx context.Context, userID string) (CurrentSubscription, error) {
 	sub, found, err := s.store.Subscription(ctx, userID)
 	if err != nil {
-		return Current{}, err
+		return CurrentSubscription{}, err
 	}
 	return current(sub, found, s.clk.Now()), nil
 }
 
 // changeSubscription lets fn change the running plan of userID in one
 // transaction and returns it. ErrNoSubscription when nothing runs.
-func (s *Service) changeSubscription(ctx context.Context, userID string, fn func(tx *sql.Tx, sub db.Subscription, now time.Time) error) (Current, error) {
-	var out Current
+func (s *Service) changeSubscription(ctx context.Context, userID string, fn func(tx *sql.Tx, sub db.Subscription, now time.Time) error) (CurrentSubscription, error) {
+	var out CurrentSubscription
 	err := s.store.InTx(ctx, func(tx *sql.Tx) error {
 		sub, found, err := db.SubscriptionTx(ctx, tx, userID)
 		if err != nil {
@@ -301,14 +301,14 @@ func (s *Service) changeSubscription(ctx context.Context, userID string, fn func
 		return err
 	})
 	if err != nil {
-		return Current{}, fmt.Errorf("change subscription: %w", err)
+		return CurrentSubscription{}, fmt.Errorf("change subscription: %w", err)
 	}
 	return out, nil
 }
 
 // CancelSubscription stops the renewal; the plan runs to the end of its period.
 // A plan that owes its renewal ends at once, since nothing paid is left.
-func (s *Service) CancelSubscription(ctx context.Context, userID string) (Current, error) {
+func (s *Service) CancelSubscription(ctx context.Context, userID string) (CurrentSubscription, error) {
 	return s.changeSubscription(ctx, userID, func(tx *sql.Tx, sub db.Subscription, now time.Time) error {
 		switch sub.Status {
 		case SubscriptionActive:
@@ -325,7 +325,7 @@ func (s *Service) CancelSubscription(ctx context.Context, userID string) (Curren
 
 // ResumeSubscription turns the renewal of a canceled plan on again. A test
 // account that used up its renewals gets them anew.
-func (s *Service) ResumeSubscription(ctx context.Context, userID string) (Current, error) {
+func (s *Service) ResumeSubscription(ctx context.Context, userID string) (CurrentSubscription, error) {
 	return s.changeSubscription(ctx, userID, func(tx *sql.Tx, sub db.Subscription, now time.Time) error {
 		if sub.Status != SubscriptionCanceled {
 			return nil // renews already
@@ -340,9 +340,9 @@ func (s *Service) ResumeSubscription(ctx context.Context, userID string) (Curren
 
 // ChangePlan sets the plan of the next period: yearly to monthly when the year
 // is over, or the running plan to drop that change.
-func (s *Service) ChangePlan(ctx context.Context, userID, planID string) (Current, error) {
+func (s *Service) ChangePlan(ctx context.Context, userID, planID string) (CurrentSubscription, error) {
 	if !isPlan(planID) {
-		return Current{}, ErrUnknownPlan
+		return CurrentSubscription{}, ErrUnknownPlan
 	}
 	return s.changeSubscription(ctx, userID, func(tx *sql.Tx, sub db.Subscription, now time.Time) error {
 		switch planID {

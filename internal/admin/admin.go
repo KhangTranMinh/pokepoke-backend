@@ -109,7 +109,7 @@ type (
 		journeys.Plans
 		campaigns.Testers
 	}
-	// Cards are the virtual cards of the simulated payment (*payment.Fake).
+	// Cards are the virtual cards of the simulated payment (*payment.VirtualGateway).
 	Cards interface {
 		cards.Cards
 		transactions.Cards
