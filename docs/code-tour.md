@@ -123,7 +123,7 @@ sequenceDiagram
   participant App
   participant Caddy
   participant MW as Middleware
-  participant H as pokemon/handler.go
+  participant H as pokemon/http.go
   participant S as pokemon/detail.go
   participant DB as db (SQLite)
   participant P as PokeAPI
@@ -334,10 +334,10 @@ Trên VPS, mỗi môi trường chỉ là một symlink (lối tắt) tới mộ
 
 1. `cmd/server/main.go`: trình tự khởi động và tắt. Rồi đọc lướt `services.go` → `routes.go` → `jobs.go` cùng thư mục: mọi thứ được tạo và nối ở đó, chưa cần hiểu hết.
 2. `internal/platform/server/server.go`, rồi `internal/platform/httpx/`: router, middleware, định dạng lỗi.
-3. `internal/feature/pokemon/handler.go` → `service.go`: endpoint đơn giản nhất, danh sách.
+3. `internal/feature/pokemon/http.go` → `service.go`: endpoint đơn giản nhất, danh sách.
 4. `internal/platform/db/queries/pokemon.sql` → `internal/platform/db/catalog.go` → `internal/platform/db/db.go`: SQL và cách gọi.
 5. `internal/feature/pokemon/detail.go` + `internal/feature/pokemon/pokeapi/`: cache và gọi API ngoài. Phần khó nhất; bỏ qua `background` ở lần đầu cũng được.
-6. `internal/feature/user/auth/`: `handler.go` → `google_service.go` → `session.go` → `token.go`.
+6. `internal/feature/user/auth/`: `http.go` → `middleware.go` → `google_service.go` → `session.go` → `token.go`.
 7. `internal/feature/user/favourite/favourite.go`: một tính năng trọn vẹn trong một file, để kiểm lại mình đã hiểu.
 8. Job: `internal/feature/pokemon/job.go` → `internal/feature/pokemon/images/job.go` → `internal/feature/crm/push/job.go`.
 9. Một thao tác có tiền: `internal/feature/money/credit/service.go` → `internal/feature/explore/rewards/`. Xem cách gộp nhiều việc vào một transaction ([design.md §13.3](design.md#133-luật-chung)).

@@ -1,24 +1,18 @@
 package quiz
 
-// Giúp người vận hành ở /admin/quizzes chọn Pokémon: gợi ý 3 tên sai và tạo nhiều quiz một lần.
-// Quiz tạo hàng loạt luôn ở trạng thái tắt, chờ duyệt.
+// Giúp người vận hành ở /admin/quizzes chọn Pokémon: tìm trong danh mục, gợi ý 3 tên sai.
 
 import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
-
-// MaxBulk is the most quizzes one bulk creation draws.
-const MaxBulk = 50
 
 // firstFormID is where PokeAPI numbers alternative forms (mega, costumes, ...).
 // Their silhouettes are often those of the normal form, so they are not picked
@@ -160,113 +154,4 @@ func commonPrefix(a, b string) int {
 		n++
 	}
 	return n
-}
-
-// BulkQuiz is a quiz a bulk creation made.
-type BulkQuiz struct {
-	ID   int64
-	Name string
-}
-
-// BulkSkip is a Pokémon a bulk creation left out, and why.
-type BulkSkip struct{ Name, Reason string }
-
-// BulkResult is what a bulk creation did.
-type BulkResult struct {
-	Created []BulkQuiz
-	Skipped []BulkSkip
-}
-
-// Reasons of a BulkSkip.
-const (
-	SkipTaken      = "already has a quiz that is on or waiting for review"
-	SkipNoArtwork  = "artwork not downloaded"
-	SkipOpaque     = "artwork has no transparent background"
-	SkipFailed     = "failed (see the log page)"
-	SkipOutOfTime  = "not tried: out of time, create again"
-	SkipFewChoices = "not enough other Pokémon for wrong names"
-)
-
-// CreateBulk makes switched-off quizzes about the Pokémon ids, or about count
-// random eligible ones when ids is empty, MaxBulk at most. They are created in
-// a random order, so ascending quiz ids do not follow the Pokédex. A Pokémon
-// that cannot be drawn is reported and the others go on; ctx ending stops the
-// work, keeping what is done.
-func (s *Service) CreateBulk(ctx context.Context, ids []int64, count int) (BulkResult, error) {
-	var res BulkResult
-	if s.files == nil {
-		return res, ErrNoImages
-	}
-	s.bulk.Lock()
-	defer s.bulk.Unlock()
-	catalog, err := s.Catalog(ctx)
-	if err != nil {
-		return res, fmt.Errorf("create quizzes: %w", err)
-	}
-	var picked Catalog
-	if len(ids) == 0 {
-		picked = catalog.Eligible()
-	} else {
-		for _, p := range catalog {
-			if slices.Contains(ids, p.ID) {
-				picked = append(picked, p)
-			}
-		}
-		count = len(picked)
-	}
-	if err := shuffle(picked); err != nil {
-		return res, fmt.Errorf("create quizzes: %w", err)
-	}
-	for _, p := range picked[:max(0, min(len(picked), count, MaxBulk))] {
-		skip := func(reason string) { res.Skipped = append(res.Skipped, BulkSkip{Name: p.Name, Reason: reason}) }
-		if ctx.Err() != nil {
-			skip(SkipOutOfTime)
-			continue
-		}
-		if p.Taken {
-			skip(SkipTaken)
-			continue
-		}
-		wrong, err := catalog.Suggest(p)
-		if err != nil {
-			return res, fmt.Errorf("create quizzes: %w", err)
-		}
-		id, err := s.Create(ctx, p.ID, wrong, false)
-		switch {
-		case err == nil:
-			res.Created = append(res.Created, BulkQuiz{ID: id, Name: p.Name})
-		case ctx.Err() != nil:
-			skip(SkipOutOfTime)
-		case errors.Is(err, ErrNoArtwork):
-			skip(SkipNoArtwork)
-		case errors.Is(err, ErrNoTransparency):
-			skip(SkipOpaque)
-		case errors.Is(err, ErrInvalidNames):
-			skip(SkipFewChoices)
-		default:
-			s.log.WarnContext(ctx, "quiz not created", "pokemonId", p.ID, "error", err)
-			skip(SkipFailed)
-		}
-	}
-	return res, nil
-}
-
-// Ready reports whether quizzes can be created (the image cache is on).
-func (s *Service) Ready() bool { return s.files != nil }
-
-// ThumbURL is where the thumbnail of a Pokémon's artwork is served.
-func (s *Service) ThumbURL(pokemonID int64) string {
-	return s.cfg.ImageBaseURL + "/thumb/" + strconv.FormatInt(pokemonID, 10) + ".png"
-}
-
-// Stats returns one quiz with its answers counted; ErrNotFound.
-func (s *Service) Stats(ctx context.Context, id int64) (db.QuizStats, error) {
-	rows, err := s.store.QuizzesWithStats(ctx, id+1, "", 1)
-	if err != nil {
-		return db.QuizStats{}, err
-	}
-	if len(rows) == 0 || rows[0].ID != id {
-		return db.QuizStats{}, ErrNotFound
-	}
-	return rows[0], nil
 }

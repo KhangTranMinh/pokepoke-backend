@@ -3,7 +3,7 @@
 package pokemon
 
 // Tầng nghiệp vụ (UseCase + Repository). Package này là tính năng mẫu để đọc trước, theo thứ tự:
-//   handler.go  nhận HTTP, kiểm tham số, đổi lỗi thành mã HTTP
+//   http.go     nhận HTTP, kiểm tham số, đổi lỗi thành mã HTTP
 //   service.go  sync danh mục + list
 //   detail.go   chi tiết một con, có cache (phần khó nhất)
 //   search.go   tìm gần đúng;  job.go + warmup.go  việc chạy nền

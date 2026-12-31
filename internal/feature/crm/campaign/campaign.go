@@ -6,7 +6,8 @@ package campaign
 // Đọc theo thứ tự: definition.go (một chiến dịch gồm gì) → enroll.go (ai đủ điều kiện) → decide.go (gửi, đối chứng
 // hay chặn) → job.go → inbox.go + http.go (app lấy tin) → middleware.go + pending.go (header X-InApp-Pending).
 // Push: pushjob.go → pushrules.go (giờ yên lặng, giới hạn) → pushsend.go (gọi FCM, ghi kết quả); pushopened.go.
-// manage.go là phần /admin gọi: lưu, chạy, tạm dừng, dừng khẩn cấp; report.go: báo cáo.
+// manage.go là phần /admin gọi: lưu, chạy, tạm dừng; stop.go: dừng khẩn cấp;
+// preview.go, sendtest.go: xem trước, gửi thử; report.go: báo cáo.
 
 import (
 	"context"
