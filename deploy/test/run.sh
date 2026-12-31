@@ -23,6 +23,10 @@ PASS=0
 FAIL=0
 # không bao giờ đọc monitoring.env thật (và ping thật) khi chạy test trên Mac
 export MONITORING_ENV="$W/no-monitoring.env"
+# trên VPS các file này nằm phẳng (lib ở /usr/local/lib/pokepoke): chạy từ bản chép phẳng
+FLAT="$W/vps-flat"
+mkdir -p "$FLAT"
+cp "$SCRIPTS/vps/backup-prod.sh" "$SCRIPTS/vps/vps-health.sh" "$SCRIPTS/lib/lib-ping.sh" "$SCRIPTS/lib/env-url.sh" "$FLAT/"
 
 pass() { PASS=$((PASS + 1)); echo "  ok   $1"; }
 fail() { FAIL=$((FAIL + 1)); echo "  FAIL $1"; }
@@ -51,14 +55,14 @@ if command -v plutil > /dev/null; then
   for f in "$CONFIG"/launchd/*.plist; do
     if plutil -lint "$f" > /dev/null; then pass "plutil $(basename "$f")"; else fail "plutil $(basename "$f")"; fi
   done
-  "$SCRIPTS/launchd-install.sh" --print > "$W/rendered.plist"
+  "$SCRIPTS/backup/launchd-install.sh" --print > "$W/rendered.plist"
   check "plist đã thay đường dẫn, không còn __" lacks "$W/rendered.plist" "__"
   check "plist đã render hợp lệ" plutil -lint "$W/rendered.plist" > /dev/null
 else
   echo "  skip plutil (không có; chỉ macOS)"
 fi
 
-check "plist trỏ tới pull-backup.sh có thật" grep -qF "<string>$SCRIPTS/pull-backup.sh</string>" <("$SCRIPTS/launchd-install.sh" --print)
+check "plist trỏ tới pull-backup.sh có thật" grep -qF "<string>$SCRIPTS/backup/pull-backup.sh</string>" <("$SCRIPTS/backup/launchd-install.sh" --print)
 
 # ---------------------------------------------------------------- đường dẫn được nhắc tới
 echo "== đường dẫn deploy/... và docs/...md được nhắc trong script / config / Makefile / CI / CLAUDE.md đều tồn tại"
@@ -163,9 +167,9 @@ users() { sqlite3 "$1" 'SELECT count(*) FROM users;'; }
 echo "== bootstrap.sh --dry-run (thư mục tạm)"
 B="$W/boot"
 mkdir -p "$B/src" "$B/root"
-cp "$SCRIPTS/bootstrap.sh" "$CONFIG/caddy/Caddyfile" "$CONFIG/systemd/pokepoke-backend@.service" "$SCRIPTS/backup-prod.sh" \
-  "$SCRIPTS/pokepoke-release" "$SCRIPTS/pokepoke-ci-gate" "$CONFIG/ci/sudoers" \
-  "$SCRIPTS/lib-ping.sh" "$SCRIPTS/env-url.sh" "$SCRIPTS/vps-health.sh" "$CONFIG"/systemd/pokepoke-vps-health.{service,timer} "$B/src/"
+cp "$SCRIPTS/vps/bootstrap.sh" "$CONFIG/caddy/Caddyfile" "$CONFIG/systemd/pokepoke-backend@.service" "$SCRIPTS/vps/backup-prod.sh" \
+  "$SCRIPTS/vps/pokepoke-release" "$SCRIPTS/vps/pokepoke-ci-gate" "$CONFIG/ci/sudoers" \
+  "$SCRIPTS/lib/lib-ping.sh" "$SCRIPTS/lib/env-url.sh" "$SCRIPTS/vps/vps-health.sh" "$CONFIG"/systemd/pokepoke-vps-health.{service,timer} "$B/src/"
 cp "$CONFIG/caddy/sites/pokepoke.caddy" "$B/src/pokepoke.caddy"
 
 BOOTSTRAP_ROOT="$B/root" BOOTSTRAP_SRC="$B/src" bash "$B/src/bootstrap.sh" --dry-run > "$B/out1.txt" 2>&1
@@ -173,7 +177,7 @@ rc=$?
 check "máy trống: thoát mã 3 (thiếu secret)" test "$rc" = 3
 check "máy trống: in change:" contains "$B/out1.txt" "change: unit systemd"
 check "máy trống: in hướng dẫn thiếu secret" contains "$B/out1.txt" "THIẾU secret"
-check "máy trống: chỉ tới secrets.sh install" contains "$B/out1.txt" "deploy/scripts/secrets.sh install <host>"
+check "máy trống: chỉ tới secrets.sh install" contains "$B/out1.txt" "deploy/scripts/secrets/secrets.sh install <host>"
 check "dry-run không ghi gì vào thư mục gốc giả" test -z "$(find "$B/root" -mindepth 1 | head -n 1)"
 BOOTSTRAP_ROOT="$B/root" bash "$B/src/bootstrap.sh" > "$B/out2.txt" 2>&1
 check "không --dry-run với BOOTSTRAP_ROOT bị từ chối (mã 2)" test "$?" = 2
@@ -184,7 +188,7 @@ if [ "$(id -u)" != 0 ]; then
 fi
 
 mkdir -p "$B/root-repo"
-BOOTSTRAP_ROOT="$B/root-repo" bash "$SCRIPTS/bootstrap.sh" --dry-run > "$B/out-repo.txt" 2>&1
+BOOTSTRAP_ROOT="$B/root-repo" bash "$SCRIPTS/vps/bootstrap.sh" --dry-run > "$B/out-repo.txt" 2>&1
 check "bố cục repo (scripts/ + config/): thấy đủ file nguồn, mã 3" test "$?" = 3
 check "bố cục repo: không báo thiếu file nguồn" lacks "$B/out-repo.txt" "không thấy file nguồn"
 
@@ -196,7 +200,7 @@ cp "$CONFIG/systemd/pokepoke-backend@.service" "$R/etc/systemd/system/"
 cp "$CONFIG/caddy/sites/pokepoke.caddy" "$R/etc/caddy/sites/"
 echo "# app khác" > "$R/etc/caddy/sites/hanzi.caddy"
 cp "$CONFIG/caddy/Caddyfile" "$R/etc/caddy/Caddyfile"
-cp "$SCRIPTS/backup-prod.sh" "$R/usr/local/bin/pokepoke-backup"
+cp "$SCRIPTS/vps/backup-prod.sh" "$R/usr/local/bin/pokepoke-backup"
 chmod 755 "$R/usr/local/bin/pokepoke-backup" "$R/etc/caddy/sites" "$R/var/log/caddy" "$R/opt/pokepoke/releases"
 chmod 644 "$R/etc/caddy/Caddyfile" "$R/etc/caddy/sites/pokepoke.caddy" "$R/etc/systemd/system/pokepoke-backend@.service"
 printf '0 3 * * * root /usr/local/bin/pokepoke-backup >> /var/log/pokepoke-backup.log 2>&1\n' > "$R/etc/cron.d/pokepoke-backup"
@@ -204,7 +208,7 @@ chmod 644 "$R/etc/cron.d/pokepoke-backup"
 chmod 700 "$R/etc/pokepoke"
 chmod 750 "$R/var/backups/pokepoke"
 mkdir -p "$R/etc/sudoers.d" "$R/home/ci-deploy/.ssh" "$R/home/ci-deploy/incoming"
-cp "$SCRIPTS/pokepoke-release" "$SCRIPTS/pokepoke-ci-gate" "$R/usr/local/bin/"
+cp "$SCRIPTS/vps/pokepoke-release" "$SCRIPTS/vps/pokepoke-ci-gate" "$R/usr/local/bin/"
 cp "$CONFIG/ci/sudoers" "$R/etc/sudoers.d/pokepoke-ci"
 chmod 755 "$R/usr/local/bin/pokepoke-release" "$R/usr/local/bin/pokepoke-ci-gate" "$R/home/ci-deploy" "$R/home/ci-deploy/.ssh"
 chmod 700 "$R/home/ci-deploy/incoming"
@@ -218,8 +222,8 @@ for e in dev qa prod; do
   chmod 600 "$R/etc/pokepoke/$e.env" "$R/etc/pokepoke/$e-fcm.json"
 done
 mkdir -p "$R/usr/local/lib/pokepoke" "$R/etc/systemd/journald.conf.d"
-cp "$SCRIPTS/lib-ping.sh" "$SCRIPTS/env-url.sh" "$R/usr/local/lib/pokepoke/"
-cp "$SCRIPTS/vps-health.sh" "$R/usr/local/bin/pokepoke-vps-health"
+cp "$SCRIPTS/lib/lib-ping.sh" "$SCRIPTS/lib/env-url.sh" "$R/usr/local/lib/pokepoke/"
+cp "$SCRIPTS/vps/vps-health.sh" "$R/usr/local/bin/pokepoke-vps-health"
 cp "$CONFIG"/systemd/pokepoke-vps-health.{service,timer} "$R/etc/systemd/system/"
 printf '[Journal]\nSystemMaxUse=200M\n' > "$R/etc/systemd/journald.conf.d/pokepoke.conf"
 chmod 755 "$R/usr/local/lib/pokepoke" "$R/usr/local/lib/pokepoke/env-url.sh" "$R/usr/local/bin/pokepoke-vps-health"
@@ -476,7 +480,7 @@ fi
 unset R
 for pair in dev:8081 qa:8082 prod:8083; do
   check "bootstrap: cổng $pair khớp file env mẫu" grep -qxF "ADDR=127.0.0.1:${pair#*:}" "$CONFIG/env/${pair%:*}.env.example"
-  check "bootstrap: có $pair trong ENV_PORTS" grep -q "^ENV_PORTS=.*$pair" "$SCRIPTS/bootstrap.sh"
+  check "bootstrap: có $pair trong ENV_PORTS" grep -q "^ENV_PORTS=.*$pair" "$SCRIPTS/vps/bootstrap.sh"
 done
 check "unit: mỗi env một user" grep -qx 'User=pokepoke-%i' "$CONFIG/systemd/pokepoke-backend@.service"
 check "unit: mỗi env một group" grep -qx 'Group=pokepoke-%i' "$CONFIG/systemd/pokepoke-backend@.service"
@@ -494,7 +498,7 @@ printf 'not a database, just text' | gzip -c > "$RS/bad.db.gz"
 export FAKE_LOG="$RS/log.txt" FAKE_SYSTEMCTL_LOG="$RS/systemctl.txt"
 renv() { # chạy restore.sh với công cụ giả
   PATH="$FB:$PATH" SSH="$FB/ssh" SCP="$FB/scp" SMOKE_SH="$FB/smoke" RESTORE_DATA_DIR="$RS/data" RESTORE_OWNER='' \
-    RESTORE_SYSTEMCTL="$FB/systemctl" RESTORE_SLEEP=0 "$SCRIPTS/restore.sh" "$@"
+    RESTORE_SYSTEMCTL="$FB/systemctl" RESTORE_SLEEP=0 "$SCRIPTS/backup/restore.sh" "$@"
 }
 : > "$FAKE_LOG"
 : > "$FAKE_SYSTEMCTL_LOG"
@@ -535,11 +539,11 @@ printf '#!/bin/sh\necho "$*" >> "$FAKE_INSTALL_LOG"\nexec %s "$@"\n' "$(command 
 chmod +x "$RS/ownbin/install"
 FAKE_INSTALL_LOG="$RS/install.txt" PATH="$RS/ownbin:$FB:$PATH" SSH="$FB/ssh" SCP="$FB/scp" SMOKE_SH="$FB/smoke" \
   RESTORE_DATA_DIR="$RS/data" RESTORE_SYSTEMCTL="$FB/systemctl" RESTORE_SLEEP=0 \
-  "$SCRIPTS/restore.sh" fakehost dev "$RS/prod-2026-12-18.db.gz" > "$RS/out-owner.txt" 2>&1
+  "$SCRIPTS/backup/restore.sh" fakehost dev "$RS/prod-2026-12-18.db.gz" > "$RS/out-owner.txt" 2>&1
 check "restore: thành công với owner mặc định" test "$?" = 0
 dirown=$(stat -c '%U' "$RS/data/dev" 2> /dev/null || stat -f '%Su' "$RS/data/dev")
 check "restore: DB thuộc chủ thư mục dữ liệu" grep -q -- "-m 600 -o $dirown -g " "$RS/install.txt"
-check "restore.sh không ghi cứng user" lacks "$SCRIPTS/restore.sh" "pokepoke:pokepoke"
+check "restore.sh không ghi cứng user" lacks "$SCRIPTS/backup/restore.sh" "pokepoke:pokepoke"
 
 mkdir -p "$RS/data/prod"
 mkdb "$RS/data/prod/pokepoke.db" 3
@@ -557,7 +561,7 @@ BK="$W/backup"
 mkdir -p "$BK/db" "$BK/out" "$BK/status"
 sqlite3 "$BK/db/pokepoke.db" "CREATE TABLE t(x); INSERT INTO t VALUES (1);"
 bk() { # bk <file trạng thái>
-  BACKUP_DB="$BK/db/pokepoke.db" BACKUP_DIR="$BK/out" BACKUP_RUN_AS='' BACKUP_GROUP='' BACKUP_STATUS_FILE=$1 bash "$SCRIPTS/backup-prod.sh"
+  BACKUP_DB="$BK/db/pokepoke.db" BACKUP_DIR="$BK/out" BACKUP_RUN_AS='' BACKUP_GROUP='' BACKUP_STATUS_FILE=$1 bash "$FLAT/backup-prod.sh"
 }
 st="$BK/status/backup-status.json"
 ( umask 077 && bk "$st" ) > "$BK/o1.txt" 2>&1
@@ -581,7 +585,7 @@ rm -f "$st"
 printf '#!/bin/sh\necho "$2" >> "$RUNUSER_LOG"\nshift 3\nexec "$@"\n' > "$BK/runuser"
 chmod +x "$BK/runuser"
 RUNUSER_LOG="$BK/runuser.txt" PATH="$BK:$PATH" BACKUP_DB="$BK/db/pokepoke.db" BACKUP_DIR="$BK/out" BACKUP_GROUP='' \
-  BACKUP_STATUS_FILE='' bash "$SCRIPTS/backup-prod.sh" > "$BK/o-own.txt" 2>&1
+  BACKUP_STATUS_FILE='' bash "$FLAT/backup-prod.sh" > "$BK/o-own.txt" 2>&1
 check "backup: mặc định chạy sqlite3 bằng chủ thư mục DB" test "$?" = 0 -a "$(sort -u "$BK/runuser.txt")" = "$(id -un)"
 printf 'not a database' > "$BK/db/pokepoke.db"
 bk "$st" > "$BK/o4.txt" 2>&1
@@ -642,7 +646,7 @@ health() { # health [tham số]; biến FAKE_* đặt trước lời gọi
   : > "$HM/pings"
   : > "$HM/x509"
   HM="$HM" PATH="$HM/bin:$PATH" MONITORING_ENV="${HM_ENV:-$HM/monitoring.env}" REBOOT_FLAG="${FAKE_REBOOT:-$HM/no-reboot}" \
-    HC_VPS_HEALTH_URL="${HM_URL:-}" bash "$SCRIPTS/vps-health.sh" "$@" > "$HM/out.txt" 2>&1
+    HC_VPS_HEALTH_URL="${HM_URL:-}" bash "$FLAT/vps-health.sh" "$@" > "$HM/out.txt" 2>&1
 }
 health
 check "vps-health ổn: thoát 0, một ping success kèm tóm tắt" test "$?" = 0 -a "$(wc -l < "$HM/pings" | tr -d ' ')" = 1 -a -n "$(grep '^https://hc-ping.com/PLANTEDkey0000/vps|OK: disk 29%, swap 2%' "$HM/pings")"
@@ -676,7 +680,7 @@ FAKE_PING_RC=28 health
 check "vps-health: ping lỗi không làm job lỗi" test "$?" = 0 -a -n "$(grep 'ping: WARNING' "$HM/out.txt")" -a -z "$(grep PLANTED "$HM/out.txt")"
 for pair in dev:8081 qa:8082 prod:8083; do
   check "vps-health: cổng $pair khớp file env mẫu" grep -qxF "ADDR=127.0.0.1:${pair#*:}" "$CONFIG/env/${pair%:*}.env.example"
-  check "vps-health: có $pair trong ENV_PORTS" grep -q "^ENV_PORTS=.*$pair" "$SCRIPTS/vps-health.sh"
+  check "vps-health: có $pair trong ENV_PORTS" grep -q "^ENV_PORTS=.*$pair" "$SCRIPTS/vps/vps-health.sh"
 done
 
 mkdir -p "$HM/db" "$HM/out"
@@ -686,7 +690,7 @@ bkm() { # bkm: backup-prod.sh với curl giả
   : > "$HM/argv"
   : > "$HM/pings"
   HM="$HM" PING_CURL="$HM/bin/curl" MONITORING_ENV="$HM/monitoring.env" BACKUP_DB="$HM/db/pokepoke.db" BACKUP_DIR="$HM/out" \
-    BACKUP_RUN_AS='' BACKUP_GROUP='' BACKUP_STATUS_FILE='' bash "$SCRIPTS/backup-prod.sh" > "$HM/bk.txt" 2>&1
+    BACKUP_RUN_AS='' BACKUP_GROUP='' BACKUP_STATUS_FILE='' bash "$FLAT/backup-prod.sh" > "$HM/bk.txt" 2>&1
 }
 pinged() { cut -d'|' -f1 "$HM/pings" | sed 's|https://hc-ping.com/PLANTEDkey0000/||' | tr '\n' ' '; }
 bkm
@@ -708,7 +712,7 @@ mkdir -p "$PB/remote"
 mkdb "$PB/x.db" 3
 gzip -c "$PB/x.db" > "$PB/remote/prod-2026-12-16.db.gz"
 pull() { # pull <PULL_TODAY>
-  PATH="$FB:$PATH" RSYNC="$FB/rsync" FAKE_REMOTE_DIR="$PB/remote" LOCAL_DIR="$PB/local" PULL_TODAY=$1 "$SCRIPTS/pull-backup.sh"
+  PATH="$FB:$PATH" RSYNC="$FB/rsync" FAKE_REMOTE_DIR="$PB/remote" LOCAL_DIR="$PB/local" PULL_TODAY=$1 "$SCRIPTS/backup/pull-backup.sh"
 }
 pull 2026-12-16 > "$PB/o0.txt" 2>&1
 check "pull-backup không có monitoring.env: ghi chú, vẫn chạy" test "$?" = 0 -a -n "$(grep 'không có HC_MAC_BACKUP_URL' "$PB/o0.txt")"
@@ -752,7 +756,7 @@ printf 'admin:%s\n\n' "$FAKE_HASH"
 FAKE
 chmod +x "$SC/htpasswd"
 sec() { # sec <args...>
-  POKEPOKE_SECRETS_DIR="$SD" HTPASSWD="$SC/htpasswd" HT_LOG="$SC/ht.log" FAKE_HASH="$FAKE_HASH" "$SCRIPTS/secrets.sh" "$@"
+  POKEPOKE_SECRETS_DIR="$SD" HTPASSWD="$SC/htpasswd" HT_LOG="$SC/ht.log" FAKE_HASH="$FAKE_HASH" "$SCRIPTS/secrets/secrets.sh" "$@"
 }
 env_get() { grep "^$2=" "$SD/$1/backend.env" | tail -n 1 | cut -d= -f2-; }
 env_set() { # env_set <file> <TÊN> <giá trị> (chỉ cho test)
@@ -818,7 +822,7 @@ printf 'ngan\nngan\n' | sec gen-admin dev > /dev/null 2>&1
 check "gen-admin: mật khẩu ngắn -> lỗi" test "$?" != 0
 if command -v htpasswd > /dev/null; then
   cp "$SD/dev/backend.env" "$SC/dev.keep"
-  printf 'matkhau-that-123\nmatkhau-that-123\n' | POKEPOKE_SECRETS_DIR="$SD" "$SCRIPTS/secrets.sh" gen-admin dev > /dev/null 2>&1
+  printf 'matkhau-that-123\nmatkhau-that-123\n' | POKEPOKE_SECRETS_DIR="$SD" "$SCRIPTS/secrets/secrets.sh" gen-admin dev > /dev/null 2>&1
   sec check dev > "$SC/o4.txt" 2>&1
   check "gen-admin với htpasswd thật: check xanh" test "$?" = 0
   cp "$SC/dev.keep" "$SD/dev/backend.env"
@@ -949,7 +953,7 @@ inst() { # inst <mật khẩu sudo gõ vào> <args...>
   shift
   printf '%s\n' "$pw" | PATH="$FB:$PATH" SSH="$FB/ssh" FAKE_ROOT="$SV" FAKE_LOG="$SC/ssh.log" FAKE_SYSTEMCTL_LOG="$SC/sys.log" \
     SECRETS_REMOTE_DIR=etc/pokepoke SECRETS_CURRENT_ROOT=opt SECRETS_SYSTEMCTL="$FB/systemctl" SECRETS_CURL="$SC/curl" SECRETS_HEALTH_TRIES=1 SC="$SC" \
-    POKEPOKE_SECRETS_DIR="$SD" "$SCRIPTS/secrets.sh" "$@"
+    POKEPOKE_SECRETS_DIR="$SD" "$SCRIPTS/secrets/secrets.sh" "$@"
 }
 vps_reset
 FAKE_SUDO_PW=PLANTEDSUDO inst PLANTEDSUDO install h --dry-run > "$SC/i0.txt" 2>&1
@@ -1066,7 +1070,7 @@ if [ "$n" -le "${DK_STALE:-0}" ]; then echo 9.9.9.9; else echo "${DK_IP:-10.1.2.
 FAKE
 chmod +x "$DK"/*
 # shellcheck disable=SC2097,SC2098 # biến cùng tên được truyền lại cho script giả
-duck() { : > "$DK/argv"; : > "$DK/stdin"; : > "$DK/dig.log"; DK="$DK" CURL="$DK/curl" DIG="$DK/dig" DUCKDNS_INTERVAL=0 POKEPOKE_SECRETS_DIR="$SD" "$SCRIPTS/duckdns.sh" "$@"; }
+duck() { : > "$DK/argv"; : > "$DK/stdin"; : > "$DK/dig.log"; DK="$DK" CURL="$DK/curl" DIG="$DK/dig" DUCKDNS_INTERVAL=0 POKEPOKE_SECRETS_DIR="$SD" "$SCRIPTS/setup/duckdns.sh" "$@"; }
 DK_STALE=3 duck 10.1.2.3 > "$DK/o1.txt" 2>&1
 check "duckdns: OK + chờ tới khi DNS đúng" test "$?" = 0 -a "$(wc -l < "$DK/dig.log" | tr -d ' ')" -gt 4
 check "duckdns: hỏi cả 8.8.8.8 và 1.1.1.1, đủ 2 tên" test "$(grep -c '@1.1.1.1 hanzi-khang.duckdns.org' "$DK/dig.log")" -ge 1 -a "$(grep -c '@8.8.8.8 pokepoke-khang.duckdns.org' "$DK/dig.log")" -ge 1
@@ -1162,7 +1166,7 @@ pv() { # pv <stdin> <args...>
   : > "$PV/root-stdin"
   printf '%b' "$input" | PV="$PV" SSH="$PV/bin/ssh" SCP="$PV/bin/scp" GIT="$PV/bin/git" CURL="$PV/bin/curl" DIG=true \
     SECRETS_SH="$PV/bin/secrets" CI_KEYS_SH="$PV/bin/ci-keys" DUCKDNS_SH="$PV/bin/duckdns" DEPLOY_SH="$PV/bin/deploy" RESTORE_SH="$PV/bin/restore" \
-    POKEPOKE_SECRETS_DIR="$PV/secrets" PROVISION_CERT_SLEEP=0 PROVISION_CERT_TRIES=6 "$SCRIPTS/provision.sh" "$@"
+    POKEPOKE_SECRETS_DIR="$PV/secrets" PROVISION_CERT_SLEEP=0 PROVISION_CERT_TRIES=6 "$SCRIPTS/setup/provision.sh" "$@"
 }
 calls() { grep -E '^(secrets|ci-keys|duckdns|deploy|restore|scp) |bootstrap\.sh' "$PV/log" | grep -v 'rm -rf' | sed -E 's/^scp .*/scp/; s/^ssh ([^ ]*) .*bootstrap\.sh.*/bootstrap \1/' | tr '\n' ';'; }
 
@@ -1224,11 +1228,12 @@ check "provision: tên bước sai bị từ chối" test "$?" = 2
 # ---------------------------------------------------------------- 7b. deploy.sh --ref, smoke SMOKE_RESOLVE_IP
 echo "== deploy.sh --ref (repo git tạm)"
 DP="$W/deployref"
-mkdir -p "$DP/repo/deploy/scripts" "$DP/bin"
-cp "$SCRIPTS/deploy.sh" "$SCRIPTS/lib-sudo.sh" "$SCRIPTS/env-url.sh" "$DP/repo/deploy/scripts/"
+mkdir -p "$DP/repo/deploy/scripts/release" "$DP/repo/deploy/scripts/lib" "$DP/bin"
+cp "$SCRIPTS/release/deploy.sh" "$DP/repo/deploy/scripts/release/"
+cp "$SCRIPTS/lib/lib-sudo.sh" "$SCRIPTS/lib/env-url.sh" "$DP/repo/deploy/scripts/lib/"
 # shellcheck disable=SC2016 # cố ý: chuỗi nguyên văn cho script giả
-printf '#!/bin/sh\necho "smoke $*" >> "$DP/log"\n' > "$DP/repo/deploy/scripts/smoke.sh"
-chmod +x "$DP/repo/deploy/scripts/smoke.sh"
+printf '#!/bin/sh\necho "smoke $*" >> "$DP/log"\n' > "$DP/repo/deploy/scripts/release/smoke.sh"
+chmod +x "$DP/repo/deploy/scripts/release/smoke.sh"
 # shellcheck disable=SC2016 # cố ý: chuỗi nguyên văn cho script giả
 printf 'build-linux:\n\t@mkdir -p dist; echo "$(VERSION) $$(cat marker)" > dist/pokepoke-backend\n' > "$DP/repo/Makefile"
 echo dist/ > "$DP/repo/.gitignore"
@@ -1256,7 +1261,7 @@ echo "scp $2 | $(cat "$1")" >> "$DP/log"
 FAKE
 chmod +x "$DP/bin"/*
 # shellcheck disable=SC2097,SC2098 # biến cùng tên được truyền lại cho script giả
-dref() { : > "$DP/log"; DP="$DP" PATH="$DP/bin:$PATH" SSH=ssh SSH_HOST=h "$DP/repo/deploy/scripts/deploy.sh" "$@"; }
+dref() { : > "$DP/log"; DP="$DP" PATH="$DP/bin:$PATH" SSH=ssh SSH_HOST=h "$DP/repo/deploy/scripts/release/deploy.sh" "$@"; }
 dref qa --ref v1.0.0 > "$DP/o1.txt" 2>&1
 check "deploy --ref: thoát 0" test "$?" = 0
 check "deploy --ref: build từ tag, tên bản = tag" contains "$DP/log" "scp h:/tmp/pokepoke-backend-v1.0.0 | v1.0.0 tagged"
@@ -1281,17 +1286,17 @@ echo 000
 FAKE
 chmod +x "$DP/bin/curl"
 # shellcheck disable=SC2097,SC2098 # biến cùng tên được truyền lại cho script giả
-DP="$DP" PATH="$DP/bin:$PATH" SMOKE_TRIES=1 SMOKE_SYNC_TRIES=1 SMOKE_SLEEP=0 SMOKE_RESOLVE_IP=10.0.0.5 "$SCRIPTS/smoke.sh" https://qa.pokepoke-khang.duckdns.org > /dev/null 2>&1
+DP="$DP" PATH="$DP/bin:$PATH" SMOKE_TRIES=1 SMOKE_SYNC_TRIES=1 SMOKE_SLEEP=0 SMOKE_RESOLVE_IP=10.0.0.5 "$SCRIPTS/release/smoke.sh" https://qa.pokepoke-khang.duckdns.org > /dev/null 2>&1
 check "smoke SMOKE_RESOLVE_IP: mọi curl có --resolve đúng tên miền" test -s "$DP/curl.log" -a -z "$(grep -v -- '--resolve qa.pokepoke-khang.duckdns.org:443:10.0.0.5' "$DP/curl.log")"
 
 # ---------------------------------------------------------------- 7c. D22: tên miền khớp env-url.sh
 echo "== D22: env-url.sh, Caddy, file env mẫu"
-check "env-url: 3 env" test "$("$SCRIPTS/env-url.sh" dev) $("$SCRIPTS/env-url.sh" qa) $("$SCRIPTS/env-url.sh" prod --host)" = \
+check "env-url: 3 env" test "$("$SCRIPTS/lib/env-url.sh" dev) $("$SCRIPTS/lib/env-url.sh" qa) $("$SCRIPTS/lib/env-url.sh" prod --host)" = \
   "https://dev.pokepoke-khang.duckdns.org https://qa.pokepoke-khang.duckdns.org pokepoke-khang.duckdns.org"
-"$SCRIPTS/env-url.sh" staging > /dev/null 2>&1
+"$SCRIPTS/lib/env-url.sh" staging > /dev/null 2>&1
 check "env-url: env sai -> mã 2" test "$?" = 2
 for e in dev qa prod; do
-  h=$("$SCRIPTS/env-url.sh" "$e" --host)
+  h=$("$SCRIPTS/lib/env-url.sh" "$e" --host)
   check "Caddy: khối $h đúng env $e" test "$(grep -A1 -xF "$h {" "$CONFIG/caddy/sites/pokepoke.caddy" | tail -n 1 | awk '{print $3}')" = "$e"
   check "mẫu $e.env: URL ảnh khớp env-url" grep -qxF "PUBLIC_IMAGE_BASE_URL=https://$h/images" "$CONFIG/env/$e.env.example"
 done
@@ -1334,7 +1339,7 @@ FAKE
 chmod +x "$GT/release" "$GT/logger"
 gate() { # gate <env> <lệnh client>
   SSH_ORIGINAL_COMMAND=$2 GT_LOG="$GT/log" POKEPOKE_CI_INCOMING="$GT/incoming" POKEPOKE_SUDO="$FB/sudo" \
-    POKEPOKE_RELEASE_BIN="$GT/release" POKEPOKE_LOGGER="$GT/logger" POKEPOKE_MAX_BYTES=100 "$SCRIPTS/pokepoke-ci-gate" "$1"
+    POKEPOKE_RELEASE_BIN="$GT/release" POKEPOKE_LOGGER="$GT/logger" POKEPOKE_MAX_BYTES=100 "$SCRIPTS/vps/pokepoke-ci-gate" "$1"
 }
 refused() { # refused <tên> <env> <lệnh>
   : > "$GT/log"
@@ -1403,7 +1408,7 @@ rl_setup() {
   mkdir -p "$RR/opt/pokepoke/releases" "$RR/opt/pokepoke/dev" "$RR/opt/pokepoke/qa" "$RR/opt/pokepoke/prod" "$RR/home/ci-deploy/incoming" "$RR/tmp"
   : > "$RL/systemctl.txt"
 }
-rel() { SUDO_USER=${AS:-} POKEPOKE_TEST_ROOT="$RR" POKEPOKE_SYSTEMCTL="$FB/systemctl" FAKE_SYSTEMCTL_LOG="$RL/systemctl.txt" "$SCRIPTS/pokepoke-release" "$@"; }
+rel() { SUDO_USER=${AS:-} POKEPOKE_TEST_ROOT="$RR" POKEPOKE_SYSTEMCTL="$FB/systemctl" FAKE_SYSTEMCTL_LOG="$RL/systemctl.txt" "$SCRIPTS/vps/pokepoke-release" "$@"; }
 inc() { mkelf "$RR/home/ci-deploy/incoming/upload.$1" "$2"; echo "$RR/home/ci-deploy/incoming/upload.$1"; }
 cur() { readlink "$RR/opt/pokepoke/$1/current"; }
 prv() { readlink "$RR/opt/pokepoke/$1/previous"; }
@@ -1463,7 +1468,7 @@ check "activate bản không có: lỗi, current giữ nguyên" test "$?" != 0 -
 rel status staging > /dev/null 2>&1
 check "env sai bị từ chối" test "$?" != 0
 check "không để lại release ccccccc / file staged" test ! -e "$RR/opt/pokepoke/releases/ccccccc" -a -z "$(find "$RR/opt/pokepoke" -maxdepth 1 -name '.staged.*')"
-env -u POKEPOKE_TEST_ROOT "$SCRIPTS/pokepoke-release" status dev > /dev/null 2>&1
+env -u POKEPOKE_TEST_ROOT "$SCRIPTS/vps/pokepoke-release" status dev > /dev/null 2>&1
 check "không root, không test root: từ chối" test "$?" != 0
 
 rl_setup
@@ -1503,10 +1508,10 @@ chmod +x "$CD/ssh" "$CD/smoke"
 # shellcheck disable=SC2097,SC2098 # biến cùng tên được truyền lại cho script giả
 cirun() { # cirun <env> <args...>
   : > "$CD/smoke.log"
-  CD="$CD" SSH="$CD/ssh" SMOKE_SH="$CD/smoke" GATE="$SCRIPTS/pokepoke-ci-gate" SSH_HOST=h SSH_KEY_FILE="$CD/key_$1" SSH_KNOWN_HOSTS_FILE=/dev/null \
-    POKEPOKE_CI_INCOMING="$RR/home/ci-deploy/incoming" POKEPOKE_SUDO="$FB/sudo" POKEPOKE_RELEASE_BIN="$SCRIPTS/pokepoke-release" \
+  CD="$CD" SSH="$CD/ssh" SMOKE_SH="$CD/smoke" GATE="$SCRIPTS/vps/pokepoke-ci-gate" SSH_HOST=h SSH_KEY_FILE="$CD/key_$1" SSH_KNOWN_HOSTS_FILE=/dev/null \
+    POKEPOKE_CI_INCOMING="$RR/home/ci-deploy/incoming" POKEPOKE_SUDO="$FB/sudo" POKEPOKE_RELEASE_BIN="$SCRIPTS/vps/pokepoke-release" \
     POKEPOKE_LOGGER=true POKEPOKE_TEST_ROOT="$RR" POKEPOKE_SYSTEMCTL="$FB/systemctl" FAKE_SYSTEMCTL_LOG="$RL/systemctl.txt" SUDO_USER=ci-deploy \
-    "$SCRIPTS/ci-deploy.sh" "$@"
+    "$SCRIPTS/ci/ci-deploy.sh" "$@"
 }
 rl_setup
 mkelf "$CD/bin1" one
@@ -1557,7 +1562,7 @@ rp_case() {
   g switch -q release
   g merge -q --no-ff pr -m merge
 }
-rp() { (cd "$RP" && GITHUB_OUTPUT="$W/plan.out" GITHUB_STEP_SUMMARY="$W/plan.sum" "$SCRIPTS/release-plan.sh" "$@"); }
+rp() { (cd "$RP" && GITHUB_OUTPUT="$W/plan.out" GITHUB_STEP_SUMMARY="$W/plan.sum" "$SCRIPTS/ci/release-plan.sh" "$@"); }
 # plan <tên> <bump|code|red> <VERSION|-> <other> <tag...>
 plan() {
   local name=$1 want=$2 rc d
@@ -1666,7 +1671,7 @@ chmod +x "$CK/bin"/*
 # shellcheck disable=SC2097,SC2098 # biến cùng tên được truyền lại cho script giả
 cikeys() {
   CK="$CK" SSH="$CK/bin/ssh" SCP="$CK/bin/scp" GH="$CK/bin/gh" SSH_KEYSCAN="$CK/bin/keyscan" SCAN_KEY="${SCAN_KEY:-$CK/hostkey.pub}" \
-    CI_KEYS_DIR="$CK/keys" CRED_ENV="$CK/env" KNOWN_HOSTS="$CK/known_hosts" "$SCRIPTS/ci-keys.sh" "$@"
+    CI_KEYS_DIR="$CK/keys" CRED_ENV="$CK/env" KNOWN_HOSTS="$CK/known_hosts" "$SCRIPTS/ci/ci-keys.sh" "$@"
 }
 : > "$CK/ssh.log"
 : > "$CK/gh.log"
@@ -1738,7 +1743,7 @@ esac
 FAKE
 chmod +x "$GS/gh"
 # shellcheck disable=SC2097,SC2098 # biến cùng tên được truyền lại cho script giả
-ghs() { GS="$GS" GH="$GS/gh" CRED_ENV="$CK/env" "$SCRIPTS/github-setup.sh" "$@"; }
+ghs() { GS="$GS" GH="$GS/gh" CRED_ENV="$CK/env" "$SCRIPTS/ci/github-setup.sh" "$@"; }
 : > "$GS/gh.log"
 ghs --dry-run > "$GS/o0.txt" 2>&1
 check "github-setup --dry-run: thoát 0, không ghi" test "$?" = 0 -a -z "$(grep -- '--method' "$GS/gh.log")"

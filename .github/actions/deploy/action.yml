@@ -1,4 +1,4 @@
-# Một lần deploy / activate / rollback qua pokepoke-ci-gate, có smoke + tự rollback (deploy/scripts/ci-deploy.sh).
+# Một lần deploy / activate / rollback qua pokepoke-ci-gate, có smoke + tự rollback (deploy/scripts/ci/ci-deploy.sh).
 # Cần checkout repo trước. Khóa riêng chỉ nằm trong file tạm 600 và bị xóa khi step kết thúc.
 name: deploy
 description: Deploy qua pokepoke-ci-gate, smoke, rollback khi lỗi
@@ -58,4 +58,4 @@ runs:
           deploy) args+=("$DEPLOY_VERSION" "$DEPLOY_BINARY") ;;
           activate) args+=("$DEPLOY_VERSION") ;;
         esac
-        deploy/scripts/ci-deploy.sh "${args[@]}"
+        deploy/scripts/ci/ci-deploy.sh "${args[@]}"

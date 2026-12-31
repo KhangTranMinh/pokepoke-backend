@@ -2,7 +2,7 @@
 # Phần chạy trên VPS của một lần deploy (docs/ops/deploy.md §9a.2). Cài vào /usr/local/bin/pokepoke-release
 # (bootstrap.sh), CHỈ chạy bằng root. Một đường deploy duy nhất, hai người gọi:
 #   - CI: user ci-deploy -> pokepoke-ci-gate -> sudo -n (NOPASSWD chỉ cho script này)
-#   - tay: deploy/scripts/deploy.sh -> sudo (mật khẩu của deploy)
+#   - tay: deploy/scripts/release/deploy.sh -> sudo (mật khẩu của deploy)
 #
 #   pokepoke-release install  <env> <version> <file>   đặt binary vào releases/<version> (xóa <file> khi xong)
 #   pokepoke-release activate <env> <version>          current -> <version> (previous = bản cũ), restart, dọn bản cũ

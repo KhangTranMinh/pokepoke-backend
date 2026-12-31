@@ -55,7 +55,7 @@ Một VPS, **mỗi môi trường một instance backend riêng** (DB, ảnh, c�
 | [decisions.md](decisions.md) | Quyết định trong lúc làm |
 | [archive/](archive/) | Lưu trữ lịch sử, không còn dùng: [vps-setup.md](archive/vps-setup.md) (nhật ký D01–D11), [install.md](archive/install.md), [bootstrap.md](archive/bootstrap.md), [phase1-user-steps.md](archive/phase1-user-steps.md) |
 
-Script và cấu hình nằm ở `deploy/`: `scripts/` (chạy trên Mac / VPS), `config/` (systemd, Caddy, env mẫu, launchd), `test/run.sh` (`make deploy-check`).
+Script và cấu hình nằm ở `deploy/`: `scripts/` (chia theo mục đích, từng script làm gì: [`deploy/scripts/README.md`](../deploy/scripts/README.md)), `config/` (systemd, Caddy, env mẫu, launchd), `test/run.sh` (`make deploy-check`).
 
 ## Tóm tắt lựa chọn
 

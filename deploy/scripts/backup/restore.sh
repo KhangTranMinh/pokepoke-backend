@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Restore DB một env từ file backup (docs/ops/runbook.md §3). Chạy trên Mac.
 #
-#   deploy/scripts/restore.sh <ssh-host> <dev|qa|prod> <file.db.gz>   restore file backup vào env
-#   deploy/scripts/restore.sh <ssh-host> <dev|qa|prod> --undo         quay về DB trước lần restore (pokepoke.db.before-restore)
+#   deploy/scripts/backup/restore.sh <ssh-host> <dev|qa|prod> <file.db.gz>   restore file backup vào env
+#   deploy/scripts/backup/restore.sh <ssh-host> <dev|qa|prod> --undo         quay về DB trước lần restore (pokepoke.db.before-restore)
 #
 # Trình tự trên VPS (một phiên ssh -t, sudo hỏi mật khẩu một lần):
 #   1. giải nén + PRAGMA integrity_check ra file tạm: KHÔNG ok thì dừng, chưa đụng gì
 #   2. dừng backend của env -> giữ DB hiện tại thành pokepoke.db.before-restore -> xóa -wal / -shm cũ
 #   3. đặt DB mới (owner = chủ thư mục DB, tức pokepoke-<env>; 600) -> start backend; lỗi sau bước 2 thì tự đặt lại DB cũ
-# Rồi chạy deploy/scripts/smoke.sh. `prod` bắt buộc gõ lại tên env để xác nhận.
+# Rồi chạy deploy/scripts/release/smoke.sh. `prod` bắt buộc gõ lại tên env để xác nhận.
 # Lưu ý: restore lần 2 ghi đè .before-restore của lần 1 (chỉ giữ bản ngay trước lần restore gần nhất).
 #
 # Biến (chỉ để test): SSH, SCP (lệnh thay ssh / scp), SMOKE_SH, RESTORE_DATA_DIR, RESTORE_OWNER, RESTORE_SYSTEMCTL, RESTORE_SLEEP.
@@ -17,9 +17,9 @@ set -euo pipefail
 SSH=${SSH:-ssh}
 SCP=${SCP:-scp}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-SMOKE_SH=${SMOKE_SH:-$HERE/smoke.sh}
+SMOKE_SH=${SMOKE_SH:-$HERE/../release/smoke.sh}
 # shellcheck source=/dev/null
-. "$HERE/lib-sudo.sh" # provision.sh đưa mật khẩu sudo qua fd; chạy tay thì sudo tự hỏi (ssh -t)
+. "$HERE/../lib/lib-sudo.sh" # provision.sh đưa mật khẩu sudo qua fd; chạy tay thì sudo tự hỏi (ssh -t)
 
 usage() {
   echo "usage: $0 <ssh-host> <dev|qa|prod> <file.db.gz> | --undo" >&2
@@ -33,7 +33,7 @@ case "$ENV_NAME" in
   dev | qa | prod) ;;
   *) echo "env phải là dev, qa hoặc prod (nhận '$ENV_NAME')" >&2; usage ;;
 esac
-URL=$("$HERE/env-url.sh" "$ENV_NAME")
+URL=$("$HERE/../lib/env-url.sh" "$ENV_NAME")
 
 # Script chạy trên VPS bằng root. Tham số: $1=env $2=chế độ (restore|undo) $3=file .db.gz tạm (restore)
 read -r -d '' REMOTE <<'REMOTE_EOF' || true

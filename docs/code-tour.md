@@ -317,10 +317,10 @@ flowchart TB
 | Đưa code lên dev | Merge PR vào `main` |
 | Đưa lên qa rồi prod | [runbook §6.2](ops/runbook.md#62-release-lên-qa--prod) |
 | Quay về bản trước | GitHub → Actions → `redeploy` → `rollback` ([runbook §6.3](ops/runbook.md#63-deploy-lại--rollback-bằng-actions)) |
-| Deploy tay khi Actions hỏng | `deploy/scripts/deploy.sh dev`; rollback: thêm `--rollback` |
+| Deploy tay khi Actions hỏng | `deploy/scripts/release/deploy.sh dev`; rollback: thêm `--rollback` |
 | Xem log | `/admin/logs`, hoặc `ssh pokepoke journalctl -u pokepoke-backend@dev -n 50 --no-pager` |
-| Đổi cấu hình / secret | Sửa file trên Mac rồi `deploy/scripts/secrets.sh install` ([runbook §5](ops/runbook.md#5-secret-trên-mac)) |
-| Dựng VPS mới | `deploy/scripts/provision.sh` ([runbook §2](ops/runbook.md#2-kịch-bản-b-vps-cũ-đã-chết-hoặc-dựng-vps-mới)) |
+| Đổi cấu hình / secret | Sửa file trên Mac rồi `deploy/scripts/secrets/secrets.sh install` ([runbook §5](ops/runbook.md#5-secret-trên-mac)) |
+| Dựng VPS mới | `deploy/scripts/setup/provision.sh` ([runbook §2](ops/runbook.md#2-kịch-bản-b-vps-cũ-đã-chết-hoặc-dựng-vps-mới)) |
 
 Trên VPS, mỗi môi trường chỉ là một symlink (lối tắt) tới một bản build, nên rollback là đổi symlink rồi restart, không build lại. Ví dụ với prod:
 
@@ -332,7 +332,7 @@ Trên VPS, mỗi môi trường chỉ là một symlink (lối tắt) tới mộ
 /var/lib/pokepoke/prod/pokepoke.db                 dữ liệu, không bị deploy đụng tới
 ```
 
-**Smoke test** (`deploy/scripts/smoke.sh`) gọi vài endpoint thật ngay sau deploy. Rollback chỉ đổi binary, không lùi database: vì vậy migration luôn phải chạy được với cả bản code cũ.
+**Smoke test** (`deploy/scripts/release/smoke.sh`) gọi vài endpoint thật ngay sau deploy. Rollback chỉ đổi binary, không lùi database: vì vậy migration luôn phải chạy được với cả bản code cũ.
 
 ## 10. Thứ tự đọc code
 

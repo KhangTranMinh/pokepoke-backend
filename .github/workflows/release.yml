@@ -22,7 +22,7 @@ jobs:
           fetch-depth: 0 # HEAD^1 và tag
           persist-credentials: false
       - id: plan
-        run: deploy/scripts/release-plan.sh detect
+        run: deploy/scripts/ci/release-plan.sh detect
         env:
           BRANCH_CREATED: ${{ github.event.created }}
 

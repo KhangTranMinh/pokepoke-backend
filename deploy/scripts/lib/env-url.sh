@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # URL công khai của từng môi trường: NƠI DUY NHẤT trong script / workflow khai báo tên miền (docs/ops/deploy.md §2).
 #
-#   deploy/scripts/env-url.sh <dev|qa|prod>          -> https://<tên miền>
-#   deploy/scripts/env-url.sh <dev|qa|prod> --host   -> <tên miền>
+#   deploy/scripts/lib/env-url.sh <dev|qa|prod>          -> https://<tên miền>
+#   deploy/scripts/lib/env-url.sh <dev|qa|prod> --host   -> <tên miền>
 #
 # Đổi tên miền: sửa file này rồi sửa theo caddy/sites/pokepoke.caddy + config/env/*.env.example (deploy/test/run.sh
 # kiểm chúng khớp nhau), trên Mac chạy `secrets.sh set-urls`.

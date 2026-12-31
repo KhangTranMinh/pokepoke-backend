@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Một lệnh dựng / đồng bộ VPS từ Mac (docs/ops/deploy.md §9a.4, runbook §1–2).
 #
-#   deploy/scripts/provision.sh <ip|alias> [--root-host H] [--restore <file.db.gz>] [--from <bước>] [--to <bước>]
+#   deploy/scripts/setup/provision.sh <ip|alias> [--root-host H] [--restore <file.db.gz>] [--from <bước>] [--to <bước>]
 #                               [--dry-run] [--full-upgrade] [--identity <key>]
 #
 #   <ip>        VPS theo địa chỉ IPv4: deploy@<ip> cho mọi bước; máy trắng thì bootstrap chạy bằng root@<ip>.
@@ -20,18 +20,18 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-REPO=$(cd "$HERE/../.." && pwd)
+REPO=$(cd "$HERE/../../.." && pwd)
 # shellcheck source=/dev/null
-. "$HERE/lib-sudo.sh"
+. "$HERE/../lib/lib-sudo.sh"
 SCP=${SCP:-scp}
 GIT=${GIT:-git}
 CURL=${CURL:-curl}
 DIG=${DIG:-dig}
-SECRETS_SH=${SECRETS_SH:-$HERE/secrets.sh}
-CI_KEYS_SH=${CI_KEYS_SH:-$HERE/ci-keys.sh}
+SECRETS_SH=${SECRETS_SH:-$HERE/../secrets/secrets.sh}
+CI_KEYS_SH=${CI_KEYS_SH:-$HERE/../ci/ci-keys.sh}
 DUCKDNS_SH=${DUCKDNS_SH:-$HERE/duckdns.sh}
-DEPLOY_SH=${DEPLOY_SH:-$HERE/deploy.sh}
-RESTORE_SH=${RESTORE_SH:-$HERE/restore.sh}
+DEPLOY_SH=${DEPLOY_SH:-$HERE/../release/deploy.sh}
+RESTORE_SH=${RESTORE_SH:-$HERE/../backup/restore.sh}
 SECRETS_DIR=${POKEPOKE_SECRETS_DIR:-$REPO/configs/credentials/pokepoke}
 CERT_TRIES=${PROVISION_CERT_TRIES:-36}
 CERT_SLEEP=${PROVISION_CERT_SLEEP:-10}
@@ -89,7 +89,7 @@ wants() { # wants <bước>: bước nằm trong khoảng --from..--to
 }
 
 rerun() { # rerun <bước>
-  local cmd="deploy/scripts/provision.sh $TARGET"
+  local cmd="deploy/scripts/setup/provision.sh $TARGET"
   [ -z "$ROOT_HOST" ] || cmd="$cmd --root-host $ROOT_HOST"
   [ -z "$IDENTITY" ] || cmd="$cmd --identity $IDENTITY"
   [ -z "$RESTORE_FILE" ] || cmd="$cmd --restore $(printf '%q' "$RESTORE_FILE")"
@@ -181,7 +181,7 @@ if wants preflight; then
   "$SECRETS_SH" check || fail "secrets.sh check đỏ (xem trên)"
   for e in dev qa prod; do
     [ -f "$SECRETS_DIR/ci/ci_$e" ] && [ -f "$SECRETS_DIR/ci/ci_$e.pub" ] \
-      || fail "thiếu khóa CI trong $SECRETS_DIR/ci/: chạy deploy/scripts/ci-keys.sh <host> trước"
+      || fail "thiếu khóa CI trong $SECRETS_DIR/ci/: chạy deploy/scripts/ci/ci-keys.sh <host> trước"
   done
   branch=$("$GIT" rev-parse --abbrev-ref HEAD)
   [ "$branch" = main ] || fail "đang ở nhánh '$branch': git switch main && git pull --ff-only (dev được build từ main)"
@@ -261,10 +261,10 @@ if wants bootstrap; then
   begin bootstrap "chép file + bootstrap.sh trên $BOOT_HOST"
   # shellcheck disable=SC2086
   $SSH "$BOOT_HOST" "rm -rf $REMOTE_DIR && mkdir -m 700 $REMOTE_DIR" < /dev/null || fail "không ssh được vào $BOOT_HOST"
-  $SCP deploy/scripts/bootstrap.sh deploy/config/caddy/Caddyfile deploy/config/caddy/sites/pokepoke.caddy \
-    deploy/config/systemd/pokepoke-backend@.service deploy/scripts/backup-prod.sh \
-    deploy/scripts/pokepoke-release deploy/scripts/pokepoke-ci-gate deploy/config/ci/sudoers \
-    deploy/scripts/lib-ping.sh deploy/scripts/env-url.sh deploy/scripts/vps-health.sh \
+  $SCP deploy/scripts/vps/bootstrap.sh deploy/config/caddy/Caddyfile deploy/config/caddy/sites/pokepoke.caddy \
+    deploy/config/systemd/pokepoke-backend@.service deploy/scripts/vps/backup-prod.sh \
+    deploy/scripts/vps/pokepoke-release deploy/scripts/vps/pokepoke-ci-gate deploy/config/ci/sudoers \
+    deploy/scripts/lib/lib-ping.sh deploy/scripts/lib/env-url.sh deploy/scripts/vps/vps-health.sh \
     deploy/config/systemd/pokepoke-vps-health.service deploy/config/systemd/pokepoke-vps-health.timer \
     "$BOOT_HOST:$REMOTE_DIR/" || fail "scp lỗi"
   flags=""
@@ -355,7 +355,7 @@ if wants certs; then
   for ((i = 1; i <= CERT_TRIES; i++)); do
     missing=""
     for e in dev qa prod; do
-      name=$("$HERE/env-url.sh" "$e" --host)
+      name=$("$HERE/../lib/env-url.sh" "$e" --host)
       cert_ok "$name" || missing="$missing $name"
     done
     [ -n "$missing" ] || break

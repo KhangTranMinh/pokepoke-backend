@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Deploy tay lên VPS (docs/ops/deploy.md §8.2). Chạy trên Mac.
 #
-#   deploy/scripts/deploy.sh <dev|qa|prod>             build từ commit hiện tại rồi deploy
-#   deploy/scripts/deploy.sh <dev|qa|prod> <version>   dùng lại bản đã có trên VPS (vd. bản đã thử ở dev)
-#   deploy/scripts/deploy.sh <dev|qa|prod> --ref vX.Y.Z   build từ tag đó (trong git worktree tạm), tên bản = tag;
+#   deploy/scripts/release/deploy.sh <dev|qa|prod>             build từ commit hiện tại rồi deploy
+#   deploy/scripts/release/deploy.sh <dev|qa|prod> <version>   dùng lại bản đã có trên VPS (vd. bản đã thử ở dev)
+#   deploy/scripts/release/deploy.sh <dev|qa|prod> --ref vX.Y.Z   build từ tag đó (trong git worktree tạm), tên bản = tag;
 #                                              VPS đã có bản này thì dùng lại, không build đè
-#   deploy/scripts/deploy.sh <dev|qa|prod> --rollback  hoán đổi current <-> previous, restart, smoke
+#   deploy/scripts/release/deploy.sh <dev|qa|prod> --rollback  hoán đổi current <-> previous, restart, smoke
 #                                              (chạy lại lần nữa = tiến lên bản vừa rollback)
 #
 # Bản build ở đây tên <sha>; bản release (vX.Y.Z) do GitHub Actions build (docs/ops/deploy.md §9a).
@@ -43,10 +43,10 @@ case "$ENV_NAME" in
 esac
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-REPO=$(cd "$HERE/../.." && pwd)
-URL=$("$HERE/env-url.sh" "$ENV_NAME")
+REPO=$(cd "$HERE/../../.." && pwd)
+URL=$("$HERE/../lib/env-url.sh" "$ENV_NAME")
 # shellcheck source=/dev/null
-. "$HERE/lib-sudo.sh"
+. "$HERE/../lib/lib-sudo.sh"
 DRY=${DRY_RUN:-0}
 
 # run <cmd...>: chạy thật, hoặc chỉ in khi DRY_RUN=1.
@@ -66,7 +66,7 @@ RELEASE_BIN=/usr/local/bin/pokepoke-release
 require_release_bin() {
   [ "$DRY" = 1 ] && return 0
   ssh -o BatchMode=yes "$HOST" "test -x $RELEASE_BIN" \
-    || { echo "không thấy $RELEASE_BIN trên $HOST (hoặc không ssh được): chạy bootstrap trước (deploy/scripts/provision.sh $HOST --to bootstrap)" >&2; exit 1; }
+    || { echo "không thấy $RELEASE_BIN trên $HOST (hoặc không ssh được): chạy bootstrap trước (deploy/scripts/setup/provision.sh $HOST --to bootstrap)" >&2; exit 1; }
 }
 
 # Một phiên ssh -t (sudo hỏi mật khẩu một lần); mỗi tham số là một lệnh con của pokepoke-release, chạy lần lượt.
@@ -80,7 +80,7 @@ remote_release() {
   fi
 }
 
-ROLLBACK_CMD="deploy/scripts/deploy.sh $ENV_NAME --rollback"
+ROLLBACK_CMD="deploy/scripts/release/deploy.sh $ENV_NAME --rollback"
 
 cd "$REPO"
 
@@ -89,7 +89,7 @@ if [ "$ROLLBACK_MODE" = 1 ]; then
   require_release_bin
   remote_release "rollback $ENV_NAME"
   if [ "$DRY" = 1 ]; then
-    echo "[dry-run] would run: deploy/scripts/smoke.sh $URL"
+    echo "[dry-run] would run: deploy/scripts/release/smoke.sh $URL"
     exit 0
   fi
   if ! "$HERE/smoke.sh" "$URL"; then
@@ -153,7 +153,7 @@ else
 fi
 
 if [ "$DRY" = 1 ]; then
-  echo "[dry-run] would run: deploy/scripts/smoke.sh $URL"
+  echo "[dry-run] would run: deploy/scripts/release/smoke.sh $URL"
   echo "[dry-run] rollback command: $ROLLBACK_CMD"
   exit 0
 fi

@@ -34,11 +34,11 @@
 
 ### 0.2. Danh sách phải có sẵn (checklist)
 
-- [ ] Thư mục secret trên Mac đầy đủ: `deploy/scripts/secrets.sh check` xanh ([mục 5](#5-secret-trên-mac)). Mất Mac: chép lại thư mục từ password manager.
+- [ ] Thư mục secret trên Mac đầy đủ: `deploy/scripts/secrets/secrets.sh check` xanh ([mục 5](#5-secret-trên-mac)). Mất Mac: chép lại thư mục từ password manager.
 - [ ] VPS Ubuntu LTS (22.04 / 24.04) mới, IPv4 riêng, ≥ 1 GB RAM, ≥ 15 GB đĩa ([deploy.md §1.2](deploy.md#12-yêu-cầu-khi-chọn-vps-dùng-lại-khi-đổi-nhà-cung-cấp)). **Khi tạo VPS, chọn SSH key của bạn** (nội dung `~/.ssh/pokepoke_vps.pub`) để `root` vào được bằng key, không cần mật khẩu root.
 - [ ] **Tường lửa của nhà cung cấp** (trang quản lý VPS, không phải `ufw`): mở **22, 80, 443** (TCP). Cổng 80 bắt buộc để Let's Encrypt cấp chứng chỉ.
 - [ ] Khóa SSH dùng được không hỏi passphrase: `ssh-add --apple-use-keychain ~/.ssh/pokepoke_vps`.
-- [ ] Khóa CI có trong `configs/credentials/pokepoke/ci/` (chưa có: `deploy/scripts/ci-keys.sh pokepoke`).
+- [ ] Khóa CI có trong `configs/credentials/pokepoke/ci/` (chưa có: `deploy/scripts/ci/ci-keys.sh pokepoke`).
 - [ ] Repo trên `main` mới nhất, working tree sạch: `git switch main && git pull --ff-only && git status`.
 - [ ] App `hanzi` (nếu còn chạy trên VPS): **dựng theo repo riêng của nó** ([`KhangTranMinh/hanzi-writing-sheet`](https://github.com/KhangTranMinh/hanzi-writing-sheet), xem [vps-setup.md §10c](../archive/vps-setup.md#10c-ứng-dụng-thứ-hai-trên-cùng-vps-hanzi)) sau khi pokepoke chạy. `bootstrap.sh` **không bao giờ** sửa / xóa file site của app khác trong `/etc/caddy/sites/`.
 
@@ -60,9 +60,9 @@ Còn file kiểu cũ (`dev.env`, `dev-fcm.json`... nằm ngay trong `pokepoke/`,
 
 ```sh
 # [MAC] xem trước, rồi chuyển vào folder từng env (không ghi đè, không in secret), rồi kiểm
-deploy/scripts/secrets.sh migrate --dry-run
-deploy/scripts/secrets.sh migrate
-deploy/scripts/secrets.sh check
+deploy/scripts/secrets/secrets.sh migrate --dry-run
+deploy/scripts/secrets/secrets.sh migrate
+deploy/scripts/secrets/secrets.sh check
 ```
 
 **Cất một bản cả thư mục vào password manager** (đính kèm file), cập nhật mỗi lần đổi secret; Mac nên bật FileVault. Ngoài ra cần lưu: mật khẩu sudo của `deploy`, mật khẩu `/admin`, khóa SSH `~/.ssh/pokepoke_vps`, tài khoản DuckDNS / GitHub / Google Cloud / Firebase. Sau này (Phase 2) `DATA_KEY`, `OTP_KEY` cũng ở env file: **không sinh khóa mới** nếu còn dữ liệu cũ.
@@ -82,7 +82,7 @@ Ubuntu 24.04 LTS, **chọn SSH key của bạn** trong form, mở cổng 22 / 80
 ```sh
 # bootstrap (gói, user deploy, ufw, sshd, Caddy, unit, cron) -> cài secret từ Mac -> cài khóa CI. Dừng TRƯỚC khi đổi DNS (--to ci-keys).
 # Hỏi đúng một việc: đặt mật khẩu sudo cho user deploy (gõ 2 lần; lưu vào password manager). Mong đợi: "provision xong".
-deploy/scripts/provision.sh <IP-MỚI> --full-upgrade --to ci-keys
+deploy/scripts/setup/provision.sh <IP-MỚI> --full-upgrade --to ci-keys
 ```
 
 Lỗi ở bước nào thì script in sẵn lệnh chạy lại đúng bước đó (`--from <bước>`).
@@ -97,7 +97,7 @@ ssh -t pokepoke 'sudo systemctl stop pokepoke-backend@dev pokepoke-backend@qa po
 # backup ngay (như cron 03:00). Mong đợi: "backup: wrote ..."
 ssh -t pokepoke 'sudo /usr/local/bin/pokepoke-backup'
 # kéo về Mac và kiểm. Mong đợi: "latest prod-<hôm nay>.db.gz OK (integrity_check ok, users: N)"
-deploy/scripts/pull-backup.sh
+deploy/scripts/backup/pull-backup.sh
 ```
 
 ### A.4. [MAC] Đổi DNS, deploy, restore (một lệnh)
@@ -105,12 +105,12 @@ deploy/scripts/pull-backup.sh
 ```sh
 # dns (DuckDNS -> IP mới, chờ DNS) -> chờ chứng chỉ -> deploy dev (main), qa + prod (tag vX.Y.Z mới nhất) + smoke
 # -> restore DB prod (gõ lại "prod") -> cập nhật SSH_KNOWN_HOSTS / SSH_HOST trên GitHub. Hỏi mật khẩu sudo một lần.
-deploy/scripts/provision.sh <IP-MỚI> --from dns --restore ~/pokepoke-backups/prod-<hôm nay>.db.gz
+deploy/scripts/setup/provision.sh <IP-MỚI> --from dns --restore ~/pokepoke-backups/prod-<hôm nay>.db.gz
 ```
 
 Mong đợi: 3 lần `smoke OK`, `restored prod`, dòng cuối `provision xong` kèm tóm tắt. Nếu báo chưa cập nhật được GitHub: làm theo file nó mở (chỉ có tên mục và lệnh `pbcopy`, không có giá trị).
 
-Quay lại VPS cũ khi cần: `deploy/scripts/duckdns.sh <IP-CŨ>`, rồi `ssh -t pokepoke 'sudo systemctl start pokepoke-backend@dev pokepoke-backend@qa pokepoke-backend@prod'`.
+Quay lại VPS cũ khi cần: `deploy/scripts/setup/duckdns.sh <IP-CŨ>`, rồi `ssh -t pokepoke 'sudo systemctl start pokepoke-backend@dev pokepoke-backend@qa pokepoke-backend@prod'`.
 
 ### A.5. [TRÌNH DUYỆT / điện thoại] Kiểm app
 
@@ -141,7 +141,7 @@ Chỉ cần: repo, thư mục secret trên Mac (hoặc bản trong password mana
 
 ```sh
 # mong đợi "check OK: dev, qa, prod, duckdns". Mất thư mục: tạo lại từ password manager (600) rồi chạy lại
-deploy/scripts/secrets.sh check
+deploy/scripts/secrets/secrets.sh check
 # bản backup mới nhất
 ls -1 ~/pokepoke-backups/prod-*.db.gz | tail -n 1
 ```
@@ -155,12 +155,12 @@ Như [A.1](#a1-trình-duyệt-tạo-vps-mới).
 ```sh
 # bootstrap -> secret -> khóa CI -> DNS -> chứng chỉ -> deploy 3 env -> restore prod (gõ "prod") -> GitHub.
 # Hỏi đặt mật khẩu cho deploy (2 lần) và chữ "prod". Bỏ --restore nếu không có dữ liệu cần khôi phục.
-deploy/scripts/provision.sh <IP-MỚI> --full-upgrade --restore "$(ls -1 ~/pokepoke-backups/prod-*.db.gz | tail -n 1)"
+deploy/scripts/setup/provision.sh <IP-MỚI> --full-upgrade --restore "$(ls -1 ~/pokepoke-backups/prod-*.db.gz | tail -n 1)"
 ```
 
 Rồi làm [A.5](#a5-trình-duyệt--điện-thoại-kiểm-app) và [A.6](#a6-mac-dọn-dẹp).
 
-**Mất cả khóa JWT**: `deploy/scripts/secrets.sh gen-jwt <env>` (xóa giá trị cũ / đặt `JWT_SIGNING_KEYS=CHANGE_ME` trước) rồi chạy lại. Access token cũ chết, app tự refresh, không ai bị đăng xuất.
+**Mất cả khóa JWT**: `deploy/scripts/secrets/secrets.sh gen-jwt <env>` (xóa giá trị cũ / đặt `JWT_SIGNING_KEYS=CHANGE_ME` trước) rồi chạy lại. Access token cũ chết, app tự refresh, không ai bị đăng xuất.
 
 ---
 
@@ -174,7 +174,7 @@ Dùng khi DB một env hỏng / mất, hoặc muốn nạp dữ liệu prod vào
 # xem các bản đang có trên Mac (cũ → mới); lấy tên file muốn dùng
 ls -1 ~/pokepoke-backups/
 # (tùy chọn) kéo bản mới từ VPS về trước
-deploy/scripts/pull-backup.sh
+deploy/scripts/backup/pull-backup.sh
 ```
 
 ### C.2. [MAC] Restore vào một env (khuyên: dev trước)
@@ -183,7 +183,7 @@ deploy/scripts/pull-backup.sh
 # restore.sh <host> <env> <file>: kiểm integrity_check TRƯỚC khi đụng gì, dừng env, giữ DB hiện tại thành pokepoke.db.before-restore,
 # xóa WAL/SHM, đặt DB mới (600, owner pokepoke-<env>), start, chạy smoke. Hỏi mật khẩu sudo một lần.
 # Mong đợi: "backup OK: users=N" ... "restored dev" ... "smoke OK: https://dev.pokepoke-khang.duckdns.org"
-deploy/scripts/restore.sh pokepoke dev ~/pokepoke-backups/prod-<ngày>.db.gz
+deploy/scripts/backup/restore.sh pokepoke dev ~/pokepoke-backups/prod-<ngày>.db.gz
 ```
 
 - `prod` thì script hỏi gõ lại chữ `prod`; mọi thứ ghi sau thời điểm backup sẽ mất.
@@ -197,14 +197,14 @@ Mở app flavor của env vừa restore, đăng nhập **cùng tài khoản Goog
 
 ```sh
 # đặt lại DB trước lần restore gần nhất (pokepoke.db.before-restore), start, smoke. Lệnh đối xứng của C.2 (prod cũng hỏi xác nhận)
-deploy/scripts/restore.sh pokepoke dev --undo
+deploy/scripts/backup/restore.sh pokepoke dev --undo
 ```
 
 Lưu ý: `.before-restore` chỉ giữ **một** bản (ngay trước lần restore gần nhất); restore lần hai ghi đè nó. Xóa khi chắc không cần (nó chứa dữ liệu thật nếu env là prod): `ssh -t pokepoke 'sudo rm -f /var/lib/pokepoke/dev/pokepoke.db.before-restore'`.
 
 ### C.5. Bản lệnh tay tương đương (không có Mac / script, hoặc để hiểu từng bước)
 
-Backup prod nằm ở `/var/backups/pokepoke/prod-YYYY-MM-DD.db.gz` trên VPS (giữ 14 ngày) và ở `~/pokepoke-backups/` trên Mac (`deploy/scripts/pull-backup.sh`). Mỗi file là một bản chép nhất quán của SQLite (`.backup`), đã qua `integrity_check`, nén bằng gzip.
+Backup prod nằm ở `/var/backups/pokepoke/prod-YYYY-MM-DD.db.gz` trên VPS (giữ 14 ngày) và ở `~/pokepoke-backups/` trên Mac (`deploy/scripts/backup/pull-backup.sh`). Mỗi file là một bản chép nhất quán của SQLite (`.backup`), đã qua `integrity_check`, nén bằng gzip.
 
 **Luôn diễn tập trên `dev` trước**, vì restore thay cả DB. Dữ liệu Pokémon và ảnh không nằm trong luồng này (tự sync / tải lại sau restore).
 
@@ -244,7 +244,7 @@ systemctl is-active pokepoke-backend@$ENV
 sudo journalctl -u pokepoke-backend@$ENV -n 20 --no-pager
 ```
 
-**[MAC]** `deploy/scripts/smoke.sh "$(deploy/scripts/env-url.sh $ENV)"` phải xanh.
+**[MAC]** `deploy/scripts/release/smoke.sh "$(deploy/scripts/lib/env-url.sh $ENV)"` phải xanh.
 
 #### C.5.3. Kiểm dữ liệu đã quay lại
 
@@ -266,13 +266,13 @@ Xóa `pokepoke.db.before-restore` khi chắc chắn không cần nữa (nó ch�
 #### C.5.5. Lưu ý
 
 - Restore **prod**: chỉ làm khi DB prod hỏng / mất; dừng backend trước (bước 2), nhớ rằng mọi thứ ghi sau thời điểm backup (tối đa 24 h) sẽ mất, và phiên đăng nhập của user quay về trạng thái lúc backup. Litestream (D15, Phase 2) thu hẹp khoảng mất dữ liệu còn vài giây.
-- Không bao giờ chép file `.db` đang chạy bằng `cp` (có thể hỏng vì WAL); luôn dùng `sqlite3 ... ".backup"` như `deploy/scripts/backup-prod.sh`.
+- Không bao giờ chép file `.db` đang chạy bằng `cp` (có thể hỏng vì WAL); luôn dùng `sqlite3 ... ".backup"` như `deploy/scripts/vps/backup-prod.sh`.
 
 ---
 
 ## 4. Backup tự động ra Mac (launchd)
 
-VPS backup prod mỗi ngày 03:00 UTC (cron, đã cài bởi `bootstrap.sh`), giữ 14 ngày. Để có bản **ngoài VPS** (VPS không có snapshot), Mac tự chạy `deploy/scripts/pull-backup.sh` mỗi ngày bằng **launchd** (bộ lập lịch của macOS, thay cho cron).
+VPS backup prod mỗi ngày 03:00 UTC (cron, đã cài bởi `bootstrap.sh`), giữ 14 ngày. Để có bản **ngoài VPS** (VPS không có snapshot), Mac tự chạy `deploy/scripts/backup/pull-backup.sh` mỗi ngày bằng **launchd** (bộ lập lịch của macOS, thay cho cron).
 
 ### 4.1. [MAC] Điều kiện
 
@@ -282,7 +282,7 @@ ssh -o BatchMode=yes pokepoke 'echo ok'
 # nếu hỏi passphrase / báo lỗi: nạp khóa vào keychain một lần rồi thử lại (cần ~/.ssh/config có "AddKeysToAgent yes" và "UseKeychain yes")
 ssh-add --apple-use-keychain ~/.ssh/pokepoke_vps
 # kéo thử bằng tay một lần: mong đợi "latest prod-<ngày>.db.gz OK (integrity_check ok, users: N)"
-deploy/scripts/pull-backup.sh
+deploy/scripts/backup/pull-backup.sh
 ```
 
 ### 4.2. [MAC] Cài
@@ -290,9 +290,9 @@ deploy/scripts/pull-backup.sh
 ```sh
 # thay đường dẫn trong mẫu plist (deploy/config/launchd/com.pokepoke.pull-backup.plist) bằng đường dẫn repo + HOME của bạn, chép vào ~/Library/LaunchAgents,
 # nạp vào launchd (launchctl bootstrap) và chạy thử ngay một lần (launchctl kickstart). Mong đợi: "đã cài."
-deploy/scripts/launchd-install.sh
+deploy/scripts/backup/launchd-install.sh
 # sau ~1 phút: job đã nạp, "last exit code = 0", và 10 dòng cuối log có "pull-backup: latest ... OK"
-deploy/scripts/launchd-install.sh --status
+deploy/scripts/backup/launchd-install.sh --status
 ```
 
 Chạy lúc nào: **mỗi ngày 12:00 giờ máy** (= 05:00 UTC nếu Mac ở giờ Việt Nam, sau khi VPS backup lúc 03:00 UTC); thêm một lần ngay khi Mac **đăng nhập** (`RunAtLoad`). Log: `~/Library/Logs/pokepoke-pull-backup.log`. Bản backup: `~/pokepoke-backups/` (quyền 700).
@@ -303,11 +303,11 @@ Lỗi (không kéo được, file hỏng, hoặc bản mới nhất cũ hơn 2 n
 
 ```sh
 # gỡ job (bản backup đã kéo về được giữ nguyên)
-deploy/scripts/launchd-install.sh --uninstall
+deploy/scripts/backup/launchd-install.sh --uninstall
 # xem trạng thái + log
-deploy/scripts/launchd-install.sh --status
+deploy/scripts/backup/launchd-install.sh --status
 # cài lại (sau khi đổi vị trí repo, hoặc cập nhật mẫu plist): chạy lại lệnh cài ở 4.2
-deploy/scripts/launchd-install.sh
+deploy/scripts/backup/launchd-install.sh
 # chạy ngay không đợi lịch (job đã cài)
 launchctl kickstart -k gui/$(id -u)/com.pokepoke.pull-backup
 ```
@@ -318,21 +318,21 @@ Lưu ý: nếu repo nằm trong `~/Documents`, `~/Desktop` hay `~/Downloads`, ma
 
 ## 5. Secret trên Mac
 
-Script: [`deploy/scripts/secrets.sh`](../../deploy/scripts/secrets.sh); thiết kế: [deploy.md §9a.3](deploy.md#9a3-secret-từ-file-trên-mac-d21). Không lệnh nào in giá trị secret. `install` / `pull` hỏi mật khẩu sudo của `deploy` một lần.
+Script: [`deploy/scripts/secrets/secrets.sh`](../../deploy/scripts/secrets/secrets.sh); thiết kế: [deploy.md §9a.3](deploy.md#9a3-secret-từ-file-trên-mac-d21). Không lệnh nào in giá trị secret. `install` / `pull` hỏi mật khẩu sudo của `deploy` một lần.
 
 ### 5.1. Chuyển một lần từ VPS đang chạy (D21)
 
 ```sh
 # [MAC] kéo /etc/pokepoke/*.env và *-fcm.json đang chạy về configs/credentials/pokepoke/ (600), rồi tự check.
 # Từ chối ghi đè file đã có (--force nếu chắc bản trên VPS mới đúng)
-deploy/scripts/secrets.sh pull pokepoke
+deploy/scripts/secrets/secrets.sh pull pokepoke
 # [MAC] tạo duckdns.env từ mẫu (các file đã kéo về được giữ nguyên), rồi điền (mục 7)
-deploy/scripts/secrets.sh init
+deploy/scripts/secrets/secrets.sh init
 open -e configs/credentials/pokepoke/duckdns.env
 # [MAC] mong đợi "check OK: dev, qa, prod, duckdns"
-deploy/scripts/secrets.sh check
+deploy/scripts/secrets/secrets.sh check
 # [MAC] cài lại đúng nội dung đó: mong đợi CẢ 6 file "không đổi" (chứng minh bản trên Mac khớp VPS)
-deploy/scripts/secrets.sh install pokepoke
+deploy/scripts/secrets/secrets.sh install pokepoke
 ```
 
 Xong: cất cả thư mục vào password manager.
@@ -345,11 +345,11 @@ Khóa **đầu tiên** trong `JWT_SIGNING_KEYS` dùng để ký, mọi khóa tro
 
 ```sh
 # [MAC] thêm khóa mới lên đầu (giữ khóa cũ) trong prod/backend.env trên Mac, rồi cài + restart prod
-deploy/scripts/secrets.sh gen-jwt prod --rotate
-deploy/scripts/secrets.sh install pokepoke prod --restart
+deploy/scripts/secrets/secrets.sh gen-jwt prod --rotate
+deploy/scripts/secrets/secrets.sh install pokepoke prod --restart
 # [MAC] ĐỢI >= 16 phút (mọi access token ký bằng khóa cũ đã hết hạn) rồi mới bỏ khóa cũ và cài lại
-deploy/scripts/secrets.sh gen-jwt prod --prune
-deploy/scripts/secrets.sh install pokepoke prod --restart
+deploy/scripts/secrets/secrets.sh gen-jwt prod --prune
+deploy/scripts/secrets/secrets.sh install pokepoke prod --restart
 ```
 
 Mong đợi mỗi lần `install`: `prod.env: đổi`, `prod: đã restart, /health/ready OK`. Cập nhật bản trong password manager.
@@ -360,15 +360,15 @@ Mong đợi mỗi lần `install`: `prod.env: đổi`, `prod: đã restart, /hea
 
 ```sh
 # [MAC] hỏi mật khẩu mới 2 lần (không hiện), ghi bcrypt vào qa/backend.env, rồi cài + restart qa
-deploy/scripts/secrets.sh gen-admin qa
-deploy/scripts/secrets.sh install pokepoke qa --restart
+deploy/scripts/secrets/secrets.sh gen-admin qa
+deploy/scripts/secrets/secrets.sh install pokepoke qa --restart
 ```
 
 Tắt `/admin` của một env: xóa dòng `ADMIN_PASSWORD_HASH` rồi `install --restart`.
 
 ### 5.4. Đổi biến khác / key FCM
 
-Sửa file trên Mac (`open -e configs/credentials/pokepoke/dev/backend.env`, comment ở dòng riêng) hoặc chép đè `dev/fcm.json` (`chmod 600`), rồi `deploy/scripts/secrets.sh install pokepoke dev --restart`. **Đừng sửa thẳng trên VPS**: lần `install` sau sẽ ghi đè.
+Sửa file trên Mac (`open -e configs/credentials/pokepoke/dev/backend.env`, comment ở dòng riêng) hoặc chép đè `dev/fcm.json` (`chmod 600`), rồi `deploy/scripts/secrets/secrets.sh install pokepoke dev --restart`. **Đừng sửa thẳng trên VPS**: lần `install` sau sẽ ghi đè.
 
 ### 5.5. Bắt buộc app cập nhật (đổi API không tương thích)
 
@@ -429,8 +429,8 @@ Không có tiền thật. `https://<tên miền của env>/admin/cards`: 8 thẻ
 ```bash
 # [MAC] trong repo backend, main mới nhất; hỏi mật khẩu sudo của VPS
 git switch main && git pull --ff-only
-deploy/scripts/provision.sh pokepoke --from bootstrap --to bootstrap --dry-run   # chỉ xem: phải báo đổi "Caddy site pokepoke"
-deploy/scripts/provision.sh pokepoke --from bootstrap --to bootstrap
+deploy/scripts/setup/provision.sh pokepoke --from bootstrap --to bootstrap --dry-run   # chỉ xem: phải báo đổi "Caddy site pokepoke"
+deploy/scripts/setup/provision.sh pokepoke --from bootstrap --to bootstrap
 ```
 
 Kiểm: `curl -s -o /dev/null -w '%{http_code}\n' https://dev.pokepoke-khang.duckdns.org/pay/thu-log` → `404`; `ssh -t pokepoke 'sudo grep -c thu-log /var/log/caddy/pokepoke-dev.access.log'` → `0`.
@@ -492,15 +492,15 @@ Thiết kế và quy tắc: [deploy.md §9a](deploy.md#9a-phase-1f-deploy-tự-�
 
 ```sh
 # [MAC] xem trước việc bootstrap sẽ làm trên VPS (không đổi gì; hỏi mật khẩu sudo)
-deploy/scripts/provision.sh pokepoke --dry-run
+deploy/scripts/setup/provision.sh pokepoke --dry-run
 # [MAC] cài user ci-deploy, pokepoke-release, pokepoke-ci-gate, sudoers
-deploy/scripts/provision.sh pokepoke --from bootstrap --to bootstrap
+deploy/scripts/setup/provision.sh pokepoke --from bootstrap --to bootstrap
 # [MAC] sinh 3 khóa CI + cài authorized_keys lên VPS
-deploy/scripts/ci-keys.sh pokepoke
+deploy/scripts/ci/ci-keys.sh pokepoke
 # [MAC] tạo nhánh release, Environment dev / qa / prod, ruleset
-deploy/scripts/github-setup.sh
+deploy/scripts/ci/github-setup.sh
 # [MAC] đặt secret CI_SSH_KEY, SSH_KNOWN_HOSTS và biến SSH_HOST
-deploy/scripts/ci-keys.sh pokepoke --github
+deploy/scripts/ci/ci-keys.sh pokepoke --github
 ```
 
 Token trong `configs/credentials/.env` cần quyền Administration, Contents, Secrets, Variables, Environments; `gh` lỗi (vd. 403) thì script in / ghi cách làm tay trên giao diện web. Đổi VPS không phải làm gì thêm: `provision.sh` tự cài khóa CI (bước `ci-keys`) và cập nhật `SSH_KNOWN_HOSTS` / `SSH_HOST` (bước `github`).
@@ -523,13 +523,13 @@ Smoke đỏ ở env nào thì env đó tự quay về bản trước và lần c
 - `activate` + `version`: chạy một bản **đã có trên VPS** (vd. `v1.0.0` hoặc `<sha>` xem ở dashboard; VPS chỉ giữ 5 bản + bản đang dùng), rồi smoke, đỏ thì tự rollback.
 - `simulate_smoke_failure` (chỉ dev + activate): giả lập smoke đỏ để diễn tập tự rollback.
 
-`prod` vẫn phải Approve. Actions hỏng thì dùng `deploy/scripts/deploy.sh <env> [<version> | --rollback]` như trước (hỏi mật khẩu sudo). Lần chạy prod đang chờ duyệt giữ hàng đợi của prod: Reject / Cancel nó nếu cần rollback gấp.
+`prod` vẫn phải Approve. Actions hỏng thì dùng `deploy/scripts/release/deploy.sh <env> [<version> | --rollback]` như trước (hỏi mật khẩu sudo). Lần chạy prod đang chờ duyệt giữ hàng đợi của prod: Reject / Cancel nó nếu cần rollback gấp.
 
 ### 6.4. Xoay / thu hồi khóa CI
 
 ```sh
 # [MAC] định kỳ hoặc nghi lộ: sinh lại cả 3 khóa, cài lên VPS (khóa cũ hết hiệu lực ngay) và cập nhật secret GitHub
-deploy/scripts/ci-keys.sh pokepoke --rotate --github
+deploy/scripts/ci/ci-keys.sh pokepoke --rotate --github
 ```
 
 Khóa riêng nằm ở `configs/credentials/pokepoke/ci/` (gitignore). Nghi lộ: ngoài xoay khóa, xem `journalctl -t pokepoke-ci-gate` và `ls -l /opt/pokepoke/releases` trên VPS tìm bản lạ.
@@ -541,11 +541,11 @@ Khóa riêng nằm ở `configs/credentials/pokepoke/ci/` (gitignore). Nghi lộ
 `configs/credentials/pokepoke/duckdns.env` có hai biến (mẫu: `deploy/config/env/duckdns.env.example`):
 
 - `DUCKDNS_TOKEN`: token ở đầu trang https://www.duckdns.org sau khi đăng nhập.
-- `DUCKDNS_DOMAINS`: tên con cách nhau bằng dấu phẩy, không có `.duckdns.org`; **mọi** tên miền đang trỏ về VPS này, kể cả app khác (`hanzi-khang`). Với Poke Poke chỉ khai `pokepoke-khang`: `dev.` / `qa.` là tên con, DuckDNS tự trả cùng IP (deploy.md §2). Đổi tên miền: sửa `env-url.sh` + Caddy + file env mẫu, rồi `deploy/scripts/secrets.sh set-urls`.
+- `DUCKDNS_DOMAINS`: tên con cách nhau bằng dấu phẩy, không có `.duckdns.org`; **mọi** tên miền đang trỏ về VPS này, kể cả app khác (`hanzi-khang`). Với Poke Poke chỉ khai `pokepoke-khang`: `dev.` / `qa.` là tên con, DuckDNS tự trả cùng IP (deploy.md §2). Đổi tên miền: sửa `env-url.sh` + Caddy + file env mẫu, rồi `deploy/scripts/secrets/secrets.sh set-urls`.
 
 ```sh
 # [MAC] trỏ tất cả tên miền về IP, chờ 8.8.8.8 và 1.1.1.1 thấy IP mới (tối đa 10 phút). --dry-run: chỉ in; --no-wait: không chờ
-deploy/scripts/duckdns.sh <IP>
+deploy/scripts/setup/duckdns.sh <IP>
 ```
 
 Token đi vào `curl` qua stdin, không lên dòng lệnh / log.
@@ -574,13 +574,13 @@ Hai dịch vụ free, cảnh báo gửi từ phía họ (thiết kế: [deploy.m
 
 ```sh
 # tạo configs/credentials/pokepoke/monitoring.env (file đã có thì giữ nguyên)
-deploy/scripts/secrets.sh init
+deploy/scripts/secrets/secrets.sh init
 # dán 3 URL vào 3 dòng HC_..., lưu lại
 open -e configs/credentials/pokepoke/monitoring.env
 # mong đợi "check OK: ..."
-deploy/scripts/secrets.sh check
+deploy/scripts/secrets/secrets.sh check
 # cài vps-health + timer + giới hạn journald + monitoring.env (xem trước bằng --dry-run)
-deploy/scripts/provision.sh pokepoke --from bootstrap --to secrets
+deploy/scripts/setup/provision.sh pokepoke --from bootstrap --to secrets
 ```
 
 `mac-backup` không cần cài: job launchd có sẵn đọc thẳng file trên Mac. Chạy ngay: `launchctl kickstart -k gui/$(id -u)/com.pokepoke.pull-backup`.
@@ -597,7 +597,7 @@ deploy/scripts/provision.sh pokepoke --from bootstrap --to secrets
 
 | Cảnh báo | Nghĩa | Làm gì |
 |---|---|---|
-| UptimeRobot prod **Down** | Internet không gọi được prod | `deploy/scripts/smoke.sh https://pokepoke-khang.duckdns.org`; `ssh pokepoke 'systemctl is-active pokepoke-backend@prod caddy'`; `ssh pokepoke` không vào được → console nhà cung cấp |
+| UptimeRobot prod **Down** | Internet không gọi được prod | `deploy/scripts/release/smoke.sh https://pokepoke-khang.duckdns.org`; `ssh pokepoke 'systemctl is-active pokepoke-backend@prod caddy'`; `ssh pokepoke` không vào được → console nhà cung cấp |
 | `backup` **fail** | script backup lỗi ở bước ghi trong nội dung ping | `ssh pokepoke 'tail -n 20 /var/log/pokepoke-backup.log'`; chạy lại `ssh -t pokepoke 'sudo /usr/local/bin/pokepoke-backup'` |
 | `backup` **down** (không ping) | cron không chạy / VPS tắt | `ssh pokepoke 'systemctl is-active cron; cat /etc/cron.d/pokepoke-backup'` |
 | `vps-health`: `đĩa / đã dùng` | đĩa > 80% | `ssh pokepoke 'df -h /; du -sh /var/backups/pokepoke /opt/pokepoke/releases /srv/pokepoke'` |
@@ -606,7 +606,7 @@ deploy/scripts/provision.sh pokepoke --from bootstrap --to secrets
 | `vps-health`: `cần reboot` | có kernel / thư viện mới | chọn lúc vắng: `ssh -t pokepoke 'sudo reboot'` (ngưng khoảng 1 phút, service tự lên) |
 | `vps-health`: `không active` / `/health/ready` | backend một env chết | `ssh -t pokepoke 'sudo journalctl -u pokepoke-backend@<env> -n 50'` |
 | `vps-health` **down** (không ping) | VPS chết hoặc timer ngừng | `ssh pokepoke 'systemctl list-timers pokepoke-vps-health.timer'` |
-| `mac-backup` **fail** / **down** | Mac không kéo được backup, hoặc Mac tắt lâu | `deploy/scripts/launchd-install.sh --status` |
+| `mac-backup` **fail** / **down** | Mac không kéo được backup, hoặc Mac tắt lâu | `deploy/scripts/backup/launchd-install.sh --status` |
 
 Kiểm tay / diễn tập: `ssh -t pokepoke 'sudo pokepoke-vps-health'` (in kết quả và ping); thêm `--simulate-fail` để nhận cảnh báo thử, chạy lại không có cờ để check xanh lại. Timer chạy 15 phút một lần nên lỗi giả cũng tự hết ở lần sau. Log: `journalctl -u pokepoke-vps-health`.
 
@@ -620,9 +620,9 @@ dev / qa / prod chạy bằng `pokepoke-dev` / `pokepoke-qa` / `pokepoke-prod` (
 
 ```sh
 # xem trước (không đổi gì; hỏi mật khẩu sudo): 3 dòng "change: tạo user ...", 3 dòng "change: chuyển <env> ..."
-deploy/scripts/provision.sh pokepoke --from bootstrap --to bootstrap --dry-run
+deploy/scripts/setup/provision.sh pokepoke --from bootstrap --to bootstrap --dry-run
 # chạy thật: từng env dừng vài giây. Mong đợi 3 dòng "ok: <env> chạy bằng pokepoke-<env>, /health/ready 200"
-deploy/scripts/provision.sh pokepoke --from bootstrap --to bootstrap
+deploy/scripts/setup/provision.sh pokepoke --from bootstrap --to bootstrap
 ```
 
 Một env không lên được bằng user mới: script **tự trả env đó về `pokepoke`**, không đụng env sau, và thoát lỗi. Dừng lại, xem log (`ssh -t pokepoke 'sudo journalctl -u pokepoke-backend@<env> -n 50 --no-pager'`). Sửa xong chạy lại đúng lệnh trên (env đã chuyển được bỏ qua). Bị ngắt giữa chừng (mất mạng) cũng chạy lại lệnh đó.
@@ -718,7 +718,7 @@ Backend ghi liên tục vào DB (chế độ WAL: một phần dữ liệu nằm
 | Sau bootstrap `ssh root@<IP>` bị từ chối | **đúng thiết kế**: root đã bị khóa | Dùng user `deploy` |
 | Không vào được bằng `deploy` sau khi đã khóa root | `authorized_keys` của deploy sai quyền / thiếu | Còn phiên cũ: `sudo install -m 600 -o deploy -g deploy /root/.ssh/authorized_keys /home/deploy/.ssh/authorized_keys`. Hết phiên: dùng **console** của nhà cung cấp |
 | `bootstrap.sh`: `sshd -t báo lỗi` | file hardening bị xung đột | Script đã hoàn nguyên, không restart ssh; gửi nguyên văn lỗi để xử lý |
-| `bootstrap.sh` thoát mã 3 / `THIẾU secret` | chưa đưa secret lên | `deploy/scripts/secrets.sh install <host>` (hoặc `provision.sh ... --from secrets`) |
+| `bootstrap.sh` thoát mã 3 / `THIẾU secret` | chưa đưa secret lên | `deploy/scripts/secrets/secrets.sh install <host>` (hoặc `provision.sh ... --from secrets`) |
 | `secrets.sh`: `cài lên ... không xong` / `sudo: ... incorrect password` | gõ nhầm mật khẩu sudo | Chạy lại (chưa cài gì) |
 | `secrets.sh check`: `có comment cuối dòng` | systemd tính cả comment vào giá trị | Chuyển comment lên dòng riêng |
 | `secrets.sh check`: `quyền 644 quá rộng` | file mới chép vào | `chmod 600 <file>` (lệnh in sẵn) |
@@ -727,12 +727,12 @@ Backend ghi liên tục vào DB (chế độ WAL: một phần dữ liệu nằm
 | `deploy.sh`: `smoke FAILED` (502) | backend không lên: thiếu biến env, hoặc secret chưa đúng | `ssh pokepoke journalctl -u pokepoke-backend@<env> -n 50 --no-pager`: dòng `invalid configuration: ...` nói thiếu biến nào |
 | `provision.sh`: `working tree có thay đổi` / `đang ở nhánh` | preflight đòi `main` sạch | `git status`; `git switch main && git pull --ff-only` |
 | `restore.sh`: `integrity_check của file backup: ...` | file backup hỏng | Chưa đụng gì tới env. Thử bản cũ hơn trong `~/pokepoke-backups/` |
-| `restore.sh`: `smoke FAILED` | backend không lên với DB mới (vd. DB quá mới so với binary) | `deploy/scripts/restore.sh pokepoke <env> --undo`; xem log `journalctl` |
+| `restore.sh`: `smoke FAILED` | backend không lên với DB mới (vd. DB quá mới so với binary) | `deploy/scripts/backup/restore.sh pokepoke <env> --undo`; xem log `journalctl` |
 | `restore.sh --undo`: `không có ... before-restore` | chưa restore lần nào, hoặc đã xóa | Không còn bản trước để quay lại; restore từ một bản backup khác |
 | `pull-backup.sh`: `STALE: bản mới nhất là ...` (mã 3) | cron backup VPS không chạy, hoặc VPS tắt lâu | `ssh pokepoke 'tail -n 20 /var/log/pokepoke-backup.log; systemctl is-active cron; cat /etc/cron.d/pokepoke-backup'`; chạy tay `ssh -t pokepoke 'sudo /usr/local/bin/pokepoke-backup'`; thiếu cron thì chạy lại `bootstrap.sh` (dry-run trước) |
 | launchd: `--status` báo `last exit code = 255`, log có `Permission denied (publickey)` / hỏi passphrase | khóa SSH cần passphrase mà job nền không nhập được | `ssh-add --apple-use-keychain ~/.ssh/pokepoke_vps` (xem 4.1) |
 | launchd: log có `Operation not permitted` | repo nằm trong thư mục được macOS bảo vệ (Documents / Desktop / Downloads) | Đổi chỗ repo hoặc cấp Full Disk Access cho `/bin/bash` (xem 4.3) |
-| launchd: job không chạy sau khi di chuyển repo | plist còn trỏ đường dẫn cũ | `deploy/scripts/launchd-install.sh` (cài lại, tự thay đường dẫn mới) |
+| launchd: job không chạy sau khi di chuyển repo | plist còn trỏ đường dẫn cũ | `deploy/scripts/backup/launchd-install.sh` (cài lại, tự thay đường dẫn mới) |
 | Bị khóa ngoài (ssh không vào, mọi cách đều hỏng) | `ufw` / `sshd` sai | Dùng **console** (VNC / web) của nhà cung cấp; kiểm `sudo ufw status`, `sudo sshd -T | grep -i permitroot` |
 | `secrets.sh check`: `JWT_SIGNING_KEYS: ...` | dòng sửa tay bị sai | Đặt `JWT_SIGNING_KEYS=CHANGE_ME`, `secrets.sh gen-jwt <env>`, `install --restart` |
 | `install --restart`: `/health/ready không lên` | env file sai / DB | `ssh -t pokepoke 'sudo journalctl -u pokepoke-backend@<env> -n 30 --no-pager'` |
@@ -743,14 +743,14 @@ Backend ghi liên tục vào DB (chế độ WAL: một phần dữ liệu nằm
 
 | Script | Chạy ở | Cách dùng | Ghi chú |
 |---|---|---|---|
-| `deploy/scripts/provision.sh` | Mac | `provision.sh <ip\|alias> [--root-host H] [--restore F] [--from B] [--to B] [--dry-run] [--full-upgrade] [--identity K]` | bước: `preflight bootstrap secrets ci-keys dns certs deploy restore github` |
-| `deploy/scripts/secrets.sh` | Mac | `init` \| `gen-jwt <env> [--rotate\|--prune]` \| `gen-admin <env>` \| `check [env...] [duckdns] [monitoring]` \| `set-urls [env...]` \| `install <host> [env...] [--restart]` \| `pull <host> [--force]` | `--dry-run` cho `init`, `gen-jwt`, `install`, `pull` |
-| `deploy/scripts/duckdns.sh` | Mac | `duckdns.sh <ip> [--no-wait] [--dry-run]` | |
-| `deploy/scripts/bootstrap.sh` | VPS (root) | `sudo bash bootstrap.sh [--dry-run] [--full-upgrade] [--password-stdin]` | thường chạy qua `provision.sh`; mã thoát 0 / 1 lỗi / 2 dùng sai / 3 thiếu secret |
-| `deploy/scripts/restore.sh` | Mac | `restore.sh <host> <env> <file.db.gz>` hoặc `restore.sh <host> <env> --undo` | `prod` hỏi xác nhận |
-| `deploy/scripts/pull-backup.sh` | Mac | `pull-backup.sh` (biến `SSH_HOST`, `LOCAL_DIR`, `STALE_DAYS`) | mã 3 = bản mới nhất quá cũ |
-| `deploy/scripts/launchd-install.sh` | Mac | `launchd-install.sh [--status \| --uninstall \| --print]` | |
-| `deploy/scripts/vps-health.sh` | VPS | `sudo pokepoke-vps-health [--simulate-fail]` | timer 15 phút; thoát 0 ổn / 1 có lỗi |
+| `deploy/scripts/setup/provision.sh` | Mac | `provision.sh <ip\|alias> [--root-host H] [--restore F] [--from B] [--to B] [--dry-run] [--full-upgrade] [--identity K]` | bước: `preflight bootstrap secrets ci-keys dns certs deploy restore github` |
+| `deploy/scripts/secrets/secrets.sh` | Mac | `init` \| `gen-jwt <env> [--rotate\|--prune]` \| `gen-admin <env>` \| `check [env...] [duckdns] [monitoring]` \| `set-urls [env...]` \| `install <host> [env...] [--restart]` \| `pull <host> [--force]` | `--dry-run` cho `init`, `gen-jwt`, `install`, `pull` |
+| `deploy/scripts/setup/duckdns.sh` | Mac | `duckdns.sh <ip> [--no-wait] [--dry-run]` | |
+| `deploy/scripts/vps/bootstrap.sh` | VPS (root) | `sudo bash bootstrap.sh [--dry-run] [--full-upgrade] [--password-stdin]` | thường chạy qua `provision.sh`; mã thoát 0 / 1 lỗi / 2 dùng sai / 3 thiếu secret |
+| `deploy/scripts/backup/restore.sh` | Mac | `restore.sh <host> <env> <file.db.gz>` hoặc `restore.sh <host> <env> --undo` | `prod` hỏi xác nhận |
+| `deploy/scripts/backup/pull-backup.sh` | Mac | `pull-backup.sh` (biến `SSH_HOST`, `LOCAL_DIR`, `STALE_DAYS`) | mã 3 = bản mới nhất quá cũ |
+| `deploy/scripts/backup/launchd-install.sh` | Mac | `launchd-install.sh [--status \| --uninstall \| --print]` | |
+| `deploy/scripts/vps/vps-health.sh` | VPS | `sudo pokepoke-vps-health [--simulate-fail]` | timer 15 phút; thoát 0 ổn / 1 có lỗi |
 | `deploy/test/run.sh` | Mac / CI | `make deploy-check` | kiểm local mọi script ở trên (ssh giả, SQLite tạm) |
 
 Phần bootstrap bằng tay (nếu cần hiểu từng lệnh): [bootstrap.md](../archive/bootstrap.md) và [vps-setup.md](../archive/vps-setup.md) (lưu trữ lịch sử).
