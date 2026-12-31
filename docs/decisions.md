@@ -438,3 +438,5 @@
 | 2026-12-28 | B56 | Trang `/pay` điền sẵn thẻ thử bằng `popover` + link `?card=<id>`, bật khi `ENV` khác `prod`, không thêm biến môi trường | Trang vẫn không có JavaScript, CSP không đổi; không phải sửa cấu hình trên VPS. Trình duyệt cũ không hiểu `popover` thì danh sách hiện thẳng trong trang, vẫn dùng được |
 | 2026-12-28 | B57 | Mỗi user tối đa một thanh toán mở; dùng lại thì `request_id` đổi sang của lần bấm mới, giữ `failures` | Gửi lại `requestId` mới vẫn ra đúng thanh toán đó; giữ số lần sai để đóng / mở lại không né được giới hạn 10 lần |
 | 2026-12-28 | B57 | Đang `processing` thì không tạo thanh toán mới, kể cả sản phẩm khác | Tiền có thể sắp bị trừ; thẻ chậm chỉ mất 10–15 giây |
+| 2026-12-31 | – | Tạm hoãn D15, D18, B16, B17, D19 và phần diễn tập của D21 | User: hiện chưa cần |
+| 2026-12-31 | B58 | Kế hoạch: `contract/openapi.yaml` là nguồn chuẩn về hình dạng JSON, `api.md` giữ phần hành vi; mẫu do test sinh, app chép theo SHA | contract.md |
