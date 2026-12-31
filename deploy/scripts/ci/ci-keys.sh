@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Khóa SSH của CI (docs/ops/deploy.md §9a.2, runbook §6). Chạy trên Mac.
 #
-#   deploy/scripts/ci-keys.sh <host>                sinh khóa còn thiếu (3 env) + cài authorized_keys lên VPS
-#   deploy/scripts/ci-keys.sh <host> --github       như trên + đặt secret / biến trên GitHub
-#   deploy/scripts/ci-keys.sh <host> --rotate       sinh lại CẢ 3 khóa (nên kèm --github)
-#   deploy/scripts/ci-keys.sh <host> --install-only chỉ cài authorized_keys từ khóa ĐÃ CÓ (thiếu khóa = lỗi)
-#   deploy/scripts/ci-keys.sh <host> --github-host  chỉ cập nhật GitHub phần gắn với VPS: SSH_KNOWN_HOSTS (3 env)
+#   deploy/scripts/ci/ci-keys.sh <host>                sinh khóa còn thiếu (3 env) + cài authorized_keys lên VPS
+#   deploy/scripts/ci/ci-keys.sh <host> --github       như trên + đặt secret / biến trên GitHub
+#   deploy/scripts/ci/ci-keys.sh <host> --rotate       sinh lại CẢ 3 khóa (nên kèm --github)
+#   deploy/scripts/ci/ci-keys.sh <host> --install-only chỉ cài authorized_keys từ khóa ĐÃ CÓ (thiếu khóa = lỗi)
+#   deploy/scripts/ci/ci-keys.sh <host> --github-host  chỉ cập nhật GitHub phần gắn với VPS: SSH_KNOWN_HOSTS (3 env)
 #                                                   + biến SSH_HOST (dùng khi đổi VPS); thiếu quyền -> mã 4
 #   thêm --dry-run: chỉ in việc sẽ làm, không sinh, không ssh sửa, không gọi GitHub
 #
 # <host>: alias SSH của user deploy (vd. pokepoke). Cài authorized_keys hỏi mật khẩu sudo một lần (bỏ qua nếu
 # file trên VPS đã đúng). Khóa riêng nằm ở configs/credentials/pokepoke/ci/ (gitignore, 700 / 600),
 # KHÔNG BAO GIỜ in ra màn hình.
-# --github cần: environment dev / qa / prod đã có (deploy/scripts/github-setup.sh) và token trong
+# --github cần: environment dev / qa / prod đã có (deploy/scripts/ci/github-setup.sh) và token trong
 # configs/credentials/.env có quyền Secrets / Variables; thiếu quyền thì ghi github-manual.txt để làm tay.
 # provision.sh đưa mật khẩu sudo qua POKEPOKE_SUDO_PW_FD (lib-sudo.sh).
 # Biến (chỉ để test): SSH, SCP, GH, SSH_KEYSCAN, CI_KEYS_DIR, CRED_ENV, KNOWN_HOSTS, OPEN.
@@ -25,8 +25,8 @@ SSH_KEYSCAN=${SSH_KEYSCAN:-ssh-keyscan}
 OPEN=${OPEN:-open}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=/dev/null
-. "$HERE/lib-sudo.sh"
-REPO_DIR=$(cd "$HERE/../.." && pwd)
+. "$HERE/../lib/lib-sudo.sh"
+REPO_DIR=$(cd "$HERE/../../.." && pwd)
 DIR=${CI_KEYS_DIR:-$REPO_DIR/configs/credentials/pokepoke/ci}
 CRED_ENV=${CRED_ENV:-$REPO_DIR/configs/credentials/.env}
 KNOWN_HOSTS=${KNOWN_HOSTS:-$HOME/.ssh/known_hosts}
@@ -77,7 +77,7 @@ if [ "$HOST_ONLY" = 0 ]; then
   for e in $ENVS; do
     key=$DIR/ci_$e
     if [ "$INSTALL_ONLY" = 1 ] && { [ ! -f "$key" ] || [ ! -f "$key.pub" ]; }; then
-      die "thiếu khóa CI $key: chạy deploy/scripts/ci-keys.sh $HOST trước"
+      die "thiếu khóa CI $key: chạy deploy/scripts/ci/ci-keys.sh $HOST trước"
     fi
     if [ -f "$key" ] && [ -f "$key.pub" ] && [ "$ROTATE" = 0 ]; then
       echo "ok: khóa $e đã có ($key)"
@@ -109,7 +109,7 @@ if [ "$HOST_ONLY" = 0 ]; then
     render > "$TMP/authorized_keys"
     grep -q '__PUBKEY' "$TMP/authorized_keys" && die "template còn __PUBKEY__"
     "$SSH" -o BatchMode=yes "$HOST" 'id ci-deploy > /dev/null 2>&1' \
-      || die "trên $HOST chưa có user ci-deploy (hoặc không ssh được): chạy bootstrap trước (deploy/scripts/provision.sh $HOST --to bootstrap)"
+      || die "trên $HOST chưa có user ci-deploy (hoặc không ssh được): chạy bootstrap trước (deploy/scripts/setup/provision.sh $HOST --to bootstrap)"
     if "$SSH" -o BatchMode=yes "$HOST" "cat $REMOTE_AK 2> /dev/null" > "$TMP/remote" && cmp -s "$TMP/authorized_keys" "$TMP/remote"; then
       echo "ok: authorized_keys trên $HOST đã đúng"
     else
@@ -128,7 +128,7 @@ if [ "$HOST_ONLY" = 0 ]; then
 
   if [ "$GITHUB" = 0 ]; then
     if [ "$ROTATE" = 1 ]; then
-      echo "LƯU Ý: khóa mới chưa có trên GitHub, CI sẽ lỗi tới khi chạy: deploy/scripts/ci-keys.sh $HOST --github"
+      echo "LƯU Ý: khóa mới chưa có trên GitHub, CI sẽ lỗi tới khi chạy: deploy/scripts/ci/ci-keys.sh $HOST --github"
     fi
     exit 0
   fi
@@ -167,7 +167,7 @@ gh_() { GH_TOKEN=$token GH_HOST=github.com "$GH" "$@"; }
 failed=""
 for e in $ENVS; do
   if ! gh_ api "repos/$GITHUB_REPO/environments/$e" > /dev/null 2>&1; then
-    echo "environment '$e' chưa có (hoặc token không đọc được): chạy deploy/scripts/github-setup.sh trước" >&2
+    echo "environment '$e' chưa có (hoặc token không đọc được): chạy deploy/scripts/ci/github-setup.sh trước" >&2
     failed="$failed env:$e"
     continue
   fi

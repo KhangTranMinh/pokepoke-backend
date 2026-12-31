@@ -19,7 +19,7 @@
 # Thoát: 0 = xong; 1 = lỗi; 2 = dùng sai; 3 = hệ thống đã đúng nhưng THIẾU file secret (xem hướng dẫn in ra).
 #
 # File nguồn (Caddyfile, pokepoke.caddy, unit, backup-prod.sh, pokepoke-release, pokepoke-ci-gate, sudoers, lib-ping.sh, env-url.sh, vps-health.sh + unit / timer): bố cục phẳng khi provision.sh chép lên (các file
-# cạnh script), hoặc bố cục repo (script ở deploy/scripts/, config ở deploy/config/).
+# cạnh script), hoặc bố cục repo (script ở deploy/scripts/vps/ và lib/, config ở deploy/config/).
 #
 # Biến môi trường (CHỈ để thử trên Mac / CI, không dùng trên VPS):
 #   BOOTSTRAP_ROOT  tiền tố cho mọi đường dẫn (vd. thư mục tạm). Chỉ chạy được cùng --dry-run, không cần root,
@@ -117,7 +117,7 @@ meta_ok() {
   fi
 }
 
-# src_file <tên phẳng> <đường dẫn trong repo, tính từ deploy/scripts/>: in đường dẫn file nguồn có thật
+# src_file <tên phẳng> <đường dẫn trong repo, tính từ deploy/scripts/vps/>: in đường dẫn file nguồn có thật
 src_file() {
   if [ -f "$SRC/$1" ]; then
     echo "$SRC/$1"
@@ -442,8 +442,8 @@ step_caddy() {
   ensure_dir /etc/caddy/sites 755 root root
 
   local site_src root_src caddy_changed=0
-  site_src=$(src_file pokepoke.caddy ../config/caddy/sites/pokepoke.caddy)
-  root_src=$(src_file Caddyfile ../config/caddy/Caddyfile)
+  site_src=$(src_file pokepoke.caddy ../../config/caddy/sites/pokepoke.caddy)
+  root_src=$(src_file Caddyfile ../../config/caddy/Caddyfile)
 
   # Sao lưu trước khi đổi, để hoàn nguyên nếu `caddy validate` lỗi
   local site_dest root_dest bak="$SCRATCH/caddy-bak"
@@ -637,7 +637,7 @@ step_backend() {
   done
 
   local unit
-  unit=$(src_file pokepoke-backend@.service ../config/systemd/pokepoke-backend@.service)
+  unit=$(src_file pokepoke-backend@.service ../../config/systemd/pokepoke-backend@.service)
   ensure_file "unit systemd" "$unit" /etc/systemd/system/pokepoke-backend@.service 644 root root
   [ "$LAST_CHANGED" = 0 ] || reload=1
   if [ "$reload" = 1 ]; then run systemctl daemon-reload; fi
@@ -670,11 +670,11 @@ step_monitoring() {
   if [ "$LAST_CHANGED" = 1 ]; then run systemctl restart systemd-journald; fi
 
   local lib urls health svc timer
-  lib=$(src_file lib-ping.sh lib-ping.sh)
-  urls=$(src_file env-url.sh env-url.sh)
+  lib=$(src_file lib-ping.sh ../lib/lib-ping.sh)
+  urls=$(src_file env-url.sh ../lib/env-url.sh)
   health=$(src_file vps-health.sh vps-health.sh)
-  svc=$(src_file pokepoke-vps-health.service ../config/systemd/pokepoke-vps-health.service)
-  timer=$(src_file pokepoke-vps-health.timer ../config/systemd/pokepoke-vps-health.timer)
+  svc=$(src_file pokepoke-vps-health.service ../../config/systemd/pokepoke-vps-health.service)
+  timer=$(src_file pokepoke-vps-health.timer ../../config/systemd/pokepoke-vps-health.timer)
 
   ensure_dir /usr/local/lib/pokepoke 755 root root
   ensure_file "thư viện ping" "$lib" /usr/local/lib/pokepoke/lib-ping.sh 644 root root
@@ -691,12 +691,12 @@ step_monitoring() {
 }
 
 # ---------- 9a. CI/CD (D16): user ci-deploy + gate + sudo cho đúng một script ----------
-# authorized_keys của ci-deploy KHÔNG đặt ở đây (khóa không nằm trong repo): deploy/scripts/ci-keys.sh.
+# authorized_keys của ci-deploy KHÔNG đặt ở đây (khóa không nằm trong repo): deploy/scripts/ci/ci-keys.sh.
 step_ci() {
   local release gate sudoers
   release=$(src_file pokepoke-release pokepoke-release)
   gate=$(src_file pokepoke-ci-gate pokepoke-ci-gate)
-  sudoers=$(src_file sudoers ../config/ci/sudoers)
+  sudoers=$(src_file sudoers ../../config/ci/sudoers)
 
   if id ci-deploy > /dev/null 2>&1; then
     ok "user ci-deploy tồn tại"
@@ -812,7 +812,7 @@ if [ -n "$MISSING_JWT" ] || [ -n "$MISSING_SECRETS" ]; then
   echo
   [ -z "$MISSING_JWT" ] || echo "THIẾU secret: JWT_SIGNING_KEYS của:$MISSING_JWT (backend không khởi động được nếu thiếu)"
   [ -z "$MISSING_SECRETS" ] || echo "THIẾU secret:$MISSING_SECRETS"
-  echo "Phần hệ thống xong nhưng backend chưa chạy được. Trên Mac chạy: deploy/scripts/secrets.sh install <host>   (docs/ops/runbook.md §5)"
+  echo "Phần hệ thống xong nhưng backend chưa chạy được. Trên Mac chạy: deploy/scripts/secrets/secrets.sh install <host>   (docs/ops/runbook.md §5)"
   exit 3
 fi
 exit 0

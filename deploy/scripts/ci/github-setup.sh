@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cấu hình GitHub cho CI/CD (docs/ops/deploy.md §9a). User chạy trên Mac, một lần; chạy lại an toàn.
 #
-#   deploy/scripts/github-setup.sh [--dry-run]
+#   deploy/scripts/ci/github-setup.sh [--dry-run]
 #
 #   1. nhánh release (tạo từ main nếu chưa có)
 #   2. Environment dev (chỉ nhánh main), qa (chỉ release), prod (chỉ release + chủ repo duyệt)
@@ -15,7 +15,7 @@ set -euo pipefail
 
 GH=${GH:-gh}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-CRED_ENV=${CRED_ENV:-$HERE/../../configs/credentials/.env}
+CRED_ENV=${CRED_ENV:-$HERE/../../../configs/credentials/.env}
 R=${GITHUB_REPO:-KhangTranMinh/pokepoke-backend}
 OWNER=${R%%/*}
 DRY=0

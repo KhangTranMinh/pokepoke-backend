@@ -441,3 +441,4 @@
 | 2026-12-31 | – | Tạm hoãn D15, D18, B16, B17, D19 và phần diễn tập của D21 | User: hiện chưa cần |
 | 2026-12-31 | B58 | Kế hoạch: `contract/openapi.yaml` là nguồn chuẩn về hình dạng JSON, `api.md` giữ phần hành vi; mẫu do test sinh, app chép theo SHA | contract.md |
 | 2026-12-31 | local | Dữ liệu chạy local gom vào `data/` (gitignore): `data/db/`, `data/images/`; `make run` tự tạo thư mục của `DB_PATH` | Gốc repo gọn, loại dữ liệu mới chỉ thêm thư mục con. VPS không đổi đường dẫn |
+| 2026-12-31 | deploy | `deploy/scripts/` chia thư mục con theo mục đích: `setup`, `secrets`, `release`, `backup`, `ci`, `vps`, `lib` | Nhìn thư mục là biết script làm gì và chạy ở đâu. Tên file và đường dẫn cài trên VPS không đổi; các dòng cũ trong file này giữ đường dẫn cũ |

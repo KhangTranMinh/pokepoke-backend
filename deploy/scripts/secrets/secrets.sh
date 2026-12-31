@@ -21,9 +21,9 @@ set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=/dev/null
-. "$HERE/lib-sudo.sh"
-DIR=${POKEPOKE_SECRETS_DIR:-$HERE/../../configs/credentials/pokepoke}
-EXAMPLES=$HERE/../config/env
+. "$HERE/../lib/lib-sudo.sh"
+DIR=${POKEPOKE_SECRETS_DIR:-$HERE/../../../configs/credentials/pokepoke}
+EXAMPLES=$HERE/../../config/env
 HTPASSWD=${HTPASSWD:-htpasswd}
 MARK=POKEPOKE-SECRETS-V1
 VPS_FILES="dev.env qa.env prod.env dev-fcm.json qa-fcm.json prod-fcm.json monitoring.env" # tên trong /etc/pokepoke
@@ -383,7 +383,7 @@ cmd_migrate() {
 
 # Còn file kiểu cũ thì dừng mọi lệnh khác: init sẽ tạo file mẫu trống cạnh secret thật, check / install sẽ báo thiếu file
 if [ -n "$CMD" ] && [ "$CMD" != migrate ] && [ -n "$(old_files)" ]; then
-  die "$DIR còn file kiểu cũ ($(old_files | tr '\n' ' ')): chạy deploy/scripts/secrets.sh migrate một lần rồi chạy lại lệnh này"
+  die "$DIR còn file kiểu cũ ($(old_files | tr '\n' ' ')): chạy deploy/scripts/secrets/secrets.sh migrate một lần rồi chạy lại lệnh này"
 fi
 
 case "$CMD" in

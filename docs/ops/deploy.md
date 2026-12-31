@@ -30,7 +30,7 @@ Ping trong nước thấp. Kết nối quốc tế (PokeAPI, GitHub, Let's Encry
 
 ### 1.3. Phương án dự phòng
 
-Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính theo giờ, có snapshot). Đổi nhà cung cấp (D14): làm theo [runbook.md](runbook.md) (kịch bản A khi VPS cũ còn sống, B khi đã chết): một lệnh `deploy/scripts/provision.sh` dựng máy (`bootstrap.sh`), cài secret từ file trên Mac (`secrets.sh`), trỏ DuckDNS (`duckdns.sh`), deploy và restore DB prod (§9, §9a.3–9a.4). **App không phải sửa gì** vì tên miền không đổi.
+Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính theo giờ, có snapshot). Đổi nhà cung cấp (D14): làm theo [runbook.md](runbook.md) (kịch bản A khi VPS cũ còn sống, B khi đã chết): một lệnh `deploy/scripts/setup/provision.sh` dựng máy (`bootstrap.sh`), cài secret từ file trên Mac (`secrets.sh`), trỏ DuckDNS (`duckdns.sh`), deploy và restore DB prod (§9, §9a.3–9a.4). **App không phải sửa gì** vì tên miền không đổi.
 
 ## 2. Tên miền (không mua domain)
 
@@ -41,7 +41,7 @@ Vultr / DigitalOcean, region **Singapore**, gói 1 GB (~$5–6 / tháng, tính t
 | prod | `pokepoke-khang.duckdns.org` | 8083 |
 
 - DuckDNS: subdomain miễn phí (tối đa 5 / tài khoản), đặt IP một lần (IP VPS tĩnh). Token DuckDNS là bí mật (`duckdns.env`, §9a.4).
-- **Chỉ đăng ký một tên `pokepoke-khang`** (D22): DuckDNS trả IP của tên cha cho mọi tên con bên dưới (`dev.pokepoke-khang.duckdns.org` → cùng IP), nên `dev.` / `qa.` không cần đăng ký hay khai trong `DUCKDNS_DOMAINS`; gốc là prod. Caddy lấy chứng chỉ riêng cho từng tên. Mọi script / workflow lấy tên miền từ `deploy/scripts/env-url.sh`; khối Caddy và file env mẫu phải khớp nó (test trong `make deploy-check`).
+- **Chỉ đăng ký một tên `pokepoke-khang`** (D22): DuckDNS trả IP của tên cha cho mọi tên con bên dưới (`dev.pokepoke-khang.duckdns.org` → cùng IP), nên `dev.` / `qa.` không cần đăng ký hay khai trong `DUCKDNS_DOMAINS`; gốc là prod. Caddy lấy chứng chỉ riêng cho từng tên. Mọi script / workflow lấy tên miền từ `deploy/scripts/lib/env-url.sh`; khối Caddy và file env mẫu phải khớp nó (test trong `make deploy-check`).
 - Đổi tên miền làm `PUBLIC_BASE_URL` (= claim `iss` của JWT) đổi: token đã cấp hết hiệu lực, user đăng nhập lại.
 - **Staging tạm bỏ**: app flavor `stg` gọi backend qa. Thêm sau: tên con `stg.pokepoke-khang` + `env-url.sh` + env file + khối Caddy + port 8084.
 - **Vì sao cần HTTPS**: Android chặn HTTP cleartext mặc định (iOS: ATS); web cần HTTPS cho Google Sign-In. Caddy tự lấy cert Let's Encrypt cho từng tên miền qua cổng 80 (HTTP-01).
@@ -112,7 +112,7 @@ done
 sudo install -d -m 755 /opt/pokepoke/releases
 sudo install -d -m 700 /etc/pokepoke
 sudo install -d -m 750 -o root -g deploy /var/backups/pokepoke   # deploy đọc được để kéo backup về Mac (§9)
-# env file + key FCM: không đặt tay; nguồn gốc ở Mac, cài bằng deploy/scripts/secrets.sh install <host> (§9a.3)
+# env file + key FCM: không đặt tay; nguồn gốc ở Mac, cài bằng deploy/scripts/secrets/secrets.sh install <host> (§9a.3)
 ```
 
 ## 6. D04: Google Cloud (đăng nhập Google)
@@ -129,7 +129,7 @@ Các bước (user làm, mỗi project một lần). Trên console mới, các m
 1. **Branding / Audience (OAuth consent screen)**: User type **External**, trạng thái **Testing**, thêm email Google của bạn (và tester) vào **Test users** (≤ 100). Production chỉ cần khi mở cho mọi người (Google yêu cầu trang chủ + privacy policy, có thể host trên GitHub Pages).
 2. **Clients → Web application**: nếu đã có "Web client (auto created by Google Service)" thì dùng luôn; chưa có thì tạo mới, không cần redirect URI. **Client ID của Web client** là giá trị cho `GOOGLE_CLIENT_IDS` (backend) và `serverClientId` (app). Không cần client secret.
 3. **Clients → Android**: mỗi package + SHA-1 một client. Backend **không** dùng các ID này (ID token do Credential Manager cấp có `aud` = Web client ID), nhưng thiếu thì Google Sign-In trên app báo lỗi khó hiểu.
-4. Điền `GOOGLE_CLIENT_IDS` vào `configs/credentials/pokepoke/<env>/backend.env` trên Mac → `deploy/scripts/secrets.sh install pokepoke <env> --restart` (§9a.3).
+4. Điền `GOOGLE_CLIENT_IDS` vào `configs/credentials/pokepoke/<env>/backend.env` trên Mac → `deploy/scripts/secrets/secrets.sh install pokepoke <env> --restart` (§9a.3).
 5. Kiểm tra: build app flavor `dev` trỏ vào `pokepoke-dev`, đăng nhập Google → `200 authenticated`. Client ID là định danh, **không phải bí mật**.
 
 ## 6a. D12: Firebase Cloud Messaging (push, Phase 1b)
@@ -145,7 +145,7 @@ Các bước (user làm, mỗi project một lần):
 
 1. Google Cloud Console (đúng project) → **APIs & Services**: kiểm **Firebase Cloud Messaging API** (V1) đang bật.
 2. **IAM & Admin → Service accounts** → tạo `fcm-sender`, role **Firebase Cloud Messaging API Admin** (chỉ gửi tin). **Không** dùng `firebase-adminsdk-…` (quyền toàn project, lộ key là mất cả project), không dùng `github-cd`.
-3. Tạo key JSON → trên Mac lưu thành `configs/credentials/pokepoke/<env>/fcm.json` (`chmod 600`), xóa file ở `~/Downloads`; cài bằng `deploy/scripts/secrets.sh install pokepoke <env> --restart` (§9a.3). Bản sao nằm trong password manager cùng cả thư mục (không để trong repo, không để chung chỗ backup DB).
+3. Tạo key JSON → trên Mac lưu thành `configs/credentials/pokepoke/<env>/fcm.json` (`chmod 600`), xóa file ở `~/Downloads`; cài bằng `deploy/scripts/secrets/secrets.sh install pokepoke <env> --restart` (§9a.3). Bản sao nằm trong password manager cùng cả thư mục (không để trong repo, không để chung chỗ backup DB).
 4. Cài unit mới (§8.1 có dòng `LoadCredential`), `sudo systemctl daemon-reload`. **Cả 3 env phải có file** trước khi restart (thiếu file → unit không chạy được).
 5. Thêm `FCM_PROJECT_ID`, `PUSH_TOPICS` vào `<env>/backend.env` trên Mac (plan.md §10), `secrets.sh install` → deploy bản có B13 → xem log `journalctl -u pokepoke-backend@<env>` thấy dòng gửi push ở mốc kế tiếp.
 
@@ -155,15 +155,15 @@ Các bước (user làm, mỗi project một lần):
 
 Không cần tên miền mới: dashboard ở `https://<tên miền của env>/admin` (tên miền: §2; plan.md §8b), Caddy không đổi.
 
-1. Mỗi env một mật khẩu (prod nên là mật khẩu mạnh, lưu password manager). Trên Mac: `deploy/scripts/secrets.sh gen-admin <env>` (hỏi mật khẩu hai lần, ghi bcrypt vào `ADMIN_PASSWORD_HASH` trong nháy đơn vì hash có `$`; mật khẩu không nằm trong lịch sử shell).
-2. `deploy/scripts/secrets.sh install pokepoke <env> --restart` (§9a.3). `ADMIN_USERNAME` mặc định `admin`.
+1. Mỗi env một mật khẩu (prod nên là mật khẩu mạnh, lưu password manager). Trên Mac: `deploy/scripts/secrets/secrets.sh gen-admin <env>` (hỏi mật khẩu hai lần, ghi bcrypt vào `ADMIN_PASSWORD_HASH` trong nháy đơn vì hash có `$`; mật khẩu không nằm trong lịch sử shell).
+2. `deploy/scripts/secrets/secrets.sh install pokepoke <env> --restart` (§9a.3). `ADMIN_USERNAME` mặc định `admin`.
 3. Deploy bản có B14 + B15 lần lượt dev → qa → prod; smoke xanh; mở `/admin`, đăng nhập.
 
 ## 6c. D06: khóa ký JWT (Phase 1e)
 
 Backend ký access token bằng HMAC-SHA256 (plan.md §7.1, §10). Không cần Google Cloud hay tên miền mới; Caddy không đổi.
 
-1. **Mỗi env một khóa** (dev, qa, prod khác nhau, để token của env này không dùng được ở env khác). Khóa sinh **trên Mac** vào file secret (D21): `deploy/scripts/secrets.sh gen-jwt <env>` (`kid` = `k<UTC YYYYMMDDHHMMSS>` + `:` + base64 của 32 byte ngẫu nhiên; không in ra màn hình), rồi `secrets.sh install <host>`. `secrets.sh check` kiểm dạng và khóa không trùng giữa env.
+1. **Mỗi env một khóa** (dev, qa, prod khác nhau, để token của env này không dùng được ở env khác). Khóa sinh **trên Mac** vào file secret (D21): `deploy/scripts/secrets/secrets.sh gen-jwt <env>` (`kid` = `k<UTC YYYYMMDDHHMMSS>` + `:` + base64 của 32 byte ngẫu nhiên; không in ra màn hình), rồi `secrets.sh install <host>`. `secrets.sh check` kiểm dạng và khóa không trùng giữa env.
 2. Bản sao: cất cả thư mục `configs/credentials/pokepoke/` vào password manager (không để chung chỗ backup DB).
 3. Thêm khóa **trước** khi deploy bản có B11 (thiếu `JWT_SIGNING_KEYS` → backend thoát lúc khởi động, smoke đỏ, `deploy.sh` in lệnh rollback).
 4. **Thứ tự deploy** (B11 đổi hợp đồng đăng nhập, app cũ sẽ bị đăng xuất): deploy **dev** → tích hợp app flavor `dev` tới khi chạy được → deploy **qa** (app `qa` / `stg`) → **prod** cùng lúc phát hành app prod mới.
@@ -331,9 +331,9 @@ Lần đầu bật từng env một (sync lần đầu tốn CPU / RAM, plan.md 
 
 ### 8.2. Deploy tay
 
-`deploy/scripts/deploy.sh <env> [<version>]` chạy **trên Mac**, làm đúng các bước dưới (user chạy). Không có `<version>` thì build bản mới từ commit hiện tại; có thì dùng lại bản đã có trên VPS (đưa bản đã thử ở dev lên qa / prod). Deploy hằng ngày do GitHub Actions làm ([§9a](#9a-phase-1f-deploy-tự-động-d16--dựng-vps-một-lệnh-d21)); deploy tay vẫn dùng khi cần.
+`deploy/scripts/release/deploy.sh <env> [<version>]` chạy **trên Mac**, làm đúng các bước dưới (user chạy). Không có `<version>` thì build bản mới từ commit hiện tại; có thì dùng lại bản đã có trên VPS (đưa bản đã thử ở dev lên qa / prod). Deploy hằng ngày do GitHub Actions làm ([§9a](#9a-phase-1f-deploy-tự-động-d16--dựng-vps-một-lệnh-d21)); deploy tay vẫn dùng khi cần.
 
-Script thực hiện (bản rút gọn; chi tiết trong `deploy/scripts/deploy.sh`):
+Script thực hiện (bản rút gọn; chi tiết trong `deploy/scripts/release/deploy.sh`):
 
 ```sh
 # 0. VPS phải có /usr/local/bin/pokepoke-release (bootstrap.sh cài); thiếu thì dừng, báo chạy bootstrap trước
@@ -345,19 +345,19 @@ scp dist/pokepoke-backend pokepoke:/tmp/pokepoke-backend-$VERSION
 # 3. MỘT phiên ssh -t (nhập mật khẩu sudo một lần)
 ssh -t pokepoke "sudo pokepoke-release install $ENV $VERSION /tmp/pokepoke-backend-$VERSION && sudo pokepoke-release activate $ENV $VERSION"
 # 4. Kiểm tra
-deploy/scripts/smoke.sh "$(deploy/scripts/env-url.sh $ENV)"
+deploy/scripts/release/smoke.sh "$(deploy/scripts/lib/env-url.sh $ENV)"
 ```
 
 - Chưa commit thì từ chối build (working tree bẩn) trừ khi `ALLOW_DIRTY=1` (version = `<sha>-dirty-<giờ UTC>`). `DRY_RUN=1` chỉ build và in các lệnh `scp` / `ssh`, không đụng VPS. Có `<version>` thì không build, chỉ kiểm bản đó có trên VPS rồi trỏ symlink.
 - Smoke fail: script in sẵn lệnh rollback và thoát mã 1 (deploy tay không tự rollback; CI thì có, §9a).
-- **Rollback**: `deploy/scripts/deploy.sh <env> --rollback`: `pokepoke-release rollback` **hoán đổi** `current` ↔ `previous`, restart, rồi chạy smoke. Hoán đổi (không chỉ sao chép `previous` sang `current`) để bản vừa rollback từ đó vẫn được symlink giữ, không bị dọn và chạy lại lệnh là tiến lên lại. Từ chối khi chưa có `previous` hoặc `current == previous`.
+- **Rollback**: `deploy/scripts/release/deploy.sh <env> --rollback`: `pokepoke-release rollback` **hoán đổi** `current` ↔ `previous`, restart, rồi chạy smoke. Hoán đổi (không chỉ sao chép `previous` sang `current`) để bản vừa rollback từ đó vẫn được symlink giữ, không bị dọn và chạy lại lệnh là tiến lên lại. Từ chối khi chưa có `previous` hoặc `current == previous`.
 - Smoke (từ B04) kiểm `/health/live`, `/health/ready` (503 `not_ready` tới khi catalog sync lần đầu xong; smoke chờ tới 2 phút, `SMOKE_SYNC_TRIES`) và `GET /v1/pokemon?limit=1` có item. Kiểm ảnh thêm ở B06.
 - `ln -sfn`: tạo / thay symlink (`-f` ghi đè, `-n` coi symlink cũ là file chứ không đi vào thư mục nó trỏ tới).
 - Dọn bản cũ: giữ 5 thư mục `releases/` gần nhất (script tự xóa phần còn lại, **trừ** bản đang được `current` / `previous` của env nào đó trỏ tới).
 - Migration chạy khi backend khởi động. Chỉ viết migration **tương thích ngược** (thêm cột nullable trước, xóa ở bản sau) để rollback binary không vỡ DB.
 - Backend cần graceful shutdown: bắt `SIGTERM`, ngừng nhận request, chờ request đang chạy (≤ 10 s), dừng job nền, đóng DB. Restart như vậy chỉ gián đoạn ~1 s.
 
-`deploy/scripts/smoke.sh <base-url>` (D03 mới có bước đầu, thử lại tối đa ~30 s vì restart mất ~1 s; các task B04+ thêm dần): `GET /health/live` 200; `/health/ready` 200 (cho phép chờ tối đa vài phút sau lần sync đầu); `GET /v1/pokemon?limit=1` có item với `imageUrl` bắt đầu bằng `<base-url>/images/`; `GET` URL ảnh đó 200; `GET /v1/me` không token → 401. Thoát mã ≠ 0 nếu có bước sai.
+`deploy/scripts/release/smoke.sh <base-url>` (D03 mới có bước đầu, thử lại tối đa ~30 s vì restart mất ~1 s; các task B04+ thêm dần): `GET /health/live` 200; `/health/ready` 200 (cho phép chờ tối đa vài phút sau lần sync đầu); `GET /v1/pokemon?limit=1` có item với `imageUrl` bắt đầu bằng `<base-url>/images/`; `GET` URL ảnh đó 200; `GET /v1/me` không token → 401. Thoát mã ≠ 0 nếu có bước sai.
 
 Lệnh hữu ích: `systemctl status`, `journalctl -u pokepoke-backend@<env> -f`, `ss -tlnp` (backend chỉ nghe `127.0.0.1`), `htop`, `free -h`, `df -h`, `sudo -u pokepoke-<env> sqlite3 /var/lib/pokepoke/<env>/pokepoke.db '.tables'`.
 
@@ -365,7 +365,7 @@ Lệnh hữu ích: `systemctl status`, `journalctl -u pokepoke-backend@<env> -f`
 
 Chỉ **prod** có dữ liệu user thật cần giữ; dev / qa mất thì thôi. Dữ liệu Pokémon và ảnh không cần backup (tự sync lại).
 
-1. **Trên VPS, mỗi ngày** (`deploy/scripts/backup-prod.sh` → `/usr/local/bin/pokepoke-backup`, cron của root lúc 03:00 UTC):
+1. **Trên VPS, mỗi ngày** (`deploy/scripts/vps/backup-prod.sh` → `/usr/local/bin/pokepoke-backup`, cron của root lúc 03:00 UTC):
    ```sh
    sqlite3 /var/lib/pokepoke/prod/pokepoke.db ".backup '/var/backups/pokepoke/prod-$(date +%F).db'"
    gzip -f /var/backups/pokepoke/prod-$(date +%F).db
@@ -374,8 +374,8 @@ Chỉ **prod** có dữ liệu user thật cần giữ; dev / qa mất thì thô
    ```
    Từ B21, backup xong script ghi thêm `/var/lib/pokepoke/backup-status.json` (`BACKUP_STATUS_FILE`; tên file, kích thước, thời điểm, `integrity: ok`; 0644, ghi tạm rồi `mv`, không có bí mật) để dashboard `/admin` của prod hiện bản backup gần nhất (backend khai cùng đường dẫn trong `prod.env`; user của backend không đọc được `/var/backups/pokepoke`). Backup lỗi thì file giữ nguyên nên dashboard báo cũ.
    `.backup` của SQLite chép nhất quán **trong khi backend vẫn chạy** (chép file `.db` bằng `cp` lúc đang ghi có thể ra bản hỏng, nhất là với WAL). Giữ 14 ngày.
-2. **Ra ngoài VPS** (VPS không có backup / snapshot, nên bản nằm trên VPS không đủ): `deploy/scripts/pull-backup.sh` chạy trên Mac, `rsync` thư mục `/var/backups/pokepoke` về `~/pokepoke-backups/`. **Từ D14 chạy tự động mỗi ngày bằng launchd** (`deploy/scripts/launchd-install.sh`; chạy bù khi Mac thức dậy / đăng nhập, báo lỗi bằng thông báo macOS), và script báo lỗi (mã 3) khi bản mới nhất cũ hơn 2 ngày (cron VPS hỏng). Cron + script backup trên VPS do `deploy/scripts/bootstrap.sh` cài. Phase 2 thay bằng Litestream → R2 (D15).
-3. **Diễn tập restore** (bắt buộc, ghi vào [runbook.md §3](runbook.md#3-kịch-bản-c-chỉ-restore-db); từ D14 có `deploy/scripts/restore.sh <host> <env> <file>` tự động hóa, có `--undo`): giải nén một bản → `sqlite3 <file> 'PRAGMA integrity_check; SELECT count(*) FROM users;'` → dừng `pokepoke-backend@prod`, thay file DB (owner `pokepoke-<env>`), chạy lại → đăng nhập + xem favourite. Làm thử trên **dev** trước.
+2. **Ra ngoài VPS** (VPS không có backup / snapshot, nên bản nằm trên VPS không đủ): `deploy/scripts/backup/pull-backup.sh` chạy trên Mac, `rsync` thư mục `/var/backups/pokepoke` về `~/pokepoke-backups/`. **Từ D14 chạy tự động mỗi ngày bằng launchd** (`deploy/scripts/backup/launchd-install.sh`; chạy bù khi Mac thức dậy / đăng nhập, báo lỗi bằng thông báo macOS), và script báo lỗi (mã 3) khi bản mới nhất cũ hơn 2 ngày (cron VPS hỏng). Cron + script backup trên VPS do `deploy/scripts/vps/bootstrap.sh` cài. Phase 2 thay bằng Litestream → R2 (D15).
+3. **Diễn tập restore** (bắt buộc, ghi vào [runbook.md §3](runbook.md#3-kịch-bản-c-chỉ-restore-db); từ D14 có `deploy/scripts/backup/restore.sh <host> <env> <file>` tự động hóa, có `--undo`): giải nén một bản → `sqlite3 <file> 'PRAGMA integrity_check; SELECT count(*) FROM users;'` → dừng `pokepoke-backend@prod`, thay file DB (owner `pokepoke-<env>`), chạy lại → đăng nhập + xem favourite. Làm thử trên **dev** trước.
 
 ## 9a. Phase 1f: deploy tự động (D16) + dựng VPS một lệnh (D21)
 
@@ -392,7 +392,7 @@ PR bump (chỉ sửa VERSION) → release → merge
                                     (smoke lỗi ở env nào → tự rollback env đó, workflow đỏ)
 ```
 
-**File**: workflow `.github/workflows/{ci,pr-checks,deploy-dev,release,redeploy}.yml` + composite action `.github/actions/deploy`; logic nằm trong script có test: `deploy/scripts/release-plan.sh` (quy tắc dưới; `version-guard` và `release-plan` trong `pr-checks.yml`), `deploy/scripts/ci-deploy.sh` (upload → activate → smoke → rollback).
+**File**: workflow `.github/workflows/{ci,pr-checks,deploy-dev,release,redeploy}.yml` + composite action `.github/actions/deploy`; logic nằm trong script có test: `deploy/scripts/ci/release-plan.sh` (quy tắc dưới; `version-guard` và `release-plan` trong `pr-checks.yml`), `deploy/scripts/ci/ci-deploy.sh` (upload → activate → smoke → rollback).
 
 **Quy tắc release (bắt buộc, CI ép):**
 
@@ -405,7 +405,7 @@ PR bump (chỉ sửa VERSION) → release → merge
 - **Tên bản trên VPS** (`/opt/pokepoke/<env>/releases/<tên>`, `-X main.version`): build từ `main` = `<sha>` (như hiện nay); release = `v1.4.0`. Dashboard hiện đúng chuỗi này.
 - **Build một lần**: release build một binary từ commit merge của PR bump, đưa lên qa, prod dùng **lại đúng file đó** (artifact của workflow), không build lại.
 - **Release đầu tiên**: `VERSION` trong repo bắt đầu là `0.0.0` (chưa có tag). Nhánh `release` tạo từ `main` nên cũng là `0.0.0`; PR bump đầu tiên đặt `1.0.0` (một PR không đổi gì thì không thể là PR bump). Trên `main` file này đứng yên ở `0.0.0` (`version-guard` chỉ cho phép đúng lần tạo file).
-- Nhánh `release`, Environment, bảo vệ nhánh (ruleset) và cách merge do `deploy/scripts/github-setup.sh` tạo (user chạy một lần; chạy lại an toàn).
+- Nhánh `release`, Environment, bảo vệ nhánh (ruleset) và cách merge do `deploy/scripts/ci/github-setup.sh` tạo (user chạy một lần; chạy lại an toàn).
 
 **Cấu hình GitHub hiện tại** (đủ ở đây, không cần mở GitHub; đổi thì sửa script và bảng này cùng lúc):
 
@@ -438,11 +438,11 @@ CI không gõ được mật khẩu sudo, nhưng không cấp sudo rộng. Thi�
   ```
   command="/usr/local/bin/pokepoke-ci-gate prod",restrict ssh-ed25519 AAAA… pokepoke-ci-prod
   ```
-  `restrict` = không shell, không pty, không forward. Repo chỉ có mẫu `deploy/config/ci/authorized_keys.template`; khóa sinh và cài bằng `deploy/scripts/ci-keys.sh` (khóa riêng ở `configs/credentials/pokepoke/ci/` trên Mac + secret của Environment).
-- **`pokepoke-ci-gate <env>`** (`deploy/scripts/pokepoke-ci-gate`): đọc `SSH_ORIGINAL_COMMAND`, chỉ nhận `upload <version>` (binary qua stdin, ≤ 100 MiB, vào `incoming/` rồi install ngay), `activate <version>`, `rollback`, `status`; kiểm `<version>` theo regex; mọi thứ khác → từ chối + syslog. Env lấy từ tham số của `authorized_keys`, **không** từ lệnh. Khóa dev chỉ upload được tên `<sha>`, khóa qa / prod chỉ upload được tên `vX.Y.Z`.
-- **`pokepoke-release install|activate|rollback|status <env> …`** (`deploy/scripts/pokepoke-release`, root): phần chạy trên VPS của một lần deploy. `install` chỉ nhận file trong `incoming/` (hoặc `/tmp/pokepoke-backend-<version>` khi người gọi không phải `ci-deploy`), phải là ELF x86-64 ≤ 100 MiB. `releases/` dùng chung 3 env nên **qua đường CI, bản đã có là bất biến** (khác nội dung → từ chối). Giữ 5 bản + bản đang được `current` / `previous` trỏ tới. `flock` để hai deploy không giẫm nhau.
+  `restrict` = không shell, không pty, không forward. Repo chỉ có mẫu `deploy/config/ci/authorized_keys.template`; khóa sinh và cài bằng `deploy/scripts/ci/ci-keys.sh` (khóa riêng ở `configs/credentials/pokepoke/ci/` trên Mac + secret của Environment).
+- **`pokepoke-ci-gate <env>`** (`deploy/scripts/vps/pokepoke-ci-gate`): đọc `SSH_ORIGINAL_COMMAND`, chỉ nhận `upload <version>` (binary qua stdin, ≤ 100 MiB, vào `incoming/` rồi install ngay), `activate <version>`, `rollback`, `status`; kiểm `<version>` theo regex; mọi thứ khác → từ chối + syslog. Env lấy từ tham số của `authorized_keys`, **không** từ lệnh. Khóa dev chỉ upload được tên `<sha>`, khóa qa / prod chỉ upload được tên `vX.Y.Z`.
+- **`pokepoke-release install|activate|rollback|status <env> …`** (`deploy/scripts/vps/pokepoke-release`, root): phần chạy trên VPS của một lần deploy. `install` chỉ nhận file trong `incoming/` (hoặc `/tmp/pokepoke-backend-<version>` khi người gọi không phải `ci-deploy`), phải là ELF x86-64 ≤ 100 MiB. `releases/` dùng chung 3 env nên **qua đường CI, bản đã có là bất biến** (khác nội dung → từ chối). Giữ 5 bản + bản đang được `current` / `previous` trỏ tới. `flock` để hai deploy không giẫm nhau.
 - `/etc/sudoers.d/pokepoke-ci` (`deploy/config/ci/sudoers`): `ci-deploy ALL=(root) NOPASSWD: /usr/local/bin/pokepoke-release`, kiểm `visudo -cf` trước khi cài. **`deploy.sh` cũng gọi `pokepoke-release`** (qua `sudo`, có mật khẩu) để chỉ có một đường deploy.
-- Smoke chạy **từ runner** qua HTTPS (`deploy/scripts/smoke.sh`), lỗi → `rollback` qua gate → smoke lại, workflow đỏ.
+- Smoke chạy **từ runner** qua HTTPS (`deploy/scripts/release/smoke.sh`), lỗi → `rollback` qua gate → smoke lại, workflow đỏ.
 - GitHub: Environment `dev` (chỉ nhánh `main`), `qa` và `prod` (chỉ nhánh `release`; `prod` cần user duyệt). Secret mỗi Environment: `CI_SSH_KEY`, `SSH_KNOWN_HOSTS` (khóa host ghim cứng). Biến repo `SSH_HOST` (IP); chưa có biến này thì `deploy-dev.yml` chỉ build, bỏ qua deploy. Workflow deploy chỉ chạy trên `push` / chạy tay (PR từ fork không có secret). Action bên thứ ba ghim theo commit SHA.
 - `bootstrap.sh` cài user, 2 script, sudoers, thư mục; **không** cài `authorized_keys` (việc của `ci-keys.sh`).
 
@@ -453,7 +453,7 @@ CI không gõ được mật khẩu sudo, nhưng không cấp sudo rộng. Thi�
 ### 9a.3. Secret từ file trên Mac (D21)
 
 - **Nguồn gốc của secret là thư mục trên Mac** `configs/credentials/pokepoke/` (đã gitignore, quyền 700 / file 600): mỗi env một folder `dev/`, `qa/`, `prod/` chứa `backend.env` + `fcm.json`; dùng chung: `duckdns.env`, `monitoring.env` (tùy chọn, D17, §9a.5), `ci/`. Trên VPS tên vẫn là `/etc/pokepoke/<env>.env`, `<env>-fcm.json` (`secrets.sh` đổi tên khi `install` / `pull`). Không có folder `stg`: app `stg` dùng backend qa. Repo chỉ có mẫu: `deploy/config/env/<env>.env.example` (đã có) và `deploy/config/env/duckdns.env.example`. Một bản thư mục cất trong password manager; Mac nên bật FileVault.
-- `deploy/scripts/secrets.sh` (logic đọc / kiểm / sửa file ở `secrets-env.py`, gọi `python3 -I`):
+- `deploy/scripts/secrets/secrets.sh` (logic đọc / kiểm / sửa file ở `secrets-env.py`, gọi `python3 -I`):
   - `init`: chép mẫu sang thư mục trên (không ghi đè file đã có). Mẫu env đánh dấu chỗ phải điền bằng `CHANGE_ME`; comment luôn ở dòng riêng (systemd tính cả comment cuối dòng vào giá trị).
   - `gen-jwt <env>`: sinh khóa (`kid` theo giờ UTC, 32 byte) vào `JWT_SIGNING_KEYS`, từ chối nếu đã có; `--rotate` thêm khóa mới lên đầu; `--prune` chỉ giữ khóa đầu. `gen-admin <env>`: hỏi mật khẩu 2 lần (≥ 8 ký tự), bcrypt cost 12 bằng `htpasswd -niBC 12` (mật khẩu qua stdin), ghi trong nháy đơn.
   - `check [env...] [duckdns]`: đủ biến bắt buộc (của `internal/platform/config`, thêm `GOOGLE_CLIENT_IDS` vì smoke cần), không còn `CHANGE_ME`, `ENV` khớp tên folder, `ADDR` / `DB_PATH` giống file mẫu, bcrypt, khóa JWT base64 ≥ 32 byte, `kid` không trùng, hai env không chung khóa, không comment cuối dòng, quyền file không cho group / other; `<env>/fcm.json` phải có (unit systemd luôn `LoadCredential`), khi bật push phải là JSON `service_account`; `PUBLIC_IMAGE_BASE_URL` / `PUBLIC_BASE_URL` đúng tên miền của env (`env-url.sh`); `duckdns.env` đủ token + tên cha `pokepoke-khang` (tên cũ `pokepoke-<env>` chỉ cảnh báo). Chỉ in tên file / biến / lý do.
@@ -465,9 +465,9 @@ CI không gõ được mật khẩu sudo, nhưng không cấp sudo rộng. Thi�
 
 ### 9a.4. DuckDNS và provision một lệnh (D21)
 
-- `duckdns.env`: `DUCKDNS_TOKEN`, `DUCKDNS_DOMAINS` (mọi tên miền trỏ về VPS này, **gồm cả app khác** như `hanzi-khang`, `nuoibolac`). `deploy/scripts/duckdns.sh <ip>`: gọi API update (URL chứa token đưa vào `curl -K -` qua stdin), đòi body `OK`, rồi chờ `8.8.8.8` và `1.1.1.1` trả đúng IP cho mọi tên (tối đa 10 phút).
+- `duckdns.env`: `DUCKDNS_TOKEN`, `DUCKDNS_DOMAINS` (mọi tên miền trỏ về VPS này, **gồm cả app khác** như `hanzi-khang`, `nuoibolac`). `deploy/scripts/setup/duckdns.sh <ip>`: gọi API update (URL chứa token đưa vào `curl -K -` qua stdin), đòi body `OK`, rồi chờ `8.8.8.8` và `1.1.1.1` trả đúng IP cho mọi tên (tối đa 10 phút).
 - Tạo VPS: Ubuntu LTS bình thường, chỉ chọn SSH key của user trong form của nhà cung cấp (để root vào được bằng key). Không cloud-init, không image riêng.
-- `deploy/scripts/provision.sh <ip|alias> [--root-host H] [--restore <file.db.gz>] [--from <bước>] [--to <bước>] [--dry-run] [--full-upgrade] [--identity <key>]`. Với IP: user `deploy@<ip>`, máy trắng bootstrap bằng `root@<ip>`, khóa mặc định `~/.ssh/pokepoke_vps`, `StrictHostKeyChecking=accept-new`. Các bước:
+- `deploy/scripts/setup/provision.sh <ip|alias> [--root-host H] [--restore <file.db.gz>] [--from <bước>] [--to <bước>] [--dry-run] [--full-upgrade] [--identity <key>]`. Với IP: user `deploy@<ip>`, máy trắng bootstrap bằng `root@<ip>`, khóa mặc định `~/.ssh/pokepoke_vps`, `StrictHostKeyChecking=accept-new`. Các bước:
   1. `preflight`: `secrets.sh check`, công cụ, khóa CI đã có, đang ở `main` sạch, `git fetch --tags`;
   2. `bootstrap`: chép file + `bootstrap.sh` (máy trắng: `--password-stdin` đặt mật khẩu `deploy`); thiếu secret (mã 3) thì đi tiếp;
   3. `secrets`: `secrets.sh install --restart`;
@@ -488,13 +488,13 @@ Không tự viết bot: hai dịch vụ ngoài (free) gửi cảnh báo bằng t
 |---|---|---|
 | **UptimeRobot** (ngoài VPS) | prod còn trả lời từ Internet | monitor keyword `https://pokepoke-khang.duckdns.org/health/ready`, 5 phút / lần (cấu hình trên web, không có code) |
 | healthchecks.io `backup` | backup DB prod mỗi ngày | `backup-prod.sh` ping `/start`, success, `/fail` (kèm tên bước lỗi). Period 1 ngày, grace 2 giờ |
-| healthchecks.io `vps-health` | đĩa `/` > 80%, swap > 50%, cert TLS còn < 14 ngày (3 tên miền), `/var/run/reboot-required`, `pokepoke-backend@{dev,qa,prod}` không active, `/health/ready` từng env | `deploy/scripts/vps-health.sh` (cài thành `/usr/local/bin/pokepoke-vps-health`), systemd timer 15 phút, `DynamicUser` (không root). Period 15 phút, grace 30 phút |
+| healthchecks.io `vps-health` | đĩa `/` > 80%, swap > 50%, cert TLS còn < 14 ngày (3 tên miền), `/var/run/reboot-required`, `pokepoke-backend@{dev,qa,prod}` không active, `/health/ready` từng env | `deploy/scripts/vps/vps-health.sh` (cài thành `/usr/local/bin/pokepoke-vps-health`), systemd timer 15 phút, `DynamicUser` (không root). Period 15 phút, grace 30 phút |
 | healthchecks.io `mac-backup` | Mac còn kéo được backup về | `pull-backup.sh` (launchd) ping success / `/fail`. Period 1 ngày, grace 1 ngày |
 
 healthchecks.io là **dead-man switch**: báo khi nhận `/fail`, và cả khi **không** nhận ping đúng hạn (VPS chết, cron ngừng, Mac tắt lâu).
 
 - **URL ping là bí mật**: trên Mac ở `configs/credentials/pokepoke/monitoring.env` (`HC_BACKUP_URL`, `HC_VPS_HEALTH_URL`, `HC_MAC_BACKUP_URL`; mẫu `deploy/config/env/monitoring.env.example`); `secrets.sh install` cài hai URL đầu lên `/etc/pokepoke/monitoring.env` (root 600). File / biến không có thì job vẫn chạy, chỉ không ping.
-- Ping bằng `curl -fsS -m 10 --retry 3`, URL đưa qua stdin (`-K -`) nên không lên danh sách tiến trình; ping lỗi không làm job chính lỗi (`deploy/scripts/lib-ping.sh`).
+- Ping bằng `curl -fsS -m 10 --retry 3`, URL đưa qua stdin (`-K -`) nên không lên danh sách tiến trình; ping lỗi không làm job chính lỗi (`deploy/scripts/lib/lib-ping.sh`).
 - **journald**: `bootstrap.sh` đặt `/etc/systemd/journald.conf.d/pokepoke.conf` (`SystemMaxUse=200M`). Log backend có `requestId` để tra lỗi khi client báo.
 
 ## 10. Phase 2

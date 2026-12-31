@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Đọc / kiểm / sửa file secret trên Mac cho deploy/scripts/secrets.sh (gọi bằng `python3 -I`).
+"""Đọc / kiểm / sửa file secret trên Mac cho deploy/scripts/secrets/secrets.sh (gọi bằng `python3 -I`).
 
 KHÔNG BAO GIỜ in giá trị: thông báo chỉ có tên file, tên biến, số dòng và lý do.
 
@@ -107,7 +107,7 @@ def mode_error(path):
 
 def env_url(env, *args):
     """Tên miền / URL của env: hỏi env-url.sh (nơi duy nhất khai báo)."""
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "env-url.sh")
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib", "env-url.sh")
     return subprocess.run([script, env, *args], check=True, capture_output=True, text=True).stdout.strip()
 
 
@@ -175,7 +175,7 @@ def check_env(secret_dir, example_dir, env, errors):
                 err("%s: khác file mẫu deploy/config/env/%s" % (key, example_name))
         for key, want in url_vars(env).items():
             if v.get(key) and v[key].rstrip("/") != want:
-                err("%s: không đúng tên miền của %s (cần %s): chạy deploy/scripts/secrets.sh set-urls %s" % (key, env, want, env))
+                err("%s: không đúng tên miền của %s (cần %s): chạy deploy/scripts/secrets/secrets.sh set-urls %s" % (key, env, want, env))
         if v.get("ADMIN_PASSWORD_HASH") and not BCRYPT.match(v["ADMIN_PASSWORD_HASH"]):
             err("ADMIN_PASSWORD_HASH: không phải bcrypt ($2a$ / $2b$ / $2y$, 60 ký tự; dùng gen-admin)")
         if v.get("JWT_SIGNING_KEYS"):

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test sau deploy (docs/ops/deploy.md §8.2). Dùng: deploy/scripts/smoke.sh <base-url>
+# Smoke test sau deploy (docs/ops/deploy.md §8.2). Dùng: deploy/scripts/release/smoke.sh <base-url>
 # Thoát mã != 0 nếu có bước sai. Task sau thêm bước mới bằng cách gọi thêm
 # `check ...` / hàm riêng ở phần "CHECKS" cuối file.
 set -euo pipefail
@@ -191,7 +191,7 @@ fi
 # lặp lại smoke chỉ ghi đè một hàng.
 hb_flavor=dev
 for e in qa prod; do
-  if [ "$BASE" = "$("$(dirname "${BASH_SOURCE[0]}")/env-url.sh" "$e")" ]; then hb_flavor=$e; fi
+  if [ "$BASE" = "$("$(dirname "${BASH_SOURCE[0]}")/../lib/env-url.sh" "$e")" ]; then hb_flavor=$e; fi
 done
 hb_body=$(printf '{"installationId":"00000000-0000-4000-8000-000000000001","platform":"android","flavor":"%s","appVersion":"0.0.0","buildNumber":0,"osVersion":"smoke","deviceModel":"smoke","locale":"en","pushEnabled":false}' "$hb_flavor")
 got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H 'Content-Type: application/json' \

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Trỏ mọi tên miền DuckDNS (duckdns.env) về một IP rồi chờ DNS công cộng thấy IP mới. Chạy trên Mac.
 #
-#   deploy/scripts/duckdns.sh <ip> [--no-wait] [--dry-run]
+#   deploy/scripts/setup/duckdns.sh <ip> [--no-wait] [--dry-run]
 #
 # Token đi vào curl qua stdin (`curl -K -`): không nằm trên dòng lệnh, không in ra màn hình.
 # Biến (chỉ để test): CURL, DIG, POKEPOKE_SECRETS_DIR, DUCKDNS_TIMEOUT (giây, mặc định 600), DUCKDNS_INTERVAL.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-DIR=${POKEPOKE_SECRETS_DIR:-$HERE/../../configs/credentials/pokepoke}
+DIR=${POKEPOKE_SECRETS_DIR:-$HERE/../../../configs/credentials/pokepoke}
 CURL=${CURL:-curl}
 DIG=${DIG:-dig}
 TIMEOUT=${DUCKDNS_TIMEOUT:-600}
@@ -33,7 +33,7 @@ done
 octet='(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])'
 [[ $IP =~ ^$octet\.$octet\.$octet\.$octet$ ]] || { echo "LỖI: '$IP' không phải địa chỉ IPv4" >&2; exit 2; }
 
-python3 -I "$HERE/secrets-env.py" check "$DIR" "$HERE/../config/env" duckdns > /dev/null || exit 1
+python3 -I "$HERE/../secrets/secrets-env.py" check "$DIR" "$HERE/../../config/env" duckdns > /dev/null || exit 1
 value() { # value <TÊN>: dòng cuối, bỏ nháy và khoảng trắng (check đã kiểm dạng)
   sed -n "s/^[[:space:]]*$1[[:space:]]*=//p" "$DIR/duckdns.env" | tail -n 1 | tr -d " \t\r\"'"
 }

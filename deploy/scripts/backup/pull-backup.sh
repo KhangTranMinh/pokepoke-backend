@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Kéo backup DB prod từ VPS về Mac (docs/ops/deploy.md §9). Chạy trên Mac: tay, hoặc mỗi ngày bằng launchd (deploy/scripts/launchd-install.sh).
-#   deploy/scripts/pull-backup.sh
+# Kéo backup DB prod từ VPS về Mac (docs/ops/deploy.md §9). Chạy trên Mac: tay, hoặc mỗi ngày bằng launchd (deploy/scripts/backup/launchd-install.sh).
+#   deploy/scripts/backup/pull-backup.sh
 # Biến: SSH_HOST (mặc định pokepoke), LOCAL_DIR (mặc định ~/pokepoke-backups)
 # Không xóa gì ở Mac (không --delete): bản cũ trên VPS bị dọn sau 14 ngày nhưng bản ở Mac được giữ.
 # Cuối script kiểm bản mới nhất: gunzip -t và (nếu có sqlite3) PRAGMA integrity_check.
@@ -18,9 +18,9 @@ LOCAL=${LOCAL_DIR:-$HOME/pokepoke-backups}
 RSYNC=${RSYNC:-rsync}
 STALE_DAYS=${STALE_DAYS:-2}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-MONITORING_ENV=${MONITORING_ENV:-$HERE/../../configs/credentials/pokepoke/monitoring.env}
+MONITORING_ENV=${MONITORING_ENV:-$HERE/../../../configs/credentials/pokepoke/monitoring.env}
 # shellcheck source=/dev/null
-. "$HERE/lib-ping.sh"
+. "$HERE/../lib/lib-ping.sh"
 HC=$(hc_url "$MONITORING_ENV" HC_MAC_BACKUP_URL) || HC=""
 [ -n "$HC" ] || echo "pull-backup: không có HC_MAC_BACKUP_URL, không ping healthchecks.io"
 

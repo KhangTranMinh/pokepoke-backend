@@ -14,7 +14,7 @@ set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SSH=${SSH:-ssh}
-SMOKE_SH=${SMOKE_SH:-$HERE/smoke.sh}
+SMOKE_SH=${SMOKE_SH:-$HERE/../release/smoke.sh}
 SIMULATE=${SIMULATE_SMOKE_FAILURE:-false}
 
 usage() {
@@ -44,7 +44,7 @@ fi
 : "${SSH_HOST:?thiếu SSH_HOST (biến repo)}"
 : "${SSH_KEY_FILE:?thiếu SSH_KEY_FILE}"
 : "${SSH_KNOWN_HOSTS_FILE:?thiếu SSH_KNOWN_HOSTS_FILE}"
-URL=$("$HERE/env-url.sh" "$ENV_NAME")
+URL=$("$HERE/../lib/env-url.sh" "$ENV_NAME")
 
 gate() {
   "$SSH" -i "$SSH_KEY_FILE" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
