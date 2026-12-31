@@ -13,7 +13,7 @@ import (
 )
 
 func TestDevices_ShowsCountsTableAndEscapesValues(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Activity(t, e)
 	c := e.Login(t)
 	body := e.Get(t, c, "/admin/devices")
@@ -32,7 +32,7 @@ func TestDevices_ShowsCountsTableAndEscapesValues(t *testing.T) {
 
 func TestDevices_MarksInstallationsBelowTheMinimum(t *testing.T) {
 	const marker = ">below min</span>"
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.App(t, e, appconfig.IOS, appconfig.Settings{MinVersion: "1.2.0"})
 	seed.Activity(t, e) // ios 1.1.0, android 1.2.0
 	c := e.Login(t)
@@ -45,7 +45,7 @@ func TestDevices_MarksInstallationsBelowTheMinimum(t *testing.T) {
 }
 
 func TestDevices_FiltersByPlatformAndFlavor(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Activity(t, e)
 	c := e.Login(t)
 	ios := e.Get(t, c, "/admin/devices?platform=ios")
@@ -68,7 +68,7 @@ func TestDevices_FiltersByPlatformAndFlavor(t *testing.T) {
 }
 
 func TestDevices_Pagination(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	now := e.Clk.Now().UnixMilli()
 	for i := 0; i < admin.PageSize+5; i++ {

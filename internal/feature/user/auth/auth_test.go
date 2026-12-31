@@ -459,7 +459,7 @@ type fakeStatusClock struct{ t time.Time }
 func (c fakeStatusClock) Now() time.Time { return c.t }
 
 func TestCleanupJob_ReportsRunAndJoinedErrorsToStatus(t *testing.T) {
-	reg := jobstatus.New(fakeStatusClock{t: time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)})
+	reg := jobstatus.NewRegistry(fakeStatusClock{t: time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)})
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() {

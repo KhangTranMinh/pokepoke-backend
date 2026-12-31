@@ -13,16 +13,16 @@ import (
 	httpserver "github.com/KhangTranMinh/pokepoke-backend/internal/platform/server"
 )
 
-func TestNew_RejectsAnInvalidOrEmptyHash(t *testing.T) {
+func TestNewHandler_RejectsAnInvalidOrEmptyHash(t *testing.T) {
 	for _, bad := range []string{"", "plain", "$2a$10$short"} {
-		if _, err := admin.New(admin.Config{PasswordHash: bad, BaseURL: server.BaseURL}); err == nil {
+		if _, err := admin.NewHandler(admin.Config{PasswordHash: bad, BaseURL: server.BaseURL}); err == nil {
 			t.Errorf("hash %q accepted", bad)
 		}
 	}
 }
 
-func TestNew_RejectsABadBaseURL(t *testing.T) {
-	if _, err := admin.New(admin.Config{PasswordHash: server.HashOf(t, "x"), BaseURL: "pokepoke"}); err == nil {
+func TestNewHandler_RejectsABadBaseURL(t *testing.T) {
+	if _, err := admin.NewHandler(admin.Config{PasswordHash: server.HashOf(t, "x"), BaseURL: "pokepoke"}); err == nil {
 		t.Fatal("bad base url accepted")
 	}
 }

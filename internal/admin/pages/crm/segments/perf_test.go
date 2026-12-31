@@ -22,7 +22,7 @@ func TestSegments_FiftyThousandEventsCountInTime(t *testing.T) {
 		t.Skip("seeds 50,000 events")
 	}
 	const budget = 2 * time.Second
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Events(t, e, 50_000) // 1,000 accounts with events and devices
 	for _, q := range []string{
 		`WITH RECURSIVE i(n) AS (SELECT 1000 UNION ALL SELECT n + 1 FROM i WHERE n < 4999)

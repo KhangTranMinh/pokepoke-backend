@@ -114,7 +114,7 @@ func (f *fixture) members(root Node) []string {
 	ctx := context.Background()
 	out, after := []string{}, ""
 	for {
-		page, err := f.s.Members(ctx, New(root), f.clk.Now(), after, 2)
+		page, err := f.s.Members(ctx, NewDefinition(root), f.clk.Now(), after, 2)
 		if err != nil {
 			f.t.Fatal(err)
 		}
@@ -136,7 +136,7 @@ func (f *fixture) expect(root Node, want ...string) {
 	if !slices.Equal(got, want) && len(got)+len(want) > 0 {
 		f.t.Errorf("%s: members %v, want %v", Describe(root), got, want)
 	}
-	c, err := f.s.Count(context.Background(), New(root))
+	c, err := f.s.Count(context.Background(), NewDefinition(root))
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func (f *fixture) expect(root Node, want ...string) {
 		f.t.Fatal(err)
 	}
 	for _, id := range all {
-		in, err := f.s.IsMember(context.Background(), New(root), id)
+		in, err := f.s.IsMember(context.Background(), NewDefinition(root), id)
 		if err != nil {
 			f.t.Fatal(err)
 		}
@@ -329,12 +329,12 @@ func TestSegment_DemoAccountsAreCountedApartAndNeverPushed(t *testing.T) {
 	// Even a demo device with notifications on (the generator never makes one).
 	f.device("z", "i-z", "android", "1.4.0", "vi", true, now)
 	root := all(cond(TypePlatform, OpIs, "android"))
-	c, err := f.s.Count(t.Context(), New(root))
+	c, err := f.s.Count(t.Context(), NewDefinition(root))
 	if err != nil || c.Real != 2 || c.Demo != 1 || c.Push != 1 { // a only: c has notifications off
 		t.Fatal(c, err)
 	}
 	f.expect(root, "a", "c") // never a demo account
-	sample, err := f.s.Sample(t.Context(), New(root), 10)
+	sample, err := f.s.Sample(t.Context(), NewDefinition(root), 10)
 	if err != nil || len(sample) != 3 {
 		t.Fatal(sample, err)
 	}
@@ -420,7 +420,7 @@ func TestSegment_SaveChangeDeleteAndHistory(t *testing.T) {
 	f := newFixture(t, WithUsage(func(context.Context, *sql.Tx, int64) ([]string, error) { return used, nil }))
 	ctx := t.Context()
 	name := `Robert'); DROP TABLE segments; -- "%_` + "`" + `<b>`
-	c := Change{Name: name, Definition: New(all(cond(TypePlan, OpIs, "monthly"))), Actor: "admin", RequestID: "r"}
+	c := Change{Name: name, Definition: NewDefinition(all(cond(TypePlan, OpIs, "monthly"))), Actor: "admin", RequestID: "r"}
 	id, err := f.s.Save(ctx, c)
 	if err != nil {
 		t.Fatal(err)
@@ -481,7 +481,7 @@ func TestSegment_SaveChangeDeleteAndHistory(t *testing.T) {
 
 func TestSegment_EventConditionsUseTheUserIndex(t *testing.T) {
 	f := newFixture(t)
-	q, err := compile(New(all(did("screen:cart", 3, 30))), now, nil)
+	q, err := compile(NewDefinition(all(did("screen:cart", 3, 30))), now, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

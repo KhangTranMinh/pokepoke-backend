@@ -81,7 +81,7 @@ func FuzzSegment(f *testing.F) {
 		f.Add([]byte{0, 0, i + 1, i, 1, 2, 3, 4}, "9.9.9")
 	}
 	f.Fuzz(func(t *testing.T, data []byte, text string) {
-		d := New((&tree{data, text}).node(1))
+		d := NewDefinition((&tree{data, text}).node(1))
 		q, err := compile(d, now, []string{"1.2.3", "2.0.0", text})
 		if err != nil {
 			return

@@ -9,7 +9,7 @@ import (
 )
 
 func TestUsers_ShowsCountsChartsAndTopFavourites(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	server.MustContain(t, e.Get(t, c, "/admin/users"), "No favourites yet.", "New users per day", "0 in total")
 

@@ -13,7 +13,7 @@ import (
 )
 
 func TestOverview_ShowsServerCatalogDevicesPushAndJobs(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Activity(t, e)
 	c := e.Login(t)
 	body := e.Get(t, c, "/admin")
@@ -30,13 +30,13 @@ func TestOverview_ShowsServerCatalogDevicesPushAndJobs(t *testing.T) {
 }
 
 func TestOverview_NotReadyBeforeTheFirstSync(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	server.MustContain(t, e.Get(t, c, "/admin"), "not ready", "No jobs registered")
 }
 
 func TestOverview_NavigationAndLogoutFormAreProtected(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	body := e.Get(t, c, "/admin")
 	server.MustContain(t, body, `href="/admin/devices"`, `href="/admin/push"`, `href="/admin/logs"`, `<form method="post" action="/admin/logout"`)
@@ -46,7 +46,7 @@ func TestOverview_NavigationAndLogoutFormAreProtected(t *testing.T) {
 }
 
 func TestOverview_ShowsTheAppVersionGate(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.App(t, e, appconfig.Android, appconfig.Settings{MinVersion: "1.6.0", LatestVersion: "1.7.0", UpdateURL: "https://example.com/store"})
 	body := e.Get(t, e.Login(t), "/admin")
 	server.MustContain(t, body, "Minimum version, android", ">1.6.0<", ">1.7.0<", "https://example.com/store",
@@ -54,7 +54,7 @@ func TestOverview_ShowsTheAppVersionGate(t *testing.T) {
 }
 
 func TestOverview_MachineSection(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	server.MustContain(t, e.Get(t, c, "/admin"), "<h2>Machine</h2>", "not configured", "unknown")
 
@@ -73,7 +73,7 @@ func TestOverview_MachineSection(t *testing.T) {
 }
 
 func TestPages_ShowALoadErrorBannerWhenTheDatabaseFails(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	_ = e.DB.Close()
 	rec := e.Do(http.MethodGet, "/admin", nil, server.Cookie(c))

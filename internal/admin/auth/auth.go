@@ -56,8 +56,8 @@ type Guard struct {
 	screen   *sharedui.Screen // of the login page, set by Parse
 }
 
-// New builds the guard.
-func New(cfg Config) *Guard {
+// NewGuard builds the guard.
+func NewGuard(cfg Config) *Guard {
 	return &Guard{
 		cfg:      cfg,
 		userSum:  sha256.Sum256([]byte(cfg.Username)),

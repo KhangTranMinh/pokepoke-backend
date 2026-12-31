@@ -76,7 +76,7 @@ func newServices(ctx context.Context, cfg config.Config, database *db.DB, logger
 	userAgent := "pokepoke-backend/" + version
 	s := &services{}
 
-	pokeClient, err := pokeapi.New(cfg.PokeAPIBaseURL, pokeapi.WithUserAgent(userAgent))
+	pokeClient, err := pokeapi.NewClient(cfg.PokeAPIBaseURL, pokeapi.WithUserAgent(userAgent))
 	if err != nil {
 		return nil, fmt.Errorf("pokeapi client: %w", err)
 	}
@@ -124,7 +124,7 @@ func newServices(ctx context.Context, cfg config.Config, database *db.DB, logger
 		ImageBaseURL: cfg.PublicImageBaseURL,
 	}, clk, logger)
 	// Kho quà: tạo và chỉnh quà ở /admin/rewards. Thẻ và ảnh lấy từ TCGdex.
-	s.shop = rewards.NewService(database, s.credits, s.events, s.payments, tcgdex.New(userAgent),
+	s.shop = rewards.NewService(database, s.credits, s.events, s.payments, tcgdex.NewClient(userAgent),
 		cardFiles, cfg.PublicImageBaseURL, clk, logger)
 	s.looks = appearance.NewService(database, s.payments, cfg.PublicImageBaseURL, clk)
 

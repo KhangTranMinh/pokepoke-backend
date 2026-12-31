@@ -9,7 +9,7 @@ import (
 )
 
 func TestStaticFiles_HeadersAndTheUnchangedPolicy(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	for path, contentType := range map[string]string{
 		"/admin/static/admin.js": "text/javascript; charset=utf-8", "/admin/static/style.css": "text/css; charset=utf-8",
@@ -31,7 +31,7 @@ func TestStaticFiles_HeadersAndTheUnchangedPolicy(t *testing.T) {
 }
 
 func TestStylesheet_IsCacheableAndLinkedByVersion(t *testing.T) {
-	e := server.New(t, func(c *admin.Config) { c.Version = "abc 1&2" })
+	e := server.NewEnv(t, func(c *admin.Config) { c.Version = "abc 1&2" })
 	c := e.Login(t)
 
 	css := e.Do(http.MethodGet, "/admin/static/style.css?v=abc", nil)

@@ -13,7 +13,7 @@ import (
 )
 
 func TestJourneys_Flow(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Journey(t, e)
 	c := e.Login(t)
 	body := e.Get(t, c, "/admin/journeys")
@@ -31,7 +31,7 @@ func TestJourneys_Flow(t *testing.T) {
 }
 
 func TestJourneys_Funnel(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Journey(t, e)
 	c := e.Login(t)
 	body := e.Get(t, c, "/admin/journeys?view=funnel")
@@ -42,7 +42,7 @@ func TestJourneys_Funnel(t *testing.T) {
 }
 
 func TestJourneys_OneUser(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Journey(t, e)
 	c := e.Login(t)
 	body := e.Get(t, c, "/admin/journeys?view=user&platform=android&from=2026-12-01")
@@ -80,7 +80,7 @@ func TestJourneys_DemoDataOnlyInLocalAndDev(t *testing.T) {
 	paths := []string{"/admin/journeys/demo", "/admin/journeys/demo/apply", "/admin/journeys/demo/remove", "/admin/journeys/demo/remove/apply"}
 	for _, name := range []string{"prod", "qa"} {
 		t.Run(name+" has no such route", func(t *testing.T) {
-			e := server.New(t, func(c *admin.Config) { c.Env = name })
+			e := server.NewEnv(t, func(c *admin.Config) { c.Env = name })
 			c := e.Login(t)
 			body := e.Get(t, c, "/admin/journeys")
 			if strings.Contains(body, "Demo data") || strings.Contains(body, "/admin/journeys/demo") {
@@ -101,7 +101,7 @@ func TestJourneys_DemoDataOnlyInLocalAndDev(t *testing.T) {
 	}
 	t.Run("local and dev need a login and the CSRF token", func(t *testing.T) {
 		for _, name := range []string{"local", "dev"} {
-			e := server.New(t, func(c *admin.Config) { c.Env = name })
+			e := server.NewEnv(t, func(c *admin.Config) { c.Env = name })
 			c := e.Login(t)
 			for _, p := range paths {
 				if rec := e.Do(http.MethodPost, p, url.Values{"users": {"100"}}); rec.Code != http.StatusSeeOther {
@@ -116,7 +116,7 @@ func TestJourneys_DemoDataOnlyInLocalAndDev(t *testing.T) {
 }
 
 func TestJourneys_DemoDataInTwoStepsOnceAndRemoved(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Journey(t, e)
 	c := e.Login(t)
 	csrf := url.Values{"csrf": {auth.CSRFToken(c.Value)}, "view": {"funnel"}, "users": {"100"}}

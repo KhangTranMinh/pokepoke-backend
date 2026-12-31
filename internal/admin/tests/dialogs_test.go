@@ -14,7 +14,7 @@ import (
 )
 
 func TestDialogs_EveryTargetHasTheMarkedPartAndAPolicyThatAllowsItsImages(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	seed.Dialogs(t, e, c)
 	lists := []string{"/admin/features", "/admin/quizzes", "/admin/rewards", "/admin/rewards?q=char", "/admin/cards", "/admin/transactions",
@@ -47,7 +47,7 @@ func TestDialogs_EveryTargetHasTheMarkedPartAndAPolicyThatAllowsItsImages(t *tes
 }
 
 func TestDialogs_EveryStepOfAChangeHasTheMarkedPart(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	seed.Dialogs(t, e, c)
 	token := e.CSRF(t, c)
@@ -92,7 +92,7 @@ func TestDialogs_EveryStepOfAChangeHasTheMarkedPart(t *testing.T) {
 
 // Without the script every control is a plain link or a form with its own action.
 func TestDialogs_EverythingMarkedStillWorksAsAPage(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	seed.Dialogs(t, e, c)
 	marked := regexp.MustCompile(`<(a|form)\b[^>]*\sdata-dialog[\s>][^>]*`)

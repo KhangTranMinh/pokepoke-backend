@@ -97,8 +97,8 @@ type Recorder struct {
 	minutes map[string]*minuteRing
 }
 
-// New returns an empty recorder.
-func New(clk clock.Clock) *Recorder {
+// NewRecorder returns an empty recorder.
+func NewRecorder(clk clock.Clock) *Recorder {
 	return &Recorder{clk: clk, started: clk.Now(), minutes: map[string]*minuteRing{}}
 }
 

@@ -12,7 +12,7 @@ import (
 )
 
 func TestLogs_ShowNewestFirstAndFilter(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	log := slog.New(logbuf.NewHandler(slog.NewJSONHandler(io.Discard, nil), e.Logs))
 	log.Info("first line", "requestId", "req-a")
 	log.Warn("second line", "requestId", "req-b")
@@ -40,7 +40,7 @@ func TestLogs_ShowNewestFirstAndFilter(t *testing.T) {
 }
 
 func TestLogs_DetailShowsTheFullJSONLine(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	slog.New(logbuf.NewHandler(slog.NewJSONHandler(io.Discard, nil), e.Logs)).Info("needle", "answer", 42)
 	c := e.Login(t)
 	list := e.Get(t, c, "/admin/logs?q=needle")
@@ -57,7 +57,7 @@ func TestLogs_DetailShowsTheFullJSONLine(t *testing.T) {
 }
 
 func TestLogs_ShowTheDashboardsOwnLoginEventsWithoutAnyPassword(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	e.Do(http.MethodPost, "/admin/login", server.Creds("someone", "hunter2-wrong"))
 	e.Do(http.MethodPost, "/admin/login", server.Creds("admin", server.TestPass), server.IP("198.51.100.8"))
 	c := e.Login(t)
@@ -72,7 +72,7 @@ func TestLogs_ShowTheDashboardsOwnLoginEventsWithoutAnyPassword(t *testing.T) {
 }
 
 func TestLogs_DetailCanBeClosedAndRequestIDsAreLinks(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	slog.New(logbuf.NewHandler(slog.NewJSONHandler(io.Discard, nil), e.Logs)).Info("hello", "requestId", "req-1")
 	c := e.Login(t)
 	server.MustContain(t, e.Get(t, c, "/admin/logs?id=1"), `href="/admin/logs" data-close>Close</a>`, `href="/admin/logs?requestId=req-1"`, "selected")

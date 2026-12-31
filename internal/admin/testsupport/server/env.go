@@ -70,8 +70,8 @@ func HashOf(t *testing.T, pass string) string {
 	return string(h)
 }
 
-// New builds a dashboard over a fresh database; mutate changes its configuration first.
-func New(t *testing.T, mutate ...func(*admin.Config)) *Env {
+// NewEnv builds a dashboard over a fresh database; mutate changes its configuration first.
+func NewEnv(t *testing.T, mutate ...func(*admin.Config)) *Env {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "t.db")
 	d, err := db.Open(t.Context(), path)
@@ -83,9 +83,9 @@ func New(t *testing.T, mutate ...func(*admin.Config)) *Env {
 		t.Fatal(err)
 	}
 	clk := fakes.NewClock(time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC))
-	e := &Env{Clk: clk, DB: d, Logs: logbuf.New(logbuf.DefaultCapacity), Jobs: jobstatus.New(clk), Stdout: &bytes.Buffer{}}
+	e := &Env{Clk: clk, DB: d, Logs: logbuf.NewBuffer(logbuf.DefaultCapacity), Jobs: jobstatus.NewRegistry(clk), Stdout: &bytes.Buffer{}}
 	logger := slog.New(logbuf.NewHandler(slog.NewJSONHandler(e.Stdout, nil), e.Logs))
-	e.Reqs = traffic.New(clk)
+	e.Reqs = traffic.NewRecorder(clk)
 	e.Host = &fakes.Machine{}
 	apps, err := appconfig.NewService(t.Context(), d, clk, logger)
 	if err != nil {
@@ -136,7 +136,7 @@ func New(t *testing.T, mutate ...func(*admin.Config)) *Env {
 		m(&cfg)
 	}
 	e.Cfg = cfg
-	e.Dash, err = admin.New(cfg)
+	e.Dash, err = admin.NewHandler(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func (e *Env) serve() {
 func (e *Env) Restart(t *testing.T) {
 	t.Helper()
 	var err error
-	if e.Dash, err = admin.New(e.Cfg); err != nil {
+	if e.Dash, err = admin.NewHandler(e.Cfg); err != nil {
 		t.Fatal(err)
 	}
 	e.serve()

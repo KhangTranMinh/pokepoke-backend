@@ -186,9 +186,9 @@ func Validate(hash string) error {
 // page is what every page package gives.
 type page interface{ Routes(handle sharedui.Handle) }
 
-// New builds the dashboard and parses every template. The password hash must
+// NewHandler builds the dashboard and parses every template. The password hash must
 // be a valid bcrypt hash.
-func New(cfg Config) (*Handler, error) {
+func NewHandler(cfg Config) (*Handler, error) {
 	if err := Validate(cfg.PasswordHash); err != nil {
 		return nil, err
 	}
@@ -199,7 +199,7 @@ func New(cfg Config) (*Handler, error) {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return nil, fmt.Errorf("admin base url %q must be http(s)://host", cfg.BaseURL)
 	}
-	h := &Handler{guard: auth.New(auth.Config{
+	h := &Handler{guard: auth.NewGuard(auth.Config{
 		Username: cfg.Username, PasswordHash: cfg.PasswordHash, Origin: u.Scheme + "://" + u.Host, Secure: u.Scheme == "https",
 		TrustProxy: cfg.TrustProxy, Clock: cfg.Clock, Log: cfg.Log,
 	})}
@@ -227,25 +227,25 @@ func (h *Handler) build(cfg Config) error {
 		}
 		p.Routes(func(pattern string, fn http.HandlerFunc) { h.routes = append(h.routes, route{pattern, fn}) })
 	}
-	add(overview.New(s, overview.Deps{Source: cfg.Source, Apps: cfg.Apps, Machine: cfg.Machine, Jobs: cfg.Jobs, StartedAt: cfg.StartedAt, DBPath: cfg.DBPath}))
-	add(traffic.New(s, traffic.Deps{Traffic: cfg.Traffic}))
-	add(logs.New(s, logs.Deps{Buffer: cfg.Logs}))
-	add(push.New(s, push.Deps{Source: cfg.Source, Jobs: cfg.Jobs, Topics: cfg.PushTopics}))
-	add(accounts.New(s, accounts.Deps{Source: cfg.Source}))
-	add(devices.New(s, devices.Deps{Source: cfg.Source, Apps: cfg.Apps}))
-	add(events.New(s, events.Deps{Source: cfg.Source}))
-	add(journeys.New(s, journeys.Deps{Journeys: cfg.Journeys, Credits: cfg.Credits, Accounts: cfg.Accounts, Plans: cfg.Subscriptions}))
-	add(segments.New(s, segments.Deps{Segments: cfg.Segments}))
-	add(campaigns.New(s, campaigns.Deps{Campaigns: cfg.Campaigns, Flags: cfg.Flags, Segments: cfg.Segments, Testers: cfg.Subscriptions}))
-	add(flags.New(s, flags.Deps{Flags: cfg.Flags, Accounts: cfg.Accounts}))
-	add(appversions.New(s, appversions.Deps{Apps: cfg.Apps, Source: cfg.Source}))
-	add(quizzes.New(s, quizzes.Deps{Quizzes: cfg.Quizzes}))
-	add(chatbot.New(s, chatbot.Deps{Chatbot: cfg.Chatbot, Cost: cfg.ChatbotCost, Source: cfg.Source}))
-	add(rewards.New(s, rewards.Deps{Rewards: cfg.Rewards}))
-	add(credit.New(s, credit.Deps{Credits: cfg.Credits, Accounts: cfg.Accounts}))
-	add(transactions.New(s, transactions.Deps{Transactions: cfg.Transactions, Credits: cfg.Credits, Accounts: cfg.Accounts, Cards: cfg.Cards}))
-	add(subscriptions.New(s, subscriptions.Deps{Subscriptions: cfg.Subscriptions, Accounts: cfg.Accounts}))
-	add(cards.New(s, cards.Deps{Cards: cfg.Cards}))
+	add(overview.NewPage(s, overview.Deps{Source: cfg.Source, Apps: cfg.Apps, Machine: cfg.Machine, Jobs: cfg.Jobs, StartedAt: cfg.StartedAt, DBPath: cfg.DBPath}))
+	add(traffic.NewPage(s, traffic.Deps{Traffic: cfg.Traffic}))
+	add(logs.NewPage(s, logs.Deps{Buffer: cfg.Logs}))
+	add(push.NewPage(s, push.Deps{Source: cfg.Source, Jobs: cfg.Jobs, Topics: cfg.PushTopics}))
+	add(accounts.NewPage(s, accounts.Deps{Source: cfg.Source}))
+	add(devices.NewPage(s, devices.Deps{Source: cfg.Source, Apps: cfg.Apps}))
+	add(events.NewPage(s, events.Deps{Source: cfg.Source}))
+	add(journeys.NewPage(s, journeys.Deps{Journeys: cfg.Journeys, Credits: cfg.Credits, Accounts: cfg.Accounts, Plans: cfg.Subscriptions}))
+	add(segments.NewPage(s, segments.Deps{Segments: cfg.Segments}))
+	add(campaigns.NewPage(s, campaigns.Deps{Campaigns: cfg.Campaigns, Flags: cfg.Flags, Segments: cfg.Segments, Testers: cfg.Subscriptions}))
+	add(flags.NewPage(s, flags.Deps{Flags: cfg.Flags, Accounts: cfg.Accounts}))
+	add(appversions.NewPage(s, appversions.Deps{Apps: cfg.Apps, Source: cfg.Source}))
+	add(quizzes.NewPage(s, quizzes.Deps{Quizzes: cfg.Quizzes}))
+	add(chatbot.NewPage(s, chatbot.Deps{Chatbot: cfg.Chatbot, Cost: cfg.ChatbotCost, Source: cfg.Source}))
+	add(rewards.NewPage(s, rewards.Deps{Rewards: cfg.Rewards}))
+	add(credit.NewPage(s, credit.Deps{Credits: cfg.Credits, Accounts: cfg.Accounts}))
+	add(transactions.NewPage(s, transactions.Deps{Transactions: cfg.Transactions, Credits: cfg.Credits, Accounts: cfg.Accounts, Cards: cfg.Cards}))
+	add(subscriptions.NewPage(s, subscriptions.Deps{Subscriptions: cfg.Subscriptions, Accounts: cfg.Accounts}))
+	add(cards.NewPage(s, cards.Deps{Cards: cfg.Cards}))
 	if len(errs) > 0 {
 		return errs[0]
 	}

@@ -10,7 +10,7 @@ import (
 )
 
 func TestPush_ShowsTopicsCountsAndSends(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Activity(t, e)
 	c := e.Login(t)
 	body := e.Get(t, c, "/admin/push")
@@ -29,7 +29,7 @@ func TestPush_ShowsTopicsCountsAndSends(t *testing.T) {
 }
 
 func TestPush_DisabledShowsANote(t *testing.T) {
-	e := server.New(t, func(c *admin.Config) { c.PushTopics = nil })
+	e := server.NewEnv(t, func(c *admin.Config) { c.PushTopics = nil })
 	c := e.Login(t)
 	server.MustContain(t, e.Get(t, c, "/admin/push"), "Push is disabled")
 }

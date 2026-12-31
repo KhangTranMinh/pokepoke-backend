@@ -12,7 +12,7 @@ import (
 )
 
 func TestEvents_ShowsCountsAndTheNewestEventsFiltered(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	now := e.Clk.Now().UnixMilli()
 	err := e.DB.InTx(t.Context(), func(tx *sql.Tx) error {

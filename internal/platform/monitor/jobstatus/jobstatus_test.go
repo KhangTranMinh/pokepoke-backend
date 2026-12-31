@@ -21,7 +21,7 @@ func (c *fakeClock) Advance(d time.Duration) {
 
 func newReg() (*Registry, *fakeClock) {
 	clk := &fakeClock{t: time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)}
-	return New(clk), clk
+	return NewRegistry(clk), clk
 }
 
 func find(t *testing.T, r *Registry, name string) Job {

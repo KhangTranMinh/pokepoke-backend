@@ -35,8 +35,8 @@ type Registry struct {
 	jobs map[string]*Job
 }
 
-// New returns an empty registry timed by clk.
-func New(clk clock.Clock) *Registry {
+// NewRegistry returns an empty registry timed by clk.
+func NewRegistry(clk clock.Clock) *Registry {
 	return &Registry{clk: clk, jobs: map[string]*Job{}}
 }
 

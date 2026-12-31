@@ -55,17 +55,17 @@ func fixtureServer(t *testing.T, wrap func(http.Handler) http.Handler) *httptest
 
 func newClient(t *testing.T, srv *httptest.Server, opts ...Option) *Client {
 	t.Helper()
-	c, err := New(srv.URL+"/api/v2/", append([]Option{WithBackoff(fast)}, opts...)...)
+	c, err := NewClient(srv.URL+"/api/v2/", append([]Option{WithBackoff(fast)}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return c
 }
 
-func TestNew_RejectsBadBaseURL(t *testing.T) {
+func TestNewClient_RejectsBadBaseURL(t *testing.T) {
 	for _, u := range []string{"", "pokeapi.co/api/v2", "ftp://x/y", "http://"} {
-		if _, err := New(u); err == nil {
-			t.Errorf("New(%q) succeeded", u)
+		if _, err := NewClient(u); err == nil {
+			t.Errorf("NewClient(%q) succeeded", u)
 		}
 	}
 }
@@ -224,7 +224,7 @@ func TestClient_NetworkErrorRetriedThenUpstreamError(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	url := srv.URL
 	srv.Close() // connection refused
-	c, err := New(url+"/api/v2", WithBackoff(fast))
+	c, err := NewClient(url+"/api/v2", WithBackoff(fast))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +388,7 @@ func TestClient_SendsUserAgentAndAccept(t *testing.T) {
 }
 
 func TestClient_DefaultBackoffDoubles(t *testing.T) {
-	c, err := New(DefaultBaseURL)
+	c, err := NewClient(DefaultBaseURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -398,7 +398,7 @@ func TestClient_DefaultBackoffDoubles(t *testing.T) {
 }
 
 func TestClient_OptionsApplied(t *testing.T) {
-	c, err := New(DefaultBaseURL, WithMaxAttempts(0), WithMaxConcurrent(0), WithLogger(slog.Default()), WithHTTPClient(&http.Client{}))
+	c, err := NewClient(DefaultBaseURL, WithMaxAttempts(0), WithMaxConcurrent(0), WithLogger(slog.Default()), WithHTTPClient(&http.Client{}))
 	if err != nil {
 		t.Fatal(err)
 	}

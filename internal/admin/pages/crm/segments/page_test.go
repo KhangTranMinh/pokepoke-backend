@@ -17,7 +17,7 @@ import (
 )
 
 func TestSegments_NeedALoginAndTheCSRFToken(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	for _, p := range []string{"/admin/segments", "/admin/segments/new", "/admin/segments/edit?id=1"} {
 		if rec := e.Do(http.MethodGet, p, nil); rec.Code != http.StatusSeeOther {
@@ -35,7 +35,7 @@ func TestSegments_NeedALoginAndTheCSRFToken(t *testing.T) {
 }
 
 func TestSegments_CountSaveEditDuplicateDelete(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Journey(t, e) // walker: android with push on, added a card to the cart
 	for _, q := range []string{
 		"INSERT INTO sessions (id, user_id, token_hash, created_at, last_used_at, expires_at) VALUES ('s1', '" + seed.JourneyUser + "', x'01', 0, 0, 9999999999999)",
@@ -122,7 +122,7 @@ func TestSegments_CountSaveEditDuplicateDelete(t *testing.T) {
 }
 
 func TestSegments_ButtonsChangeTheFormAndKeepWhatWasTyped(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	form := server.SegForm(c, "add:r.1")
 	form.Set("n.r.1.new", "app_version")
@@ -174,7 +174,7 @@ func TestSegments_ButtonsChangeTheFormAndKeepWhatWasTyped(t *testing.T) {
 }
 
 func TestSegments_AUsedSegmentIsNotDeletedAndAnUnreadableOneOnlyDeleted(t *testing.T) {
-	e := server.New(t, func(cfg *admin.Config) {
+	e := server.NewEnv(t, func(cfg *admin.Config) {
 		cfg.Segments = segment.NewService(cfg.Source.(segment.Store), cfg.Clock, segment.WithUsage(
 			func(context.Context, *sql.Tx, int64) ([]string, error) { return []string{"campaign Win back"}, nil }))
 	})
@@ -193,7 +193,7 @@ func TestSegments_AUsedSegmentIsNotDeletedAndAnUnreadableOneOnlyDeleted(t *testi
 }
 
 func TestSegments_FromAFunnel(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Journey(t, e)
 	c := e.Login(t)
 	body := e.Get(t, c, "/admin/journeys?view=funnel")
@@ -216,7 +216,7 @@ func TestSegments_FromAFunnel(t *testing.T) {
 
 // The largest definition still fits the size limit of a posted form.
 func TestSegments_TheLargestOneCanBeSaved(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	form := url.Values{"csrf": {auth.CSRFToken(c.Value)}, "id": {"0"}, "revision": {"0"}, "name": {strings.Repeat("é", segment.MaxName)},
 		"do": {"review"}, "n.r.type": {"group"}, "n.r.match": {"any"}}

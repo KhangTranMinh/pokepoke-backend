@@ -491,7 +491,7 @@ func jobByName(reg *jobstatus.Registry, name string) (jobstatus.Job, bool) {
 
 func TestJob_ReportsSyncSuccessAndFailureToStatus(t *testing.T) {
 	e := newEnv(t)
-	reg := jobstatus.New(e.clk)
+	reg := jobstatus.NewRegistry(e.clk)
 	e.cat.set(nil, pokeapi.ErrUpstream)
 	j := newJob(e, time.Hour, 10*time.Millisecond)
 	j.Status = reg
@@ -510,7 +510,7 @@ func TestJob_ReportsSyncSuccessAndFailureToStatus(t *testing.T) {
 
 func TestJob_ReportsWarmupToStatus(t *testing.T) {
 	e := newEnv(t)
-	reg := jobstatus.New(e.clk)
+	reg := jobstatus.NewRegistry(e.clk)
 	e.cat.set(li(1, "a"), nil)
 	w := &fakeWarmer{}
 	j := newJob(e, time.Hour, time.Hour)

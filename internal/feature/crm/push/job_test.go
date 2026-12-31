@@ -538,7 +538,7 @@ func pushJobState(t *testing.T, reg *jobstatus.Registry, topic string) jobstatus
 
 func TestStatus_SentSlotIsReportedWithoutError(t *testing.T) {
 	r := newRig(t, "2026-12-10T06:00:00Z", 3, sixHours)
-	r.job.Status = jobstatus.New(r.clock)
+	r.job.Status = jobstatus.NewRegistry(r.clock)
 	r.job.process(t.Context(), sixHours)
 	if j := pushJobState(t, r.job.Status, sixHours.Name); j.Runs != 1 || j.Running || j.LastError != "" {
 		t.Fatalf("job = %+v", j)
@@ -547,7 +547,7 @@ func TestStatus_SentSlotIsReportedWithoutError(t *testing.T) {
 
 func TestStatus_FailedSendIsReportedAsError(t *testing.T) {
 	r := newRig(t, "2026-12-10T06:00:00Z", 3, sixHours)
-	r.job.Status = jobstatus.New(r.clock)
+	r.job.Status = jobstatus.NewRegistry(r.clock)
 	r.sender.errs = []error{fmt.Errorf("bad topic: %w", ErrPermanent)}
 	r.job.process(t.Context(), sixHours)
 	if j := pushJobState(t, r.job.Status, sixHours.Name); j.Runs != 1 || !strings.Contains(j.LastError, "bad topic") {
@@ -557,7 +557,7 @@ func TestStatus_FailedSendIsReportedAsError(t *testing.T) {
 
 func TestStatus_EmptyCatalogIsReportedAsError(t *testing.T) {
 	r := newRig(t, "2026-12-10T06:00:00Z", 0, sixHours)
-	r.job.Status = jobstatus.New(r.clock)
+	r.job.Status = jobstatus.NewRegistry(r.clock)
 	r.job.process(t.Context(), sixHours)
 	if j := pushJobState(t, r.job.Status, sixHours.Name); !strings.Contains(j.LastError, "catalog is empty") {
 		t.Fatalf("job = %+v", j)
@@ -566,7 +566,7 @@ func TestStatus_EmptyCatalogIsReportedAsError(t *testing.T) {
 
 func TestStatus_MissedSlotIsNotARunAndNextSlotIsKnown(t *testing.T) {
 	r := newRig(t, "2026-12-10T06:15:01Z", 3, sixHours)
-	r.job.Status = jobstatus.New(r.clock)
+	r.job.Status = jobstatus.NewRegistry(r.clock)
 	ctx, cancel := context.WithCancel(t.Context())
 	r.job.Wait = func(context.Context, time.Duration) error { cancel(); return ctx.Err() }
 	r.job.Topics = []Topic{sixHours}

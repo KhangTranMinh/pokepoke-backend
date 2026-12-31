@@ -12,7 +12,7 @@ import (
 )
 
 func TestCampaignReport_Dialog(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	for _, f := range []struct{ name, category, goal string }{{"Promo", "promotion", "reward_redeemed"}, {"Bill", "service", ""}} {
 		form := server.CampaignFields(c)
@@ -42,7 +42,7 @@ func TestCampaignReport_Dialog(t *testing.T) {
 }
 
 func TestCampaigns_NeedALoginAndTheCSRFToken(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	for _, p := range []string{"/admin/campaigns", "/admin/campaigns/new", "/admin/campaigns/edit?id=1", "/admin/campaigns/preview?id=1", "/admin/campaigns/test?id=1"} {
 		if rec := e.Do(http.MethodGet, p, nil); rec.Code != http.StatusSeeOther {
@@ -61,7 +61,7 @@ func TestCampaigns_NeedALoginAndTheCSRFToken(t *testing.T) {
 }
 
 func TestCampaigns_CreateEditStartPauseEnd(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	server.MustContain(t, e.Get(t, c, "/admin/campaigns"), `aria-current="page">Campaigns</a>`, "No campaign yet.", "Emergency stop is off.",
 		"Stop all", "inapp feature flag")
@@ -153,7 +153,7 @@ func TestCampaigns_CreateEditStartPauseEnd(t *testing.T) {
 }
 
 func TestCampaigns_StopPreviewTestAndUsedSegment(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Journey(t, e)
 	c := e.Login(t)
 	seg := server.SegForm(c, "review")
@@ -206,7 +206,7 @@ func TestCampaigns_StopPreviewTestAndUsedSegment(t *testing.T) {
 }
 
 func TestCampaigns_PushChannel(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Journey(t, e)
 	c := e.Login(t)
 	exec := func(q string, args ...any) {
@@ -251,7 +251,7 @@ func TestCampaigns_PushChannel(t *testing.T) {
 }
 
 func TestCampaigns_FormsThatNoPageSendsAreRefused(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
 	for _, tt := range []struct {

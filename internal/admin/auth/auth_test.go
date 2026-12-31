@@ -13,7 +13,7 @@ import (
 )
 
 func TestUnauthenticated_PagesRedirectToLogin(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	for _, p := range []string{"/admin", "/admin/", "/admin/devices", "/admin/users", "/admin/push", "/admin/traffic", "/admin/logs", "/admin/logs?id=1"} {
 		rec := e.Do(http.MethodGet, p, nil)
 		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/login" {
@@ -23,7 +23,7 @@ func TestUnauthenticated_PagesRedirectToLogin(t *testing.T) {
 }
 
 func TestUnknownCookieAndGarbageCookieAreNotLoggedIn(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	for _, v := range []string{"", "nope", strings.Repeat("a", 43)} {
 		rec := e.Do(http.MethodGet, "/admin", nil, server.Cookie(&http.Cookie{Name: admin.CookieName, Value: v}))
 		if rec.Code != http.StatusSeeOther {
@@ -33,7 +33,7 @@ func TestUnknownCookieAndGarbageCookieAreNotLoggedIn(t *testing.T) {
 }
 
 func TestUnknownAdminPathIs404(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	if rec := e.Do(http.MethodGet, "/admin/nope", nil, server.Cookie(c)); rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", rec.Code)
@@ -41,7 +41,7 @@ func TestUnknownAdminPathIs404(t *testing.T) {
 }
 
 func TestLoginForm_RendersWithSecurityHeaders(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	rec := e.Do(http.MethodGet, "/admin/login", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
@@ -65,7 +65,7 @@ func TestLoginForm_RendersWithSecurityHeaders(t *testing.T) {
 }
 
 func TestSecurityHeadersAreOnEveryAdminPage(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	for _, p := range []string{"/admin", "/admin/devices", "/admin/push", "/admin/logs", "/admin/static/style.css", "/admin/static/admin.js"} {
 		rec := e.Do(http.MethodGet, p, nil, server.Cookie(c))
@@ -78,7 +78,7 @@ func TestSecurityHeadersAreOnEveryAdminPage(t *testing.T) {
 }
 
 func TestStyleSheetIsServedWithoutLogin(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	rec := e.Do(http.MethodGet, "/admin/static/style.css", nil)
 	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/css") || rec.Body.Len() == 0 {
 		t.Fatalf("css: %d %q len %d", rec.Code, rec.Header().Get("Content-Type"), rec.Body.Len())
@@ -86,7 +86,7 @@ func TestStyleSheetIsServedWithoutLogin(t *testing.T) {
 }
 
 func TestLogin_WrongUsernameAndWrongPasswordGiveTheSameAnswer(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	a := e.Do(http.MethodPost, "/admin/login", server.Creds("root", server.TestPass), server.IP("198.51.100.1"))
 	b := e.Do(http.MethodPost, "/admin/login", server.Creds("admin", "wrong"), server.IP("198.51.100.2"))
 	if a.Code != http.StatusUnauthorized || b.Code != http.StatusUnauthorized {
@@ -104,7 +104,7 @@ func TestLogin_WrongUsernameAndWrongPasswordGiveTheSameAnswer(t *testing.T) {
 }
 
 func TestLogin_SuccessSetsASecureHttpOnlyStrictCookieForTwelveHours(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	rec := e.Do(http.MethodPost, "/admin/login", server.Creds("admin", server.TestPass))
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin" {
 		t.Fatalf("login = %d -> %q", rec.Code, rec.Header().Get("Location"))
@@ -122,7 +122,7 @@ func TestLogin_SuccessSetsASecureHttpOnlyStrictCookieForTwelveHours(t *testing.T
 }
 
 func TestLogin_CookieIsNotSecureOverPlainHTTPBaseURL(t *testing.T) {
-	e := server.New(t, func(c *admin.Config) { c.BaseURL = "http://127.0.0.1:8080" })
+	e := server.NewEnv(t, func(c *admin.Config) { c.BaseURL = "http://127.0.0.1:8080" })
 	rec := e.Do(http.MethodPost, "/admin/login", server.Creds("admin", server.TestPass), server.Header("Origin", "http://127.0.0.1:8080"))
 	if c := server.SessionCookie(t, rec); c.Secure {
 		t.Fatal("cookie is Secure although the base URL is http")
@@ -130,7 +130,7 @@ func TestLogin_CookieIsNotSecureOverPlainHTTPBaseURL(t *testing.T) {
 }
 
 func TestLogin_EveryLoginGetsAFreshToken(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	a := server.SessionCookie(t, e.Do(http.MethodPost, "/admin/login", server.Creds("admin", server.TestPass), server.IP("198.51.100.1")))
 	b := server.SessionCookie(t, e.Do(http.MethodPost, "/admin/login", server.Creds("admin", server.TestPass), server.IP("198.51.100.2")))
 	if a.Value == b.Value {
@@ -139,7 +139,7 @@ func TestLogin_EveryLoginGetsAFreshToken(t *testing.T) {
 }
 
 func TestLogin_CustomUsernameIsHonoured(t *testing.T) {
-	e := server.New(t, func(c *admin.Config) { c.Username = "boss" })
+	e := server.NewEnv(t, func(c *admin.Config) { c.Username = "boss" })
 	if rec := e.Do(http.MethodPost, "/admin/login", server.Creds("admin", server.TestPass)); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("default username accepted: %d", rec.Code)
 	}
@@ -149,7 +149,7 @@ func TestLogin_CustomUsernameIsHonoured(t *testing.T) {
 }
 
 func TestLogin_FormWhileLoggedInRedirectsToOverview(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	rec := e.Do(http.MethodGet, "/admin/login", nil, server.Cookie(c))
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin" {
@@ -158,7 +158,7 @@ func TestLogin_FormWhileLoggedInRedirectsToOverview(t *testing.T) {
 }
 
 func TestLogin_SessionExpiresAfterTwelveHours(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	e.Clk.Advance(12*time.Hour - time.Second)
 	e.Get(t, c, "/admin")
@@ -169,7 +169,7 @@ func TestLogin_SessionExpiresAfterTwelveHours(t *testing.T) {
 }
 
 func TestLogout_EndsTheSessionAndClearsTheCookie(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	rec := e.Do(http.MethodPost, "/admin/logout", url.Values{}, server.Cookie(c))
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/login" {
@@ -184,7 +184,7 @@ func TestLogout_EndsTheSessionAndClearsTheCookie(t *testing.T) {
 }
 
 func TestLogout_GETIsNotAllowed(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	if rec := e.Do(http.MethodGet, "/admin/logout", nil, server.Cookie(c)); rec.Code == http.StatusOK || rec.Code == http.StatusSeeOther {
 		t.Fatalf("GET /admin/logout = %d", rec.Code)
@@ -193,7 +193,7 @@ func TestLogout_GETIsNotAllowed(t *testing.T) {
 }
 
 func TestLogin_SixWrongPasswordsInARowGet429(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	for i := 1; i <= 5; i++ {
 		if rec := e.Do(http.MethodPost, "/admin/login", server.Creds("admin", "wrong")); rec.Code != http.StatusUnauthorized {
 			t.Fatalf("attempt %d = %d, want 401", i, rec.Code)
@@ -218,7 +218,7 @@ func TestLogin_SixWrongPasswordsInARowGet429(t *testing.T) {
 }
 
 func TestLogin_RateLimitUsesForwardedIPOnlyWhenTheProxyIsTrusted(t *testing.T) {
-	e := server.New(t, func(c *admin.Config) { c.TrustProxy = true })
+	e := server.NewEnv(t, func(c *admin.Config) { c.TrustProxy = true })
 	for i := 0; i < 6; i++ {
 		e.Do(http.MethodPost, "/admin/login", server.Creds("admin", "wrong"), server.IP("127.0.0.1"), server.Header("X-Forwarded-For", "198.51.100.1"))
 	}
@@ -231,7 +231,7 @@ func TestLogin_RateLimitUsesForwardedIPOnlyWhenTheProxyIsTrusted(t *testing.T) {
 }
 
 func TestPOST_ForeignOriginIs403(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	tests := []struct {
 		name, path string
@@ -260,7 +260,7 @@ func TestPOST_ForeignOriginIs403(t *testing.T) {
 }
 
 func TestPOST_MatchingOriginIsAccepted(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	rec := e.Do(http.MethodPost, "/admin/login", server.Creds("admin", server.TestPass), server.Header("Origin", server.BaseURL), server.Header("Sec-Fetch-Site", "same-origin"))
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want 303", rec.Code)
@@ -270,7 +270,7 @@ func TestPOST_MatchingOriginIsAccepted(t *testing.T) {
 // A browser posting the login form under a no-referrer policy sends
 // "Origin: null"; the browser-set Sec-Fetch-Site still proves it is same-origin.
 func TestPOST_NullOriginFromSameOriginFetchIsAccepted(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	rec := e.Do(http.MethodPost, "/admin/login", server.Creds("admin", server.TestPass), server.Header("Origin", "null"), server.Header("Sec-Fetch-Site", "same-origin"))
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want 303", rec.Code)

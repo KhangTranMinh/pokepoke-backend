@@ -14,7 +14,7 @@ func newLogger(buf *Buffer, out *bytes.Buffer, level slog.Level) *slog.Logger {
 }
 
 func TestBuffer_KeepsOnlyTheNewestNLinesNewestFirst(t *testing.T) {
-	buf := New(3)
+	buf := NewBuffer(3)
 	l := newLogger(buf, &bytes.Buffer{}, slog.LevelInfo)
 	for i := 1; i <= 5; i++ {
 		l.Info(fmt.Sprintf("line %d", i))
@@ -34,7 +34,7 @@ func TestBuffer_KeepsOnlyTheNewestNLinesNewestFirst(t *testing.T) {
 }
 
 func TestBuffer_DefaultCapacityIs2000(t *testing.T) {
-	buf := New(0)
+	buf := NewBuffer(0)
 	l := newLogger(buf, &bytes.Buffer{}, slog.LevelInfo)
 	for i := range DefaultCapacity + 10 {
 		l.Info("x", "i", i)
@@ -46,14 +46,14 @@ func TestBuffer_DefaultCapacityIs2000(t *testing.T) {
 
 func TestHandler_StillWritesToInnerHandler(t *testing.T) {
 	var out bytes.Buffer
-	newLogger(New(5), &out, slog.LevelInfo).Info("hello", "k", "v")
+	newLogger(NewBuffer(5), &out, slog.LevelInfo).Info("hello", "k", "v")
 	if !strings.Contains(out.String(), `"msg":"hello"`) || !strings.Contains(out.String(), `"k":"v"`) {
 		t.Fatalf("inner output = %q", out.String())
 	}
 }
 
 func TestHandler_RespectsInnerLevel(t *testing.T) {
-	buf := New(5)
+	buf := NewBuffer(5)
 	l := newLogger(buf, &bytes.Buffer{}, slog.LevelWarn)
 	l.Info("dropped")
 	l.Warn("kept")
@@ -63,7 +63,7 @@ func TestHandler_RespectsInnerLevel(t *testing.T) {
 }
 
 func TestHandler_WithAttrsAndGroupAreCaptured(t *testing.T) {
-	buf := New(5)
+	buf := NewBuffer(5)
 	l := newLogger(buf, &bytes.Buffer{}, slog.LevelInfo).With("env", "dev").WithGroup("g")
 	l.Info("m", "a", 1)
 	e := buf.Entries(Filter{})[0]
@@ -73,7 +73,7 @@ func TestHandler_WithAttrsAndGroupAreCaptured(t *testing.T) {
 }
 
 func TestBuffer_FilterByLevelRequestIDAndText(t *testing.T) {
-	buf := New(10)
+	buf := NewBuffer(10)
 	l := newLogger(buf, &bytes.Buffer{}, slog.LevelDebug)
 	l.Debug("d")
 	l.Info("request", "requestId", "r1", "path", "/v1/pokemon")
@@ -105,7 +105,7 @@ func TestBuffer_FilterByLevelRequestIDAndText(t *testing.T) {
 }
 
 func TestBuffer_GetByID(t *testing.T) {
-	buf := New(2)
+	buf := NewBuffer(2)
 	l := newLogger(buf, &bytes.Buffer{}, slog.LevelInfo)
 	l.Info("one")
 	l.Info("two")
@@ -120,7 +120,7 @@ func TestBuffer_GetByID(t *testing.T) {
 }
 
 func TestBuffer_ConcurrentLoggingIsSafe(t *testing.T) {
-	buf := New(50)
+	buf := NewBuffer(50)
 	l := newLogger(buf, &bytes.Buffer{}, slog.LevelInfo)
 	var wg sync.WaitGroup
 	for range 8 {

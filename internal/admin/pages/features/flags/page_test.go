@@ -15,7 +15,7 @@ import (
 const loginPath = "/admin/login"
 
 func TestFeatures_ListsEveryKeyAndShowsOne(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	body := e.Get(t, c, "/admin/features")
 	server.MustContain(t, body, `href="/admin/features" class="active"`, "No changes yet.")
@@ -29,7 +29,7 @@ func TestFeatures_ListsEveryKeyAndShowsOne(t *testing.T) {
 }
 
 func TestFeatures_SettingsAreSavedInTwoSteps(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
 	rec := e.Do(http.MethodPost, "/admin/features", server.FlagValues(token, "25"), server.Cookie(c))
@@ -55,7 +55,7 @@ func TestFeatures_SettingsAreSavedInTwoSteps(t *testing.T) {
 }
 
 func TestFeatures_ValidationErrorsRerenderTheForm(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
 	for _, path := range []string{"/admin/features", "/admin/features/apply"} {
@@ -76,7 +76,7 @@ func TestFeatures_ValidationErrorsRerenderTheForm(t *testing.T) {
 }
 
 func TestFeatures_UsersAreAddedAndRemovedByExactEmailInTwoSteps(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
@@ -140,7 +140,7 @@ var featureWrites = []string{
 }
 
 func TestFeatures_MissingOrWrongCSRFTokenIs403(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	other := e.CSRF(t, e.Login(t))
@@ -163,7 +163,7 @@ func TestFeatures_MissingOrWrongCSRFTokenIs403(t *testing.T) {
 }
 
 func TestFeatures_UnauthenticatedGoesToLogin(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	for _, path := range featureWrites {
 		rec := e.Do(http.MethodPost, path, server.FlagValues("x", "100"))
 		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != loginPath {
@@ -176,7 +176,7 @@ func TestFeatures_UnauthenticatedGoesToLogin(t *testing.T) {
 }
 
 func TestFeatures_DatabaseFailureIsShownWithoutDetails(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
 	if err := e.DB.Close(); err != nil {
@@ -190,7 +190,7 @@ func TestFeatures_DatabaseFailureIsShownWithoutDetails(t *testing.T) {
 }
 
 func TestFeatures_WarnsWhenSwitchedOnButNobodyGetsIt(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
 	const warning, badge = "the rollout is 0% and no user is listed", "on, nobody sees it"
@@ -215,7 +215,7 @@ func TestFeatures_WarnsWhenSwitchedOnButNobodyGetsIt(t *testing.T) {
 
 // A stored line that can not be read is shown as it is, never as markup.
 func TestFeatures_AnUnreadableHistoryLineIsShownEscaped(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	if _, err := e.DB.Write.ExecContext(t.Context(), `INSERT INTO feature_flag_history (key, action, old_value, new_value, changed_at, changed_by, request_id)
 		VALUES ('quiz', 'update', '<script>alert(1)</script>', 'on=yes android=yes (min <b>) ios=no (min 0.0.0) rollout=1%', 1, 'admin', 'r')`); err != nil {

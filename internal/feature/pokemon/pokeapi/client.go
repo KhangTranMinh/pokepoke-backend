@@ -60,8 +60,8 @@ type Client struct {
 
 // Option customises a Client.
 //
-// "Functional options": cách Go thay cho tham số mặc định / Builder. New(url) dùng mặc định,
-// New(url, WithTimeout(...)) đổi một thứ. Chủ yếu để test rút ngắn thời gian chờ.
+// "Functional options": cách Go thay cho tham số mặc định / Builder. NewClient(url) dùng mặc định,
+// NewClient(url, WithTimeout(...)) đổi một thứ. Chủ yếu để test rút ngắn thời gian chờ.
 type Option func(*Client)
 
 // WithHTTPClient replaces the transport (tests).
@@ -88,8 +88,8 @@ func WithMaxConcurrent(n int) Option {
 // WithLogger sets the logger used for retry warnings.
 func WithLogger(l *slog.Logger) Option { return func(c *Client) { c.log = l } }
 
-// New builds a Client for baseURL (e.g. DefaultBaseURL).
-func New(baseURL string, opts ...Option) (*Client, error) {
+// NewClient builds a Client for baseURL (e.g. DefaultBaseURL).
+func NewClient(baseURL string, opts ...Option) (*Client, error) {
 	u, err := url.Parse(baseURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return nil, fmt.Errorf("pokeapi: invalid base URL %q (want http(s)://host/path)", baseURL)
