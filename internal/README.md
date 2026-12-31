@@ -98,4 +98,4 @@ Giống module `core/*` bên Android. Không chứa nghiệp vụ.
 2. Chỉ để hiện trên `/admin` → `admin/`.
 3. Nhiều nhóm cùng cần và không chứa nghiệp vụ → `platform/`.
 
-Chiều import: `admin` → `feature` → `platform`, không đi ngược. `cmd/server/main.go` nối tất cả lại.
+Chiều import: `admin` → `feature` → `platform`, không đi ngược. `cmd/server/` nối tất cả lại.
