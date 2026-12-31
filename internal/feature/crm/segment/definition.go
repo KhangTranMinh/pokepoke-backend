@@ -141,8 +141,8 @@ type Definition struct {
 	Root    Node `json:"root"`
 }
 
-// New wraps root in the current version.
-func New(root Node) Definition { return Definition{Version: Version, Root: root} }
+// NewDefinition wraps root in the current version.
+func NewDefinition(root Node) Definition { return Definition{Version: Version, Root: root} }
 
 // Problem is one thing wrong with a definition. Path is the place of the node:
 // "r" is the top group, "r.1.0" the first item of its second item.

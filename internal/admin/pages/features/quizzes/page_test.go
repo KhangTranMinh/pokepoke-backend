@@ -19,7 +19,7 @@ import (
 const quizListRows = 50 // the rows of one screen of the list
 
 func TestQuizzes_OneQuizIsSuggestedCreatedOffOnceAndPreviewed(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Catalog(t, e)
 	c := e.Login(t)
 	server.MustContain(t, e.Get(t, c, "/admin/quizzes"), `href="/admin/quizzes" class="active"`, "12 Pokémon have artwork", "No quizzes.", `<option value="bulbasaur">`)
@@ -89,7 +89,7 @@ func TestQuizzes_OneQuizIsSuggestedCreatedOffOnceAndPreviewed(t *testing.T) {
 }
 
 func TestQuizzes_ArtworkThatCannotBeDrawnCreatesNothing(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Catalog(t, e)
 	if err := e.Images.Save(1, fakes.Artwork(t, false), fakes.Artwork(t, false)); err != nil {
 		t.Fatal(err)
@@ -109,7 +109,7 @@ func TestQuizzes_ArtworkThatCannotBeDrawnCreatesNothing(t *testing.T) {
 }
 
 func TestQuizzes_BulkCreatesOffInRandomOrderOnceAndReportsFailures(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Catalog(t, e)
 	if err := e.Images.Save(2, fakes.Artwork(t, false), fakes.Artwork(t, false)); err != nil {
 		t.Fatal(err)
@@ -154,7 +154,7 @@ func TestQuizzes_BulkCreatesOffInRandomOrderOnceAndReportsFailures(t *testing.T)
 }
 
 func TestQuizzes_BulkByNameSkipsTakenOnesAndRejectsBadForms(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Catalog(t, e)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
@@ -192,7 +192,7 @@ func TestQuizzes_BulkByNameSkipsTakenOnesAndRejectsBadForms(t *testing.T) {
 }
 
 func TestQuizzes_SwitchSeveralInTwoStepsAndShowTheRate(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Catalog(t, e)
 	seed.Ash(t, e)
 	c := e.Login(t)
@@ -251,7 +251,7 @@ func TestQuizzes_SwitchSeveralInTwoStepsAndShowTheRate(t *testing.T) {
 }
 
 func TestQuizzes_ListPagesByQuizID(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Catalog(t, e)
 	c := e.Login(t)
 	for range quizListRows + 1 {
@@ -265,7 +265,7 @@ func TestQuizzes_ListPagesByQuizID(t *testing.T) {
 }
 
 func TestQuizzes_EveryWriteNeedsASessionAndTheCSRFToken(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Catalog(t, e)
 	c := e.Login(t)
 	for _, path := range []string{"", "/apply", "/bulk", "/bulk/apply", "/switch", "/switch/apply"} {

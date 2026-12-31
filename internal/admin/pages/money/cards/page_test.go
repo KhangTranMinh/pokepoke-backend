@@ -13,7 +13,7 @@ import (
 )
 
 func TestCards_ListShowsWhatIsNeededToPay(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	body := e.Get(t, c, "/admin/cards")
 	server.MustContain(t, body, `href="/admin/cards" class="active"`, "no real card", "9999 0000 0000 0103", "TEST SUCCESS", "12/40", "123",
@@ -29,7 +29,7 @@ func TestCards_ListShowsWhatIsNeededToPay(t *testing.T) {
 }
 
 func TestCards_DetailShowsHistoryWithDeclinesAndPages(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	seed.Charge(t, e, 8, "payment:a")
@@ -52,7 +52,7 @@ func TestCards_DetailShowsHistoryWithDeclinesAndPages(t *testing.T) {
 }
 
 func TestCards_TopUpAndResetAreTwoStepsAndSavedOnce(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
@@ -114,7 +114,7 @@ func TestCards_TopUpAndResetAreTwoStepsAndSavedOnce(t *testing.T) {
 }
 
 func TestCards_BadFormsWriteNothing(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
 	nonce := strings.Repeat("a", 32)

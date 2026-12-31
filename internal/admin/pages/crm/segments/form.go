@@ -127,7 +127,7 @@ func (n *segNode) node(path string, problems *segment.ValidationError) segment.N
 // definition is the form as a checked definition, or everything wrong with it.
 func (n *segNode) definition() (segment.Definition, segment.ValidationError) {
 	var problems segment.ValidationError
-	d := segment.New(n.node(segRoot, &problems))
+	d := segment.NewDefinition(n.node(segRoot, &problems))
 	var more segment.ValidationError
 	if errors.As(d.Validate(), &more) {
 		problems = append(problems, more...)

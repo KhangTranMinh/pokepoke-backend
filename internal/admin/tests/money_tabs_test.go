@@ -10,7 +10,7 @@ import (
 )
 
 func TestMoneyTabs_CarryTheUserIDAndNoEmail(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	tabs := regexp.MustCompile(`(?s)<nav class="tabs".*?</nav>`)

@@ -19,7 +19,7 @@ import (
 const start = int64(100_000_000)
 
 func TestTransactions_ListFiltersAndKeepsThem(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
@@ -65,7 +65,7 @@ func TestTransactions_ListFiltersAndKeepsThem(t *testing.T) {
 }
 
 func TestTransactions_PagesKeepFiltersAndPosition(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	for i := range admin.PageSize + 1 {
@@ -89,7 +89,7 @@ func TestTransactions_PagesKeepFiltersAndPosition(t *testing.T) {
 }
 
 func TestTransactions_RefundTakesTwoStepsAndHappensOnce(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
@@ -153,7 +153,7 @@ func TestTransactions_RefundTakesTwoStepsAndHappensOnce(t *testing.T) {
 }
 
 func TestTransactions_RefundIsRefusedWithoutCreditOrAccount(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
@@ -210,7 +210,7 @@ func TestTransactions_RefundIsRefusedWithoutCreditOrAccount(t *testing.T) {
 }
 
 func TestTransactions_RefundOfAPlanSaysItEnds(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	token := e.CSRF(t, c)

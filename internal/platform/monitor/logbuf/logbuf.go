@@ -45,8 +45,8 @@ type Buffer struct {
 	nextID  uint64
 }
 
-// New returns a buffer holding at most capacity lines (DefaultCapacity when <= 0).
-func New(capacity int) *Buffer {
+// NewBuffer returns a buffer holding at most capacity lines (DefaultCapacity when <= 0).
+func NewBuffer(capacity int) *Buffer {
 	if capacity <= 0 {
 		capacity = DefaultCapacity
 	}

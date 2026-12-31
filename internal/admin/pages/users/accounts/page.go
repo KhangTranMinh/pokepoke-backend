@@ -36,8 +36,8 @@ type Page struct {
 	source Source
 }
 
-// New parses the templates of the page.
-func New(site *sharedui.Site, d Deps) (*Page, error) {
+// NewPage parses the templates of the page.
+func NewPage(site *sharedui.Site, d Deps) (*Page, error) {
 	screen, err := site.Screen("users", files, sharedui.Options{Columns: Columns()})
 	if err != nil {
 		return nil, err

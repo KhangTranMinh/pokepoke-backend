@@ -11,7 +11,7 @@ import (
 )
 
 func TestMenu_GroupsAndTheActivePageOnEveryPage(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	groups := map[string][]string{
 		"Monitor":  {"Overview", "Traffic", "Log", "Push"},

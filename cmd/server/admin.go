@@ -34,7 +34,7 @@ func adminRoutes(cfg config.Config, database *db.DB, s *services, m monitoring, 
 	for i, t := range cfg.PushTopics {
 		topics[i] = admin.Topic{Name: t.Name, Interval: t.Interval}
 	}
-	dash, err := admin.New(admin.Config{
+	dash, err := admin.NewHandler(admin.Config{
 		Username: cfg.AdminUsername, PasswordHash: cfg.AdminPasswordHash, TrustProxy: cfg.TrustedProxy,
 		Env: cfg.Env, Version: version, BaseURL: cfg.PublicBaseURL, DBPath: cfg.DBPath,
 		StartedAt: m.startedAt, Jobs: m.jobs, Logs: m.logs, Traffic: m.traffic,

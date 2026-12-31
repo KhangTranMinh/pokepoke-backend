@@ -20,7 +20,7 @@ const maxFormBytes = 8 << 10 // the limit of a dashboard form
 const loginPath = "/admin/login"
 
 func TestApp_RendersCurrentValuesAndTheNavigation(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Activity(t, e) // android 1.2.0 x2, ios 1.1.0
 	c := e.Login(t)
 	body := e.Get(t, c, "/admin/app")
@@ -40,7 +40,7 @@ func TestApp_RendersCurrentValuesAndTheNavigation(t *testing.T) {
 }
 
 func TestApp_ReviewShowsTheDeviceCountAndDiffWithoutSaving(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Activity(t, e)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
@@ -57,7 +57,7 @@ func TestApp_ReviewShowsTheDeviceCountAndDiffWithoutSaving(t *testing.T) {
 }
 
 func TestApp_ApplySavesAndRedirects(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
 	rec := e.Do(http.MethodPost, "/admin/app/apply", server.AppValues(token, "ios", "2.0.0", "", ""), server.Cookie(c), server.Header("Origin", server.BaseURL))
@@ -82,7 +82,7 @@ func TestApp_ApplySavesAndRedirects(t *testing.T) {
 }
 
 func TestApp_MissingOrWrongCSRFTokenIs403(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	other := e.CSRF(t, e.Login(t)) // another session's token
 	for _, path := range []string{"/admin/app", "/admin/app/apply"} {
@@ -103,7 +103,7 @@ func TestApp_MissingOrWrongCSRFTokenIs403(t *testing.T) {
 }
 
 func TestApp_ValidationErrorsRerenderTheForm(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
 	for _, path := range []string{"/admin/app", "/admin/app/apply"} {
@@ -125,7 +125,7 @@ func TestApp_ValidationErrorsRerenderTheForm(t *testing.T) {
 }
 
 func TestApp_UnknownPlatformAndOversizedFormAreRejected(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
 	for name, form := range map[string]url.Values{
@@ -139,7 +139,7 @@ func TestApp_UnknownPlatformAndOversizedFormAreRejected(t *testing.T) {
 }
 
 func TestApp_UnauthenticatedGoesToLogin(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	for _, path := range []string{"/admin/app", "/admin/app/apply"} {
 		for _, method := range []string{http.MethodGet, http.MethodPost} {
 			if method == http.MethodGet && path == "/admin/app/apply" {
@@ -167,7 +167,7 @@ func (failingApps) History(context.Context, int) ([]db.AppConfigChange, error) {
 }
 
 func TestApp_DatabaseFailuresAreShownWithoutDetails(t *testing.T) {
-	e := server.New(t, func(c *admin.Config) { c.Apps = failingApps{c.Apps} })
+	e := server.NewEnv(t, func(c *admin.Config) { c.Apps = failingApps{c.Apps} })
 	c := e.Login(t)
 	server.MustContain(t, e.Get(t, c, "/admin/app"), "Could not load: change history")
 	token := e.CSRF(t, c)

@@ -11,7 +11,7 @@ import (
 )
 
 func TestSubscriptions_ListDetailFiltersAndEmail(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
@@ -58,7 +58,7 @@ func TestSubscriptions_ListDetailFiltersAndEmail(t *testing.T) {
 }
 
 func TestSubscriptions_TestSwitchTakesTwoStepsAndHappensOnce(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	token := e.CSRF(t, c)

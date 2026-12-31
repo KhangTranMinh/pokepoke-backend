@@ -20,7 +20,7 @@ import (
 )
 
 func TestPages_DescribeEveryColumnAndMetric(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Activity(t, e)
 	slog.New(logbuf.NewHandler(slog.NewJSONHandler(io.Discard, nil), e.Logs)).Warn("hello", "requestId", "req-1")
 	c := e.Login(t)

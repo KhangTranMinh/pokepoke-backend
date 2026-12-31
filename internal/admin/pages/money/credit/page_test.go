@@ -13,7 +13,7 @@ import (
 )
 
 func TestCredit_FindByExactEmailShowsAMaskedAccountWithoutCreatingOne(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
@@ -43,7 +43,7 @@ func TestCredit_FindByExactEmailShowsAMaskedAccountWithoutCreatingOne(t *testing
 }
 
 func TestCredit_AdjustmentIsTwoStepsAndASecondSaveWritesNothing(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
@@ -87,7 +87,7 @@ func TestCredit_AdjustmentIsTwoStepsAndASecondSaveWritesNothing(t *testing.T) {
 }
 
 func TestCredit_BadFormsWriteNothing(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
@@ -121,7 +121,7 @@ func TestCredit_BadFormsWriteNothing(t *testing.T) {
 }
 
 func TestCredit_HistoryIsPaged(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	for i := range admin.PageSize {
@@ -138,7 +138,7 @@ func TestCredit_HistoryIsPaged(t *testing.T) {
 }
 
 func TestCredit_WritesNeedCSRFAndLogin(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	other := e.CSRF(t, e.Login(t))
@@ -155,7 +155,7 @@ func TestCredit_WritesNeedCSRFAndLogin(t *testing.T) {
 }
 
 func TestCredit_DatabaseFailureIsShownWithoutDetails(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Ash(t, e)
 	c := e.Login(t)
 	token := e.CSRF(t, c)

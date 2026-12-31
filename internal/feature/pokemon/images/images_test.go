@@ -402,7 +402,7 @@ type statusClock struct{}
 func (statusClock) Now() time.Time { return time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC) }
 
 func TestJob_ReportsPassesToStatus(t *testing.T) {
-	reg := jobstatus.New(statusClock{})
+	reg := jobstatus.NewRegistry(statusClock{})
 	repo := newRepo(1, 2)
 	src := &fakeSource{art: pngBytes(t, 100, 100), fail: map[int64]bool{2: true}}
 	j := &Job{Repo: repo, Source: src, Files: &memFiles{}, Workers: 1, Idle: time.Hour, Retry: time.Hour, Log: quiet, Status: reg}

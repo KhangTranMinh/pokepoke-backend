@@ -14,7 +14,7 @@ import (
 )
 
 func TestChatbot_ListsThePatternsAndCountsTheIntents(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	server.MustContain(t, e.Get(t, c, "/admin/chatbot"), `href="/admin/chatbot" class="active"`, "Sentence patterns", "greeting", "xin chao",
 		"tiến hóa thành gì", "No messages in the last 7 days.")
@@ -35,7 +35,7 @@ func TestChatbot_ListsThePatternsAndCountsTheIntents(t *testing.T) {
 }
 
 func TestChatbot_TryingASentenceChargesAndStoresNothing(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Catalog(t, e)
 	if err := e.DB.SaveDetail(t.Context(), 4, `{"id":4,"name":"charmander","types":["fire"]}`, 2, `["fire"]`); err != nil {
 		t.Fatal(err)
@@ -73,7 +73,7 @@ func TestChatbot_TryingASentenceChargesAndStoresNothing(t *testing.T) {
 }
 
 func TestChatbot_BadFormsAndAccess(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	if rec := e.Do(http.MethodPost, "/admin/chatbot", url.Values{"text": {"hi"}}); rec.Code != http.StatusSeeOther {
 		t.Error("without login:", rec.Code)
 	}

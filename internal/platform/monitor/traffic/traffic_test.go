@@ -24,7 +24,7 @@ func newClock() *fakeClock { return &fakeClock{t: time.Date(2026, 12, 22, 10, 59
 
 func TestRecorder_BucketsByUTCHourAndExpiresAfter24Hours(t *testing.T) {
 	clk := newClock()
-	r := New(clk)
+	r := NewRecorder(clk)
 	r.Record("GET /a", 200, time.Millisecond)
 	clk.Advance(2 * time.Minute) // 11:01, the next hour
 	r.Record("GET /a", 404, time.Millisecond)
@@ -59,7 +59,7 @@ func TestRecorder_BucketsByUTCHourAndExpiresAfter24Hours(t *testing.T) {
 
 func TestRecorder_LastHourIsTheLast60Minutes(t *testing.T) {
 	clk := newClock()
-	r := New(clk)
+	r := NewRecorder(clk)
 	r.Record("GET /a", 200, 0)
 	clk.Advance(59 * time.Minute)
 	if n := r.Snapshot().Total.LastHour; n != 1 {
@@ -85,7 +85,7 @@ func TestRecorder_PercentilesAreBucketUpperBounds(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			r := New(newClock())
+			r := NewRecorder(newClock())
 			for _, d := range tc.took {
 				r.Record("GET /a", 200, d)
 			}
@@ -107,7 +107,7 @@ func times(n int, d time.Duration) []time.Duration {
 
 func TestMiddleware_GroupsByPatternAndSkipsTheDashboard(t *testing.T) {
 	clk := newClock()
-	r := New(clk)
+	r := NewRecorder(clk)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/pokemon/{id}", func(w http.ResponseWriter, _ *http.Request) {
 		clk.Advance(30 * time.Millisecond)
@@ -150,7 +150,7 @@ func TestMiddleware_GroupsByPatternAndSkipsTheDashboard(t *testing.T) {
 }
 
 func TestRecorder_IsSafeForConcurrentUse(t *testing.T) {
-	r := New(newClock())
+	r := NewRecorder(newClock())
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(func() {

@@ -31,7 +31,7 @@ func reply(status int, body []byte, header ...string) *http.Response {
 // fake answers every request with f and records the URLs.
 func fake(f func(r *http.Request) *http.Response) (*Client, *[]string) {
 	seen := &[]string{}
-	return New("pokepoke-backend/test", WithBackoff(time.Millisecond), WithTransport(rt(func(r *http.Request) (*http.Response, error) {
+	return NewClient("pokepoke-backend/test", WithBackoff(time.Millisecond), WithTransport(rt(func(r *http.Request) (*http.Response, error) {
 		*seen = append(*seen, r.URL.String())
 		if r.Header.Get("User-Agent") != "pokepoke-backend/test" {
 			return reply(http.StatusBadRequest, nil), nil
@@ -144,7 +144,7 @@ func TestClient_RetriesOnlyWhatMayPass(t *testing.T) {
 	}
 
 	calls := 0
-	c := New("x", WithBackoff(time.Millisecond), WithTransport(rt(func(*http.Request) (*http.Response, error) {
+	c := NewClient("x", WithBackoff(time.Millisecond), WithTransport(rt(func(*http.Request) (*http.Response, error) {
 		calls++
 		return nil, errors.New("connection reset")
 	})))

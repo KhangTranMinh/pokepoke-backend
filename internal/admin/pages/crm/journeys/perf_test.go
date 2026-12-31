@@ -20,7 +20,7 @@ func TestJourneys_FiftyThousandEventsAnswerInTime(t *testing.T) {
 		t.Skip("seeds 50,000 events")
 	}
 	const budget = 2 * time.Second
-	e := server.New(t)
+	e := server.NewEnv(t)
 	seed.Events(t, e, 50_000)
 	c := e.Login(t)
 	for name, path := range map[string]string{

@@ -90,8 +90,8 @@ func WithTransport(rt http.RoundTripper) Option { return func(c *Client) { c.htt
 // as long.
 func WithBackoff(d time.Duration) Option { return func(c *Client) { c.backoff = d } }
 
-// New builds a client that sends userAgent.
-func New(userAgent string, opts ...Option) *Client {
+// NewClient builds a client that sends userAgent.
+func NewClient(userAgent string, opts ...Option) *Client {
 	c := &Client{ua: userAgent, backoff: 300 * time.Millisecond, http: &http.Client{
 		Timeout: attemptLimit,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {

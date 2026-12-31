@@ -13,7 +13,7 @@ import (
 )
 
 func TestRewards_SearchAndAddOnce(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	if err := e.Images.EnsurePlaceholder(); err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestRewards_SearchAndAddOnce(t *testing.T) {
 }
 
 func TestRewards_TCGdexFailureAddsNothing(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	form := url.Values{"csrf": {e.CSRF(t, c)}, "card": {"base1-4"}, "name": {"Charizard"}, "rarity": {"rare"}, "price": {"300"}, "stock": {"1"}}
 	form.Set("nonce", e.Nonce(t, c, "/admin/rewards", form))
@@ -107,7 +107,7 @@ func TestRewards_TCGdexFailureAddsNothing(t *testing.T) {
 }
 
 func TestRewards_StockEditAndSwitch(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
 	add := url.Values{"csrf": {token}, "card": {"base1-4"}, "name": {"Charizard"}, "rarity": {"rare"}, "price": {"300"}, "stock": {"5"}}
@@ -199,7 +199,7 @@ func TestRewards_StockEditAndSwitch(t *testing.T) {
 }
 
 func TestRewards_OrdersShowTheUserMasked(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	if err := e.DB.CreateUser(t.Context(), db.NewUser{ID: "u1", Email: "alice@example.com", DisplayName: "Alice", CreatedAt: 1}); err != nil {
 		t.Fatal(err)

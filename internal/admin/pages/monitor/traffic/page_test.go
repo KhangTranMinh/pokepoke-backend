@@ -10,7 +10,7 @@ import (
 )
 
 func TestTraffic_ShowsRoutesChartAndExcludesTheDashboard(t *testing.T) {
-	e := server.New(t)
+	e := server.NewEnv(t)
 	c := e.Login(t)
 	server.MustContain(t, e.Get(t, c, "/admin/traffic"), "No requests yet.", "counting since")
 

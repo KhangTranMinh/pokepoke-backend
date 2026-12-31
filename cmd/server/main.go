@@ -61,13 +61,13 @@ func run() error {
 	}
 
 	// Every log line also goes to an in-memory ring buffer for /admin/logs.
-	logs := logbuf.New(logbuf.DefaultCapacity)
+	logs := logbuf.NewBuffer(logbuf.DefaultCapacity)
 	logger := slog.New(logbuf.NewHandler(slog.NewJSONHandler(os.Stdout, nil), logs)).With("env", cfg.Env)
 	slog.SetDefault(logger)
 	startedAt := time.Now()
-	jobs := jobstatus.New(clock.RealClock{})
+	jobs := jobstatus.NewRegistry(clock.RealClock{})
 	// Request statistics of the last 24 h, shown at /admin/traffic.
-	requests := traffic.New(clock.RealClock{})
+	requests := traffic.NewRecorder(clock.RealClock{})
 
 	// ctx (context) gần giống CoroutineScope: truyền xuống mọi hàm có I/O, hủy nó thì mọi việc bên dưới dừng.
 	// ctx này bị hủy khi hệ điều hành gửi SIGTERM (systemd dừng / restart service) hoặc SIGINT (Ctrl+C).
