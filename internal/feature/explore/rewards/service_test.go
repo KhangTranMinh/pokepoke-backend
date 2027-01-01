@@ -38,12 +38,12 @@ type fakeCards struct {
 	downloads []string
 }
 
-func (f *fakeCards) Search(context.Context, string, int, int) ([]tcgdex.Brief, error) {
-	return []tcgdex.Brief{{ID: "s-1", Name: "One", Image: "https://assets.tcgdex.net/en/s/s/1"}}, f.cardErr
+func (f *fakeCards) Search(context.Context, string, int, int) ([]tcgdex.CardSummary, error) {
+	return []tcgdex.CardSummary{{ID: "s-1", Name: "One", Image: "https://assets.tcgdex.net/en/s/s/1"}}, f.cardErr
 }
 
 func (f *fakeCards) Card(_ context.Context, id string) (tcgdex.Card, error) {
-	c := tcgdex.Card{Brief: tcgdex.Brief{ID: id, Name: "Card " + id, Image: "https://assets.tcgdex.net/en/s/s/" + id}, Rarity: "Ultra Rare"}
+	c := tcgdex.Card{CardSummary: tcgdex.CardSummary{ID: id, Name: "Card " + id, Image: "https://assets.tcgdex.net/en/s/s/" + id}, Rarity: "Ultra Rare"}
 	c.Set.Name = "Set"
 	if id == "s-noimage" {
 		c.Image = ""

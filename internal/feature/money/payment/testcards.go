@@ -40,7 +40,7 @@ func newTestCard(c db.VirtualCard, t pageText) testCard {
 
 // offerCards adds the cards to the card form, the one asked for typed in, and
 // the code to the code form. The page works without them, so a failure is only logged.
-func (pg *Page) offerCards(r *http.Request, p db.Payment, d *pageData) {
+func (pg *PayPage) offerCards(r *http.Request, p db.Payment, d *pageData) {
 	if pg.cards == nil || (d.View != viewCard && d.View != viewCode) {
 		return
 	}

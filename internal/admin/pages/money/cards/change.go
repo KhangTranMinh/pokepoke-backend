@@ -128,7 +128,7 @@ func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	done := "saved"
-	if change, _ := res.(payment.Change); !first || change.Duplicate {
+	if change, _ := res.(payment.CardAdjustment); !first || change.Duplicate {
 		done = "duplicate"
 	}
 	http.Redirect(w, r, menu.PathCards+"?"+url.Values{"id": {strconv.FormatInt(c.card.ID, 10)}, "done": {done}}.Encode(), http.StatusSeeOther)

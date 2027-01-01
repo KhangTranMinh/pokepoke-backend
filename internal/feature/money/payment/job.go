@@ -72,7 +72,7 @@ func (s *Service) RunOnce(ctx context.Context) (expired int64, finished int, err
 			return expired, finished, ctx.Err()
 		}
 		done := false
-		err := s.change(ctx, id, func(tx *sql.Tx, p *db.Payment) error {
+		err := s.updatePayment(ctx, id, func(tx *sql.Tx, p *db.Payment) error {
 			if p.Status != PaymentProcessing {
 				return errStale
 			}

@@ -57,7 +57,7 @@ func featureRoutes(cfg config.Config, s *services, logger *slog.Logger) []server
 		// GET /v1/payments/products, POST / GET /v1/payments/orders, /v1/payments/subscription*
 		payment.NewHandler(s.payments, s.auth, s.features, logger).Register,
 		// Trang web /pay/{mã}
-		payment.NewPage(s.payments, testCards, cfg.TrustedProxy, clock.RealClock{}, logger).Register,
+		payment.NewPayPage(s.payments, testCards, cfg.TrustedProxy, clock.RealClock{}, logger).Register,
 		// GET / POST /v1/me/inapp-messages*, message-preferences
 		campaign.NewHandler(s.campaigns, s.auth, s.features, logger).Register,
 		push.NewHandler(s.pushTokens, s.auth, logger).Register,

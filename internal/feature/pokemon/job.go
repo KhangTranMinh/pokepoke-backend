@@ -36,10 +36,10 @@ type Warmer interface {
 	WarmupAndLog(ctx context.Context)
 }
 
-// Job keeps the catalog fresh: it syncs at startup when the catalog was never
+// SyncJob keeps the catalog fresh: it syncs at startup when the catalog was never
 // synced (or the last sync is older than Interval), then every Interval. A
 // failed sync is logged and retried after RetryInterval.
-type Job struct {
+type SyncJob struct {
 	Syncer        Syncer
 	Interval      time.Duration
 	RetryInterval time.Duration
@@ -54,7 +54,7 @@ type Job struct {
 
 // Run blocks until ctx is cancelled. Run it in a goroutine and wait for it
 // before closing the database.
-func (j *Job) Run(ctx context.Context) {
+func (j *SyncJob) Run(ctx context.Context) {
 	wait := time.Duration(0)
 	due, err := j.Syncer.CatalogDue(ctx, j.Interval)
 	switch {
@@ -103,7 +103,7 @@ func (j *Job) Run(ctx context.Context) {
 
 // warm runs one warmup pass and reports it to Status (WarmupAndLog logs its
 // own problems and returns nothing, so the run always counts as successful).
-func (j *Job) warm(ctx context.Context) {
+func (j *SyncJob) warm(ctx context.Context) {
 	j.Status.Start(JobWarmup)
 	j.Warmer.WarmupAndLog(ctx)
 	j.Status.Finish(JobWarmup, nil)

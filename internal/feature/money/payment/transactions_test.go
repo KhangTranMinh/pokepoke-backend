@@ -374,7 +374,7 @@ func TestTransactions_AllAccountsFilters(t *testing.T) {
 	}
 }
 
-var _ payment.Repository = (*db.DB)(nil)
+var _ payment.Store = (*db.DB)(nil)
 
 // Each tab of the app reads one type, and a refund stays with what it took back.
 func TestTransactions_ByType(t *testing.T) {

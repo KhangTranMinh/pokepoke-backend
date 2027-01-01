@@ -72,7 +72,7 @@ type View struct {
 	Options        Options `json:"options"`
 }
 
-func orNil(v string) *string {
+func nilIfEmpty(v string) *string {
 	if v == "" {
 		return nil
 	}
@@ -80,7 +80,7 @@ func orNil(v string) *string {
 }
 
 func choice(a db.Appearance) Choice {
-	c := Choice{FrameID: orNil(a.FrameID), ThemeID: orNil(a.ThemeID), IconID: orNil(a.IconID)}
+	c := Choice{FrameID: nilIfEmpty(a.FrameID), ThemeID: nilIfEmpty(a.ThemeID), IconID: nilIfEmpty(a.IconID)}
 	if a.AvatarPokemonID != 0 {
 		c.AvatarPokemonID = &a.AvatarPokemonID
 	}

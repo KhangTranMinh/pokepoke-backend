@@ -1,6 +1,6 @@
 // Package campaigns keeps the CRM campaigns of docs/design.md §13.8: the list
 // with its numbers and the emergency stop. Everything else is a dialog: create
-// and edit (form.go), preview and test (preview.go), the report (report.go), and
+// and edit (editor.go, save.go), preview and test (preview.go), the report (report.go), and
 // start / pause / end / stop, each in two steps.
 package campaigns
 

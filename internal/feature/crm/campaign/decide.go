@@ -190,7 +190,7 @@ func insertMessages(ctx context.Context, q *sqlc.Queries, inApp, push bool, m ne
 			next = m.now
 		}
 		if err := q.InsertMessage(ctx, sqlc.InsertMessageParams{ID: id.String(), EntryID: m.entryID, CampaignID: m.campaignID, UserID: m.userID,
-			Channel: ch.name, Test: flag(m.test), CreatedAt: m.now, ExpiresAt: m.expires, SendState: ch.state, NextTryAt: next}); err != nil {
+			Channel: ch.name, Test: boolToInt(m.test), CreatedAt: m.now, ExpiresAt: m.expires, SendState: ch.state, NextTryAt: next}); err != nil {
 			return fmt.Errorf("insert %s message: %w", ch.name, err)
 		}
 	}

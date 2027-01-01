@@ -31,7 +31,7 @@ type Message struct {
 	ExpiresAt  string  `json:"expiresAt"`
 }
 
-func orNil(s string) *string {
+func nilIfEmpty(s string) *string {
 	if s == "" {
 		return nil
 	}
@@ -89,7 +89,7 @@ func (s *Service) Messages(ctx context.Context, userID string) ([]Message, error
 		out = append(out, Message{
 			ID: m.ID, Category: m.Category, Template: m.Template,
 			Title: text.Render(text.Title, values), Body: text.Render(text.Body, values), ButtonText: text.Render(text.Button, values),
-			ImageURL: orNil(m.ImageUrl), Link: orNil(m.Link), ExpiresAt: time.UnixMilli(m.ExpiresAt).UTC().Format(time.RFC3339),
+			ImageURL: nilIfEmpty(m.ImageUrl), Link: nilIfEmpty(m.Link), ExpiresAt: time.UnixMilli(m.ExpiresAt).UTC().Format(time.RFC3339),
 		})
 	}
 	if len(done) > 0 {

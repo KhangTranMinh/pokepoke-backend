@@ -29,7 +29,7 @@ const (
 //
 // Handler chỉ biết interface này, không biết *Service cụ thể, để test handler riêng.
 type Lister interface {
-	List(ctx context.Context, offset, limit int) (Page, error)
+	List(ctx context.Context, offset, limit int) (ListPage, error)
 	Detail(ctx context.Context, id int64) (DetailView, error)
 	Search(ctx context.Context, q string, limit int) (SearchResult, error)
 }

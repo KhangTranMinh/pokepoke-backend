@@ -48,7 +48,7 @@ var (
 
 // Cards is TCGdex (implemented by *tcgdex.Client).
 type Cards interface {
-	Search(ctx context.Context, name string, page, pageSize int) ([]tcgdex.Brief, error)
+	Search(ctx context.Context, name string, page, pageSize int) ([]tcgdex.CardSummary, error)
 	Card(ctx context.Context, id string) (tcgdex.Card, error)
 	Image(ctx context.Context, base string) ([]byte, error)
 }

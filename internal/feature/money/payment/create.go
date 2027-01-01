@@ -22,6 +22,13 @@ type Created struct {
 	CheckoutURL string `json:"checkoutUrl"`
 }
 
+// createRequest is what the app asks to buy.
+type createRequest struct {
+	userID, requestID, productID string
+	kind                         string
+	price, credits               int64
+}
+
 // Create opens a payment of productID, or returns one there already is (isNew
 // false): the one of requestID, or the open one reuse picks. A user has at most
 // one open payment. ErrUnknownProduct, ErrSubscriptionExists,
@@ -31,77 +38,11 @@ func (s *Service) Create(ctx context.Context, userID, requestID, productID strin
 	if !ok {
 		return Created{}, false, ErrUnknownProduct
 	}
-	id, err := uuid.NewV7()
-	if err != nil {
-		return Created{}, false, fmt.Errorf("generate payment id: %w", err)
-	}
-	client := httpx.ClientFrom(ctx)
+	req := createRequest{userID: userID, requestID: requestID, productID: productID, kind: kind, price: price, credits: credits}
 	var p db.Payment
 	err = s.store.InTx(ctx, func(tx *sql.Tx) error {
-		exists, err := db.UserExistsTx(ctx, tx, userID)
-		if err != nil {
-			return err
-		}
-		if !exists {
-			return credit.ErrUnknownUser
-		}
-		old, found, err := db.PaymentByRequestTx(ctx, tx, userID, requestID)
-		if err != nil {
-			return err
-		}
-		if found {
-			p = old
-			// The signing key changed since: give the payment a link that works.
-			if h := tokenHash(s.token(p.ID)); h != p.TokenHash {
-				p.TokenHash = h
-				return db.UpdatePaymentTx(ctx, tx, p)
-			}
-			return nil
-		}
-		now := s.clk.Now()
-		open, err := db.OpenPaymentsTx(ctx, tx, userID)
-		if err != nil {
-			return err
-		}
-		for _, o := range open {
-			if o.Status == PaymentProcessing { // money may be on its way: no second payment
-				p = o
-				return nil
-			}
-		}
-		if kind == KindSubscriptionPurchase {
-			sub, found, err := db.SubscriptionTx(ctx, tx, userID)
-			if err != nil {
-				return err
-			}
-			if decidePurchase(sub, found, productID, now) == purchaseRefuse {
-				return ErrSubscriptionExists
-			}
-		}
-		reused, err := s.reuse(ctx, tx, open, db.Payment{
-			RequestID: requestID, ProductID: productID, AmountVND: price, Credits: credits,
-		}, now)
-		if err != nil {
-			return err
-		}
-		if reused != nil {
-			p = *reused
-			return nil
-		}
-		p = db.Payment{
-			ID: id.String(), UserID: userID, RequestID: requestID, Kind: kind, ProductID: productID,
-			AmountVND: price, Credits: credits, Status: PaymentPending, TokenHash: tokenHash(s.token(id.String())),
-			InstallationID: client.InstallationID, SessionID: client.SessionID,
-			CreatedAt: now.UnixMilli(), ExpiresAt: now.Add(PaymentTTL).UnixMilli(), UpdatedAt: now.UnixMilli(),
-		}
-		isNew = true
-		if err := db.InsertPaymentTx(ctx, tx, p); err != nil {
-			return err
-		}
-		return s.events.Record(ctx, tx, events.Event{
-			Name: events.PaymentCreated, UserID: userID, InstallationID: client.InstallationID, SessionID: client.SessionID,
-			Properties: map[string]any{"kind": kind, "productId": productID},
-		})
+		p, isNew, err = s.createTx(ctx, tx, req)
+		return err
 	})
 	if err != nil {
 		return Created{}, false, fmt.Errorf("create payment: %w", err)
@@ -111,6 +52,99 @@ func (s *Service) Create(ctx context.Context, userID, requestID, productID strin
 		return Created{}, false, err
 	}
 	return Created{Payment: v, CheckoutURL: s.cfg.BaseURL + pagePrefix + s.token(p.ID)}, isNew, nil
+}
+
+// createTx picks the payment of req, in this order: the one this request already
+// made, one whose money may be on its way, an open one, a new one.
+func (s *Service) createTx(ctx context.Context, tx *sql.Tx, req createRequest) (p db.Payment, isNew bool, err error) {
+	exists, err := db.UserExistsTx(ctx, tx, req.userID)
+	if err != nil {
+		return p, false, err
+	}
+	if !exists {
+		return p, false, credit.ErrUnknownUser
+	}
+	p, found, err := s.sameRequest(ctx, tx, req)
+	if err != nil || found {
+		return p, false, err
+	}
+	now := s.clk.Now()
+	open, err := db.OpenPaymentsTx(ctx, tx, req.userID)
+	if err != nil {
+		return p, false, err
+	}
+	for _, o := range open {
+		if o.Status == PaymentProcessing { // money may be on its way: no second payment
+			return o, false, nil
+		}
+	}
+	if err := checkPurchase(ctx, tx, req, now); err != nil {
+		return p, false, err
+	}
+	reused, err := s.reuse(ctx, tx, open, db.Payment{
+		RequestID: req.requestID, ProductID: req.productID, AmountVND: req.price, Credits: req.credits,
+	}, now)
+	if err != nil {
+		return p, false, err
+	}
+	if reused != nil {
+		return *reused, false, nil
+	}
+	p, err = s.insertPayment(ctx, tx, req, now)
+	return p, true, err
+}
+
+// sameRequest finds the payment an earlier call with the request id of req made.
+func (s *Service) sameRequest(ctx context.Context, tx *sql.Tx, req createRequest) (db.Payment, bool, error) {
+	p, found, err := db.PaymentByRequestTx(ctx, tx, req.userID, req.requestID)
+	if err != nil || !found {
+		return db.Payment{}, false, err
+	}
+	// The signing key changed since: give the payment a link that works.
+	if h := tokenHash(s.token(p.ID)); h != p.TokenHash {
+		p.TokenHash = h
+		if err := db.UpdatePaymentTx(ctx, tx, p); err != nil {
+			return db.Payment{}, false, err
+		}
+	}
+	return p, true, nil
+}
+
+// checkPurchase refuses a plan the user already has.
+func checkPurchase(ctx context.Context, tx *sql.Tx, req createRequest, now time.Time) error {
+	if req.kind != KindSubscriptionPurchase {
+		return nil
+	}
+	sub, found, err := db.SubscriptionTx(ctx, tx, req.userID)
+	if err != nil {
+		return err
+	}
+	if decidePurchase(sub, found, req.productID, now) == purchaseRefuse {
+		return ErrSubscriptionExists
+	}
+	return nil
+}
+
+// insertPayment stores a new payment of req and its event.
+func (s *Service) insertPayment(ctx context.Context, tx *sql.Tx, req createRequest, now time.Time) (db.Payment, error) {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return db.Payment{}, fmt.Errorf("generate payment id: %w", err)
+	}
+	client := httpx.ClientFrom(ctx)
+	p := db.Payment{
+		ID: id.String(), UserID: req.userID, RequestID: req.requestID, Kind: req.kind, ProductID: req.productID,
+		AmountVND: req.price, Credits: req.credits, Status: PaymentPending, TokenHash: tokenHash(s.token(id.String())),
+		InstallationID: client.InstallationID, SessionID: client.SessionID,
+		CreatedAt: now.UnixMilli(), ExpiresAt: now.Add(PaymentTTL).UnixMilli(), UpdatedAt: now.UnixMilli(),
+	}
+	if err := db.InsertPaymentTx(ctx, tx, p); err != nil {
+		return db.Payment{}, err
+	}
+	return p, s.events.Record(ctx, tx, events.Event{
+		Name: events.PaymentCreated, UserID: req.userID, InstallationID: client.InstallationID, SessionID: client.SessionID,
+		Properties: map[string]any{"kind": req.kind, "productId": req.productID},
+	})
 }
 
 // reuse gives the open payment of the same purchase as want a new start: full

@@ -28,8 +28,8 @@ type Cards interface {
 	Cards(ctx context.Context) ([]db.VirtualCard, error)
 	Card(ctx context.Context, id int64) (db.VirtualCard, bool, error)
 	History(ctx context.Context, cardID, beforeID int64, limit int) ([]db.VirtualCardEntry, int64, error)
-	TopUp(ctx context.Context, cardID, amount int64, nonce, actor, requestID string) (payment.Change, error)
-	Reset(ctx context.Context, cardID int64, nonce, actor, requestID string) (payment.Change, error)
+	TopUp(ctx context.Context, cardID, amount int64, nonce, actor, requestID string) (payment.CardAdjustment, error)
+	Reset(ctx context.Context, cardID int64, nonce, actor, requestID string) (payment.CardAdjustment, error)
 }
 
 // Deps is what the page needs.

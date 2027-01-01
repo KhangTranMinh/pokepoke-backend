@@ -19,9 +19,9 @@ const (
 	noticeCodeRequired = "code_required"
 )
 
-// change reads payment id inside a write transaction, lets fn change it and
+// updatePayment reads payment id inside a write transaction, lets fn change it and
 // stores it. errStale from fn leaves everything as it is and is not an error.
-func (s *Service) change(ctx context.Context, id string, fn func(tx *sql.Tx, p *db.Payment) error) error {
+func (s *Service) updatePayment(ctx context.Context, id string, fn func(tx *sql.Tx, p *db.Payment) error) error {
 	err := s.store.InTx(ctx, func(tx *sql.Tx) error {
 		p, ok, err := db.PaymentTx(ctx, tx, id)
 		if err != nil {
@@ -42,9 +42,9 @@ func (s *Service) change(ctx context.Context, id string, fn func(tx *sql.Tx, p *
 	return err
 }
 
-// open reports whether p can still be paid by the form made after `seen` wrong
+// checkOpen reports whether p can still be paid by the form made after `seen` wrong
 // tries (-1 = whatever the form).
-func (s *Service) open(p db.Payment, seen int64) error {
+func (s *Service) checkOpen(p db.Payment, seen int64) error {
 	if s.status(p) != PaymentPending || (seen >= 0 && p.Failures != seen) {
 		return errStale
 	}
@@ -64,7 +64,7 @@ func failTry(p *db.Payment) {
 // the failure count the form was made with. The card details go no further than
 // Gateway.Verify.
 func (s *Service) PayWithCard(ctx context.Context, p db.Payment, seen int64, d Details) error {
-	if s.open(p, seen) != nil {
+	if s.checkOpen(p, seen) != nil {
 		return nil
 	}
 	card, err := s.gateway.Verify(ctx, d)
@@ -77,8 +77,8 @@ func (s *Service) PayWithCard(ctx context.Context, p db.Payment, seen int64, d D
 	case err != nil:
 		return fmt.Errorf("pay: %w", err)
 	}
-	return s.change(ctx, p.ID, func(tx *sql.Tx, p *db.Payment) error {
-		if err := s.open(*p, seen); err != nil {
+	return s.updatePayment(ctx, p.ID, func(tx *sql.Tx, p *db.Payment) error {
+		if err := s.checkOpen(*p, seen); err != nil {
 			return err
 		}
 		if notice != "" {
@@ -93,8 +93,8 @@ func (s *Service) PayWithCard(ctx context.Context, p db.Payment, seen int64, d D
 // PayWithCode is the one-time code form of the page.
 func (s *Service) PayWithCode(ctx context.Context, p db.Payment, seen int64, code string) error {
 	code = strings.TrimSpace(code)
-	return s.change(ctx, p.ID, func(tx *sql.Tx, p *db.Payment) error {
-		if err := s.open(*p, seen); err != nil {
+	return s.updatePayment(ctx, p.ID, func(tx *sql.Tx, p *db.Payment) error {
+		if err := s.checkOpen(*p, seen); err != nil {
 			return err
 		}
 		if p.CardID == 0 {
@@ -110,8 +110,8 @@ func (s *Service) PayWithCode(ctx context.Context, p db.Payment, seen int64, cod
 
 // Cancel is the cancel button of the page.
 func (s *Service) Cancel(ctx context.Context, p db.Payment) error {
-	return s.change(ctx, p.ID, func(_ *sql.Tx, p *db.Payment) error {
-		if err := s.open(*p, -1); err != nil {
+	return s.updatePayment(ctx, p.ID, func(_ *sql.Tx, p *db.Payment) error {
+		if err := s.checkOpen(*p, -1); err != nil {
 			return err
 		}
 		p.Status, p.CardID, p.Notice = PaymentCanceled, 0, ""
@@ -121,8 +121,8 @@ func (s *Service) Cancel(ctx context.Context, p db.Payment) error {
 
 // ChangeCard leaves the code step to type another card.
 func (s *Service) ChangeCard(ctx context.Context, p db.Payment) error {
-	return s.change(ctx, p.ID, func(_ *sql.Tx, p *db.Payment) error {
-		if err := s.open(*p, -1); err != nil {
+	return s.updatePayment(ctx, p.ID, func(_ *sql.Tx, p *db.Payment) error {
+		if err := s.checkOpen(*p, -1); err != nil {
 			return err
 		}
 		p.CardID, p.Notice = 0, ""

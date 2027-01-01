@@ -139,7 +139,7 @@ func (e *env) start() {
 	e.svc = payment.NewService(d, gateway, e.credits, events.NewService(d, e.clk),
 		payment.Config{BaseURL: baseURL, LinkSecret: []byte(e.secret)}, e.clk, log)
 	e.handler = server.NewHandler(log, d, payment.NewHandler(e.svc, tokenIsUser{}, e.flags, log).Register,
-		payment.NewPage(e.svc, offered, false, e.clk, log).Register)
+		payment.NewPayPage(e.svc, offered, false, e.clk, log).Register)
 }
 
 func (e *env) count(query string, args ...any) int64 {

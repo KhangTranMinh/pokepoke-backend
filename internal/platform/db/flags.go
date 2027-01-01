@@ -71,7 +71,7 @@ func flagValues(r sqlc.FeatureFlag) FlagValues {
 	}
 }
 
-func boolInt(b bool) int64 {
+func boolToInt(b bool) int64 {
 	if b {
 		return 1
 	}
@@ -126,7 +126,7 @@ func (d *DB) SaveFeatureFlag(ctx context.Context, c FlagChange, v FlagValues) (o
 		return old, false, nil
 	}
 	if err := q.UpsertFeatureFlag(ctx, sqlc.UpsertFeatureFlagParams{
-		Key: c.Key, Enabled: boolInt(v.Enabled), Android: boolInt(v.Android), Ios: boolInt(v.IOS),
+		Key: c.Key, Enabled: boolToInt(v.Enabled), Android: boolToInt(v.Android), Ios: boolToInt(v.IOS),
 		MinAndroidVersion: v.MinAndroid, MinIosVersion: v.MinIOS, Percent: int64(v.Percent),
 		UpdatedAt: c.ChangedAt, UpdatedBy: c.ChangedBy,
 	}); err != nil {
