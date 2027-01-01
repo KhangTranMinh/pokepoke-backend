@@ -12,6 +12,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/flags"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 )
 
 type campaignRow struct {
@@ -46,7 +47,7 @@ func vietnam(t time.Time) string {
 	if t.IsZero() {
 		return ""
 	}
-	return t.In(journey.Zone).Format("2 Jan 2006 15:04")
+	return t.In(clock.Vietnam).Format("2 Jan 2006 15:04")
 }
 
 // campaignWhen is when a campaign sends, in words.

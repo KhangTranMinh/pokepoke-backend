@@ -35,7 +35,7 @@ import (
 type services struct {
 	// Người dùng
 	auth       *auth.Service
-	accounts   *account.Service // tìm tài khoản, cho /admin
+	accounts   *account.Service // tìm và đếm tài khoản, cho /admin
 	favourites *favourite.Service
 	heartbeat  *heartbeat.Service
 	looks      *appearance.Service
@@ -53,12 +53,13 @@ type services struct {
 	payments *payment.Service
 
 	// CRM
-	events     *events.Service
-	journeys   *journey.Service
-	segments   *segment.Service
-	campaigns  *campaign.Service
-	pushTokens *push.Tokens
-	sender     push.Sender
+	events      *events.Service
+	journeys    *journey.Service
+	segments    *segment.Service
+	campaigns   *campaign.Service
+	pushTokens  *push.Tokens
+	pushHistory *push.History // lịch sử gửi, cho /admin
+	sender      push.Sender
 
 	// Phát hành
 	apps     *appconfig.Service
@@ -87,7 +88,7 @@ func newServices(ctx context.Context, cfg config.Config, database *db.DB, logger
 	if s.auth, err = newAuth(cfg, database, s.events, logger); err != nil {
 		return nil, err
 	}
-	s.accounts = account.NewService(database)
+	s.accounts = account.NewService(database, clk)
 	s.favourites = favourite.NewService(database, s.pokemon, clk)
 	s.heartbeat = heartbeat.NewService(database, clk)
 
@@ -175,6 +176,7 @@ func (s *services) addCRM(ctx context.Context, cfg config.Config, database *db.D
 	s.events.Listen(s.campaigns.OnEvent)
 	s.events.OnPushOpened(s.campaigns.PushOpened)
 	s.pushTokens = push.NewTokens(database, clk)
+	s.pushHistory = push.NewHistory(database, clk)
 	// Không có cấu hình FCM (local, CI): sender chỉ ghi log. Có PUSH_TOPICS thì FCM bắt buộc phải chạy được.
 	s.sender, err = pushSender(ctx, cfg, logger)
 	return err

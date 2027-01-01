@@ -8,6 +8,7 @@ package journeys
 import (
 	"context"
 	"embed"
+	"html/template"
 	"net/http"
 	"time"
 
@@ -78,7 +79,7 @@ type Page struct {
 
 // NewPage parses the templates of the page.
 func NewPage(site *sharedui.Site, d Deps) (*Page, error) {
-	screen, err := site.Screen("journeys", files, sharedui.Options{Columns: Columns()})
+	screen, err := site.Screen("journeys", files, sharedui.Options{Columns: Columns(), Funcs: template.FuncMap{"steplabel": journey.Label}})
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +163,7 @@ func (h *Page) renderJourneys(w http.ResponseWriter, r *http.Request, status int
 
 	switch v.View {
 	case viewFlow:
-		d.Starts = form.StepOptions(v.Start, "")
+		d.Starts = form.Labelled(v.Start, "", journey.Steps(), journey.Label)
 		dir := "next"
 		if v.Reverse {
 			dir = "back"

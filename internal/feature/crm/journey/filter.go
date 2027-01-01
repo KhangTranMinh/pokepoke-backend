@@ -2,6 +2,8 @@ package journey
 
 import (
 	"time"
+
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 )
 
 // Limits of the date filter.
@@ -29,9 +31,9 @@ type Filter struct {
 // NewFilter reads a filter from form values: missing or bad days give the last
 // DefaultDays days, a range longer than MaxDays keeps its end.
 func NewFilter(get func(string) string, now time.Time) Filter {
-	today := day(now.In(Zone))
+	today := day(now.In(clock.Vietnam))
 	parse := func(name string, fallback time.Time) time.Time {
-		t, err := time.ParseInLocation(dayLayout, get(name), Zone)
+		t, err := time.ParseInLocation(dayLayout, get(name), clock.Vietnam)
 		if err != nil || t.Year() < 2000 || t.Year() > 2999 {
 			return fallback
 		}
@@ -64,8 +66,8 @@ func day(t time.Time) time.Time {
 
 // Bounds is the filter's range as [since, until) in epoch millis.
 func (f Filter) Bounds() (since, until int64) {
-	from, _ := time.ParseInLocation(dayLayout, f.From, Zone) // made by NewFilter
-	to, _ := time.ParseInLocation(dayLayout, f.To, Zone)
+	from, _ := time.ParseInLocation(dayLayout, f.From, clock.Vietnam) // made by NewFilter
+	to, _ := time.ParseInLocation(dayLayout, f.To, clock.Vietnam)
 	return from.UnixMilli(), to.AddDate(0, 0, 1).UnixMilli()
 }
 

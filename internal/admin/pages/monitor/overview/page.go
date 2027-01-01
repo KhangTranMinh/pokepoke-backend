@@ -20,12 +20,20 @@ import (
 //go:embed *.html
 var files embed.FS
 
-// Source is the data the overview shows.
-type Source interface {
-	CatalogSynced(ctx context.Context) (bool, error)
-	AdminCatalogStats(ctx context.Context) (db.CatalogStats, error)
-	CountActiveInstallations(ctx context.Context, sinceMillis int64) (int64, error)
-	PushCountsSince(ctx context.Context, sinceMillis int64) (db.PushCounts, error)
+// Catalog is the state of the Pokémon data (implemented by *pokemon.Service).
+type Catalog interface {
+	Synced(ctx context.Context) (bool, error)
+	Stats(ctx context.Context) (db.CatalogStats, error)
+}
+
+// Devices counts the installations (implemented by *heartbeat.Service).
+type Devices interface {
+	CountActive(ctx context.Context, d time.Duration) (int64, error)
+}
+
+// Pushes counts the sends (implemented by *push.History).
+type Pushes interface {
+	Counts(ctx context.Context, d time.Duration) (db.PushCounts, error)
 }
 
 // Apps is the app version gate as the page reads it.
@@ -42,7 +50,9 @@ var platforms = []string{appconfig.Android, appconfig.IOS}
 
 // Deps is what the page needs.
 type Deps struct {
-	Source    Source
+	Catalog   Catalog
+	Devices   Devices
+	Pushes    Pushes
 	Apps      Apps
 	Machine   Machine
 	Jobs      *jobstatus.Registry
@@ -53,7 +63,9 @@ type Deps struct {
 // Page is the Overview page.
 type Page struct {
 	*sharedui.Screen
-	source    Source
+	catalog   Catalog
+	devices   Devices
+	pushes    Pushes
 	apps      Apps
 	machine   Machine
 	jobs      *jobstatus.Registry
@@ -67,7 +79,7 @@ func NewPage(site *sharedui.Site, d Deps) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Page{Screen: screen, source: d.Source, apps: d.Apps, machine: d.Machine, jobs: d.Jobs, startedAt: d.StartedAt, dbPath: d.DBPath}, nil
+	return &Page{Screen: screen, catalog: d.Catalog, devices: d.Devices, pushes: d.Pushes, apps: d.Apps, machine: d.Machine, jobs: d.Jobs, startedAt: d.StartedAt, dbPath: d.DBPath}, nil
 }
 
 // Routes registers the routes of the page.
@@ -109,25 +121,24 @@ func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var errs []string
-	src := h.source
-	if ok, err := src.CatalogSynced(ctx); err != nil {
+	if ok, err := h.catalog.Synced(ctx); err != nil {
 		h.LoadErr(r, "readiness", err, &errs)
 	} else {
 		d.Ready = ok
 	}
-	if c, err := src.AdminCatalogStats(ctx); err != nil {
+	if c, err := h.catalog.Stats(ctx); err != nil {
 		h.LoadErr(r, "catalog", err, &errs)
 	} else {
 		d.Catalog = c
 	}
 	var err error
-	if d.Active24h, err = src.CountActiveInstallations(ctx, now.Add(-24*time.Hour).UnixMilli()); err != nil {
+	if d.Active24h, err = h.devices.CountActive(ctx, 24*time.Hour); err != nil {
 		h.LoadErr(r, "devices 24h", err, &errs)
 	}
-	if d.Active7d, err = src.CountActiveInstallations(ctx, now.Add(-7*24*time.Hour).UnixMilli()); err != nil {
+	if d.Active7d, err = h.devices.CountActive(ctx, 7*24*time.Hour); err != nil {
 		h.LoadErr(r, "devices 7d", err, &errs)
 	}
-	if pc, err := src.PushCountsSince(ctx, now.Add(-24*time.Hour).UnixMilli()); err != nil {
+	if pc, err := h.pushes.Counts(ctx, 24*time.Hour); err != nil {
 		h.LoadErr(r, "push counts", err, &errs)
 	} else {
 		d.PushSent24h, d.PushFailed24h, d.PushPending24h = pc.Sent, pc.Failed, pc.Pending

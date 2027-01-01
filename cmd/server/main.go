@@ -100,7 +100,7 @@ func run() error {
 	// it runs before it.
 	defer svc.pokemon.Close()
 	routes := featureRoutes(cfg, svc, logger)
-	dash, err := adminRoutes(cfg, database, svc, monitoring{startedAt: startedAt, jobs: jobs, logs: logs, traffic: requests}, logger)
+	dash, err := adminRoutes(cfg, svc, monitoring{startedAt: startedAt, jobs: jobs, logs: logs, traffic: requests}, logger)
 	if err != nil {
 		return err
 	}

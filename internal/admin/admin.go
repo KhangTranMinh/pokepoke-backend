@@ -76,15 +76,16 @@ type (
 		overview.Apps
 		devices.Apps
 	}
-	// Source is the read-only data of the pages (*db.DB).
-	Source interface {
-		overview.Source
-		devices.Source
-		accounts.Source
-		push.Source
-		events.Source
-		chatbot.Source
-		appversions.Source
+	// Devices are the installations of the app (*heartbeat.Service).
+	Devices interface {
+		overview.Devices
+		accounts.Devices
+		devices.Devices
+	}
+	// PushHistory is what the push topics have sent (*push.History).
+	PushHistory interface {
+		overview.Pushes
+		push.History
 	}
 	// FeatureFlags are the feature flags (*flags.Service).
 	FeatureFlags interface {
@@ -97,8 +98,9 @@ type (
 		journeys.Credits
 		transactions.Credits
 	}
-	// Accounts finds user accounts (*account.Service).
+	// Accounts finds and counts user accounts (*account.Service).
 	Accounts interface {
+		accounts.Users
 		flags.Accounts
 		journeys.Accounts
 		credit.Accounts
@@ -150,18 +152,22 @@ type Config struct {
 	Transactions  transactions.Transactions
 	Subscriptions Subscriptions
 	// Chatbot answers the sentences tried on Chatbot; ChatbotCost is what the app would pay.
-	Chatbot     chatbot.Chatbot
-	ChatbotCost int64
-	Journeys    journeys.Journeys
-	Segments    Segments
-	Campaigns   campaigns.Campaigns
-	Source      Source
-	Traffic     traffic.Traffic
-	Machine     overview.Machine
-	Jobs        *jobstatus.Registry
-	Logs        *logbuf.Buffer
-	Clock       clock.Clock
-	Log         *slog.Logger
+	Chatbot      chatbot.Chatbot
+	ChatbotCost  int64
+	ChatbotStats chatbot.Stats
+	Journeys     journeys.Journeys
+	Segments     Segments
+	Campaigns    campaigns.Campaigns
+	Catalog      overview.Catalog // the Pokémon data
+	Devices      Devices
+	PushHistory  PushHistory
+	Events       events.Events
+	Traffic      traffic.Traffic
+	Machine      overview.Machine
+	Jobs         *jobstatus.Registry
+	Logs         *logbuf.Buffer
+	Clock        clock.Clock
+	Log          *slog.Logger
 }
 
 // route is one signed-in route of a page.
@@ -230,21 +236,21 @@ func (h *Handler) build(cfg Config) error {
 		p.Routes(func(pattern string, fn http.HandlerFunc) { h.routes = append(h.routes, route{pattern, fn}) })
 	}
 	add(home.NewPage(s))
-	add(overview.NewPage(s, overview.Deps{Source: cfg.Source, Apps: cfg.Apps, Machine: cfg.Machine, Jobs: cfg.Jobs, StartedAt: cfg.StartedAt, DBPath: cfg.DBPath}))
+	add(overview.NewPage(s, overview.Deps{Catalog: cfg.Catalog, Devices: cfg.Devices, Pushes: cfg.PushHistory, Apps: cfg.Apps, Machine: cfg.Machine, Jobs: cfg.Jobs, StartedAt: cfg.StartedAt, DBPath: cfg.DBPath}))
 	add(traffic.NewPage(s, traffic.Deps{Traffic: cfg.Traffic}))
 	add(logs.NewPage(s, logs.Deps{Buffer: cfg.Logs}))
-	add(push.NewPage(s, push.Deps{Source: cfg.Source, Jobs: cfg.Jobs, Topics: cfg.PushTopics}))
-	add(accounts.NewPage(s, accounts.Deps{Source: cfg.Source}))
-	add(devices.NewPage(s, devices.Deps{Source: cfg.Source, Apps: cfg.Apps}))
+	add(push.NewPage(s, push.Deps{History: cfg.PushHistory, Jobs: cfg.Jobs, Topics: cfg.PushTopics}))
+	add(accounts.NewPage(s, accounts.Deps{Users: cfg.Accounts, Devices: cfg.Devices}))
+	add(devices.NewPage(s, devices.Deps{Devices: cfg.Devices, Apps: cfg.Apps}))
 	add(quizzes.NewPage(s, quizzes.Deps{Quizzes: cfg.Quizzes}))
-	add(chatbot.NewPage(s, chatbot.Deps{Chatbot: cfg.Chatbot, Cost: cfg.ChatbotCost, Source: cfg.Source}))
+	add(chatbot.NewPage(s, chatbot.Deps{Chatbot: cfg.Chatbot, Cost: cfg.ChatbotCost, Stats: cfg.ChatbotStats}))
 	add(rewards.NewPage(s, rewards.Deps{Rewards: cfg.Rewards}))
-	add(events.NewPage(s, events.Deps{Source: cfg.Source}))
+	add(events.NewPage(s, events.Deps{Events: cfg.Events}))
 	add(journeys.NewPage(s, journeys.Deps{Journeys: cfg.Journeys, Credits: cfg.Credits, Accounts: cfg.Accounts, Plans: cfg.Subscriptions}))
 	add(segments.NewPage(s, segments.Deps{Segments: cfg.Segments}))
 	add(campaigns.NewPage(s, campaigns.Deps{Campaigns: cfg.Campaigns, Flags: cfg.Flags, Segments: cfg.Segments, Testers: cfg.Subscriptions}))
 	add(flags.NewPage(s, flags.Deps{Flags: cfg.Flags, Accounts: cfg.Accounts}))
-	add(appversions.NewPage(s, appversions.Deps{Apps: cfg.Apps, Source: cfg.Source}))
+	add(appversions.NewPage(s, appversions.Deps{Apps: cfg.Apps}))
 	add(credit.NewPage(s, credit.Deps{Credits: cfg.Credits, Accounts: cfg.Accounts}))
 	add(transactions.NewPage(s, transactions.Deps{Transactions: cfg.Transactions, Credits: cfg.Credits, Accounts: cfg.Accounts, Cards: cfg.Cards}))
 	add(subscriptions.NewPage(s, subscriptions.Deps{Subscriptions: cfg.Subscriptions, Accounts: cfg.Accounts}))

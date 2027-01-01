@@ -11,15 +11,10 @@ package journey
 import (
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
 )
-
-// Zone is the zone of the days of every filter and time on the page: Vietnam,
-// like the quiz's daily limit.
-var Zone = time.FixedZone("UTC+7", 7*60*60)
 
 const screenPrefix = "screen:"
 

@@ -45,7 +45,7 @@ func (h *Page) funnelView(r *http.Request, v journeyView, errs *[]string) *funne
 		if i < journey.FunnelMinSteps {
 			empty = ""
 		}
-		out.Picks = append(out.Picks, form.StepOptions(selected, empty))
+		out.Picks = append(out.Picks, form.Labelled(selected, empty, journey.Steps(), journey.Label))
 	}
 	if len(v.Steps) < journey.FunnelMinSteps {
 		*errs = append(*errs, "funnel (choose at least 2 steps)")

@@ -12,6 +12,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/appconfig"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 
@@ -126,7 +127,7 @@ func (b *builder) condition(n Node) error {
 	case TypeRegistered:
 		switch n.Op {
 		case OpOnOrAfter, OpBefore:
-			day, err := time.ParseInLocation(dayLayout, n.Value, journey.Zone)
+			day, err := time.ParseInLocation(dayLayout, n.Value, clock.Vietnam)
 			if err != nil {
 				return fmt.Errorf("registration date: %w", err)
 			}

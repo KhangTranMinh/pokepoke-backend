@@ -28,7 +28,7 @@ Tính năng xếp theo nhóm: `feature/<nhóm>/<tên>`. Test `internal/feature/s
 | Package | Làm gì | App dùng qua |
 |---|---|---|
 | `auth` | Đăng nhập Google, token, phiên, tài khoản | `/v1/auth/...`, `/v1/me` |
-| `account` | Tìm tài khoản theo id / email cho `/admin` | |
+| `account` | Tìm và đếm tài khoản cho `/admin` | |
 | `appearance` | Avatar Pokémon, khung, giao diện, icon app; phần gói còn cho dùng | `GET` / `PUT /v1/me/appearance` |
 | `favourite` | Pokémon yêu thích | `/v1/me/favourites` |
 | `heartbeat` | App báo đang hoạt động | `POST /v1/heartbeat` |
@@ -89,6 +89,19 @@ Năm khu, chia theo ai dùng (sau này phân quyền theo khu):
 | `money` | Credit, giao dịch, gói, thẻ thử |
 
 Code `.go` ở đây vẫn chạy trên server. Chỉ `.html`, `.css`, `.js` là phần trình duyệt nhận; ngoài `admin/`, repo chỉ còn một chỗ có giao diện web là trang trả tiền `feature/money/payment/templates/`.
+
+**Trang đi qua service, không đọc hay ghi database trực tiếp** (`tests/layers_test.go` kiểm):
+
+```
+App      →  API (feature/.../http.go)  ┐
+                                       ├→  service (feature/)  →  platform/db
+Browser  →  trang (admin/pages/)       ┘
+```
+
+- Trang: đọc form, gọi service, hiển thị. Nghiệp vụ và phép tính nằm ở service (số liệu cho admin: `stats.go`).
+- Trang được dùng kiểu dữ liệu như `db.User`, không được cầm `*db.DB`.
+- Ngoại lệ: log, traffic, máy chủ, job nền không phải nghiệp vụ nên trang Monitor đọc thẳng từ `platform/monitor`.
+- `sharedui` không biết tính năng nào.
 
 Tên hàm trong `pages/` và `auth/` cho biết nó có phải route không (`tests/handlers_test.go` kiểm):
 

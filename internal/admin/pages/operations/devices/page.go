@@ -6,7 +6,6 @@ import (
 	"embed"
 	"net/http"
 	"net/url"
-	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
@@ -18,10 +17,10 @@ import (
 //go:embed *.html
 var files embed.FS
 
-// Source is the installations the page shows.
-type Source interface {
-	InstallationBreakdown(ctx context.Context, now time.Time) ([]db.BreakdownRow, error)
-	ListInstallations(ctx context.Context, platform, flavor string, limit, offset int) ([]db.InstallationRow, int64, error)
+// Devices is the installations of the app (implemented by *heartbeat.Service).
+type Devices interface {
+	Breakdown(ctx context.Context) ([]db.BreakdownRow, error)
+	List(ctx context.Context, platform, flavor string, limit, offset int) ([]db.InstallationRow, int64, error)
 }
 
 // Apps is the app version gate as the page reads it.
@@ -31,15 +30,15 @@ type Apps interface {
 
 // Deps is what the page needs.
 type Deps struct {
-	Source Source
-	Apps   Apps
+	Devices Devices
+	Apps    Apps
 }
 
 // Page is the Devices page.
 type Page struct {
 	*sharedui.Screen
-	source Source
-	apps   Apps
+	devices Devices
+	apps    Apps
 }
 
 // NewPage parses the templates of the page.
@@ -48,7 +47,7 @@ func NewPage(site *sharedui.Site, d Deps) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Page{Screen: screen, source: d.Source, apps: d.Apps}, nil
+	return &Page{Screen: screen, devices: d.Devices, apps: d.Apps}, nil
 }
 
 // Routes registers the routes of the page.
@@ -84,12 +83,12 @@ func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	}
 	var errs []string
 	var err error
-	if d.Breakdown, err = h.source.InstallationBreakdown(ctx, h.Clock.Now()); err != nil {
+	if d.Breakdown, err = h.devices.Breakdown(ctx); err != nil {
 		h.LoadErr(r, "device counts", err, &errs)
 	}
 	d.Totals, d.Shares = summarise(d.Breakdown)
 	pg := table.PageParam(r)
-	rows, total, err := h.source.ListInstallations(ctx, d.Platform, d.Flavor, table.PageSize, (pg-1)*table.PageSize)
+	rows, total, err := h.devices.List(ctx, d.Platform, d.Flavor, table.PageSize, (pg-1)*table.PageSize)
 	if err != nil {
 		h.LoadErr(r, "devices", err, &errs)
 	}

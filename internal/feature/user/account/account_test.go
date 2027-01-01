@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/user/account"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 
@@ -20,7 +21,7 @@ func TestService_FindsAccountsByIDAndExactEmail(t *testing.T) {
 	if err := d.CreateUser(t.Context(), db.NewUser{ID: "u1", Email: "u1@example.com", DisplayName: "Ash", CreatedAt: 1}); err != nil {
 		t.Fatal(err)
 	}
-	svc := account.NewService(d)
+	svc := account.NewService(d, clock.RealClock{})
 
 	for email, want := range map[string]bool{" U1@Example.com ": true, "u1": false, "x@y.z": false} {
 		if u, ok, err := svc.UserByEmail(t.Context(), email); err != nil || ok != want || (ok && u.ID != "u1") {

@@ -9,7 +9,6 @@ import (
 	"embed"
 	"net/http"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
@@ -29,16 +28,16 @@ type Chatbot interface {
 	Rules() []bot.Rule
 }
 
-// Source is the counts of answered intents.
-type Source interface {
-	ChatbotIntentCounts(ctx context.Context, daySince, weekSince int64) ([]db.ChatbotIntentCount, error)
+// Stats counts the answered intents (implemented by *chatbot.Service).
+type Stats interface {
+	IntentCounts(ctx context.Context) ([]db.ChatbotIntentCount, error)
 }
 
 // Deps is what the page needs.
 type Deps struct {
 	Chatbot Chatbot
 	Cost    int64
-	Source  Source
+	Stats   Stats
 }
 
 // Page is the Chatbot page.
@@ -46,7 +45,7 @@ type Page struct {
 	*sharedui.Screen
 	engine Chatbot
 	cost   int64
-	source Source
+	stats  Stats
 }
 
 // NewPage parses the templates of the page.
@@ -55,7 +54,7 @@ func NewPage(site *sharedui.Site, d Deps) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Page{Screen: screen, engine: d.Chatbot, cost: d.Cost, source: d.Source}, nil
+	return &Page{Screen: screen, engine: d.Chatbot, cost: d.Cost, stats: d.Stats}, nil
 }
 
 // Routes registers the routes of the page.
@@ -85,9 +84,8 @@ type chatbotData struct {
 func (h *Page) renderChatbot(w http.ResponseWriter, r *http.Request, status int, d chatbotData) {
 	d.CSRF, d.MaxText, d.Rules = h.SessionCSRF(r), bot.MaxTextRunes, h.engine.Rules()
 	var errs []string
-	now := h.Clock.Now()
 	var err error
-	d.Counts, err = h.source.ChatbotIntentCounts(r.Context(), now.Add(-24*time.Hour).UnixMilli(), now.Add(-7*24*time.Hour).UnixMilli())
+	d.Counts, err = h.stats.IntentCounts(r.Context())
 	if err != nil {
 		h.LoadErr(r, "chatbot counts", err, &errs)
 	}

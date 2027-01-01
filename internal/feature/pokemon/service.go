@@ -48,6 +48,8 @@ type Store interface {
 	GetDetail(ctx context.Context, id int64) (db.DetailRecord, bool, error)
 	SaveDetail(ctx context.Context, id int64, payload string, fetchedAt int64, typesJSON string) error
 	MissingDetailIDs(ctx context.Context) ([]int64, error)
+	CatalogSynced(ctx context.Context) (bool, error)
+	AdminCatalogStats(ctx context.Context) (db.CatalogStats, error)
 }
 
 // Item is one entry of the list response (api.md §3.1).

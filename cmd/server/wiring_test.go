@@ -53,7 +53,7 @@ func wire(t *testing.T, extra map[string]string) (http.Handler, []job) {
 		t.Fatal(err)
 	}
 	t.Cleanup(svc.pokemon.Close)
-	dash, err := adminRoutes(cfg, database, svc, monitoring{}, log)
+	dash, err := adminRoutes(cfg, svc, monitoring{}, log)
 	if err != nil {
 		t.Fatal(err)
 	}

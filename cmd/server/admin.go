@@ -8,7 +8,6 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/config"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/logbuf"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/machine"
@@ -25,7 +24,7 @@ type monitoring struct {
 }
 
 // adminRoutes tạo dashboard web /admin cho người vận hành. Không có mật khẩu thì không đăng ký route nào (404).
-func adminRoutes(cfg config.Config, database *db.DB, s *services, m monitoring, logger *slog.Logger) ([]server.Route, error) {
+func adminRoutes(cfg config.Config, s *services, m monitoring, logger *slog.Logger) ([]server.Route, error) {
 	if cfg.AdminPasswordHash == "" {
 		logger.Warn("ADMIN_PASSWORD_HASH not set: /admin is disabled (404)")
 		return nil, nil
@@ -39,9 +38,10 @@ func adminRoutes(cfg config.Config, database *db.DB, s *services, m monitoring, 
 		Env: cfg.Env, Version: version, BaseURL: cfg.PublicBaseURL, DBPath: cfg.DBPath,
 		StartedAt: m.startedAt, Jobs: m.jobs, Logs: m.logs, Traffic: m.traffic,
 		Machine: machine.Reader{DBPath: cfg.DBPath, BackupStatusFile: cfg.BackupStatusFile},
-		Source:  database, PushTopics: topics, Apps: s.apps, Flags: s.features,
+		Catalog: s.pokemon, Devices: s.heartbeat, PushHistory: s.pushHistory, Events: s.events,
+		PushTopics: topics, Apps: s.apps, Flags: s.features,
 		Accounts: s.accounts, Credits: s.credits, Cards: s.gateway, Transactions: s.payments, Subscriptions: s.payments,
-		Quizzes: s.quizzes, Rewards: s.shop, Chatbot: s.chatbotEngine, ChatbotCost: cfg.ChatbotCreditCost,
+		Quizzes: s.quizzes, Rewards: s.shop, Chatbot: s.chatbotEngine, ChatbotCost: cfg.ChatbotCreditCost, ChatbotStats: s.chatbot,
 		Journeys: s.journeys, Segments: s.segments, Campaigns: s.campaigns,
 		Clock: clock.RealClock{}, Log: logger,
 	})

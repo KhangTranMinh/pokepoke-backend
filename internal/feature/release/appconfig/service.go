@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
@@ -74,6 +75,7 @@ type Store interface {
 	AppConfig(ctx context.Context) (map[string]db.AppValues, error)
 	SaveAppConfig(ctx context.Context, c db.AppConfigChange) (db.AppConfigChange, bool, error)
 	AppConfigHistory(ctx context.Context, limit int) ([]db.AppConfigChange, error)
+	InstallationBreakdown(ctx context.Context, now time.Time) ([]db.BreakdownRow, error)
 }
 
 // Service holds the rules in memory: they are read on every request. Save is

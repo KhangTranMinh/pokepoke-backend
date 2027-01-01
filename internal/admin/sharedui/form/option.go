@@ -1,7 +1,5 @@
 package form
 
-import "github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
-
 // Option is a choice of a select.
 type Option struct {
 	Value, Label string
@@ -17,15 +15,15 @@ func Choices(selected string, pairs ...[2]string) []Option {
 	return out
 }
 
-// StepOptions lists the journey steps; empty, when not "", is a first choice
-// of no step.
-func StepOptions(selected string, empty string) []Option {
+// Labelled makes options of values, each with its label; empty, when not "", is
+// a first choice of no value.
+func Labelled(selected, empty string, values []string, label func(string) string) []Option {
 	var out []Option
 	if empty != "" {
 		out = append(out, Option{Label: empty, Selected: selected == ""})
 	}
-	for _, s := range journey.Steps() {
-		out = append(out, Option{Value: s, Label: journey.Label(s), Selected: s == selected})
+	for _, v := range values {
+		out = append(out, Option{Value: v, Label: label(v), Selected: v == selected})
 	}
 	return out
 }
