@@ -18,7 +18,7 @@ import (
 
 // Found is a card of a search. RewardID is set when it already is a reward.
 type Found struct {
-	tcgdex.Brief
+	tcgdex.CardSummary
 	RewardID int64
 }
 
@@ -46,7 +46,7 @@ func (s *Service) Search(ctx context.Context, name string, page int) (found []Fo
 		return nil, false, err
 	}
 	for _, c := range cards {
-		found = append(found, Found{Brief: c, RewardID: have[c.ID]})
+		found = append(found, Found{CardSummary: c, RewardID: have[c.ID]})
 	}
 	return found, len(cards) == SearchPage, nil
 }

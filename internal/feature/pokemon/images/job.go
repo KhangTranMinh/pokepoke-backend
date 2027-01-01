@@ -42,11 +42,11 @@ type Files interface {
 // Result summarises one pass.
 type Result struct{ Cached, Missing, Failed int }
 
-// Job downloads every pending image in catalog order (first page first), then
+// DownloadJob downloads every pending image in catalog order (first page first), then
 // idles and checks again, so ids added by a later catalog sync get their
 // images too. 404 -> missing; any other failure leaves the id pending and is
 // retried on a later pass.
-type Job struct {
+type DownloadJob struct {
 	Repo    Repo
 	Source  Source
 	Files   Files
@@ -60,7 +60,7 @@ type Job struct {
 
 // Run blocks until ctx is cancelled. Run it in a goroutine and wait for it
 // before closing the database.
-func (j *Job) Run(ctx context.Context) {
+func (j *DownloadJob) Run(ctx context.Context) {
 	j.Status.Register(JobName)
 	for {
 		j.Status.Start(JobName)
@@ -97,7 +97,7 @@ func (j *Job) Run(ctx context.Context) {
 }
 
 // RunOnce makes one pass over the pending images.
-func (j *Job) RunOnce(ctx context.Context) (Result, error) {
+func (j *DownloadJob) RunOnce(ctx context.Context) (Result, error) {
 	ids, err := j.Repo.PendingImageIDs(ctx, pendingBatch)
 	if err != nil {
 		return Result{}, err
@@ -148,7 +148,7 @@ feed:
 }
 
 // one downloads, stores and records a single image. ErrNotFound marks it missing.
-func (j *Job) one(ctx context.Context, id int64) error {
+func (j *DownloadJob) one(ctx context.Context, id int64) error {
 	art, err := j.Source.Fetch(ctx, id)
 	if errors.Is(err, ErrNotFound) {
 		if serr := j.Repo.SetImageStatus(ctx, id, StatusMissing); serr != nil {

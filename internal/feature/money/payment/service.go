@@ -77,8 +77,8 @@ var (
 	errStale = errors.New("payment: nothing to do")
 )
 
-// Repository is the persistence the service needs (implemented by *db.DB).
-type Repository interface {
+// Store is the persistence the service needs (implemented by *db.DB).
+type Store interface {
 	InTx(ctx context.Context, fn func(tx *sql.Tx) error) error
 	Payment(ctx context.Context, id string) (db.Payment, bool, error)
 	PaymentByTokenHash(ctx context.Context, hash string) (db.Payment, bool, error)
@@ -118,7 +118,7 @@ type Config struct {
 
 // Service runs the payments.
 type Service struct {
-	store   Repository
+	store   Store
 	gateway Gateway
 	credits Credits
 	events  Recorder
@@ -129,7 +129,7 @@ type Service struct {
 }
 
 // NewService builds the service.
-func NewService(store Repository, gateway Gateway, credits Credits, recorder Recorder, cfg Config, clk clock.Clock, log *slog.Logger) *Service {
+func NewService(store Store, gateway Gateway, credits Credits, recorder Recorder, cfg Config, clk clock.Clock, log *slog.Logger) *Service {
 	mac := hmac.New(sha256.New, cfg.LinkSecret)
 	mac.Write([]byte("pokepoke/pay-link/v1"))
 	return &Service{store: store, gateway: gateway, credits: credits, events: recorder, cfg: cfg, linkKey: mac.Sum(nil), clk: clk, log: log}

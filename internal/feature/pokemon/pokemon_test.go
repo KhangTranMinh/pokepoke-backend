@@ -111,12 +111,12 @@ func get(h http.Handler, target string, hdr ...string) *httptest.ResponseRecorde
 	return rec
 }
 
-func decodePage(t *testing.T, rec *httptest.ResponseRecorder) Page {
+func decodePage(t *testing.T, rec *httptest.ResponseRecorder) ListPage {
 	t.Helper()
 	if rec.Code != 200 {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
-	var p Page
+	var p ListPage
 	if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +334,7 @@ func TestListHandler_StoreErrorReturns500WithoutDetails(t *testing.T) {
 
 type failingLister struct{ err error }
 
-func (f failingLister) List(context.Context, int, int) (Page, error) { return Page{}, f.err }
+func (f failingLister) List(context.Context, int, int) (ListPage, error) { return ListPage{}, f.err }
 func (f failingLister) Search(context.Context, string, int) (SearchResult, error) {
 	return SearchResult{}, f.err
 }
@@ -368,12 +368,12 @@ func TestReady_Flips503To200AfterFirstSync(t *testing.T) {
 
 // --- Job ---
 
-func newJob(e *env, interval, retry time.Duration) *Job {
-	return &Job{Syncer: e.svc, Interval: interval, RetryInterval: retry, Log: quiet}
+func newJob(e *env, interval, retry time.Duration) *SyncJob {
+	return &SyncJob{Syncer: e.svc, Interval: interval, RetryInterval: retry, Log: quiet}
 }
 
 // runJob starts j and returns a stop func that cancels and waits for Run.
-func runJob(t *testing.T, j *Job) (stop func()) {
+func runJob(t *testing.T, j *SyncJob) (stop func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
@@ -461,7 +461,7 @@ func (b blockingSyncer) SyncCatalog(ctx context.Context) error {
 
 func TestJob_CancelDuringSyncStopsPromptly(t *testing.T) {
 	b := blockingSyncer{started: make(chan struct{})}
-	stop := runJob(t, &Job{Syncer: b, Interval: time.Hour, RetryInterval: time.Hour, Log: quiet})
+	stop := runJob(t, &SyncJob{Syncer: b, Interval: time.Hour, RetryInterval: time.Hour, Log: quiet})
 	<-b.started
 	stop()
 }
@@ -475,7 +475,7 @@ func (d *dueErrSyncer) SyncCatalog(context.Context) error { d.calls.Add(1); retu
 
 func TestJob_DueCheckErrorStillSyncs(t *testing.T) {
 	s := &dueErrSyncer{}
-	stop := runJob(t, &Job{Syncer: s, Interval: time.Hour, RetryInterval: time.Hour, Log: quiet})
+	stop := runJob(t, &SyncJob{Syncer: s, Interval: time.Hour, RetryInterval: time.Hour, Log: quiet})
 	defer stop()
 	waitFor(t, "sync", func() bool { return s.calls.Load() >= 1 })
 }

@@ -64,13 +64,13 @@ func backgroundJobs(cfg config.Config, database *db.DB, s *services, status *job
 			Status:   status,
 		},
 		// 30 giây: tạo tin của chiến dịch, và gửi push cho từng user.
-		&campaign.Job{Service: s.campaigns, Interval: campaign.DefaultJobInterval, Log: logger, Status: status},
+		&campaign.EnrollJob{Service: s.campaigns, Interval: campaign.DefaultJobInterval, Log: logger, Status: status},
 		&campaign.PushJob{Service: s.campaigns, Sender: s.sender, Interval: campaign.DefaultJobInterval, Log: logger, Status: status},
 	}
 
 	// Đồng bộ danh mục từ PokeAPI; /health/ready trả 503 tới khi lần đồng bộ đầu tiên thành công.
 	if cfg.SyncEnabled {
-		jobs = append(jobs, &pokemon.Job{
+		jobs = append(jobs, &pokemon.SyncJob{
 			Syncer:        s.pokemon,
 			Interval:      pokemon.DefaultSyncInterval,
 			RetryInterval: pokemon.DefaultRetryInterval,
@@ -85,7 +85,7 @@ func backgroundJobs(cfg config.Config, database *db.DB, s *services, status *job
 	if cfg.ImageDir != "" {
 		jobs = append(jobs,
 			// Tải artwork và tạo thumbnail.
-			&images.Job{
+			&images.DownloadJob{
 				Repo:   database,
 				Source: images.HTTPSource{UA: "pokepoke-backend/" + version},
 				Files:  images.Store{Dir: cfg.ImageDir},

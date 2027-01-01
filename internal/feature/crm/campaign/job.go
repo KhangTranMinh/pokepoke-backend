@@ -73,8 +73,8 @@ func (s *Service) runCampaign(ctx context.Context, c sqlc.Campaign) error {
 	return errors.Join(errs...)
 }
 
-// Job runs RunOnce at startup and then every Interval.
-type Job struct {
+// EnrollJob runs RunOnce at startup and then every Interval.
+type EnrollJob struct {
 	Service  *Service
 	Interval time.Duration
 	Log      *slog.Logger
@@ -82,7 +82,7 @@ type Job struct {
 }
 
 // Run blocks until ctx is cancelled.
-func (j *Job) Run(ctx context.Context) {
+func (j *EnrollJob) Run(ctx context.Context) {
 	j.Status.Register(JobName)
 	for {
 		j.Status.Start(JobName)

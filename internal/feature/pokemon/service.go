@@ -59,8 +59,8 @@ type Item struct {
 	Types        []string `json:"types"`
 }
 
-// Page is the list response (api.md §3.1).
-type Page struct {
+// ListPage is the list response (api.md §3.1).
+type ListPage struct {
 	Offset int    `json:"offset"`
 	Limit  int    `json:"limit"`
 	Total  int    `json:"total"`
@@ -130,23 +130,23 @@ func (s *Service) CatalogDue(ctx context.Context, maxAge time.Duration) (bool, e
 
 // List returns one page of the visible catalog ordered by PokeAPI position.
 // offset and limit must already be validated. ErrNotReady before the first sync.
-func (s *Service) List(ctx context.Context, offset, limit int) (Page, error) {
+func (s *Service) List(ctx context.Context, offset, limit int) (ListPage, error) {
 	rows, total, err := s.store.ListVisible(ctx, offset, limit)
 	if err != nil {
-		return Page{}, fmt.Errorf("list pokemon: %w", err)
+		return ListPage{}, fmt.Errorf("list pokemon: %w", err)
 	}
 	if total == 0 {
 		if _, ok, err := s.store.CatalogSyncedAt(ctx); err != nil {
-			return Page{}, fmt.Errorf("list pokemon: %w", err)
+			return ListPage{}, fmt.Errorf("list pokemon: %w", err)
 		} else if !ok {
-			return Page{}, ErrNotReady
+			return ListPage{}, ErrNotReady
 		}
 	}
 	items := make([]Item, len(rows))
 	for i, r := range rows {
 		items[i] = s.item(r)
 	}
-	return Page{Offset: offset, Limit: limit, Total: total, Items: items}, nil
+	return ListPage{Offset: offset, Limit: limit, Total: total, Items: items}, nil
 }
 
 // imageURLs always point at this server (design.md §5.3): the cached files, or

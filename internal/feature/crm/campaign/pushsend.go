@@ -71,7 +71,7 @@ func (s *Service) claimPush(ctx context.Context, q *sqlc.Queries, m sqlc.ListDue
 	}
 	m.Status = c.Status
 	now := millis(s.clk.Now())
-	r, err := s.rule(ctx, q, m)
+	r, err := s.checkPush(ctx, q, m)
 	if err != nil {
 		return nil, err
 	}

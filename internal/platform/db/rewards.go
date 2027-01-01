@@ -134,19 +134,12 @@ func (d *DB) RewardImages(ctx context.Context) ([]Reward, error) {
 	return out, nil
 }
 
-func flag(b bool) int64 {
-	if b {
-		return 1
-	}
-	return 0
-}
-
 // InsertReward stores r and returns its id. A second reward of the same card
 // is a unique violation.
 func (d *DB) InsertReward(ctx context.Context, r Reward) (int64, error) {
 	id, err := d.WriteQ.InsertReward(ctx, sqlc.InsertRewardParams{
 		CardID: r.CardID, CardSet: r.CardSet, CardImage: r.CardImage, ImageFile: r.ImageFile, Name: r.Name, Rarity: r.Rarity,
-		Price: r.Price, Stock: r.Stock, Enabled: flag(r.Enabled), CreatedAt: r.CreatedAt, UpdatedAt: r.CreatedAt,
+		Price: r.Price, Stock: r.Stock, Enabled: boolToInt(r.Enabled), CreatedAt: r.CreatedAt, UpdatedAt: r.CreatedAt,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("insert reward: %w", err)
@@ -166,7 +159,7 @@ func (d *DB) UpdateReward(ctx context.Context, id int64, name, rarity string, pr
 
 // SetRewardEnabled switches a reward; false when there is none.
 func (d *DB) SetRewardEnabled(ctx context.Context, id int64, enabled bool, nowMillis int64) (bool, error) {
-	n, err := d.WriteQ.SetRewardEnabled(ctx, sqlc.SetRewardEnabledParams{Enabled: flag(enabled), UpdatedAt: nowMillis, ID: id})
+	n, err := d.WriteQ.SetRewardEnabled(ctx, sqlc.SetRewardEnabledParams{Enabled: boolToInt(enabled), UpdatedAt: nowMillis, ID: id})
 	if err != nil {
 		return false, fmt.Errorf("switch reward: %w", err)
 	}

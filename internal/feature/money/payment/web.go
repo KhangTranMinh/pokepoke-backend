@@ -162,8 +162,8 @@ type pageData struct {
 	Code   string     // typed into the code form
 }
 
-// Page serves /pay/{token}.
-type Page struct {
+// PayPage serves /pay/{token}.
+type PayPage struct {
 	svc        *Service
 	cards      TestCards
 	origin     string
@@ -172,23 +172,23 @@ type Page struct {
 	log        *slog.Logger
 }
 
-// NewPage builds the payment page of svc. cards are offered to fill in the
+// NewPayPage builds the payment page of svc. cards are offered to fill in the
 // form; nil (prod) offers none.
-func NewPage(svc *Service, cards TestCards, trustProxy bool, clk clock.Clock, log *slog.Logger) *Page {
+func NewPayPage(svc *Service, cards TestCards, trustProxy bool, clk clock.Clock, log *slog.Logger) *PayPage {
 	origin := svc.cfg.BaseURL
 	if u, err := url.Parse(origin); err == nil {
 		origin = u.Scheme + "://" + u.Host
 	}
-	return &Page{svc: svc, cards: cards, origin: origin, trustProxy: trustProxy, limiter: &httpx.RateLimiter{Clock: clk}, log: log}
+	return &PayPage{svc: svc, cards: cards, origin: origin, trustProxy: trustProxy, limiter: &httpx.RateLimiter{Clock: clk}, log: log}
 }
 
 // Register adds the routes to mux.
-func (pg *Page) Register(mux *http.ServeMux) {
+func (pg *PayPage) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+pagePrefix+"{token}", pg.secured(pg.show))
 	mux.HandleFunc("POST "+pagePrefix+"{token}", pg.secured(pg.submit))
 }
 
-func (pg *Page) secured(next http.HandlerFunc) http.HandlerFunc {
+func (pg *PayPage) secured(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Cache-Control", "no-store")
@@ -201,7 +201,7 @@ func (pg *Page) secured(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func (pg *Page) render(w http.ResponseWriter, r *http.Request, status int, d pageData) {
+func (pg *PayPage) render(w http.ResponseWriter, r *http.Request, status int, d pageData) {
 	d.CSS = template.CSS(pageCSS) //nolint:gosec // our own embedded stylesheet
 	var buf bytes.Buffer
 	if err := pageTemplate.Execute(&buf, d); err != nil {
@@ -215,13 +215,13 @@ func (pg *Page) render(w http.ResponseWriter, r *http.Request, status int, d pag
 }
 
 // refuse shows a page with a message and nothing to fill in.
-func (pg *Page) refuse(w http.ResponseWriter, r *http.Request, status int, message func(pageText) string, reload bool) {
+func (pg *PayPage) refuse(w http.ResponseWriter, r *http.Request, status int, message func(pageText) string, reload bool) {
 	t := language(r)
 	pg.render(w, r, status, pageData{T: t, View: viewError, Reason: message(t), Reload: reload})
 }
 
 // find loads the payment of the link, or answers with the page that says why not.
-func (pg *Page) find(w http.ResponseWriter, r *http.Request) (db.Payment, bool) {
+func (pg *PayPage) find(w http.ResponseWriter, r *http.Request) (db.Payment, bool) {
 	p, err := pg.svc.byToken(r.Context(), r.PathValue("token"))
 	switch {
 	case errors.Is(err, ErrPaymentNotFound):
@@ -234,7 +234,7 @@ func (pg *Page) find(w http.ResponseWriter, r *http.Request) (db.Payment, bool) 
 	return db.Payment{}, false
 }
 
-func (pg *Page) broken(w http.ResponseWriter, r *http.Request, err error) {
+func (pg *PayPage) broken(w http.ResponseWriter, r *http.Request, err error) {
 	pg.log.ErrorContext(r.Context(), "payment page failed", "requestId", httpx.RequestIDFrom(r.Context()), "error", err)
 	pg.refuse(w, r, http.StatusInternalServerError, func(t pageText) string { return t.Broken }, true)
 }
@@ -249,7 +249,7 @@ func csrfToken(token string) string {
 // sameOrigin rejects what a browser says comes from elsewhere. With
 // Referrer-Policy: no-referrer a browser sends "Origin: null" for our own form,
 // so null decides nothing; the CSRF field is checked as well.
-func (pg *Page) sameOrigin(r *http.Request) bool {
+func (pg *PayPage) sameOrigin(r *http.Request) bool {
 	switch r.Header.Get("Sec-Fetch-Site") {
 	case "", "same-origin", "none":
 	default:
@@ -263,7 +263,7 @@ func count(format string, n int64) string {
 	return strings.Replace(format, "%d", strconv.FormatInt(n, 10), 1)
 }
 
-func (pg *Page) show(w http.ResponseWriter, r *http.Request) {
+func (pg *PayPage) show(w http.ResponseWriter, r *http.Request) {
 	p, ok := pg.find(w, r)
 	if !ok {
 		return
@@ -304,7 +304,7 @@ func (pg *Page) show(w http.ResponseWriter, r *http.Request) {
 	pg.render(w, r, http.StatusOK, d)
 }
 
-func (pg *Page) submit(w http.ResponseWriter, r *http.Request) {
+func (pg *PayPage) submit(w http.ResponseWriter, r *http.Request) {
 	if wait, ok := pg.limiter.Allow(httpx.ClientIP(r, pg.trustProxy), PagePostsPerMinute); !ok {
 		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(wait.Seconds())))))
 		pg.refuse(w, r, http.StatusTooManyRequests, func(t pageText) string { return t.RateLimited }, true)

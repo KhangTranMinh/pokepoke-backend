@@ -19,14 +19,14 @@ type Cards struct {
 func NewCards(art []byte) *Cards { return &Cards{art: art} }
 
 // Search answers one card, none for "nothing".
-func (f *Cards) Search(_ context.Context, name string, page, _ int) ([]tcgdex.Brief, error) {
+func (f *Cards) Search(_ context.Context, name string, page, _ int) ([]tcgdex.CardSummary, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.page = page
 	if name == "nothing" {
 		return nil, f.err
 	}
-	return []tcgdex.Brief{{ID: "base1-4", Name: "Charizard <b>", Image: "https://assets.tcgdex.net/en/base/base1/4"}}, f.err
+	return []tcgdex.CardSummary{{ID: "base1-4", Name: "Charizard <b>", Image: "https://assets.tcgdex.net/en/base/base1/4"}}, f.err
 }
 
 // Card answers base1-4 only.
@@ -34,7 +34,7 @@ func (f *Cards) Card(_ context.Context, id string) (tcgdex.Card, error) {
 	if id != "base1-4" {
 		return tcgdex.Card{}, tcgdex.ErrNotFound
 	}
-	c := tcgdex.Card{Brief: tcgdex.Brief{ID: id, Name: "Charizard", Image: "https://assets.tcgdex.net/en/base/base1/4"}, Rarity: "Rare"}
+	c := tcgdex.Card{CardSummary: tcgdex.CardSummary{ID: id, Name: "Charizard", Image: "https://assets.tcgdex.net/en/base/base1/4"}, Rarity: "Rare"}
 	c.Set.Name = "Base Set"
 	f.mu.Lock()
 	defer f.mu.Unlock()

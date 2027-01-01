@@ -55,8 +55,8 @@ var (
 	imagePaths = regexp.MustCompile(`^(/[A-Za-z0-9_!?-]+(\.[A-Za-z0-9_!?-]+)*){2,6}$`)
 )
 
-// Brief is a card in a search result.
-type Brief struct {
+// CardSummary is a card in a search result.
+type CardSummary struct {
 	ID      string `json:"id"`
 	LocalID string `json:"localId"`
 	Name    string `json:"name"`
@@ -65,7 +65,7 @@ type Brief struct {
 
 // Card is one card.
 type Card struct {
-	Brief
+	CardSummary
 	Rarity string `json:"rarity"`
 	Set    struct {
 		ID   string `json:"id"`
@@ -117,18 +117,18 @@ func ValidImage(base string) bool {
 
 // Search returns the cards whose name contains name and that have an image,
 // page counting from 1.
-func (c *Client) Search(ctx context.Context, name string, page, pageSize int) ([]Brief, error) {
+func (c *Client) Search(ctx context.Context, name string, page, pageSize int) ([]CardSummary, error) {
 	q := url.Values{
 		"name":                    {name},
 		"image":                   {"notnull:"},
 		"pagination:page":         {strconv.Itoa(page)},
 		"pagination:itemsPerPage": {strconv.Itoa(pageSize)},
 	}
-	var found []Brief
+	var found []CardSummary
 	if err := c.getJSON(ctx, apiBase+"/cards?"+q.Encode(), &found); err != nil {
 		return nil, fmt.Errorf("search cards: %w", err)
 	}
-	out := make([]Brief, 0, len(found))
+	out := make([]CardSummary, 0, len(found))
 	for _, b := range found {
 		if cardIDs.MatchString(b.ID) && ValidImage(b.Image) {
 			out = append(out, b)

@@ -66,7 +66,7 @@ func NewService(store Store, clk clock.Clock) *Service { return &Service{store: 
 // database. Set it before serving.
 func (s *Service) Listen(f func(ctx context.Context, userID, name string)) { s.listener = f }
 
-func (s *Service) heard(ctx context.Context, userID, name string) {
+func (s *Service) notifyListener(ctx context.Context, userID, name string) {
 	if s.listener != nil && userID != "" {
 		s.listener(ctx, userID, name)
 	}
@@ -105,7 +105,7 @@ func (s *Service) Record(ctx context.Context, tx *sql.Tx, e Event) error {
 	}); err != nil {
 		return err
 	}
-	s.heard(ctx, owner, e.Name)
+	s.notifyListener(ctx, owner, e.Name)
 	return owners.attribute(ctx, e.SessionID)
 }
 
@@ -203,8 +203,8 @@ func (s *Service) Ingest(ctx context.Context, userID, installationID string, bat
 				return err
 			}
 			if inserted {
-				s.heard(ctx, row.UserID, row.Name)
-				done, err := s.opened(ctx, tx, row)
+				s.notifyListener(ctx, row.UserID, row.Name)
+				done, err := s.handlePushOpened(ctx, tx, row)
 				if err != nil {
 					return err
 				}
@@ -239,7 +239,7 @@ type PushOpenedHandler func(ctx context.Context, tx *sql.Tx, userID, messageID s
 // OnPushOpened sets the handler; call it before serving.
 func (s *Service) OnPushOpened(h PushOpenedHandler) { s.pushOpened = h }
 
-func (s *Service) opened(ctx context.Context, tx *sql.Tx, e db.Event) (func(), error) {
+func (s *Service) handlePushOpened(ctx context.Context, tx *sql.Tx, e db.Event) (func(), error) {
 	if s.pushOpened == nil || e.Name != PushOpened || e.UserID == "" {
 		return nil, nil
 	}

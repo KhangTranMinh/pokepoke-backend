@@ -23,7 +23,7 @@ type Numbers struct {
 	Pushed, Opened, Dropped         int64 // push: accepted by FCM, opened, never sent
 }
 
-func flag(v bool) int64 {
+func boolToInt(v bool) int64 {
 	if v {
 		return 1
 	}
@@ -222,7 +222,7 @@ func (s *Service) Save(ctx context.Context, c Change) (int64, error) {
 			return q.UpdateCampaign(ctx, sqlc.UpdateCampaignParams{
 				ID: c.ID, Name: d.Name, Kind: d.Kind, SegmentID: d.SegmentID, SendAt: sendAt, TriggerEvent: d.Trigger,
 				WaitSeconds: int64(d.Wait / time.Second), GoalEvent: d.Goal, Category: d.Category, Template: d.Template,
-				Content: content, Link: d.Link, ImageUrl: d.ImageURL, ExpirySeconds: int64(d.Expiry / time.Second), ChannelInapp: flag(d.InApp), ChannelPush: flag(d.Push), At: now, Actor: c.Actor,
+				Content: content, Link: d.Link, ImageUrl: d.ImageURL, ExpirySeconds: int64(d.Expiry / time.Second), ChannelInapp: boolToInt(d.InApp), ChannelPush: boolToInt(d.Push), At: now, Actor: c.Actor,
 			})
 		}
 		n, err := q.CountCampaigns(ctx)
@@ -235,7 +235,7 @@ func (s *Service) Save(ctx context.Context, c Change) (int64, error) {
 		id, err = q.InsertCampaign(ctx, sqlc.InsertCampaignParams{
 			Name: d.Name, Kind: d.Kind, SegmentID: d.SegmentID, SendAt: sendAt, TriggerEvent: d.Trigger,
 			WaitSeconds: int64(d.Wait / time.Second), GoalEvent: d.Goal, Category: d.Category, Template: d.Template,
-			Content: content, Link: d.Link, ImageUrl: d.ImageURL, ExpirySeconds: int64(d.Expiry / time.Second), ChannelInapp: flag(d.InApp), ChannelPush: flag(d.Push), At: now, Actor: c.Actor,
+			Content: content, Link: d.Link, ImageUrl: d.ImageURL, ExpirySeconds: int64(d.Expiry / time.Second), ChannelInapp: boolToInt(d.InApp), ChannelPush: boolToInt(d.Push), At: now, Actor: c.Actor,
 		})
 		return err
 	})

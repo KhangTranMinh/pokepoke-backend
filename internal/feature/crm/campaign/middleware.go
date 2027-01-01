@@ -20,15 +20,15 @@ const HeaderPending = "X-InApp-Pending"
 // instantTimeout bounds what a request waits for a message without a wait.
 const instantTimeout = 2 * time.Second
 
-// noted are the instant triggers a request recorded, by user.
-type noted map[string]map[string]bool
+// instantEvents are the instant triggers a request recorded, by user.
+type instantEvents map[string]map[string]bool
 
-type notedKey struct{}
+type instantEventsKey struct{}
 
 // OnEvent is the listener of server and app events (events.Service.Listen). It is
 // called inside a transaction, so it only takes a note.
 func (s *Service) OnEvent(ctx context.Context, userID, name string) {
-	n, ok := ctx.Value(notedKey{}).(noted)
+	n, ok := ctx.Value(instantEventsKey{}).(instantEvents)
 	if !ok || userID == "" || !s.isInstant(name) {
 		return
 	}
@@ -47,8 +47,8 @@ func (s *Service) Middleware(f flags.Checker) func(http.Handler) http.Handler {
 				return
 			}
 			ctx, user := auth.WithRequestUser(r.Context())
-			n := noted{}
-			r = r.WithContext(context.WithValue(ctx, notedKey{}, n))
+			n := instantEvents{}
+			r = r.WithContext(context.WithValue(ctx, instantEventsKey{}, n))
 			next.ServeHTTP(&headerWriter{ResponseWriter: w, before: func() {
 				s.announce(r, f, user.UserID, n, w.Header())
 			}}, r)
@@ -57,7 +57,7 @@ func (s *Service) Middleware(f flags.Checker) func(http.Handler) http.Handler {
 }
 
 // announce runs just before the response of an authenticated request is written.
-func (s *Service) announce(r *http.Request, f flags.Checker, userID string, n noted, h http.Header) {
+func (s *Service) announce(r *http.Request, f flags.Checker, userID string, n instantEvents, h http.Header) {
 	if userID == "" {
 		return
 	}

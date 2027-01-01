@@ -232,7 +232,7 @@ func TestJob_CachedMissingAndPendingOnNetworkError(t *testing.T) {
 	repo := newRepo(1, 2, 3)
 	src := &fakeSource{art: pngBytes(t, 475, 475), notFound: map[int64]bool{2: true}, fail: map[int64]bool{3: true}}
 	files := &memFiles{}
-	j := &Job{Repo: repo, Source: src, Files: files, Workers: 1, Log: quiet}
+	j := &DownloadJob{Repo: repo, Source: src, Files: files, Workers: 1, Log: quiet}
 	res, err := j.RunOnce(t.Context())
 	if err != nil || res != (Result{Cached: 1, Missing: 1, Failed: 1}) {
 		t.Fatalf("%+v %v", res, err)
@@ -260,7 +260,7 @@ func TestJob_DownloadsInPositionOrderWithBoundedConcurrency(t *testing.T) {
 	}
 	repo := newRepo(ids...)
 	src := &fakeSource{art: pngBytes(t, 8, 8)}
-	j := &Job{Repo: repo, Source: src, Files: &memFiles{}, Workers: 1, Log: quiet}
+	j := &DownloadJob{Repo: repo, Source: src, Files: &memFiles{}, Workers: 1, Log: quiet}
 	if _, err := j.RunOnce(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func TestJob_DownloadsInPositionOrderWithBoundedConcurrency(t *testing.T) {
 	}
 	repo = newRepo(ids...)
 	src = &fakeSource{art: pngBytes(t, 8, 8)}
-	j = &Job{Repo: repo, Source: src, Files: &memFiles{}, Log: quiet} // default workers
+	j = &DownloadJob{Repo: repo, Source: src, Files: &memFiles{}, Log: quiet} // default workers
 	if _, err := j.RunOnce(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +288,7 @@ func TestJob_AbortsPassAfterRepeatedFailures(t *testing.T) {
 		fail[i] = true
 	}
 	src := &fakeSource{fail: fail}
-	j := &Job{Repo: newRepo(ids...), Source: src, Files: &memFiles{}, Workers: 1, Log: quiet}
+	j := &DownloadJob{Repo: newRepo(ids...), Source: src, Files: &memFiles{}, Workers: 1, Log: quiet}
 	res, _ := j.RunOnce(t.Context())
 	if res.Failed < maxConsecutiveFailures || res.Failed > maxConsecutiveFailures+1 || res.Cached != 0 { // one id may already be handed to the worker
 		t.Fatalf("%+v", res)
@@ -297,7 +297,7 @@ func TestJob_AbortsPassAfterRepeatedFailures(t *testing.T) {
 
 func TestJob_BadArtworkStaysPending(t *testing.T) {
 	repo := newRepo(1)
-	j := &Job{Repo: repo, Source: &fakeSource{art: []byte("garbage")}, Files: &memFiles{}, Log: quiet}
+	j := &DownloadJob{Repo: repo, Source: &fakeSource{art: []byte("garbage")}, Files: &memFiles{}, Log: quiet}
 	res, _ := j.RunOnce(t.Context())
 	if res.Failed != 1 || repo.get(1) != StatusPending {
 		t.Fatalf("%+v", res)
@@ -307,7 +307,7 @@ func TestJob_BadArtworkStaysPending(t *testing.T) {
 func TestJob_RunLoopsAndStopsOnCancel(t *testing.T) {
 	repo := newRepo(1, 2)
 	src := &fakeSource{art: pngBytes(t, 8, 8)}
-	j := &Job{Repo: repo, Source: src, Files: &memFiles{}, Idle: 5 * time.Millisecond, Retry: 5 * time.Millisecond, Log: quiet}
+	j := &DownloadJob{Repo: repo, Source: src, Files: &memFiles{}, Idle: 5 * time.Millisecond, Retry: 5 * time.Millisecond, Log: quiet}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { defer close(done); j.Run(ctx) }()
@@ -340,7 +340,7 @@ func TestJob_RunLoopsAndStopsOnCancel(t *testing.T) {
 func TestJob_RunRetriesAfterFailuresAndStopsDuringDownload(t *testing.T) {
 	repo := newRepo(1)
 	src := &fakeSource{fail: map[int64]bool{1: true}}
-	j := &Job{Repo: repo, Source: src, Files: &memFiles{}, Idle: time.Hour, Retry: 5 * time.Millisecond, Log: quiet}
+	j := &DownloadJob{Repo: repo, Source: src, Files: &memFiles{}, Idle: time.Hour, Retry: 5 * time.Millisecond, Log: quiet}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { defer close(done); j.Run(ctx) }()
@@ -356,7 +356,7 @@ func TestJob_RunRetriesAfterFailuresAndStopsDuringDownload(t *testing.T) {
 
 	// Cancel while a download is blocked.
 	src2 := &fakeSource{gate: make(chan struct{})}
-	j2 := &Job{Repo: newRepo(1, 2), Source: src2, Files: &memFiles{}, Log: quiet}
+	j2 := &DownloadJob{Repo: newRepo(1, 2), Source: src2, Files: &memFiles{}, Log: quiet}
 	ctx2, cancel2 := context.WithCancel(t.Context())
 	done2 := make(chan struct{})
 	go func() { defer close(done2); j2.Run(ctx2) }()
@@ -405,7 +405,7 @@ func TestJob_ReportsPassesToStatus(t *testing.T) {
 	reg := jobstatus.NewRegistry(statusClock{})
 	repo := newRepo(1, 2)
 	src := &fakeSource{art: pngBytes(t, 100, 100), fail: map[int64]bool{2: true}}
-	j := &Job{Repo: repo, Source: src, Files: &memFiles{}, Workers: 1, Idle: time.Hour, Retry: time.Hour, Log: quiet, Status: reg}
+	j := &DownloadJob{Repo: repo, Source: src, Files: &memFiles{}, Workers: 1, Idle: time.Hour, Retry: time.Hour, Log: quiet, Status: reg}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { defer close(done); j.Run(ctx) }()

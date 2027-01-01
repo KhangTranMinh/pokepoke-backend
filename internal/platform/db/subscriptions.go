@@ -105,7 +105,7 @@ func PutSubscriptionTx(ctx context.Context, tx *sql.Tx, s Subscription) error {
 	err := sqlc.New(tx).PutSubscription(ctx, sqlc.PutSubscriptionParams{
 		UserID: s.UserID, ID: s.ID, PlanID: s.PlanID, NextPlanID: s.NextPlanID, Status: s.Status, AnchorAt: s.AnchorAt,
 		AnchorIndex: s.AnchorIndex, PeriodNo: s.PeriodNo, PeriodStart: s.PeriodStart, PeriodEnd: s.PeriodEnd,
-		GraceEndsAt: s.GraceEndsAt, DueAt: s.DueAt, Attempts: s.Attempts, Renewals: s.Renewals, TestMode: flag(s.TestMode),
+		GraceEndsAt: s.GraceEndsAt, DueAt: s.DueAt, Attempts: s.Attempts, Renewals: s.Renewals, TestMode: boolToInt(s.TestMode),
 		CardID: s.CardID, CardLast4: s.CardLast4, OrderRef: s.OrderRef, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
 	})
 	if err != nil {
@@ -137,7 +137,7 @@ func (d *DB) PostponeSubscription(ctx context.Context, userID string, atMillis i
 func InsertSubscriptionPeriodTx(ctx context.Context, tx *sql.Tx, p SubscriptionPeriod) error {
 	err := sqlc.New(tx).InsertSubscriptionPeriod(ctx, sqlc.InsertSubscriptionPeriodParams{
 		UserID: p.UserID, SubscriptionID: p.SubscriptionID, PeriodNo: p.PeriodNo, PlanID: p.PlanID, StartsAt: p.StartsAt,
-		EndsAt: p.EndsAt, TestMode: flag(p.TestMode), OrderRef: p.OrderRef, CreatedAt: p.CreatedAt,
+		EndsAt: p.EndsAt, TestMode: boolToInt(p.TestMode), OrderRef: p.OrderRef, CreatedAt: p.CreatedAt,
 	})
 	if err != nil {
 		return fmt.Errorf("insert subscription period: %w", err)
@@ -215,13 +215,13 @@ func (d *DB) TestAccounts(ctx context.Context, limit int) ([]TestAccount, error)
 // started first, and how many match.
 func (d *DB) AdminSubscriptions(ctx context.Context, f SubscriptionFilter, limit, offset int) ([]AdminSubscription, int64, error) {
 	rows, err := d.ReadQ.AdminListSubscriptions(ctx, sqlc.AdminListSubscriptionsParams{
-		Status: f.Status, PlanID: f.PlanID, TestOnly: flag(f.TestOnly), RowLimit: int64(limit), RowOffset: int64(offset),
+		Status: f.Status, PlanID: f.PlanID, TestOnly: boolToInt(f.TestOnly), RowLimit: int64(limit), RowOffset: int64(offset),
 	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("list subscriptions: %w", err)
 	}
 	total, err := d.ReadQ.AdminCountSubscriptions(ctx, sqlc.AdminCountSubscriptionsParams{
-		Status: f.Status, PlanID: f.PlanID, TestOnly: flag(f.TestOnly),
+		Status: f.Status, PlanID: f.PlanID, TestOnly: boolToInt(f.TestOnly),
 	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("count subscriptions: %w", err)

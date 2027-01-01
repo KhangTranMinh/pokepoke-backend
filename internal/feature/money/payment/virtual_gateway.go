@@ -65,8 +65,8 @@ var (
 	ErrNothingToReset = errors.New("payment: balance already is the initial one")
 )
 
-// Store is the persistence the gateway needs (implemented by *db.DB).
-type Store interface {
+// CardStore is the persistence the gateway needs (implemented by *db.DB).
+type CardStore interface {
 	InTx(ctx context.Context, fn func(tx *sql.Tx) error) error
 	VirtualCards(ctx context.Context) ([]db.VirtualCard, error)
 	VirtualCard(ctx context.Context, id int64) (db.VirtualCard, bool, error)
@@ -76,7 +76,7 @@ type Store interface {
 
 // VirtualGateway is the Gateway over the virtual cards, plus what /admin/cards does with them.
 type VirtualGateway struct {
-	store Store
+	store CardStore
 	clk   clock.Clock
 	log   *slog.Logger
 }
@@ -84,7 +84,7 @@ type VirtualGateway struct {
 var _ Gateway = (*VirtualGateway)(nil)
 
 // NewVirtualGateway builds the simulated gateway.
-func NewVirtualGateway(store Store, clk clock.Clock, log *slog.Logger) *VirtualGateway {
+func NewVirtualGateway(store CardStore, clk clock.Clock, log *slog.Logger) *VirtualGateway {
 	return &VirtualGateway{store: store, clk: clk, log: log}
 }
 
@@ -277,8 +277,8 @@ func (g *VirtualGateway) History(ctx context.Context, cardID, beforeID int64, li
 	return rows[:limit], rows[limit-1].ID, nil
 }
 
-// Change is what a top up or a reset did.
-type Change struct {
+// CardAdjustment is what a top up or a reset did.
+type CardAdjustment struct {
 	Amount    int64 // signed
 	Balance   int64
 	Duplicate bool // the form had been applied before
@@ -286,9 +286,9 @@ type Change struct {
 
 // TopUp puts amount VND on a card. nonce identifies the submitted form, so
 // sending it twice adds once.
-func (g *VirtualGateway) TopUp(ctx context.Context, cardID, amount int64, nonce, actor, requestID string) (Change, error) {
+func (g *VirtualGateway) TopUp(ctx context.Context, cardID, amount int64, nonce, actor, requestID string) (CardAdjustment, error) {
 	if amount < 1 || amount > MaxTopUp {
-		return Change{}, ErrBalanceLimit
+		return CardAdjustment{}, ErrBalanceLimit
 	}
 	return g.adjust(ctx, cardID, KindTopUp, nonce, actor, requestID, func(c db.VirtualCard) (int64, error) {
 		if c.Balance+amount > MaxBalance {
@@ -300,7 +300,7 @@ func (g *VirtualGateway) TopUp(ctx context.Context, cardID, amount int64, nonce,
 
 // Reset brings a card back to its initial balance with a new line: nothing of
 // the history is rewritten.
-func (g *VirtualGateway) Reset(ctx context.Context, cardID int64, nonce, actor, requestID string) (Change, error) {
+func (g *VirtualGateway) Reset(ctx context.Context, cardID int64, nonce, actor, requestID string) (CardAdjustment, error) {
 	return g.adjust(ctx, cardID, KindReset, nonce, actor, requestID, func(c db.VirtualCard) (int64, error) {
 		if c.Balance == c.InitialBalance {
 			return 0, ErrNothingToReset
@@ -309,11 +309,11 @@ func (g *VirtualGateway) Reset(ctx context.Context, cardID int64, nonce, actor, 
 	})
 }
 
-func (g *VirtualGateway) adjust(ctx context.Context, cardID int64, kind, nonce, actor, requestID string, amount func(db.VirtualCard) (int64, error)) (Change, error) {
+func (g *VirtualGateway) adjust(ctx context.Context, cardID int64, kind, nonce, actor, requestID string, amount func(db.VirtualCard) (int64, error)) (CardAdjustment, error) {
 	if nonce == "" {
-		return Change{}, ErrInvalidCharge
+		return CardAdjustment{}, ErrInvalidCharge
 	}
-	var res Change
+	var res CardAdjustment
 	err := g.store.InTx(ctx, func(tx *sql.Tx) error {
 		key := adminPrefix + nonce
 		old, found, err := db.VirtualCardEntryByKeyTx(ctx, tx, key)
@@ -321,7 +321,7 @@ func (g *VirtualGateway) adjust(ctx context.Context, cardID int64, kind, nonce, 
 			return err
 		}
 		if found {
-			res = Change{Amount: old.Amount, Balance: old.BalanceAfter, Duplicate: true}
+			res = CardAdjustment{Amount: old.Amount, Balance: old.BalanceAfter, Duplicate: true}
 			return nil
 		}
 		card, ok, err := db.VirtualCardTx(ctx, tx, cardID)
@@ -339,11 +339,11 @@ func (g *VirtualGateway) adjust(ctx context.Context, cardID int64, kind, nonce, 
 			CardID: cardID, Kind: kind, Status: string(StatusSucceeded), Amount: n, IdempotencyKey: key, Actor: actor,
 			CreatedAt: g.clk.Now().UnixMilli(),
 		})
-		res = Change{Amount: e.Amount, Balance: e.BalanceAfter}
+		res = CardAdjustment{Amount: e.Amount, Balance: e.BalanceAfter}
 		return err
 	})
 	if err != nil {
-		return Change{}, fmt.Errorf("%s card: %w", kind, err)
+		return CardAdjustment{}, fmt.Errorf("%s card: %w", kind, err)
 	}
 	if !res.Duplicate {
 		g.log.LogAttrs(ctx, slog.LevelInfo, "virtual card balance changed",

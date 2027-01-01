@@ -238,7 +238,7 @@ func (d *DB) QuizCandidates(ctx context.Context) ([]QuizCandidate, error) {
 
 // SetQuizEnabled switches a quiz on or off; false when there is none.
 func (d *DB) SetQuizEnabled(ctx context.Context, id int64, enabled bool, nowMillis int64) (bool, error) {
-	n, err := d.WriteQ.SetQuizEnabled(ctx, sqlc.SetQuizEnabledParams{Enabled: boolInt(enabled), UpdatedAt: nowMillis, ID: id})
+	n, err := d.WriteQ.SetQuizEnabled(ctx, sqlc.SetQuizEnabledParams{Enabled: boolToInt(enabled), UpdatedAt: nowMillis, ID: id})
 	if err != nil {
 		return false, fmt.Errorf("set quiz enabled: %w", err)
 	}
@@ -250,13 +250,13 @@ func (d *DB) SetQuizEnabled(ctx context.Context, id int64, enabled bool, nowMill
 func InsertQuizTx(ctx context.Context, tx *sql.Tx, q Quiz, options []QuizOption) (int64, error) {
 	s := sqlc.New(tx)
 	id, err := s.InsertQuiz(ctx, sqlc.InsertQuizParams{
-		PokemonID: q.PokemonID, Silhouette: q.Silhouette, Enabled: boolInt(q.Enabled), CreatedAt: q.CreatedAt, UpdatedAt: q.CreatedAt,
+		PokemonID: q.PokemonID, Silhouette: q.Silhouette, Enabled: boolToInt(q.Enabled), CreatedAt: q.CreatedAt, UpdatedAt: q.CreatedAt,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("insert quiz: %w", err)
 	}
 	for _, o := range options {
-		if err := s.InsertQuizOption(ctx, sqlc.InsertQuizOptionParams{QuizID: id, Name: o.Name, Correct: boolInt(o.Correct)}); err != nil {
+		if err := s.InsertQuizOption(ctx, sqlc.InsertQuizOptionParams{QuizID: id, Name: o.Name, Correct: boolToInt(o.Correct)}); err != nil {
 			return 0, fmt.Errorf("insert quiz option: %w", err)
 		}
 	}
