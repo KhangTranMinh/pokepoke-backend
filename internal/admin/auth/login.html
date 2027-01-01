@@ -1,7 +1,7 @@
 {{define "content"}}
 <div class="login-card card">
   <h1>Sign in</h1>
-  <p class="subtitle">Monitoring dashboard of the Poke Poke <strong>{{.Env}}</strong> server. The session lasts 12 hours and ends when the server restarts.</p>
+  <p class="subtitle">Dashboard of the Poke Poke <strong>{{.Env}}</strong> server. The session lasts 12 hours and ends when the server restarts.</p>
   <form method="post" action="/admin/login" class="login">
     <label>Username <input name="username" autocomplete="username" required autofocus></label>
     <label>Password <input name="password" type="password" autocomplete="current-password" required></label>

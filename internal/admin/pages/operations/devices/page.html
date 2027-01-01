@@ -38,7 +38,7 @@
 
 <h2>Installations</h2>
 <p class="section-intro">One row per installation with its latest reported details, most recently seen first.</p>
-<form method="get" action="/admin/devices" class="filters">
+<form method="get" action="/admin/operations/devices" class="filters">
   <label>Platform
     <select name="platform"><option value="">any</option>{{$p := .Platform}}{{range .Platforms}}<option{{if eq . $p}} selected{{end}}>{{.}}</option>{{end}}</select>
   </label>
@@ -46,7 +46,7 @@
     <select name="flavor"><option value="">any</option>{{$f := .Flavor}}{{range .Flavors}}<option{{if eq . $f}} selected{{end}}>{{.}}</option>{{end}}</select>
   </label>
   <button type="submit">Filter</button>
-  {{if or .Platform .Flavor}}<a class="button ghost" href="/admin/devices">Clear</a>{{end}}
+  {{if or .Platform .Flavor}}<a class="button ghost" href="/admin/operations/devices">Clear</a>{{end}}
 </form>
 <div class="card flush">
   <div class="scroll">

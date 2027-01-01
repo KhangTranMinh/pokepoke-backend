@@ -1,7 +1,7 @@
 package flags
 
 // Danh sách cờ khai báo trong code. Thêm tính năng mới: thêm hằng số + một dòng ở definitions,
-// không cần migration. Cờ chưa lưu ở /admin/features là tắt.
+// không cần migration. Cờ chưa lưu ở /admin/release/flags là tắt.
 
 // Feature keys (docs/api.md §13.1).
 const (
@@ -20,7 +20,7 @@ const (
 // Definition is a declared feature flag.
 type Definition struct {
 	Key         string
-	Description string // what switching it off does (shown at /admin/features)
+	Description string // what switching it off does (shown at /admin/release/flags)
 }
 
 var definitions = []Definition{

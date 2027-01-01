@@ -38,7 +38,7 @@
 
 <h2>Sends</h2>
 <p class="section-intro">History of handled slots, newest first. Records older than 30 days are deleted.</p>
-<form method="get" action="/admin/push" class="filters">
+<form method="get" action="/admin/monitor/push" class="filters">
   <label>Topic
     <select name="topic"><option value="">any</option>{{$t := .Topic}}{{range .TopicOptions}}<option{{if eq . $t}} selected{{end}}>{{.}}</option>{{end}}</select>
   </label>
@@ -46,7 +46,7 @@
     <select name="status"><option value="">any</option>{{$s := .Status}}{{range .StatusOptions}}<option{{if eq . $s}} selected{{end}}>{{.}}</option>{{end}}</select>
   </label>
   <button type="submit">Filter</button>
-  {{if or .Topic .Status}}<a class="button ghost" href="/admin/push">Clear</a>{{end}}
+  {{if or .Topic .Status}}<a class="button ghost" href="/admin/monitor/push">Clear</a>{{end}}
 </form>
 <div class="card flush">
   <div class="scroll">

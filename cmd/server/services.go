@@ -95,14 +95,14 @@ func newServices(ctx context.Context, cfg config.Config, database *db.DB, logger
 		return nil, err
 	}
 	s.gate = appconfig.NewHandler(s.apps, logger)
-	// Cờ bật/tắt tính năng: GET /v1/features, sửa ở /admin/features.
+	// Cờ bật/tắt tính năng: GET /v1/features, sửa ở /admin/release/flags.
 	if s.features, err = flags.NewService(ctx, database, clk, logger); err != nil {
 		return nil, err
 	}
 
-	// Sổ credit: chỉnh tay ở /admin/credit.
+	// Sổ credit: chỉnh tay ở /admin/money/credit.
 	s.credits = credit.NewService(database, cfg.CreditWelcome, clk, logger)
-	// Cổng thanh toán giả lập (không có tiền thật): 8 thẻ ảo, xem và nạp ở /admin/cards.
+	// Cổng thanh toán giả lập (không có tiền thật): 8 thẻ ảo, xem và nạp ở /admin/money/cards.
 	s.gateway = payment.NewVirtualGateway(database, clk, logger)
 	// Thanh toán và gói: tạo trước quiz, kho quà và appearance vì chúng hỏi nó quyền lợi của gói.
 	// Mã của trang /pay/{mã} suy ra từ khóa JWT đầu tiên.
@@ -123,12 +123,12 @@ func newServices(ctx context.Context, cfg config.Config, database *db.DB, logger
 		DailyLimit: cfg.QuizDailyLimit, Credit: cfg.QuizCredit, RetryCredit: cfg.QuizRetryCredit,
 		ImageBaseURL: cfg.PublicImageBaseURL,
 	}, clk, logger)
-	// Kho quà: tạo và chỉnh quà ở /admin/rewards. Thẻ và ảnh lấy từ TCGdex.
+	// Kho quà: tạo và chỉnh quà ở /admin/operations/rewards. Thẻ và ảnh lấy từ TCGdex.
 	s.shop = rewards.NewService(database, s.credits, s.events, s.payments, tcgdex.NewClient(userAgent),
 		cardFiles, cfg.PublicImageBaseURL, clk, logger)
 	s.looks = appearance.NewService(database, s.payments, cfg.PublicImageBaseURL, clk)
 
-	// Chatbot theo mẫu câu, thử câu ở /admin/chatbot. File rule sai cấu trúc thì server không khởi động.
+	// Chatbot theo mẫu câu, thử câu ở /admin/operations/chatbot. File rule sai cấu trúc thì server không khởi động.
 	if s.chatbotEngine, err = chatbot.NewEngine(database, clk, cfg.PublicImageBaseURL, nil, logger); err != nil {
 		return nil, err
 	}
@@ -161,7 +161,7 @@ func newAuth(cfg config.Config, database *db.DB, activity auth.ActivityLog, logg
 	return svc, nil
 }
 
-// addCRM tạo phần CRM: hành trình, nhóm user, chiến dịch (sửa ở /admin/campaigns) và push.
+// addCRM tạo phần CRM: hành trình, nhóm user, chiến dịch (sửa ở /admin/crm/campaigns) và push.
 func (s *services) addCRM(ctx context.Context, cfg config.Config, database *db.DB, logger *slog.Logger) error {
 	clk := clock.RealClock{}
 	var err error

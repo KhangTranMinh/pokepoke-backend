@@ -1,6 +1,6 @@
 package db
 
-// Dữ liệu giả của local / dev cho /admin/journeys (docs/design.md §13.8): ghi, đếm, xoá.
+// Dữ liệu giả của local / dev cho /admin/crm/journeys (docs/design.md §13.8): ghi, đếm, xoá.
 
 import (
 	"context"

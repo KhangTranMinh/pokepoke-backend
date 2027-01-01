@@ -133,7 +133,7 @@ func TestLogging_QuietsSuccessfulAdminRequestsOnly(t *testing.T) {
 		logged     bool
 	}{
 		{"admin root 200 is skipped", "/admin", 200, false},
-		{"admin page 200 is skipped", "/admin/devices", 200, false},
+		{"admin page 200 is skipped", "/admin/operations/devices", 200, false},
 		{"admin static 200 is skipped", "/admin/static/style.css", 200, false},
 		{"admin redirect is skipped", "/admin", 303, false},
 		{"admin 400 is logged", "/admin/login", 400, true},

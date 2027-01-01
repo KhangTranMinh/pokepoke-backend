@@ -358,7 +358,7 @@ Client báo "đang hoạt động" để dashboard (design.md §8b) đếm thi�
 
 ## 12. Phiên bản app tối thiểu
 
-Khi API đổi không tương thích, server đặt phiên bản tối thiểu để bản app cũ báo người dùng cập nhật thay vì hỏng âm thầm. Cấu hình theo môi trường và nền tảng, **người vận hành sửa trên `/admin/app`** (B24, design.md §8b; lưu trong DB của môi trường), **có hiệu lực ngay, không cần restart**; response `GET /v1/app-config` có thể còn được cache tới 5 phút.
+Khi API đổi không tương thích, server đặt phiên bản tối thiểu để bản app cũ báo người dùng cập nhật thay vì hỏng âm thầm. Cấu hình theo môi trường và nền tảng, **người vận hành sửa trên `/admin/release/app-versions`** (B24, design.md §8b; lưu trong DB của môi trường), **có hiệu lực ngay, không cần restart**; response `GET /v1/app-config` có thể còn được cache tới 5 phút.
 
 ### 12.1. `GET /v1/app-config?platform=android|ios`
 
@@ -968,7 +968,7 @@ Không có gói phù hợp để thao tác → `409 no_active_subscription`.
 - Mới nhất trước. Cursor, `limit` (1..50, mặc định 20) và lỗi `400 invalid_parameter` như §14.2. `no-store`. Không cờ nào chặn (§13.4). Chỉ trả dòng của user đang đăng nhập.
 - Mọi trường luôn có mặt. `failureCode` chỉ khác `null` khi `failed` (mã như §19.2). `credits`: số credit dòng này cộng (+) hoặc trừ lại (âm, ở dòng `refund`); `null` khi không phải nạp; dòng nạp `failed` vẫn có số credit của gói định mua (chưa cộng). `periodStart`, `periodEnd`: `null` khi không phải gói.
 - Hoàn tiền một kỳ gói: kỳ đang chạy → gói `expired` ngay (kể cả đang chờ đổi gói hay `past_due`), không thu nữa; kỳ cũ → chỉ trả tiền, gói giữ nguyên.
-- **Hoàn tiền** (người vận hành làm ở `/admin/transactions`, app không có API): thêm một dòng `kind: "refund"`, `status: "succeeded"`, `productId` và `cardLast4` của lần thu được hoàn, `amountVnd` và `credits` âm, kỳ gói chép từ dòng gốc. Dòng gốc giữ nguyên `succeeded`, không có trường nào trỏ giữa hai dòng. Credit bị trừ lại, có dòng `reason: "refund"` ở §14.2. `GET /v1/payments/orders/{id}` của thanh toán đó vẫn `succeeded`. Không có push hay sự kiện.
+- **Hoàn tiền** (người vận hành làm ở `/admin/money/transactions`, app không có API): thêm một dòng `kind: "refund"`, `status: "succeeded"`, `productId` và `cardLast4` của lần thu được hoàn, `amountVnd` và `credits` âm, kỳ gói chép từ dòng gốc. Dòng gốc giữ nguyên `succeeded`, không có trường nào trỏ giữa hai dòng. Credit bị trừ lại, có dòng `reason: "refund"` ở §14.2. `GET /v1/payments/orders/{id}` của thanh toán đó vẫn `succeeded`. Không có push hay sự kiện.
 
 | Dòng nạp đã hoàn | `kind` | `amountVnd` | `credits` |
 |---|---|---|---|

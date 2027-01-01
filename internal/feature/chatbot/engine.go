@@ -133,7 +133,7 @@ type Query struct {
 	Favourites func(ctx context.Context) ([]int64, error)
 }
 
-// Match says how a question was understood, for /admin/chatbot. It contains the
+// Match says how a question was understood, for /admin/operations/chatbot. It contains the
 // question: do not log or store it.
 type Match struct {
 	Normalised  string
@@ -180,7 +180,7 @@ func (e *Engine) Intro() (bubbles []Bubble, suggestions []string) {
 	return []Bubble{{Type: BubbleText, Text: e.rules.file.Intro}}, slices.Clone(e.rules.file.FallbackSuggest)
 }
 
-// Rule describes one intent for /admin/chatbot.
+// Rule describes one intent for /admin/operations/chatbot.
 type Rule struct {
 	Intent   string
 	Examples []string

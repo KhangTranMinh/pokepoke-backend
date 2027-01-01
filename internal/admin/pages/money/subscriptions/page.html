@@ -49,7 +49,7 @@
   <section class="card app-card" aria-labelledby="h-test">
     <h3 id="h-test">Test account</h3>
     <p class="section-intro">{{.TestAccountStatus}}</p>
-    <form method="post" action="/admin/subscriptions" class="app-form" data-dialog>
+    <form method="post" action="/admin/money/subscriptions" class="app-form" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="value" value="{{.TestOn}}">
       <input type="hidden" name="user" value="{{.UserID}}">
@@ -85,7 +85,7 @@
   <section class="card app-card" aria-labelledby="h-find">
     <h3 id="h-find">Open an account</h3>
     <p class="section-intro">Also for an account without a plan, to mark it as test before it buys one.</p>
-    <form method="post" action="/admin/subscriptions/find" class="app-form inline">
+    <form method="post" action="/admin/money/subscriptions/find" class="app-form inline">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       <input type="hidden" name="status" value="{{.View.Status}}">
       <input type="hidden" name="plan" value="{{.View.Plan}}">

@@ -19,12 +19,12 @@ import (
 func TestSegments_NeedALoginAndTheCSRFToken(t *testing.T) {
 	e := server.NewEnv(t)
 	c := e.Login(t)
-	for _, p := range []string{"/admin/segments", "/admin/segments/new", "/admin/segments/edit?id=1"} {
+	for _, p := range []string{"/admin/crm/segments", "/admin/crm/segments/new", "/admin/crm/segments/edit?id=1"} {
 		if rec := e.Do(http.MethodGet, p, nil); rec.Code != http.StatusSeeOther {
 			t.Error(p, rec.Code)
 		}
 	}
-	for _, p := range []string{"/admin/segments", "/admin/segments/apply", "/admin/segments/delete", "/admin/segments/delete/apply"} {
+	for _, p := range []string{"/admin/crm/segments", "/admin/crm/segments/apply", "/admin/crm/segments/delete", "/admin/crm/segments/delete/apply"} {
 		if rec := e.Do(http.MethodPost, p, url.Values{}); rec.Code != http.StatusSeeOther {
 			t.Error(p, rec.Code)
 		}
@@ -47,11 +47,11 @@ func TestSegments_CountSaveEditDuplicateDelete(t *testing.T) {
 	}
 	c := e.Login(t)
 
-	server.MustContain(t, e.Get(t, c, "/admin/segments"), `aria-current="page">Segments</a>`, "No segment yet.")
-	server.MustContain(t, e.Get(t, c, "/admin/segments/new"), "New segment", `name="n.r.type" value="group"`, `value="add:r"`)
+	server.MustContain(t, e.Get(t, c, "/admin/crm/segments"), `aria-current="page">Segments</a>`, "No segment yet.")
+	server.MustContain(t, e.Get(t, c, "/admin/crm/segments/new"), "New segment", `name="n.r.type" value="group"`, `value="add:r"`)
 
 	// Count without saving.
-	body, _ := e.Send(t, c, "/admin/segments", server.SegForm(c, "count"), http.StatusOK)
+	body, _ := e.Send(t, c, "/admin/crm/segments", server.SegForm(c, "count"), http.StatusOK)
 	server.MustContain(t, body, "Who matches now", `<dt>Real accounts</dt><dd class="value">1</dd>`, `<dt>Can receive a push</dt><dd class="value">1</dd>`,
 		"w***@example.com", "platform is Android AND (did cart_added at least 1× in 7 days OR credit at most 0)", `value="Cart people"`)
 	if strings.Contains(body, "walker@") || server.ForeignScript(body) {
@@ -59,64 +59,64 @@ func TestSegments_CountSaveEditDuplicateDelete(t *testing.T) {
 	}
 
 	// Review writes nothing; confirm writes once.
-	body, _ = e.Send(t, c, "/admin/segments", server.SegForm(c, "review"), http.StatusOK)
+	body, _ = e.Send(t, c, "/admin/crm/segments", server.SegForm(c, "review"), http.StatusOK)
 	server.MustContain(t, body, "Create segment “Cart people”", "1 real accounts match now, 1 of them can receive a push")
-	server.MustContain(t, e.Get(t, c, "/admin/segments"), "No segment yet.")
-	confirm := server.FormOf(t, body, "/admin/segments/apply")
-	_, loc := e.Send(t, c, "/admin/segments/apply", confirm, http.StatusSeeOther)
-	if loc != "/admin/segments/edit?id=1&done=saved" {
+	server.MustContain(t, e.Get(t, c, "/admin/crm/segments"), "No segment yet.")
+	confirm := server.FormOf(t, body, "/admin/crm/segments/apply")
+	_, loc := e.Send(t, c, "/admin/crm/segments/apply", confirm, http.StatusSeeOther)
+	if loc != "/admin/crm/segments/edit?id=1&done=saved" {
 		t.Fatal(loc)
 	}
-	if _, loc = e.Send(t, c, "/admin/segments/apply", confirm, http.StatusSeeOther); loc != "/admin/segments/edit?id=1&done=duplicate" {
+	if _, loc = e.Send(t, c, "/admin/crm/segments/apply", confirm, http.StatusSeeOther); loc != "/admin/crm/segments/edit?id=1&done=duplicate" {
 		t.Fatal(loc)
 	}
-	server.MustContain(t, e.Get(t, c, "/admin/segments"), "Cart people", "by admin", "created “Cart people”")
-	body = e.Get(t, c, "/admin/segments/edit?id=1&done=saved")
+	server.MustContain(t, e.Get(t, c, "/admin/crm/segments"), "Cart people", "by admin", "created “Cart people”")
+	body = e.Get(t, c, "/admin/crm/segments/edit?id=1&done=saved")
 	server.MustContain(t, body, "Saved.", "Edit segment", `name="n.r.1.1.number" inputmode="numeric" maxlength="12" value="0"`, `<dt>Real accounts</dt><dd class="value">1</dd>`)
 
 	// "Back to editing" keeps the conditions.
 	form := server.SegForm(c, "review")
 	form.Set("name", "Another")
-	body, _ = e.Send(t, c, "/admin/segments", form, http.StatusOK)
-	back, _ := e.Send(t, c, "/admin/segments", server.FormOf(t, body, "/admin/segments"), http.StatusOK)
+	body, _ = e.Send(t, c, "/admin/crm/segments", form, http.StatusOK)
+	back, _ := e.Send(t, c, "/admin/crm/segments", server.FormOf(t, body, "/admin/crm/segments"), http.StatusOK)
 	server.MustContain(t, back, `value="Another"`, `value="add:r.1"`, `<option value="cart_added" selected>`)
 
 	// Same name again is refused, the form kept.
-	body, _ = e.Send(t, c, "/admin/segments", server.SegForm(c, "review"), http.StatusOK)
-	body, _ = e.Send(t, c, "/admin/segments/apply", server.FormOf(t, body, "/admin/segments/apply"), http.StatusConflict)
+	body, _ = e.Send(t, c, "/admin/crm/segments", server.SegForm(c, "review"), http.StatusOK)
+	body, _ = e.Send(t, c, "/admin/crm/segments/apply", server.FormOf(t, body, "/admin/crm/segments/apply"), http.StatusConflict)
 	server.MustContain(t, body, "another segment already has this name", `value="Cart people"`)
 
 	// Edit: nothing to change, then a real change.
 	form = server.SegForm(c, "review")
 	form.Set("id", "1")
 	form.Set("revision", "1")
-	body, _ = e.Send(t, c, "/admin/segments", form, http.StatusOK)
+	body, _ = e.Send(t, c, "/admin/crm/segments", form, http.StatusOK)
 	server.MustContain(t, body, "Nothing to change")
 	form.Set("name", "Cart")
 	form.Set("n.r.0.value", "ios")
-	body, _ = e.Send(t, c, "/admin/segments", form, http.StatusOK)
+	body, _ = e.Send(t, c, "/admin/crm/segments", form, http.StatusOK)
 	server.MustContain(t, body, "Save changes to “Cart people”", "platform is iOS", "0 real accounts match now")
-	confirm = server.FormOf(t, body, "/admin/segments/apply")
-	e.Send(t, c, "/admin/segments/apply", confirm, http.StatusSeeOther)
+	confirm = server.FormOf(t, body, "/admin/crm/segments/apply")
+	e.Send(t, c, "/admin/crm/segments/apply", confirm, http.StatusSeeOther)
 	// A form made from the old version is refused.
 	confirm.Set("nonce", strings.Repeat("b", 32))
 	confirm.Set("name", "Old tab")
-	body, _ = e.Send(t, c, "/admin/segments/apply", confirm, http.StatusConflict)
+	body, _ = e.Send(t, c, "/admin/crm/segments/apply", confirm, http.StatusConflict)
 	server.MustContain(t, body, "changed after you opened it")
-	server.MustContain(t, e.Get(t, c, "/admin/segments/edit?id=1"), "changed “Cart” (was “Cart people”)")
+	server.MustContain(t, e.Get(t, c, "/admin/crm/segments/edit?id=1"), "changed “Cart” (was “Cart people”)")
 
 	// Duplicate copies the conditions and saves nothing.
-	server.MustContain(t, e.Get(t, c, "/admin/segments/new?from=1"), `value="Cart (copy)"`, `<option value="ios" selected>`, `name="id" value="0"`)
+	server.MustContain(t, e.Get(t, c, "/admin/crm/segments/new?from=1"), `value="Cart (copy)"`, `<option value="ios" selected>`, `name="id" value="0"`)
 
 	del := url.Values{"csrf": {auth.CSRFToken(c.Value)}, "id": {"1"}}
-	body, _ = e.Send(t, c, "/admin/segments/delete", del, http.StatusOK)
+	body, _ = e.Send(t, c, "/admin/crm/segments/delete", del, http.StatusOK)
 	server.MustContain(t, body, "Delete segment “Cart”")
-	_, loc = e.Send(t, c, "/admin/segments/delete/apply", server.FormOf(t, body, "/admin/segments/delete/apply"), http.StatusSeeOther)
-	if loc != "/admin/segments?done=deleted" {
+	_, loc = e.Send(t, c, "/admin/crm/segments/delete/apply", server.FormOf(t, body, "/admin/crm/segments/delete/apply"), http.StatusSeeOther)
+	if loc != "/admin/crm/segments?done=deleted" {
 		t.Fatal(loc)
 	}
 	server.MustContain(t, e.Get(t, c, loc), "Deleted.", "No segment yet.", "deleted “Cart”")
-	if rec := e.Do(http.MethodGet, "/admin/segments/edit?id=1", nil, server.Cookie(c)); rec.Code != http.StatusNotFound {
+	if rec := e.Do(http.MethodGet, "/admin/crm/segments/edit?id=1", nil, server.Cookie(c)); rec.Code != http.StatusNotFound {
 		t.Fatal(rec.Code)
 	}
 }
@@ -127,20 +127,20 @@ func TestSegments_ButtonsChangeTheFormAndKeepWhatWasTyped(t *testing.T) {
 	form := server.SegForm(c, "add:r.1")
 	form.Set("n.r.1.new", "app_version")
 	form.Set("name", `a"<b>`)
-	body, _ := e.Send(t, c, "/admin/segments", form, http.StatusOK)
+	body, _ := e.Send(t, c, "/admin/crm/segments", form, http.StatusOK)
 	server.MustContain(t, body, `name="n.r.1.2.type" value="app_version"`, `value="a&#34;&lt;b&gt;"`)
 
-	body, _ = e.Send(t, c, "/admin/segments", server.SegForm(c, "group:r.1"), http.StatusOK)
+	body, _ = e.Send(t, c, "/admin/crm/segments", server.SegForm(c, "group:r.1"), http.StatusOK)
 	server.MustContain(t, body, `name="n.r.1.2.type" value="group"`)
 	if strings.Contains(body, `value="group:r.1.2"`) {
 		t.Fatal("a fourth level is offered")
 	}
-	body, _ = e.Send(t, c, "/admin/segments", server.SegForm(c, "remove:r.0"), http.StatusOK)
+	body, _ = e.Send(t, c, "/admin/crm/segments", server.SegForm(c, "remove:r.0"), http.StatusOK)
 	server.MustContain(t, body, `name="n.r.0.type" value="group"`)
 	if strings.Contains(body, `value="platform"`+`>`+"\n  <div") || strings.Contains(body, "n.r.1.type") {
 		t.Fatal("not removed")
 	}
-	body, _ = e.Send(t, c, "/admin/segments", server.SegForm(c, "add:r.9"), http.StatusOK)
+	body, _ = e.Send(t, c, "/admin/crm/segments", server.SegForm(c, "add:r.9"), http.StatusOK)
 	server.MustContain(t, body, "no longer matches the form")
 
 	// A rejected form says where and keeps the text.
@@ -149,12 +149,12 @@ func TestSegments_ButtonsChangeTheFormAndKeepWhatWasTyped(t *testing.T) {
 	form.Set("n.r.1.0.times", "many")
 	form.Set("n.r.1.0.days", "120")
 	form.Set("n.r.1.1.number", "1; DROP TABLE users")
-	body, _ = e.Send(t, c, "/admin/segments", form, http.StatusBadRequest)
+	body, _ = e.Send(t, c, "/admin/crm/segments", form, http.StatusBadRequest)
 	server.MustContain(t, body, "give the segment a name", "times must be a whole number", "events are kept 90 days", "the balance must be a whole number",
 		`value="many"`, `value="120"`, `value="1; DROP TABLE users"`)
 	// An empty group.
 	form = url.Values{"csrf": {auth.CSRFToken(c.Value)}, "id": {"0"}, "revision": {"0"}, "name": {"x"}, "do": {"count"}, "n.r.type": {"group"}, "n.r.match": {"all"}}
-	body, _ = e.Send(t, c, "/admin/segments", form, http.StatusBadRequest)
+	body, _ = e.Send(t, c, "/admin/crm/segments", form, http.StatusBadRequest)
 	server.MustContain(t, body, "an empty group is not allowed")
 
 	// Forms this page never made.
@@ -166,11 +166,11 @@ func TestSegments_ButtonsChangeTheFormAndKeepWhatWasTyped(t *testing.T) {
 			form.Set("n.r.1.1.0.type", "group")
 			form.Set("n.r.1.1.0.0.type", "group")
 		}
-		e.Send(t, c, "/admin/segments", form, http.StatusBadRequest)
+		e.Send(t, c, "/admin/crm/segments", form, http.StatusBadRequest)
 	}
 	bad := url.Values{"csrf": {auth.CSRFToken(c.Value)}, "id": {"0"}, "revision": {"0"}, "name": {"x"}, "nonce": {strings.Repeat("a", 32)},
 		"definition": {`{"version":1,"root":{"match":"all","items":[]}}`}}
-	e.Send(t, c, "/admin/segments/apply", bad, http.StatusBadRequest)
+	e.Send(t, c, "/admin/crm/segments/apply", bad, http.StatusBadRequest)
 }
 
 func TestSegments_AUsedSegmentIsNotDeletedAndAnUnreadableOneOnlyDeleted(t *testing.T) {
@@ -183,12 +183,12 @@ func TestSegments_AUsedSegmentIsNotDeletedAndAnUnreadableOneOnlyDeleted(t *testi
 		VALUES ('future', '{"version":9}', 1, 'a', 1, 'a')`); err != nil {
 		t.Fatal(err)
 	}
-	server.MustContain(t, e.Get(t, c, "/admin/segments"), "future", "(can not be read)")
-	server.MustContain(t, e.Get(t, c, "/admin/segments/edit?id=1"), "can not be read by this version", "Review deletion")
-	server.MustContain(t, e.Get(t, c, "/admin/segments/new?from=1"), "nothing to copy")
+	server.MustContain(t, e.Get(t, c, "/admin/crm/segments"), "future", "(can not be read)")
+	server.MustContain(t, e.Get(t, c, "/admin/crm/segments/edit?id=1"), "can not be read by this version", "Review deletion")
+	server.MustContain(t, e.Get(t, c, "/admin/crm/segments/new?from=1"), "nothing to copy")
 	form := url.Values{"csrf": {auth.CSRFToken(c.Value)}, "id": {"1"}, "revision": {"1"}, "nonce": {strings.Repeat("c", 32)}}
-	e.Send(t, c, "/admin/segments/delete", form, http.StatusConflict)
-	body, _ := e.Send(t, c, "/admin/segments/delete/apply", form, http.StatusConflict)
+	e.Send(t, c, "/admin/crm/segments/delete", form, http.StatusConflict)
+	body, _ := e.Send(t, c, "/admin/crm/segments/delete/apply", form, http.StatusConflict)
 	server.MustContain(t, body, "can not be read")
 }
 
@@ -196,20 +196,20 @@ func TestSegments_FromAFunnel(t *testing.T) {
 	e := server.NewEnv(t)
 	seed.Journey(t, e)
 	c := e.Login(t)
-	body := e.Get(t, c, "/admin/journeys?view=funnel")
+	body := e.Get(t, c, "/admin/crm/journeys?view=funnel")
 	server.MustContain(t, body, "1. screen rewards")
 	// seedJourney stops before reward_redeemed: one person left at step 4.
-	link := "/admin/segments/new?days=7&did=screen%3Arewards&did=cart_added&did=screen%3Acart&not=reward_redeemed"
+	link := "/admin/crm/segments/new?days=7&did=screen%3Arewards&did=cart_added&did=screen%3Acart&not=reward_redeemed"
 	server.MustContain(t, body, strings.ReplaceAll(link, "&", "&amp;"))
 	body = e.Get(t, c, link)
 	server.MustContain(t, body, `value="Dropped before reward_redeemed"`, "Made from a funnel", `<dt>Real accounts</dt><dd class="value">1</dd>`,
 		"did not do reward_redeemed in 7 days")
 	// Nonsense in the URL gives an empty form.
-	body = e.Get(t, c, "/admin/segments/new?not=nonsense&did=x&days=9000")
+	body = e.Get(t, c, "/admin/crm/segments/new?not=nonsense&did=x&days=9000")
 	if strings.Contains(body, "Made from a funnel") {
 		t.Fatal("prefilled")
 	}
-	if rec := e.Do(http.MethodGet, "/admin/segments/new?from="+strconv.Itoa(99), nil, server.Cookie(c)); rec.Code != http.StatusNotFound {
+	if rec := e.Do(http.MethodGet, "/admin/crm/segments/new?from="+strconv.Itoa(99), nil, server.Cookie(c)); rec.Code != http.StatusNotFound {
 		t.Fatal(rec.Code)
 	}
 }
@@ -227,6 +227,6 @@ func TestSegments_TheLargestOneCanBeSaved(t *testing.T) {
 		form.Set(p+"times", "1000")
 		form.Set(p+"days", "90")
 	}
-	body, _ := e.Send(t, c, "/admin/segments", form, http.StatusOK)
-	e.Send(t, c, "/admin/segments/apply", server.FormOf(t, body, "/admin/segments/apply"), http.StatusSeeOther)
+	body, _ := e.Send(t, c, "/admin/crm/segments", form, http.StatusOK)
+	e.Send(t, c, "/admin/crm/segments/apply", server.FormOf(t, body, "/admin/crm/segments/apply"), http.StatusSeeOther)
 }

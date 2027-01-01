@@ -365,26 +365,26 @@ Sửa file trên Mac (`open -e configs/credentials/pokepoke/dev/backend.env`, co
 Sửa trên web, **không cần restart, không cần SSH**. Mỗi env có giá trị riêng trong DB của nó: thử ở dev trước. Quy trình khuyến nghị:
 
 1. Phát hành bản app mới lên store (bản đó phải gửi header phiên bản, api.md §12).
-2. Mở `https://<tên miền của env>/admin` → tab **App versions** → nền tảng tương ứng → đặt **Latest version** và **Update URL** → **Review change** → **Confirm**. App chỉ hiện banner mời cập nhật.
-3. Sau này, khi đa số thiết bị đã cập nhật (tab **Devices**) và API đổi không tương thích: đặt **Minimum version** → **Review change**, xem số thiết bị sẽ bị chặn → **Confirm**.
+2. Mở `https://<tên miền của env>/admin/release/app-versions` → nền tảng tương ứng → đặt **Latest version** và **Update URL** → **Review change** → **Confirm**. App chỉ hiện banner mời cập nhật.
+3. Sau này, khi đa số thiết bị đã cập nhật (trang **Devices**, khu Operations) và API đổi không tương thích: đặt **Minimum version** → **Review change**, xem số thiết bị sẽ bị chặn → **Confirm**.
 
 Kiểm: `curl 'https://dev.pokepoke-khang.duckdns.org/v1/app-config?platform=android'` (app / proxy có thể còn giữ câu trả lời cũ tới 5 phút). Gỡ chặn: đặt Minimum version về `0.0.0`. Trang này giữ 10 thay đổi gần nhất (ai, lúc nào, cũ → mới).
 
-Giá trị nằm trong DB nên đi theo backup: restore DB của env này sang env khác ([Kịch bản C](#3-kịch-bản-c-chỉ-restore-db)) mang theo cả cổng phiên bản, restore xong nên mở tab **App versions** kiểm lại.
+Giá trị nằm trong DB nên đi theo backup: restore DB của env này sang env khác ([Kịch bản C](#3-kịch-bản-c-chỉ-restore-db)) mang theo cả cổng phiên bản, restore xong nên mở trang **App versions** kiểm lại.
 
 ### 5.6. Bật / tắt tính năng
 
-`https://<tên miền của env>/admin` → tab **Feature flags** → chọn cờ → bật **Switched on**, chọn nền tảng, phiên bản tối thiểu, tỉ lệ mở → **Review change** → **Confirm**. Có hiệu lực ngay, không restart. Cờ chưa lưu lần nào là tắt. Thử riêng cho mình: để tỉ lệ `0`, thêm đúng email tài khoản ở "Add a user by exact email" (cờ vẫn phải bật). Kiểm: `curl -H 'X-App-Platform: android' -H 'X-App-Version: 9.9.9' https://dev.pokepoke-khang.duckdns.org/v1/features` (khách không có `X-Installation-Id` chỉ thấy cờ mở 100 %).
+`https://<tên miền của env>/admin/release/flags` → chọn cờ → bật **Switched on**, chọn nền tảng, phiên bản tối thiểu, tỉ lệ mở → **Review change** → **Confirm**. Có hiệu lực ngay, không restart. Cờ chưa lưu lần nào là tắt. Thử riêng cho mình: để tỉ lệ `0`, thêm đúng email tài khoản ở "Add a user by exact email" (cờ vẫn phải bật). Kiểm: `curl -H 'X-App-Platform: android' -H 'X-App-Version: 9.9.9' https://dev.pokepoke-khang.duckdns.org/v1/features` (khách không có `X-Installation-Id` chỉ thấy cờ mở 100 %).
 
 ### 5.7. Sự kiện
 
-Bật cờ `event_tracking` ở tab **Feature flags** (mục 5.6) thì app mới gửi được sự kiện; sự kiện server (đăng ký, đăng nhập) ghi kể cả khi cờ tắt. Xem ở tab **Events**: số lượng theo tên và 100 sự kiện mới nhất. Sự kiện cũ hơn 90 ngày tự xóa (job dọn hằng ngày).
+Bật cờ `event_tracking` ở trang **Feature flags** (mục 5.6) thì app mới gửi được sự kiện; sự kiện server (đăng ký, đăng nhập) ghi kể cả khi cờ tắt. Xem ở trang **Events**, khu CRM: số lượng theo tên và 100 sự kiện mới nhất. Sự kiện cũ hơn 90 ngày tự xóa (job dọn hằng ngày).
 
 ### 5.8. Thêm quiz
 
-Quiz nằm trong DB của từng env, nên phải tạo riêng ở dev, qa, prod. Cần có ảnh đã tải (tab **Overview**, job `image cache`).
+Quiz nằm trong DB của từng env, nên phải tạo riêng ở dev, qa, prod. Cần có ảnh đã tải (trang **Overview**, khu Monitor, job `image cache`).
 
-1. `https://<tên miền của env>/admin` → tab **Quizzes**.
+1. `https://<tên miền của env>/admin/operations/quizzes`.
 2. Tạo hàng loạt: ở **Many quizzes** nhập số lượng (tối đa 50) hoặc dán tên / số Pokédex → **Review creation** → **Confirm**. Quiz được tạo ở trạng thái tắt; Pokémon không vẽ được được liệt kê cùng lý do. Tạo một quiz: ở **One quiz** nhập Pokémon → **Suggest wrong names** → sửa nếu muốn → **Review quiz** → **Confirm**.
 3. Duyệt: lọc **Waiting for review**, so bóng đen với đáp án; bấm số quiz để xem ảnh lớn.
 4. **Tick all on this page** (hoặc tích từng quiz), bỏ tích quiz xấu → **Switch on ticked** → **Confirm**. Quiz xấu: tích → **Switch off ticked**.
@@ -394,68 +394,68 @@ Quiz không sửa được: sai thì tắt rồi tạo quiz khác.
 
 ### 5.9. Thử chatbot
 
-`/admin/chatbot`: gõ một câu ở **Try a sentence** để xem server hiểu thế nào (không trừ credit, không lưu). Bảng **Messages by intent** cho biết nhiều câu rơi vào `notUnderstood` / `outOfScope` không; muốn thêm mẫu câu thì sửa `internal/feature/chatbot/rules.json` và deploy. App chỉ dùng được khi cờ `chatbot` bật (mục 5.6).
+`/admin/operations/chatbot`: gõ một câu ở **Try a sentence** để xem server hiểu thế nào (không trừ credit, không lưu). Bảng **Messages by intent** cho biết nhiều câu rơi vào `notUnderstood` / `outOfScope` không; muốn thêm mẫu câu thì sửa `internal/feature/chatbot/rules.json` và deploy. App chỉ dùng được khi cờ `chatbot` bật (mục 5.6).
 
 ### 5.10. Thêm quà vào kho
 
 Làm trên **từng env** riêng (quà là dữ liệu trong DB của env đó). Không cần SSH, không cần sửa gì trên VPS; backend tự gọi `api.tcgdex.net` / `assets.tcgdex.net` (HTTPS ra ngoài).
 
-1. **[TRÌNH DUYỆT]** Mở `https://<tên miền của env>/admin/rewards`, tìm thẻ theo tên tiếng Anh (vd. `charizard`), bấm **Choose**.
+1. **[TRÌNH DUYỆT]** Mở `https://<tên miền của env>/admin/operations/rewards`, tìm thẻ theo tên tiếng Anh (vd. `charizard`), bấm **Choose**.
 2. Kiểm tên, độ hiếm (gợi ý theo TCGdex, đổi được), giá (gợi ý 100 / 300 / 500), số lượng → **Review reward** → **Confirm**. Quà được tạo ở trạng thái **tắt**.
 3. Xem ảnh ở trang quà → **Switch on** → **Confirm**.
 4. Thêm / bớt kho: chọn **Add** / **Remove** và số lượng (không nhập số tồn mới). Không xóa được quà, chỉ tắt; người đã đổi vẫn giữ thẻ.
-5. App chỉ thấy kho quà (giỏ, đổi quà) khi cờ `rewards` bật ở `/admin/features`; bộ sưu tập theo cờ `collection`. Đơn đã đổi xem ở `/admin/rewards`.
+5. App chỉ thấy kho quà (giỏ, đổi quà) khi cờ `rewards` bật ở `/admin/release/flags`; bộ sưu tập theo cờ `collection`. Đơn đã đổi xem ở `/admin/operations/rewards`.
 
-Báo "TCGdex could not be reached": chưa có gì được tạo, thử lại sau; chi tiết ở `/admin/logs`. Hình thẻ thuộc The Pokémon Company: chỉ dùng cho bản thử (idea-rewards.md).
+Báo "TCGdex could not be reached": chưa có gì được tạo, thử lại sau; chi tiết ở `/admin/monitor/logs`. Hình thẻ thuộc The Pokémon Company: chỉ dùng cho bản thử (idea-rewards.md).
 
 ### 5.11. Thẻ ảo (thanh toán giả lập)
 
-Không có tiền thật. `https://<tên miền của env>/admin/cards`: 8 thẻ có sẵn, kèm số thẻ, tên, hạn, CVV, mã OTP để nhập lúc thử thanh toán. Bấm số thẻ để xem lịch sử. Hết tiền: **Top up**; muốn về như ban đầu: **Set back to the initial balance** (thêm một dòng, lịch sử giữ nguyên). Restart / deploy không đổi số dư.
+Không có tiền thật. `https://<tên miền của env>/admin/money/cards`: 8 thẻ có sẵn, kèm số thẻ, tên, hạn, CVV, mã OTP để nhập lúc thử thanh toán. Bấm số thẻ để xem lịch sử. Hết tiền: **Top up**; muốn về như ban đầu: **Set back to the initial balance** (thêm một dòng, lịch sử giữ nguyên). Restart / deploy không đổi số dư.
 
-**Thử nạp credit** (cần cờ `topup` bật cho tài khoản thử ở `/admin/features`): trong app bấm mua gói nạp → trang `/pay/...` mở trong trình duyệt → **Chọn thẻ thử**, bấm một thẻ (form tự điền, mã OTP cũng vậy) → **Thanh toán** → đóng trang. Prod không có nút này. Trang trả tiền không cần đăng nhập, link sống 15 phút. Job `payments` (trang Overview) hoàn tất thẻ chậm và đóng thanh toán quá hạn.
+**Thử nạp credit** (cần cờ `topup` bật cho tài khoản thử ở `/admin/release/flags`): trong app bấm mua gói nạp → trang `/pay/...` mở trong trình duyệt → **Chọn thẻ thử**, bấm một thẻ (form tự điền, mã OTP cũng vậy) → **Thanh toán** → đóng trang. Prod không có nút này. Trang trả tiền không cần đăng nhập, link sống 15 phút. Job `payments` (trang Overview) hoàn tất thẻ chậm và đóng thanh toán quá hạn.
 
 ### 5.12. Giao dịch và hoàn tiền (thanh toán giả lập)
 
-`https://<tên miền của env>/admin/transactions`: mọi lần thu tiền (kể cả thất bại) và hoàn tiền, mới nhất trước. Lọc theo trạng thái, hoặc nhập đúng email của một tài khoản.
+`https://<tên miền của env>/admin/money/transactions`: mọi lần thu tiền (kể cả thất bại) và hoàn tiền, mới nhất trước. Lọc theo trạng thái, hoặc nhập đúng email của một tài khoản.
 
 Hoàn tiền (trên **[TRÌNH DUYỆT]**): bấm thời điểm của giao dịch → **Review refund** → **Confirm refund**. Toàn bộ số tiền về đúng thẻ đã trả, credit đã bán bị trừ lại, thêm một dòng mới; **không hoàn tác được**. Không hoàn được khi: giao dịch thất bại, đã hoàn, số dư credit của user nhỏ hơn số đã bán (trang báo số dư và số cần), hoặc tài khoản đã xóa.
 
 ### 5.13. Gói và tài khoản test (thanh toán giả lập)
 
-`https://<tên miền của env>/admin/subscriptions`: danh sách gói, lọc theo trạng thái / gói / tài khoản test; mở một tài khoản bằng đúng email. Job `subscriptions` ở trang Overview.
+`https://<tên miền của env>/admin/money/subscriptions`: danh sách gói, lọc theo trạng thái / gói / tài khoản test; mở một tài khoản bằng đúng email. Job `subscriptions` ở trang Overview.
 
-**Thử trọn vòng đời trong khoảng 20 phút** (cần cờ `subscription` bật cho tài khoản thử ở `/admin/features`):
+**Thử trọn vòng đời trong khoảng 20 phút** (cần cờ `subscription` bật cho tài khoản thử ở `/admin/release/flags`):
 
-1. **[TRÌNH DUYỆT]** `/admin/subscriptions` → **Open account** (email của tài khoản thử) → **Review: mark as test account** → **Confirm**. Đánh dấu **trước khi mua**.
+1. **[TRÌNH DUYỆT]** `/admin/money/subscriptions` → **Open account** (email của tài khoản thử) → **Review: mark as test account** → **Confirm**. Đánh dấu **trước khi mua**.
 2. Trong app mua gói tháng (hoặc gọi `POST /v1/payments/orders` với `"productId":"monthly"`), trả bằng thẻ `9999 0000 0000 0103`.
-3. Cứ 3 phút gói gia hạn một lần (xem ở trang này và `/admin/transactions`); sau 6 lần thành `canceled`, 3 phút sau `expired` (tổng khoảng 21 phút). Gói năm: 10 phút một kỳ.
+3. Cứ 3 phút gói gia hạn một lần (xem ở trang này và `/admin/money/transactions`); sau 6 lần thành `canceled`, 3 phút sau `expired` (tổng khoảng 21 phút). Gói năm: 10 phút một kỳ.
 4. Thử gia hạn lỗi: mua bằng thẻ `9999 0000 0000 0707` (gia hạn bị từ chối) → sau 3 phút `past_due`, 1 phút sau `expired`. Trong 1 phút đó mua lại cùng gói bằng thẻ `...0103` để đổi thẻ.
 
 Xong thì **Review: make a normal account**. Gói đang chạy giữ hạn hiện tại.
 
 ### 5.14. Quyền lợi gói và giao diện
 
-Không có trang admin riêng. Bật cờ `appearance` ở `/admin/features` để app đổi được khung / giao diện / icon (đọc thì không cần cờ). Quyền lợi (giảm giá kho quà, lượt thử lại quiz) theo gói, không theo cờ: thử bằng tài khoản test (5.13), mua gói rồi xem `GET /v1/me/appearance`, `GET /v1/rewards`, quiz mới; gói hết thì tất cả về như không có gói.
+Không có trang admin riêng. Bật cờ `appearance` ở `/admin/release/flags` để app đổi được khung / giao diện / icon (đọc thì không cần cờ). Quyền lợi (giảm giá kho quà, lượt thử lại quiz) theo gói, không theo cờ: thử bằng tài khoản test (5.13), mua gói rồi xem `GET /v1/me/appearance`, `GET /v1/rewards`, quiz mới; gói hết thì tất cả về như không có gói.
 
 ### 5.15. Hành trình user
 
-`https://<tên miền của env>/admin/journeys`: **Flow** (user đi đâu sau / trước một bước), **Funnel** (3 phễu có sẵn hoặc tự chọn 2–6 bước), **One user** (nhập đúng email: hồ sơ + dòng thời gian). Ngày tính theo giờ VN.
+`https://<tên miền của env>/admin/crm/journeys`: **Flow** (user đi đâu sau / trước một bước), **Funnel** (3 phễu có sẵn hoặc tự chọn 2–6 bước), **One user** (nhập đúng email: hồ sơ + dòng thời gian). Ngày tính theo giờ VN.
 
 Thử bằng dữ liệu giả (chỉ **local / dev**): cuối trang **Demo data** → chọn số tài khoản → **Review demo data** → **Confirm** (1.000 tài khoản ≈ 55.000 sự kiện, vài giây). Xóa: **Review removal** → **Confirm**. Tài khoản giả không đăng nhập được, không nhận push, không tính ở trang khác. Đừng `restore.sh` một DB dev vào qa / prod (ở đó không có nút xóa).
 
 ### 5.16. Nhóm user
 
-`https://<tên miền của env>/admin/segments`: **New segment** → đặt tên, chọn loại ở ô **Add** → **Add condition** (hoặc **Add group** để lồng VÀ / HOẶC) → **Count** (đếm, chưa lưu) → **Review and save** → **Confirm**. Mở một nhóm để sửa, **Duplicate**, **Review deletion**. Cũng tạo được từ `/admin/journeys` → Funnel → **make segment**.
+`https://<tên miền của env>/admin/crm/segments`: **New segment** → đặt tên, chọn loại ở ô **Add** → **Add condition** (hoặc **Add group** để lồng VÀ / HOẶC) → **Count** (đếm, chưa lưu) → **Review and save** → **Confirm**. Mở một nhóm để sửa, **Duplicate**, **Review deletion**. Cũng tạo được từ `/admin/crm/journeys` → Funnel → **make segment**.
 
 "Can receive a push": tài khoản thật có máy Android đã đăng ký token và chưa tắt thông báo. Thử bằng dữ liệu giả (5.15): số giả hiện ở ô **Demo accounts** riêng.
 
 ### 5.17. Chiến dịch (in-app và push)
 
-`https://<tên miền của env>/admin/campaigns`.
+`https://<tên miền của env>/admin/crm/campaigns`.
 
-1. Bật cờ `inapp_message` ở `/admin/features` (hoặc thêm tài khoản test vào cờ).
+1. Bật cờ `inapp_message` ở `/admin/release/flags` (hoặc thêm tài khoản test vào cờ).
 2. **New campaign** → điền → **Review** → **Confirm** (đang là `draft`, chưa gửi gì).
-3. **Preview** (giá trị mẫu hoặc của một tài khoản test) và **Test** (gửi thử cho tài khoản test; tài khoản đánh dấu ở `/admin/subscriptions`, 5.13).
+3. **Preview** (giá trị mẫu hoặc của một tài khoản test) và **Test** (gửi thử cho tài khoản test; tài khoản đánh dấu ở `/admin/money/subscriptions`, 5.13).
 4. **Start**. Job chạy mỗi 30 giây; tài khoản test chờ ngắn 60 lần (30 phút → 30 giây).
 5. Kênh **Push** (Android): người nhận phải đăng nhập trên app bản có đăng ký token và bật thông báo; số máy đã đăng ký ghi cạnh nút **New campaign**. Giờ yên lặng 22:00–08:00, tin khuyến khích tối đa 2 / ngày, 5 / tuần (tài khoản test không bị giờ yên lặng). Job `campaign push` báo lỗi ở Overview = FCM từ chối (khóa / project), tin được giữ lại.
 6. **Report** (ở dòng chiến dịch): người đủ điều kiện, giao tin, chuyển đổi 24 giờ so với đối chứng. Chỉ đáng tin khi đã qua 24 giờ và mỗi nhóm ≥ 100 người; sự kiện bị xóa sau 90 ngày nên lần gửi cũ hơn không còn được đo.

@@ -17,13 +17,13 @@ const loginPath = "/admin/login"
 func TestFeatures_ListsEveryKeyAndShowsOne(t *testing.T) {
 	e := server.NewEnv(t)
 	c := e.Login(t)
-	body := e.Get(t, c, "/admin/features")
-	server.MustContain(t, body, `href="/admin/features" class="active"`, "No changes yet.")
+	body := e.Get(t, c, "/admin/release/flags")
+	server.MustContain(t, body, `href="/admin/release/flags" class="active"`, "No changes yet.")
 	for _, d := range flags.Definitions() {
-		server.MustContain(t, body, `href="/admin/features?key=`+d.Key+`"`)
+		server.MustContain(t, body, `href="/admin/release/flags?key=`+d.Key+`"`)
 	}
-	server.MustContain(t, e.Get(t, c, "/admin/features?key=quiz"), "Review change", "Add a user by exact email", "No users listed.", `value="0.0.0"`)
-	if rec := e.Do(http.MethodGet, "/admin/features?key=nope", nil, server.Cookie(c)); rec.Code != http.StatusNotFound {
+	server.MustContain(t, e.Get(t, c, "/admin/release/flags?key=quiz"), "Review change", "Add a user by exact email", "No users listed.", `value="0.0.0"`)
+	if rec := e.Do(http.MethodGet, "/admin/release/flags?key=nope", nil, server.Cookie(c)); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown key: %d", rec.Code)
 	}
 }
@@ -32,25 +32,25 @@ func TestFeatures_SettingsAreSavedInTwoSteps(t *testing.T) {
 	e := server.NewEnv(t)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
-	rec := e.Do(http.MethodPost, "/admin/features", server.FlagValues(token, "25"), server.Cookie(c))
+	rec := e.Do(http.MethodPost, "/admin/release/flags", server.FlagValues(token, "25"), server.Cookie(c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
-	server.MustContain(t, rec.Body.String(), "Confirm the change for quiz", `<strong class="change">25%</strong>`, `<strong class="change">1.7.0</strong>`, `action="/admin/features/apply"`, `name="percent" value="25"`, `name="ios" value=""`)
+	server.MustContain(t, rec.Body.String(), "Confirm the change for quiz", `<strong class="change">25%</strong>`, `<strong class="change">1.7.0</strong>`, `action="/admin/release/flags/apply"`, `name="percent" value="25"`, `name="ios" value=""`)
 	if e.FlagSettings() != db.DefaultFlagValues {
 		t.Fatal("review saved")
 	}
-	rec = e.Do(http.MethodPost, "/admin/features/apply", server.FlagValues(token, "25"), server.Cookie(c), server.Header("Origin", server.BaseURL))
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/features?done=saved&key=quiz" {
+	rec = e.Do(http.MethodPost, "/admin/release/flags/apply", server.FlagValues(token, "25"), server.Cookie(c), server.Header("Origin", server.BaseURL))
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/release/flags?done=saved&key=quiz" {
 		t.Fatalf("status %d, location %q", rec.Code, rec.Header().Get("Location"))
 	}
 	want := flags.Settings{Enabled: true, Android: true, MinAndroid: "1.7.0", MinIOS: "0.0.0", Percent: 25}
 	if got := e.FlagSettings(); got != want {
 		t.Fatalf("saved %+v", got)
 	}
-	server.MustContain(t, e.Get(t, c, "/admin/features?key=quiz&done=saved"), "It is in effect now", "<td>admin</td>")
-	server.MustContain(t, server.Text(e.Get(t, c, "/admin/features?key=quiz")), "First set up: on, Android from 1.7.0, rollout 25%", "iOS: off, any version;")
-	rec = e.Do(http.MethodPost, "/admin/features", server.FlagValues(token, "25"), server.Cookie(c))
+	server.MustContain(t, e.Get(t, c, "/admin/release/flags?key=quiz&done=saved"), "It is in effect now", "<td>admin</td>")
+	server.MustContain(t, server.Text(e.Get(t, c, "/admin/release/flags?key=quiz")), "First set up: on, Android from 1.7.0, rollout 25%", "iOS: off, any version;")
+	rec = e.Do(http.MethodPost, "/admin/release/flags", server.FlagValues(token, "25"), server.Cookie(c))
 	server.MustContain(t, rec.Body.String(), "Nothing to change")
 }
 
@@ -58,7 +58,7 @@ func TestFeatures_ValidationErrorsRerenderTheForm(t *testing.T) {
 	e := server.NewEnv(t)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
-	for _, path := range []string{"/admin/features", "/admin/features/apply"} {
+	for _, path := range []string{"/admin/release/flags", "/admin/release/flags/apply"} {
 		rec := e.Do(http.MethodPost, path, server.FlagValues(token, "150"), server.Cookie(c))
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("%s: status %d", path, rec.Code)
@@ -67,7 +67,7 @@ func TestFeatures_ValidationErrorsRerenderTheForm(t *testing.T) {
 	}
 	form := server.FlagValues(token, "1")
 	form.Set("key", "nope")
-	if rec := e.Do(http.MethodPost, "/admin/features/apply", form, server.Cookie(c)); rec.Code != http.StatusBadRequest {
+	if rec := e.Do(http.MethodPost, "/admin/release/flags/apply", form, server.Cookie(c)); rec.Code != http.StatusBadRequest {
 		t.Errorf("unknown key: %d", rec.Code)
 	}
 	if e.FlagSettings() != db.DefaultFlagValues {
@@ -89,15 +89,15 @@ func TestFeatures_UsersAreAddedAndRemovedByExactEmailInTwoSteps(t *testing.T) {
 		return rec.Code, rec.Body.String(), rec.Header().Get("Location")
 	}
 
-	code, body, _ := post("/admin/features/users", "email", "ash@example.com")
+	code, body, _ := post("/admin/release/flags/users", "email", "ash@example.com")
 	if code != http.StatusNotFound || !strings.Contains(body, "No account has exactly this email.") {
 		t.Fatalf("partial email: %d", code)
 	}
-	code, body, _ = post("/admin/features/users", "email", " Ash.Ketchum@Example.com ")
+	code, body, _ = post("/admin/release/flags/users", "email", " Ash.Ketchum@Example.com ")
 	if code != http.StatusOK {
 		t.Fatalf("find: %d %s", code, body)
 	}
-	server.MustContain(t, body, "Add this user to quiz", "a***@example.com", `value="`+seed.FlagUser+`"`, `action="/admin/features/users/apply"`)
+	server.MustContain(t, body, "Add this user to quiz", "a***@example.com", `value="`+seed.FlagUser+`"`, `action="/admin/release/flags/users/apply"`)
 	if strings.Contains(body, "ash.ketchum") {
 		t.Error("the confirmation shows the whole email")
 	}
@@ -105,8 +105,8 @@ func TestFeatures_UsersAreAddedAndRemovedByExactEmailInTwoSteps(t *testing.T) {
 		t.Fatal("finding a user added them")
 	}
 
-	code, _, loc := post("/admin/features/users/apply", "user_id", seed.FlagUser)
-	if code != http.StatusSeeOther || loc != "/admin/features?done=added&key=quiz" {
+	code, _, loc := post("/admin/release/flags/users/apply", "user_id", seed.FlagUser)
+	if code != http.StatusSeeOther || loc != "/admin/release/flags?done=added&key=quiz" {
 		t.Fatalf("add: %d %q", code, loc)
 	}
 	body = e.Get(t, c, loc)
@@ -115,18 +115,18 @@ func TestFeatures_UsersAreAddedAndRemovedByExactEmailInTwoSteps(t *testing.T) {
 		t.Error("the page shows the whole email")
 	}
 
-	code, body, _ = post("/admin/features/users/remove", "user_id", seed.FlagUser)
+	code, body, _ = post("/admin/release/flags/users/remove", "user_id", seed.FlagUser)
 	if code != http.StatusOK {
 		t.Fatalf("review remove: %d", code)
 	}
-	server.MustContain(t, body, "Remove this user from quiz", `action="/admin/features/users/remove/apply"`)
-	code, _, loc = post("/admin/features/users/remove/apply", "user_id", seed.FlagUser)
+	server.MustContain(t, body, "Remove this user from quiz", `action="/admin/release/flags/users/remove/apply"`)
+	code, _, loc = post("/admin/release/flags/users/remove/apply", "user_id", seed.FlagUser)
 	if code != http.StatusSeeOther {
 		t.Fatalf("remove: %d", code)
 	}
 	server.MustContain(t, e.Get(t, c, loc), "User removed", "No users listed.", "Removed a***@example.com")
 
-	if code, _, _ = post("/admin/features/users/apply", "user_id", "nobody"); code != http.StatusNotFound {
+	if code, _, _ = post("/admin/release/flags/users/apply", "user_id", "nobody"); code != http.StatusNotFound {
 		t.Errorf("unknown user: %d", code)
 	}
 	if logs := e.Stdout.String(); strings.Contains(strings.ToLower(logs), "ketchum") || !strings.Contains(logs, "feature flag user changed") {
@@ -135,8 +135,8 @@ func TestFeatures_UsersAreAddedAndRemovedByExactEmailInTwoSteps(t *testing.T) {
 }
 
 var featureWrites = []string{
-	"/admin/features", "/admin/features/apply", "/admin/features/users", "/admin/features/users/apply",
-	"/admin/features/users/remove", "/admin/features/users/remove/apply",
+	"/admin/release/flags", "/admin/release/flags/apply", "/admin/release/flags/users", "/admin/release/flags/users/apply",
+	"/admin/release/flags/users/remove", "/admin/release/flags/users/remove/apply",
 }
 
 func TestFeatures_MissingOrWrongCSRFTokenIs403(t *testing.T) {
@@ -182,11 +182,11 @@ func TestFeatures_DatabaseFailureIsShownWithoutDetails(t *testing.T) {
 	if err := e.DB.Close(); err != nil {
 		t.Fatal(err)
 	}
-	rec := e.Do(http.MethodPost, "/admin/features/apply", server.FlagValues(token, "1"), server.Cookie(c))
+	rec := e.Do(http.MethodPost, "/admin/release/flags/apply", server.FlagValues(token, "1"), server.Cookie(c))
 	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "sql") {
 		t.Errorf("got %d %s", rec.Code, rec.Body)
 	}
-	server.MustContain(t, e.Get(t, c, "/admin/features?key=quiz"), "Could not load: users, change history")
+	server.MustContain(t, e.Get(t, c, "/admin/release/flags?key=quiz"), "Could not load: users, change history")
 }
 
 func TestFeatures_WarnsWhenSwitchedOnButNobodyGetsIt(t *testing.T) {
@@ -194,21 +194,21 @@ func TestFeatures_WarnsWhenSwitchedOnButNobodyGetsIt(t *testing.T) {
 	c := e.Login(t)
 	token := e.CSRF(t, c)
 	const warning, badge = "the rollout is 0% and no user is listed", "on, nobody sees it"
-	if body := e.Get(t, c, "/admin/features"); strings.Contains(body, badge) {
+	if body := e.Get(t, c, "/admin/release/flags"); strings.Contains(body, badge) {
 		t.Fatal("a flag that is off needs no warning")
 	}
-	body := e.Do(http.MethodPost, "/admin/features", server.FlagValues(token, "0"), server.Cookie(c)).Body.String()
+	body := e.Do(http.MethodPost, "/admin/release/flags", server.FlagValues(token, "0"), server.Cookie(c)).Body.String()
 	server.MustContain(t, body, "Confirm the change for quiz", warning)
-	e.Do(http.MethodPost, "/admin/features/apply", server.FlagValues(token, "0"), server.Cookie(c), server.Header("Origin", server.BaseURL))
-	server.MustContain(t, e.Get(t, c, "/admin/features"), badge)
-	server.MustContain(t, e.Get(t, c, "/admin/features?key=quiz"), warning)
+	e.Do(http.MethodPost, "/admin/release/flags/apply", server.FlagValues(token, "0"), server.Cookie(c), server.Header("Origin", server.BaseURL))
+	server.MustContain(t, e.Get(t, c, "/admin/release/flags"), badge)
+	server.MustContain(t, e.Get(t, c, "/admin/release/flags?key=quiz"), warning)
 
 	// A listed user, or any share of users, is somebody.
 	seed.Ash(t, e)
 	if _, err := e.Cfg.Flags.SetUser(t.Context(), "quiz", seed.FlagUser, true, "admin", ""); err != nil {
 		t.Fatal(err)
 	}
-	if body := e.Get(t, c, "/admin/features"); strings.Contains(body, badge) {
+	if body := e.Get(t, c, "/admin/release/flags"); strings.Contains(body, badge) {
 		t.Error("warned although a user is listed")
 	}
 }
@@ -221,7 +221,7 @@ func TestFeatures_AnUnreadableHistoryLineIsShownEscaped(t *testing.T) {
 		VALUES ('quiz', 'update', '<script>alert(1)</script>', 'on=yes android=yes (min <b>) ios=no (min 0.0.0) rollout=1%', 1, 'admin', 'r')`); err != nil {
 		t.Fatal(err)
 	}
-	body := e.Get(t, c, "/admin/features")
+	body := e.Get(t, c, "/admin/release/flags")
 	server.MustContain(t, body, "&lt;script&gt;alert(1)&lt;/script&gt;", "min &lt;b&gt;")
 	if server.ForeignScript(body) || strings.Contains(body, "<b>)") {
 		t.Error("a stored value reached the page unescaped")

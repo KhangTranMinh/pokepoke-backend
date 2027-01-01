@@ -31,19 +31,19 @@ func TestEvents_ShowsCountsAndTheNewestEventsFiltered(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := e.Login(t)
-	body := e.Get(t, c, "/admin/events")
-	server.MustContain(t, body, `href="/admin/events" class="active"`, "a***@example.com", "{&#34;screen&#34;:&#34;home&#34;}", "abcdef01", "12345678", ">logged_in</a>")
+	body := e.Get(t, c, "/admin/crm/events")
+	server.MustContain(t, body, `href="/admin/crm/events" class="active"`, "a***@example.com", "{&#34;screen&#34;:&#34;home&#34;}", "abcdef01", "12345678", ">logged_in</a>")
 	if strings.Contains(body, "ketchum") || strings.Contains(body, "-rest") {
 		t.Error("the page shows a whole email or id")
 	}
-	for path, hidden := range map[string]string{"/admin/events?source=server": "abcdef01", "/admin/events?name=screen_viewed": "a***@"} {
+	for path, hidden := range map[string]string{"/admin/crm/events?source=server": "abcdef01", "/admin/crm/events?name=screen_viewed": "a***@"} {
 		if strings.Contains(e.Get(t, c, path), hidden) {
 			t.Errorf("%s still shows %s", path, hidden)
 		}
 	}
 	// A filter value that is not in the list is ignored.
-	server.MustContain(t, e.Get(t, c, "/admin/events?name=%3Cscript%3E&source=x"), "abcdef01", "a***@")
-	if rec := e.Do(http.MethodGet, "/admin/events", nil); rec.Code != http.StatusSeeOther {
+	server.MustContain(t, e.Get(t, c, "/admin/crm/events?name=%3Cscript%3E&source=x"), "abcdef01", "a***@")
+	if rec := e.Do(http.MethodGet, "/admin/crm/events", nil); rec.Code != http.StatusSeeOther {
 		t.Errorf("without login: %d", rec.Code)
 	}
 }

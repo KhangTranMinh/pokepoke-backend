@@ -11,8 +11,8 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/monitor/overview"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/monitor/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/monitor/traffic"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/users/accounts"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/users/devices"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/operations/accounts"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/operations/devices"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/seed"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/server"
@@ -29,12 +29,12 @@ func TestPages_DescribeEveryColumnAndMetric(t *testing.T) {
 		maps.Copy(columns, m)
 	}
 	pages := map[string][]string{
-		"/admin":         {"jobs"},
-		"/admin/devices": {"breakdown", "installations"},
-		"/admin/push":    {"topics", "sends"},
-		"/admin/logs":    {"logs"},
-		"/admin/users":   {"favourites"},
-		"/admin/traffic": {"routes"},
+		"/admin/monitor/overview":   {"jobs"},
+		"/admin/operations/devices": {"breakdown", "installations"},
+		"/admin/monitor/push":       {"topics", "sends"},
+		"/admin/monitor/logs":       {"logs"},
+		"/admin/operations/users":   {"favourites"},
+		"/admin/monitor/traffic":    {"routes"},
 	}
 	for path, tables := range pages {
 		body := e.Get(t, c, path)

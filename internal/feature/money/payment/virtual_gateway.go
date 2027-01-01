@@ -66,7 +66,7 @@ type CardStore interface {
 	VirtualCardEntries(ctx context.Context, cardID, beforeID int64, limit int) ([]db.VirtualCardEntry, error)
 }
 
-// VirtualGateway is the Gateway over the virtual cards, plus what /admin/cards does with them.
+// VirtualGateway is the Gateway over the virtual cards, plus what /admin/money/cards does with them.
 type VirtualGateway struct {
 	store CardStore
 	clk   clock.Clock

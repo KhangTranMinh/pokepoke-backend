@@ -1,10 +1,11 @@
-// Package admin serves the monitoring dashboard at /admin (docs/design.md §8b):
+// Package admin serves the dashboard at /admin (docs/design.md §8b):
 // one account (ADMIN_USERNAME + a bcrypt ADMIN_PASSWORD_HASH), in-memory
-// sessions, and nineteen server-rendered pages. This package only wires them:
+// sessions, and server-rendered pages in five areas. This package only wires them:
 //
 //   - auth: login, session, CSRF, security headers;
 //   - sharedui: layout, menu, formatting, dialogs, form helpers;
-//   - pages/<menu group>/<page>: one folder per page, with its templates and
+//   - home: the list of the areas, the first page after the sign-in;
+//   - pages/<area>/<page>: one folder per page, with its templates and
 //     tests. A page declares what it needs and never imports another page.
 //
 // Without a password hash the dashboard is off: no /admin route is registered,
@@ -16,7 +17,7 @@ package admin
 // Trả HTML dựng sẵn ở server (template của từng trang), không phải JSON. Chỉ có một script tự viết
 // (sharedui/static/admin.js, mở hộp thoại); không có nó thì mọi link và form vẫn chạy như trang thường.
 //
-// Thêm một trang = một thư mục trong pages/<nhóm>/, một dòng ở sharedui/menu/menu.go, một dòng ở Register bên dưới.
+// Thêm một trang = một thư mục trong pages/<khu>/, một dòng ở sharedui/menu/menu.go, một dòng ở Register bên dưới.
 
 import (
 	"fmt"
@@ -28,15 +29,11 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/auth"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/home"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/campaigns"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/journeys"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/segments"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/features/appversions"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/features/chatbot"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/features/flags"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/features/quizzes"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/features/rewards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/money/cards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/money/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/money/subscriptions"
@@ -45,8 +42,13 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/monitor/overview"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/monitor/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/monitor/traffic"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/users/accounts"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/users/devices"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/operations/accounts"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/operations/chatbot"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/operations/devices"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/operations/quizzes"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/operations/rewards"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/release/appversions"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/release/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
@@ -227,21 +229,22 @@ func (h *Handler) build(cfg Config) error {
 		}
 		p.Routes(func(pattern string, fn http.HandlerFunc) { h.routes = append(h.routes, route{pattern, fn}) })
 	}
+	add(home.NewPage(s))
 	add(overview.NewPage(s, overview.Deps{Source: cfg.Source, Apps: cfg.Apps, Machine: cfg.Machine, Jobs: cfg.Jobs, StartedAt: cfg.StartedAt, DBPath: cfg.DBPath}))
 	add(traffic.NewPage(s, traffic.Deps{Traffic: cfg.Traffic}))
 	add(logs.NewPage(s, logs.Deps{Buffer: cfg.Logs}))
 	add(push.NewPage(s, push.Deps{Source: cfg.Source, Jobs: cfg.Jobs, Topics: cfg.PushTopics}))
 	add(accounts.NewPage(s, accounts.Deps{Source: cfg.Source}))
 	add(devices.NewPage(s, devices.Deps{Source: cfg.Source, Apps: cfg.Apps}))
+	add(quizzes.NewPage(s, quizzes.Deps{Quizzes: cfg.Quizzes}))
+	add(chatbot.NewPage(s, chatbot.Deps{Chatbot: cfg.Chatbot, Cost: cfg.ChatbotCost, Source: cfg.Source}))
+	add(rewards.NewPage(s, rewards.Deps{Rewards: cfg.Rewards}))
 	add(events.NewPage(s, events.Deps{Source: cfg.Source}))
 	add(journeys.NewPage(s, journeys.Deps{Journeys: cfg.Journeys, Credits: cfg.Credits, Accounts: cfg.Accounts, Plans: cfg.Subscriptions}))
 	add(segments.NewPage(s, segments.Deps{Segments: cfg.Segments}))
 	add(campaigns.NewPage(s, campaigns.Deps{Campaigns: cfg.Campaigns, Flags: cfg.Flags, Segments: cfg.Segments, Testers: cfg.Subscriptions}))
 	add(flags.NewPage(s, flags.Deps{Flags: cfg.Flags, Accounts: cfg.Accounts}))
 	add(appversions.NewPage(s, appversions.Deps{Apps: cfg.Apps, Source: cfg.Source}))
-	add(quizzes.NewPage(s, quizzes.Deps{Quizzes: cfg.Quizzes}))
-	add(chatbot.NewPage(s, chatbot.Deps{Chatbot: cfg.Chatbot, Cost: cfg.ChatbotCost, Source: cfg.Source}))
-	add(rewards.NewPage(s, rewards.Deps{Rewards: cfg.Rewards}))
 	add(credit.NewPage(s, credit.Deps{Credits: cfg.Credits, Accounts: cfg.Accounts}))
 	add(transactions.NewPage(s, transactions.Deps{Transactions: cfg.Transactions, Credits: cfg.Credits, Accounts: cfg.Accounts, Cards: cfg.Cards}))
 	add(subscriptions.NewPage(s, subscriptions.Deps{Subscriptions: cfg.Subscriptions, Accounts: cfg.Accounts}))

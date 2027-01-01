@@ -1,6 +1,6 @@
 package db
 
-// Phiên bản app tối thiểu / mới nhất theo platform, sửa ở /admin/app. Mỗi lần đổi ghi thêm một dòng lịch sử.
+// Phiên bản app tối thiểu / mới nhất theo platform, sửa ở /admin/release/app-versions. Mỗi lần đổi ghi thêm một dòng lịch sử.
 
 import (
 	"context"

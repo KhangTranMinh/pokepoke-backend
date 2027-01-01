@@ -21,12 +21,12 @@ const (
 	pagesPkg = adminPkg + "/pages/"
 )
 
-// menuFolders are the folders the menu asks for: <group>/<page>.
+// menuFolders are the folders the menu asks for: <area>/<page>.
 func menuFolders() []string {
 	var out []string
-	for _, g := range menu.Navigation() {
-		for _, item := range g.Items {
-			out = append(out, strings.ToLower(g.Title)+"/"+item.Dir)
+	for _, area := range menu.Areas() {
+		for _, item := range area.Items {
+			out = append(out, area.Dir()+"/"+item.Dir)
 		}
 	}
 	slices.Sort(out)
@@ -66,12 +66,12 @@ func importsOf(t *testing.T, file string) []string {
 	return out
 }
 
-func TestStructure_EveryPageFolderIsInTheMenuUnderItsGroup(t *testing.T) {
+func TestStructure_EveryPageFolderIsInTheMenuUnderItsArea(t *testing.T) {
 	var folders []string
 	for _, f := range goFiles(t, "../pages") {
 		rel := strings.TrimPrefix(f, "../pages/")
 		if strings.Count(rel, "/") != 2 {
-			t.Errorf("%s: a page file lives in pages/<group>/<page>/", f)
+			t.Errorf("%s: a page file lives in pages/<area>/<page>/", f)
 			continue
 		}
 		folders = append(folders, path.Dir(rel))
@@ -92,9 +92,9 @@ func TestStructure_OnlyTheWiringLiesBesideAdminGo(t *testing.T) {
 	for _, f := range files {
 		names = append(names, filepath.Base(f))
 	}
-	want := []string{"admin.go", "admin_test.go", "auth", "pages", "sharedui", "tests", "testsupport"}
+	want := []string{"admin.go", "admin_test.go", "auth", "home", "pages", "sharedui", "tests", "testsupport"}
 	if !slices.Equal(names, want) {
-		t.Errorf("internal/admin holds %v, want %v: a page goes to pages/<group>/<page>/", names, want)
+		t.Errorf("internal/admin holds %v, want %v: a page goes to pages/<area>/<page>/", names, want)
 	}
 }
 

@@ -3,7 +3,7 @@
 // two hosts are ever contacted, over https.
 package tcgdex
 
-// Client TCGdex cho trang /admin/rewards. Ba giới hạn: chỉ https tới đúng host của TCGdex (chuyển hướng sang
+// Client TCGdex cho trang /admin/operations/rewards. Ba giới hạn: chỉ https tới đúng host của TCGdex (chuyển hướng sang
 // host khác bị từ chối), mọi response có giới hạn kích thước, ảnh phải giải mã được thành PNG cỡ hợp lý.
 
 import (

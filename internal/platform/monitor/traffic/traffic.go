@@ -4,7 +4,7 @@
 // groups is bounded by the number of routes. Nothing is persisted.
 package traffic
 
-// Đếm request 24 giờ gần nhất cho /admin/traffic, chỉ trong RAM. Gộp theo mẫu route ("GET /v1/pokemon/{id}")
+// Đếm request 24 giờ gần nhất cho /admin/monitor/traffic, chỉ trong RAM. Gộp theo mẫu route ("GET /v1/pokemon/{id}")
 // chứ không theo đường dẫn thật, để bot quét linh tinh không làm phình bộ nhớ.
 
 import (

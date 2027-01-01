@@ -20,7 +20,7 @@
   </div>
   <p class="banner" role="alert">{{if .CountKnown}}This will block <strong>{{.Blocked}}</strong> active {{.Platform}} device(s) (seen in the last 30 days) using a version older than {{.Form.MinVersion}}.{{else}}The number of devices this would block could not be counted.{{end}} Builds that do not send their version are never blocked.</p>
   <div class="actions">
-    <form method="post" action="/admin/app/apply">
+    <form method="post" action="/admin/release/app-versions/apply">
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="platform" value="{{.Platform}}">
       <input type="hidden" name="min" value="{{.Form.MinVersion}}">
@@ -28,7 +28,7 @@
       <input type="hidden" name="url" value="{{.Form.UpdateURL}}">
       <button type="submit">Confirm</button>
     </form>
-    <a class="button ghost" href="/admin/app" data-cancel>Cancel</a>
+    <a class="button ghost" href="/admin/release/app-versions" data-cancel>Cancel</a>
   </div>
 </div>
 {{else}}
@@ -47,7 +47,7 @@
     </dl>
     {{if .Message}}<p class="banner" role="status">{{.Message}}</p>{{end}}
     {{if .BelowMin}}{{if .Below}}<p class="banner">{{.Below}} active device(s) (seen in the last 30 days) use a version older than {{.BelowMin}}.</p>{{end}}{{end}}
-    <form method="post" action="/admin/app" class="app-form" data-dialog>
+    <form method="post" action="/admin/release/app-versions" class="app-form" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="platform" value="{{.Platform}}">
       <label>Minimum version

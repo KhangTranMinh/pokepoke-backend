@@ -1,6 +1,6 @@
 package payment
 
-// Phần /admin/cards làm với thẻ ảo: xem, nạp tiền, đặt lại số dư.
+// Phần /admin/money/cards làm với thẻ ảo: xem, nạp tiền, đặt lại số dư.
 
 import (
 	"context"

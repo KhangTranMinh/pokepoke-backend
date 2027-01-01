@@ -27,21 +27,21 @@
       {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
       <button type="submit">Confirm</button>
     </form>
-    <a class="button ghost" href="/admin/rewards" data-cancel>Cancel</a>
+    <a class="button ghost" href="/admin/operations/rewards" data-cancel>Cancel</a>
   </div>
 </div>
 {{end}}
 
 {{else if .Draft}}
 {{with .Draft}}
-<p class="back"><a href="/admin/rewards">&larr; All rewards</a></p>
+<p class="back"><a href="/admin/operations/rewards">&larr; All rewards</a></p>
 <section class="card app-card draft" aria-labelledby="h-new" data-dialog-content>
   <h3 id="h-new">New reward: {{.Name}}</h3>
   {{if .Error}}<p class="banner" role="alert">{{.Error}}</p>{{end}}
-  {{if .RewardID}}<p class="banner">This card already is <a href="/admin/rewards?id={{.RewardID}}" data-dialog>reward #{{.RewardID}}</a>.</p>{{end}}
+  {{if .RewardID}}<p class="banner">This card already is <a href="/admin/operations/rewards?id={{.RewardID}}" data-dialog>reward #{{.RewardID}}</a>.</p>{{end}}
   {{if .Image}}<img class="card-art large" src="{{.Image}}" alt="Card {{.Name}}" width="245" height="337" referrerpolicy="no-referrer">{{end}}
   <p class="muted">TCGdex card {{.CardID}}{{if .Set}}, set {{.Set}}{{end}}{{if .TCGdexRarity}}, TCGdex rarity “{{.TCGdexRarity}}”{{end}}.</p>
-  <form method="post" action="/admin/rewards" class="app-form">
+  <form method="post" action="/admin/operations/rewards" class="app-form">
     <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
     <input type="hidden" name="card" value="{{.CardID}}">
     <label class="wide">Name shown in the app
@@ -63,7 +63,7 @@
 {{end}}
 
 {{else if .Detail}}
-<p class="back"><a href="/admin/rewards">&larr; All rewards</a></p>
+<p class="back"><a href="/admin/operations/rewards">&larr; All rewards</a></p>
 {{with .Detail}}
 <div data-dialog-content>
 <div class="app-forms">
@@ -74,7 +74,7 @@
   <div>
   <p>{{.Rarity}}, {{.Price}} credit, <strong>{{.Stock}} in stock</strong>, redeemed {{.Redeemed}} times.</p>
   <p class="muted">TCGdex card {{.CardID}}, set {{.CardSet}}.</p>
-  <form method="post" action="/admin/rewards/switch" class="toolbar end" data-dialog>
+  <form method="post" action="/admin/operations/rewards/switch" class="toolbar end" data-dialog>
     <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
     <input type="hidden" name="id" value="{{.ID}}">
     {{if .Enabled}}<button type="submit" name="to" value="off" class="ghost">Switch off</button>{{else}}<button type="submit" name="to" value="on">Switch on</button>{{end}}
@@ -84,7 +84,7 @@
 </section>
   <section class="card app-card" aria-labelledby="h-stock">
     <h3 id="h-stock">Stock</h3>
-    <form method="post" action="/admin/rewards/stock" class="app-form" data-dialog>
+    <form method="post" action="/admin/operations/rewards/stock" class="app-form" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="id" value="{{.ID}}">
       <label>Change
@@ -98,7 +98,7 @@
   </section>
   <section class="card app-card" aria-labelledby="h-edit">
     <h3 id="h-edit">Name, rarity, price</h3>
-    <form method="post" action="/admin/rewards/edit" class="app-form" data-dialog>
+    <form method="post" action="/admin/operations/rewards/edit" class="app-form" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="id" value="{{.ID}}">
       <label class="wide">Name
@@ -121,7 +121,7 @@
 {{if .Ready}}
 <section class="card app-card" aria-labelledby="h-search">
   <h3 id="h-search">Add a reward</h3>
-  <form method="get" action="/admin/rewards" class="app-form inline">
+  <form method="get" action="/admin/operations/rewards" class="app-form inline">
     <label>Card name (English), searched on TCGdex
       <input name="q" value="{{.Query}}" maxlength="50" required>
     </label>
@@ -139,7 +139,7 @@
     <img class="card-art" src="{{.Image}}" alt="" width="245" height="337" loading="lazy" referrerpolicy="no-referrer">
     <strong>{{.Name}}</strong>
     <small class="muted">{{.ID}}</small>
-    {{if .RewardID}}<a href="/admin/rewards?id={{.RewardID}}" data-dialog>Reward #{{.RewardID}}</a>{{else}}<a class="button small" href="/admin/rewards?card={{.ID}}" data-dialog>Choose<span class="sr-only"> {{.Name}} {{.ID}}</span></a>{{end}}
+    {{if .RewardID}}<a href="/admin/operations/rewards?id={{.RewardID}}" data-dialog>Reward #{{.RewardID}}</a>{{else}}<a class="button small" href="/admin/operations/rewards?card={{.ID}}" data-dialog>Choose<span class="sr-only"> {{.Name}} {{.ID}}</span></a>{{end}}
   </li>
   {{end}}
 </ul>
@@ -158,8 +158,8 @@
       <tbody>
       {{range .Rows}}
       <tr>
-        <td><a href="/admin/rewards?id={{.ID}}" data-dialog>#{{.ID}}</a></td>
-        <td class="nowrap"><img class="card-art small" src="{{.Image}}" alt="" width="52" height="72" loading="lazy"><a href="/admin/rewards?id={{.ID}}" data-dialog>{{.Name}}</a><small class="abs">{{.CardSet}} · {{.CardID}}</small></td>
+        <td><a href="/admin/operations/rewards?id={{.ID}}" data-dialog>#{{.ID}}</a></td>
+        <td class="nowrap"><img class="card-art small" src="{{.Image}}" alt="" width="52" height="72" loading="lazy"><a href="/admin/operations/rewards?id={{.ID}}" data-dialog>{{.Name}}</a><small class="abs">{{.CardSet}} · {{.CardID}}</small></td>
         <td>{{.Rarity}}</td>
         <td>{{.Price}}</td>
         <td>{{.Stock}}</td>
@@ -189,7 +189,7 @@
       <tr>
         <td>#{{.ID}}</td>
         <td>{{.User}}</td>
-        <td>{{range $i, $it := .Items}}{{if $i}}, {{end}}<a href="/admin/rewards?id={{$it.RewardID}}" data-dialog>{{$it.Name}}</a> ({{$it.Price}}){{end}}</td>
+        <td>{{range $i, $it := .Items}}{{if $i}}, {{end}}<a href="/admin/operations/rewards?id={{$it.RewardID}}" data-dialog>{{$it.Name}}</a> ({{$it.Price}}){{end}}</td>
         <td>{{.Total}}</td>
         <td class="nowrap">{{abs .At}}</td>
       </tr>

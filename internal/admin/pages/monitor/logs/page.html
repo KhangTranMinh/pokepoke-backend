@@ -16,14 +16,14 @@
 {{end}}
 <h2>Lines</h2>
 <p class="section-intro">Narrow the list by severity, by one request, or by any text inside the JSON (case does not matter).</p>
-<form method="get" action="/admin/logs" class="filters">
+<form method="get" action="/admin/monitor/logs" class="filters">
   <label title="Show this level and anything more severe">Level (and above)
     <select name="level"><option value="">any</option>{{$l := .Level}}{{range .Levels}}<option{{if eq . $l}} selected{{end}}>{{.}}</option>{{end}}</select>
   </label>
   <label title="Exact request id">Request id <input name="requestId" value="{{.RequestID}}"></label>
   <label title="Text anywhere in the line">Contains <input name="q" value="{{.Query}}"></label>
   <button type="submit">Filter</button>
-  {{if or .Level .RequestID .Query}}<a class="button ghost" href="/admin/logs">Clear</a>{{end}}
+  {{if or .Level .RequestID .Query}}<a class="button ghost" href="/admin/monitor/logs">Clear</a>{{end}}
 </form>
 <p class="count muted">{{.Total}} matching lines.</p>
 <div class="card flush">
