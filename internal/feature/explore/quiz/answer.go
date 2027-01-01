@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/credit"
@@ -38,103 +39,30 @@ type Outcome struct {
 	Daily           Daily         `json:"daily"`
 }
 
+// attempt is one choice a user sent.
+type attempt struct {
+	userID           string
+	quizID, optionID int64
+	now              time.Time
+	day              string    // Vietnam date of now
+	resetsAt         time.Time // end of day
+}
+
 // Answer scores one choice. The answer, its credit and its quiz_answered event
 // are written together. A choice already sent reads its result again: nothing
 // is written and nothing is paid. The client of ctx (httpx.WithClient) goes
 // into the event.
 func (s *Service) Answer(ctx context.Context, userID string, quizID, optionID int64) (Outcome, error) {
-	now := s.clk.Now()
-	day, resetsAt := today(now)
+	t := attempt{userID: userID, quizID: quizID, optionID: optionID, now: s.clk.Now()}
+	t.day, t.resetsAt = today(t.now)
 	var (
-		out       Outcome
-		pokemonID int64
-		correctID int64
+		out                  Outcome
+		pokemonID, correctID int64
 	)
 	err := s.store.InTx(ctx, func(tx *sql.Tx) error {
-		q, ok, err := db.QuizTx(ctx, tx, quizID)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			return ErrNotFound
-		}
-		a, answered, err := db.QuizAnswerTx(ctx, tx, userID, quizID)
-		if err != nil {
-			return err
-		}
-		finished := answered && a.Result != ResultWrongRetry
-		// The last choice of a finished quiz: its result can always be read
-		// again, even after the quiz was switched off.
-		repeatsLast := finished && len(a.Tried) > 0 && a.Tried[len(a.Tried)-1] == optionID
-		if !q.Enabled && !repeatsLast {
-			return ErrNotFound
-		}
-		options, err := db.QuizOptionsTx(ctx, tx, quizID)
-		if err != nil {
-			return err
-		}
-		right := false
-		known := false
-		for _, o := range options {
-			if o.Correct {
-				correctID = o.ID
-			}
-			if o.ID == optionID {
-				known, right = true, o.Correct
-			}
-		}
-		if !known {
-			return ErrUnknownOption
-		}
-		// Opens the account (with its gift) and refuses a deleted user.
-		account, err := s.credits.EnsureAccount(ctx, tx, userID)
-		if err != nil {
-			return err
-		}
-		pokemonID = q.PokemonID
-		out = Outcome{CreditBalance: account.Balance}
-
-		switch {
-		case repeatsLast:
-			out.Result, out.CreditEarned = a.Result, a.Credit
-		case finished:
-			return ErrAlreadyAnswered
-		case answered && slices.Contains(a.Tried, optionID): // a resend while still open
-			out.Result, out.AttemptsLeft = ResultWrongRetry, a.Attempts-len(a.Tried)
-		default:
-			if !answered {
-				used, err := db.CountQuizAnswersOnDayTx(ctx, tx, userID, day)
-				if err != nil {
-					return err
-				}
-				if used >= s.cfg.DailyLimit {
-					return &DailyLimitError{ResetsAt: resetsAt}
-				}
-				// The plan of this moment fixes the choices of this quiz.
-				retries, err := s.plans.QuizRetriesTx(ctx, tx, userID)
-				if err != nil {
-					return fmt.Errorf("quiz retries: %w", err)
-				}
-				a = db.QuizAnswer{Attempts: 1 + max(0, retries), Day: day}
-			}
-			if err := s.score(ctx, tx, userID, quizID, optionID, right, &a, &out); err != nil {
-				return err
-			}
-			if answered {
-				err = db.UpdateQuizAnswerTx(ctx, tx, userID, quizID, a, now.UnixMilli())
-			} else {
-				err = db.InsertQuizAnswerTx(ctx, tx, userID, quizID, a, now.UnixMilli())
-			}
-			if err != nil {
-				return err
-			}
-		}
-		used, err := db.CountQuizAnswersOnDayTx(ctx, tx, userID, day)
-		if err != nil {
-			return err
-		}
-		out.Daily = s.daily(used, resetsAt)
-		return nil
+		var err error
+		out, pokemonID, correctID, err = s.answerTx(ctx, tx, t)
+		return err
 	})
 	if err != nil {
 		return Outcome{}, fmt.Errorf("answer quiz: %w", err)
@@ -146,6 +74,114 @@ func (s *Service) Answer(ctx context.Context, userID string, quizID, optionID in
 		}
 	}
 	return out, nil
+}
+
+// answerTx decides whether t is a new choice or one sent again, and returns its
+// outcome with the answer of the quiz.
+func (s *Service) answerTx(ctx context.Context, tx *sql.Tx, t attempt) (out Outcome, pokemonID, correctID int64, err error) {
+	q, ok, err := db.QuizTx(ctx, tx, t.quizID)
+	if err != nil {
+		return out, 0, 0, err
+	}
+	if !ok {
+		return out, 0, 0, ErrNotFound
+	}
+	a, answered, err := db.QuizAnswerTx(ctx, tx, t.userID, t.quizID)
+	if err != nil {
+		return out, 0, 0, err
+	}
+	finished := answered && a.Result != ResultWrongRetry
+	// The last choice of a finished quiz: its result can always be read
+	// again, even after the quiz was switched off.
+	repeatsLast := finished && len(a.Tried) > 0 && a.Tried[len(a.Tried)-1] == t.optionID
+	if !q.Enabled && !repeatsLast {
+		return out, 0, 0, ErrNotFound
+	}
+	options, err := db.QuizOptionsTx(ctx, tx, t.quizID)
+	if err != nil {
+		return out, 0, 0, err
+	}
+	right, correctID, err := checkOption(options, t.optionID)
+	if err != nil {
+		return out, 0, 0, err
+	}
+	// Opens the account (with its gift) and refuses a deleted user.
+	account, err := s.credits.EnsureAccount(ctx, tx, t.userID)
+	if err != nil {
+		return out, 0, 0, err
+	}
+	out.CreditBalance = account.Balance
+
+	switch {
+	case repeatsLast:
+		out.Result, out.CreditEarned = a.Result, a.Credit
+	case finished:
+		return out, 0, 0, ErrAlreadyAnswered
+	case answered && slices.Contains(a.Tried, t.optionID): // a resend while still open
+		out.Result, out.AttemptsLeft = ResultWrongRetry, a.Attempts-len(a.Tried)
+	default:
+		if err := s.newChoice(ctx, tx, t, right, a, answered, &out); err != nil {
+			return out, 0, 0, err
+		}
+	}
+	used, err := db.CountQuizAnswersOnDayTx(ctx, tx, t.userID, t.day)
+	if err != nil {
+		return out, 0, 0, err
+	}
+	out.Daily = s.daily(used, t.resetsAt)
+	return out, q.PokemonID, correctID, nil
+}
+
+// checkOption tells whether optionID is the right option, and which one is.
+func checkOption(options []db.QuizOption, optionID int64) (right bool, correctID int64, err error) {
+	known := false
+	for _, o := range options {
+		if o.Correct {
+			correctID = o.ID
+		}
+		if o.ID == optionID {
+			known, right = true, o.Correct
+		}
+	}
+	if !known {
+		return false, 0, ErrUnknownOption
+	}
+	return right, correctID, nil
+}
+
+// newChoice scores and stores a choice that was not sent before. a is the
+// answer so far; answered is false for the first choice of the quiz.
+func (s *Service) newChoice(ctx context.Context, tx *sql.Tx, t attempt, right bool, a db.QuizAnswer, answered bool, out *Outcome) error {
+	if !answered {
+		var err error
+		if a, err = s.startAnswer(ctx, tx, t); err != nil {
+			return err
+		}
+	}
+	if err := s.score(ctx, tx, t.userID, t.quizID, t.optionID, right, &a, out); err != nil {
+		return err
+	}
+	if answered {
+		return db.UpdateQuizAnswerTx(ctx, tx, t.userID, t.quizID, a, t.now.UnixMilli())
+	}
+	return db.InsertQuizAnswerTx(ctx, tx, t.userID, t.quizID, a, t.now.UnixMilli())
+}
+
+// startAnswer begins a quiz, which counts towards the limit of the day.
+func (s *Service) startAnswer(ctx context.Context, tx *sql.Tx, t attempt) (db.QuizAnswer, error) {
+	used, err := db.CountQuizAnswersOnDayTx(ctx, tx, t.userID, t.day)
+	if err != nil {
+		return db.QuizAnswer{}, err
+	}
+	if used >= s.cfg.DailyLimit {
+		return db.QuizAnswer{}, &DailyLimitError{ResetsAt: t.resetsAt}
+	}
+	// The plan of this moment fixes the choices of this quiz.
+	retries, err := s.plans.QuizRetriesTx(ctx, tx, t.userID)
+	if err != nil {
+		return db.QuizAnswer{}, fmt.Errorf("quiz retries: %w", err)
+	}
+	return db.QuizAnswer{Attempts: 1 + max(0, retries), Day: t.day}, nil
 }
 
 // score applies a new choice to a and out, pays it and records it, in tx.

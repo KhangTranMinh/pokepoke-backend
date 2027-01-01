@@ -11,13 +11,7 @@ package config
 import (
 	"errors"
 	"fmt"
-	"net"
-	"net/url"
-	"strconv"
-	"strings"
 	"time"
-
-	"golang.org/x/crypto/bcrypt"
 )
 
 // Environment names accepted by ENV.
@@ -141,166 +135,21 @@ const (
 // Load reads the configuration through getenv (usually os.Getenv). Every
 // problem is collected, so one run reports all missing or invalid variables.
 //
-// Nhận hàm getenv thay vì gọi thẳng os.Getenv, để test truyền vào một map giả.
-// fail(...) gom lỗi lại thay vì dừng ở lỗi đầu, nên một lần chạy báo hết mọi biến sai.
+// Nhận hàm getenv thay vì gọi thẳng os.Getenv, để test truyền vào một map giả. Mỗi nhóm biến một hàm (load.go);
+// envReader gom lỗi lại thay vì dừng ở lỗi đầu, nên một lần chạy báo hết mọi biến sai.
 func Load(getenv func(string) string) (Config, error) {
-	var (
-		cfg   Config
-		errs  []error
-		get   = func(k string) string { return strings.TrimSpace(getenv(k)) }
-		fail  = func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
-		valid = map[string]bool{EnvLocal: true, EnvDev: true, EnvQA: true, EnvProd: true}
-	)
-
-	switch v := get("ENV"); {
-	case v == "":
-		fail("ENV is required (one of local, dev, qa, prod)")
-	case !valid[v]:
-		fail("ENV=%q is invalid (one of local, dev, qa, prod)", v)
-	default:
-		cfg.Env = v
-	}
-
-	if v := get("ADDR"); v == "" {
-		fail("ADDR is required (listen address, e.g. 127.0.0.1:8081)")
-	} else if _, _, err := net.SplitHostPort(v); err != nil {
-		fail("ADDR=%q is invalid, expected host:port (e.g. 127.0.0.1:8081): %v", v, err)
-	} else {
-		cfg.Addr = v
-	}
-
-	if v := get("DB_PATH"); v == "" {
-		fail("DB_PATH is required (SQLite file, e.g. /var/lib/pokepoke/dev/pokepoke.db)")
-	} else {
-		cfg.DBPath = v
-	}
-
-	cfg.PokeAPIBaseURL = DefaultPokeAPIBaseURL
-	if v := get("POKEAPI_BASE_URL"); v != "" {
-		if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			fail("POKEAPI_BASE_URL=%q is invalid, expected http(s)://host/path (e.g. %s)", v, DefaultPokeAPIBaseURL)
-		} else {
-			cfg.PokeAPIBaseURL = v
-		}
-	}
-
-	if v := get("PUBLIC_IMAGE_BASE_URL"); v == "" {
-		fail("PUBLIC_IMAGE_BASE_URL is required (e.g. https://pokepoke-dev.duckdns.org/images)")
-	} else if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		fail("PUBLIC_IMAGE_BASE_URL=%q is invalid, expected http(s)://host/path (e.g. https://pokepoke-dev.duckdns.org/images)", v)
-	} else {
-		cfg.PublicImageBaseURL = strings.TrimRight(v, "/")
-	}
-
-	cfg.SyncEnabled = true
-	if v := get("SYNC_ENABLED"); v != "" {
-		b, err := strconv.ParseBool(v)
-		if err != nil {
-			fail("SYNC_ENABLED=%q is invalid, expected true or false", v)
-		}
-		cfg.SyncEnabled = b
-	}
-
-	if v := get("TRUSTED_PROXY"); v != "" {
-		b, err := strconv.ParseBool(v)
-		if err != nil {
-			fail("TRUSTED_PROXY=%q is invalid, expected true or false", v)
-		}
-		cfg.TrustedProxy = b
-	}
-
-	for _, id := range strings.Split(get("GOOGLE_CLIENT_IDS"), ",") {
-		if id = strings.TrimSpace(id); id != "" {
-			cfg.GoogleClientIDs = append(cfg.GoogleClientIDs, id)
-		}
-	}
-
-	cfg.ImageDir = get("IMAGE_DIR")
-	if v := get("SERVE_IMAGES"); v != "" {
-		b, err := strconv.ParseBool(v)
-		if err != nil {
-			fail("SERVE_IMAGES=%q is invalid, expected true or false", v)
-		}
-		cfg.ServeImages = b
-		if b && cfg.ImageDir == "" {
-			fail("SERVE_IMAGES=true requires IMAGE_DIR")
-		}
-	}
-
-	cfg.BackupStatusFile = get("BACKUP_STATUS_FILE")
-
-	topics, err := parsePushTopics(get("PUSH_TOPICS"))
-	if err != nil {
-		fail("PUSH_TOPICS=%q is invalid: %v", get("PUSH_TOPICS"), err)
-	}
-	cfg.PushTopics = topics
-	cfg.FCMProjectID = get("FCM_PROJECT_ID")
-	cfg.FCMCredentialsFile = get("FCM_CREDENTIALS_FILE")
-	if len(cfg.PushTopics) > 0 && cfg.FCMProjectID == "" {
-		fail("FCM_PROJECT_ID is required when PUSH_TOPICS is set (e.g. pokepoke2026)")
-	}
-
-	cfg.AdminUsername = get("ADMIN_USERNAME")
-	if cfg.AdminUsername == "" {
-		cfg.AdminUsername = "admin"
-	}
-	// The hash itself is never echoed in an error (it is a secret).
-	if v := get("ADMIN_PASSWORD_HASH"); v != "" {
-		if _, err := bcrypt.Cost([]byte(v)); err != nil {
-			fail("ADMIN_PASSWORD_HASH is not a valid bcrypt hash (expected $2a$/$2b$..., in single quotes in the env file; e.g. from `caddy hash-password`)")
-		} else {
-			cfg.AdminPasswordHash = v
-		}
-	}
-
-	if v := get("PUBLIC_BASE_URL"); v != "" {
-		if u, err := url.Parse(v); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			fail("PUBLIC_BASE_URL=%q is invalid, expected http(s)://host (e.g. https://pokepoke-dev.duckdns.org)", v)
-		} else {
-			cfg.PublicBaseURL = u.Scheme + "://" + u.Host
-		}
-	} else if u, err := url.Parse(cfg.PublicImageBaseURL); err == nil && u.Host != "" {
-		cfg.PublicBaseURL = u.Scheme + "://" + u.Host
-	}
-
-	// Like the password hash, the keys are never echoed in an error.
-	if v := get("JWT_SIGNING_KEYS"); v == "" {
-		fail("JWT_SIGNING_KEYS is required (kid:base64 of at least 32 random bytes, e.g. from `openssl rand -base64 32`)")
-	} else if keys, err := parseJWTKeys(v); err != nil {
-		fail("JWT_SIGNING_KEYS is invalid: %v", err)
-	} else {
-		cfg.JWTKeys = keys
-	}
-
-	cfg.AccessTokenTTL = defaultAccessTTL
-	if v := get("ACCESS_TOKEN_TTL"); v != "" {
-		d, err := time.ParseDuration(v)
-		if err != nil || d < minAccessTokenTTL || d > maxAccessTokenTTL {
-			fail("ACCESS_TOKEN_TTL=%q is invalid, expected a duration from 1m to 60m (e.g. 15m)", v)
-		}
-		cfg.AccessTokenTTL = d
-	}
-
-	// wholeNumber reads an optional number from 0 to limit.
-	wholeNumber := func(k string, def, limit int64) int64 {
-		v := get(k)
-		if v == "" {
-			return def
-		}
-		n, err := strconv.ParseInt(v, 10, 64)
-		if err != nil || n < 0 || n > limit {
-			fail("%s=%q is invalid, expected a whole number from 0 to %d", k, v, limit)
-		}
-		return n
-	}
-	cfg.CreditWelcome = wholeNumber("CREDIT_WELCOME", defaultCreditWelcome, maxCreditWelcome)
-	cfg.QuizDailyLimit = int(wholeNumber("QUIZ_DAILY_LIMIT", defaultQuizDailyLimit, maxQuizDailyLimit))
-	cfg.QuizCredit = wholeNumber("QUIZ_CREDIT", defaultQuizCredit, maxQuizCredit)
-	cfg.QuizRetryCredit = wholeNumber("QUIZ_RETRY_CREDIT", defaultQuizRetryCredit, maxQuizCredit)
-	cfg.ChatbotCreditCost = wholeNumber("CHATBOT_CREDIT_COST", defaultChatbotCreditCost, maxChatbotCreditCost)
-
-	if len(errs) > 0 {
-		return Config{}, fmt.Errorf("invalid configuration: %w", errors.Join(errs...))
+	var cfg Config
+	r := &envReader{getenv: getenv}
+	loadProcess(r, &cfg)
+	loadCatalog(r, &cfg)
+	cfg.TrustedProxy = r.boolean("TRUSTED_PROXY", false)
+	loadImageCache(r, &cfg)
+	loadPush(r, &cfg)
+	loadAdmin(r, &cfg)
+	loadSignIn(r, &cfg)
+	loadCredits(r, &cfg)
+	if len(r.errs) > 0 {
+		return Config{}, fmt.Errorf("invalid configuration: %w", errors.Join(r.errs...))
 	}
 	return cfg, nil
 }
