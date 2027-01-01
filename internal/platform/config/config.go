@@ -9,12 +9,10 @@ package config
 // Danh sách biến đầy đủ: docs/design.md §10.
 
 import (
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"net"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -113,129 +111,6 @@ type Config struct {
 	// ChatbotCreditCost is CHATBOT_CREDIT_COST (optional, default 1, 0..1000000):
 	// what one question the chatbot answers costs.
 	ChatbotCreditCost int64
-}
-
-// JWTKey is one signing key of JWT_SIGNING_KEYS.
-//
-// Cho phép nhiều khóa để xoay khóa mà không ai bị đăng xuất: khóa đầu dùng để ký token mới,
-// các khóa còn lại vẫn kiểm được token cũ cho tới khi chúng hết hạn.
-type JWTKey struct {
-	ID     string
-	Secret []byte
-}
-
-// Limits of the access token settings (docs/design.md §10).
-const (
-	minJWTKeyBytes    = 32
-	defaultAccessTTL  = 15 * time.Minute
-	minAccessTokenTTL = time.Minute
-	maxAccessTokenTTL = time.Hour
-)
-
-var jwtKeyID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
-
-// parseJWTKeys parses `kid:base64,...`. Errors name an entry only by its
-// position: whatever is in it may be key material.
-func parseJWTKeys(raw string) ([]JWTKey, error) {
-	var (
-		out  []JWTKey
-		errs []error
-		seen = map[string]bool{}
-		n    int
-	)
-	for _, part := range strings.Split(raw, ",") {
-		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
-		}
-		n++
-		kid, enc, ok := strings.Cut(part, ":")
-		kid = strings.TrimSpace(kid)
-		if !ok || !jwtKeyID.MatchString(kid) {
-			errs = append(errs, fmt.Errorf("entry %d: expected kid:base64 with a kid of 1-32 characters [A-Za-z0-9_-]", n))
-			continue
-		}
-		if seen[kid] {
-			errs = append(errs, fmt.Errorf("entry %d: its kid is already used by an earlier entry", n))
-			continue
-		}
-		seen[kid] = true
-		secret, ok := decodeBase64(strings.TrimSpace(enc))
-		switch {
-		case !ok:
-			errs = append(errs, fmt.Errorf("entry %d: the key is not valid base64", n))
-		case len(secret) < minJWTKeyBytes:
-			errs = append(errs, fmt.Errorf("entry %d: the key has %d bytes, at least %d are required", n, len(secret), minJWTKeyBytes))
-		default:
-			out = append(out, JWTKey{ID: kid, Secret: secret})
-		}
-	}
-	if n == 0 {
-		errs = append(errs, errors.New("no key listed"))
-	}
-	return out, errors.Join(errs...)
-}
-
-// decodeBase64 accepts the standard and URL alphabets, padded or not.
-func decodeBase64(s string) ([]byte, bool) {
-	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
-		if b, err := enc.DecodeString(s); err == nil {
-			return b, true
-		}
-	}
-	return nil, false
-}
-
-// PushTopic is one FCM topic with its send interval.
-type PushTopic struct {
-	Name     string
-	Interval time.Duration // >= 1 minute, divides 24 hours
-}
-
-// topicName is the FCM topic charset (docs/design.md §10).
-var topicName = regexp.MustCompile(`^[a-zA-Z0-9\-_.~%]+$`)
-
-// parsePushTopics parses `topic=interval,...` (docs/design.md §10). Every
-// problem is returned together.
-func parsePushTopics(raw string) ([]PushTopic, error) {
-	var (
-		out  []PushTopic
-		errs []error
-		seen = map[string]bool{}
-	)
-	for _, part := range strings.Split(raw, ",") {
-		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
-		}
-		name, dur, ok := strings.Cut(part, "=")
-		name, dur = strings.TrimSpace(name), strings.TrimSpace(dur)
-		if !ok {
-			errs = append(errs, fmt.Errorf("%q: expected topic=interval (e.g. random-pokemon-dev=6h)", part))
-			continue
-		}
-		if !topicName.MatchString(name) {
-			errs = append(errs, fmt.Errorf("topic %q: only letters, digits and - _ . ~ %% are allowed", name))
-			continue
-		}
-		if seen[name] {
-			errs = append(errs, fmt.Errorf("topic %q is listed twice", name))
-			continue
-		}
-		seen[name] = true
-		d, err := time.ParseDuration(dur)
-		switch {
-		case err != nil:
-			errs = append(errs, fmt.Errorf("topic %q: interval %q is not a duration (e.g. 5m, 6h)", name, dur))
-		case d < time.Minute:
-			errs = append(errs, fmt.Errorf("topic %q: interval %s is below 1m", name, d))
-		case (24*time.Hour)%d != 0:
-			errs = append(errs, fmt.Errorf("topic %q: interval %s does not divide 24h", name, d))
-		default:
-			out = append(out, PushTopic{Name: name, Interval: d})
-		}
-	}
-	return out, errors.Join(errs...)
 }
 
 // DefaultPokeAPIBaseURL is the production PokeAPI (design.md §10 lists the same

@@ -1,16 +1,16 @@
 package campaigns
 
+// Hai bước của mọi thao tác ghi (xem lại, rồi làm một lần), và câu báo khi bị từ chối.
+
 import (
 	"context"
 	"errors"
 	"net/http"
-	"slices"
 	"strconv"
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/form"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/widget"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -109,85 +109,4 @@ func campaignRefusal(err error) (int, string) {
 		return http.StatusConflict, "Nothing was done. " + invalid.Error()
 	}
 	return 0, ""
-}
-
-var campaignActions = map[string]struct{ Title, Note, Done string }{
-	campaign.ActionStart: {"Start", "A behaviour campaign looks at events from the first start on; after a pause it catches up and drops what expired.", "started"},
-	campaign.ActionPause: {"Pause", "Nothing is decided or delivered while paused.", "paused"},
-	campaign.ActionEnd:   {"End", "This can not be undone. Waiting entries and messages are cancelled.", "ended"},
-}
-
-func (h *Page) postStatusReview(w http.ResponseWriter, r *http.Request) {
-	if !h.CSRFForm(w, r) {
-		return
-	}
-	a, ok := campaignActions[r.PostFormValue("do")]
-	if !ok {
-		http.Error(w, "unknown action", http.StatusBadRequest)
-		return
-	}
-	c, ok := h.storedCampaign(w, r, r.PostFormValue("id"))
-	if !ok {
-		return
-	}
-	var errs []string
-	names, _ := h.segmentNames(r, &errs)
-	h.confirmCampaign(w, r, &form.Confirm{
-		Title: a.Title + " “" + c.Name + "”", Action: menu.PathCampaigns + "/status/apply", Note: a.Note,
-		Changes: []widget.Change{{Name: "Status", Old: c.Status, New: map[string]string{campaign.ActionStart: campaign.StatusRunning,
-			campaign.ActionPause: campaign.StatusPaused, campaign.ActionEnd: campaign.StatusEnded}[r.PostFormValue("do")]},
-			{Name: "Audience", Old: "", New: audienceWords(c.SegmentID, names)}, {Name: "When", Old: "", New: campaignWhen(c.Definition)}},
-		Fields: []form.Field{{Name: "id", Value: strconv.FormatInt(c.ID, 10)}, {Name: "revision", Value: strconv.FormatInt(c.Revision, 10)}, {Name: "do", Value: r.PostFormValue("do")}},
-	})
-}
-
-func (h *Page) postStatusApply(w http.ResponseWriter, r *http.Request) {
-	if !h.CSRFForm(w, r) {
-		return
-	}
-	action := r.PostFormValue("do")
-	a, ok := campaignActions[action]
-	id, revision, idsOK := form.PostedIDs(r)
-	if !ok || !idsOK {
-		http.Error(w, "bad form, start again from the Campaigns page", http.StatusBadRequest)
-		return
-	}
-	h.runCampaign(w, r, a.Done, func(ctx context.Context) error {
-		return h.svc.SetStatus(ctx, id, revision, action, h.Username)
-	}, campaignRefusal)
-}
-
-func (h *Page) postStopReview(w http.ResponseWriter, r *http.Request) {
-	if !h.CSRFForm(w, r) {
-		return
-	}
-	to := r.PostFormValue("to")
-	if !slices.Contains([]string{"on", "off"}, to) {
-		http.Error(w, "unknown value", http.StatusBadRequest)
-		return
-	}
-	c := &form.Confirm{Title: "Stop all campaigns", Action: menu.PathCampaigns + "/stop/apply",
-		Changes: []widget.Change{{Name: "Emergency stop", Old: "off", New: "on"}},
-		Note:    "Nothing is sent or delivered while it is on. Messages that are waiting now are cancelled for good.",
-		Fields:  []form.Field{{Name: "to", Value: to}}}
-	if to == "off" {
-		c.Title, c.Changes = "Release the emergency stop", []widget.Change{{Name: "Emergency stop", Old: "on", New: "off"}}
-		c.Note = "Running campaigns go on. What became due meanwhile is sent if it has not expired; cancelled messages stay cancelled."
-	}
-	h.confirmCampaign(w, r, c)
-}
-
-func (h *Page) postStopApply(w http.ResponseWriter, r *http.Request) {
-	if !h.CSRFForm(w, r) {
-		return
-	}
-	to := r.PostFormValue("to")
-	if to != "on" && to != "off" {
-		http.Error(w, "unknown value", http.StatusBadRequest)
-		return
-	}
-	done := map[string]string{"on": "stopped", "off": "released"}[to]
-	h.runCampaign(w, r, done, func(ctx context.Context) error {
-		return h.svc.SetStopped(ctx, to == "on", h.Username)
-	}, campaignRefusal)
 }
