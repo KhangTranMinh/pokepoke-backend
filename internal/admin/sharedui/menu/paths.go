@@ -2,7 +2,8 @@ package menu
 
 // Paths of the pages, for the menu and for links between pages.
 const (
-	PathOverview      = "/admin"
+	PathHome          = "/admin" // the list of the areas
+	PathOverview      = "/admin/monitor/overview"
 	PathTraffic       = "/admin/monitor/traffic"
 	PathLogs          = "/admin/monitor/logs"
 	PathPush          = "/admin/monitor/push"

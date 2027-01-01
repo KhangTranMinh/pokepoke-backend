@@ -1,0 +1,15 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>Where to?</h1>
+  <p class="subtitle">Each area is for one kind of work. Switch at any time with the links at the top.</p>
+</div>
+<div class="area-list">
+  {{range areas}}
+  <section class="card area-card">
+    <h2><a href="{{.Path}}">{{.Title}}</a></h2>
+    <p class="muted">{{.About}}</p>
+    <p class="area-pages">{{range .Items}}<a href="{{.Path}}">{{.Label}}</a>{{end}}</p>
+  </section>
+  {{end}}
+</div>
+{{end}}

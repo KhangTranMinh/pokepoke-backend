@@ -33,15 +33,24 @@ small { font-size:12px; }
 
 /* header: one slim row; the strip on top says which environment this is */
 .top { position:sticky; top:0; z-index:10; height:48px; display:flex; align-items:center; gap:12px; padding:0 20px; background:var(--card); border-top:4px solid var(--env); border-bottom:1px solid var(--line); }
-.brand { font-weight:700; font-size:16px; }
+.brand { font-weight:700; font-size:16px; color:inherit; text-decoration:none; }
 .brand-sub { font-weight:400; color:var(--muted); }
 .env-badge { background:var(--env); color:var(--env-fg); border-radius:999px; padding:1px 10px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
 .logout { margin:0 0 0 auto; }
+.areas { display:flex; flex-wrap:wrap; gap:2px; }
+.areas a { padding:4px 10px; border-radius:7px; color:var(--fg); text-decoration:none; font-weight:500; }
+.areas a:hover { background:var(--subtle); }
+.areas a.active { background:var(--neutral-bg); font-weight:700; }
+
+/* the page that lists the areas */
+.area-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px; }
+.area-card { padding:16px; }
+.area-card h2 { margin:0 0 4px; }
+.area-pages { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:12px; }
 
 /* sidebar */
 .side { position:fixed; top:48px; bottom:0; left:0; width:208px; overflow-y:auto; padding:12px 10px 24px; background:var(--card); border-right:1px solid var(--line); }
 .side-title { margin:0 0 2px; padding:0 10px; color:var(--muted); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
-.side-group + .side-group { margin-top:14px; }
 .side ul { list-style:none; margin:0; padding:0; }
 .side a { display:block; padding:4px 10px; border-radius:7px; color:var(--fg); text-decoration:none; font-weight:500; }
 .side a:hover { background:var(--subtle); }
@@ -144,11 +153,12 @@ button.ghost, .button.ghost { background:var(--card); border-color:var(--line); 
 
 /* a narrow window only has to stay usable: the menu goes above the page */
 @media (max-width:860px) {
-  .side { position:static; width:auto; display:flex; flex-wrap:wrap; gap:8px 20px; border-right:0; border-bottom:1px solid var(--line); }
-  .side-group + .side-group { margin-top:0; }
+  .side { position:static; width:auto; border-right:0; border-bottom:1px solid var(--line); padding-bottom:12px; }
+  .side ul { display:flex; flex-wrap:wrap; }
   .has-nav main, .has-nav footer { margin-left:0; }
   main { padding:12px; }
-  .top { position:static; }
+  .top { position:static; height:auto; flex-wrap:wrap; padding:8px 12px; }
+  .areas { order:1; width:100%; }
 }
 
 /* column charts (plain HTML: heights are inline percentages) */

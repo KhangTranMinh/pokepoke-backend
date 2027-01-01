@@ -29,7 +29,7 @@ func TestPages_DescribeEveryColumnAndMetric(t *testing.T) {
 		maps.Copy(columns, m)
 	}
 	pages := map[string][]string{
-		"/admin":                    {"jobs"},
+		"/admin/monitor/overview":   {"jobs"},
 		"/admin/operations/devices": {"breakdown", "installations"},
 		"/admin/monitor/push":       {"topics", "sends"},
 		"/admin/monitor/logs":       {"logs"},

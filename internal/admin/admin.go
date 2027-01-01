@@ -1,10 +1,11 @@
-// Package admin serves the monitoring dashboard at /admin (docs/design.md §8b):
+// Package admin serves the dashboard at /admin (docs/design.md §8b):
 // one account (ADMIN_USERNAME + a bcrypt ADMIN_PASSWORD_HASH), in-memory
-// sessions, and nineteen server-rendered pages. This package only wires them:
+// sessions, and server-rendered pages in five areas. This package only wires them:
 //
 //   - auth: login, session, CSRF, security headers;
 //   - sharedui: layout, menu, formatting, dialogs, form helpers;
-//   - pages/<menu group>/<page>: one folder per page, with its templates and
+//   - home: the list of the areas, the first page after the sign-in;
+//   - pages/<area>/<page>: one folder per page, with its templates and
 //     tests. A page declares what it needs and never imports another page.
 //
 // Without a password hash the dashboard is off: no /admin route is registered,
@@ -16,7 +17,7 @@ package admin
 // Trả HTML dựng sẵn ở server (template của từng trang), không phải JSON. Chỉ có một script tự viết
 // (sharedui/static/admin.js, mở hộp thoại); không có nó thì mọi link và form vẫn chạy như trang thường.
 //
-// Thêm một trang = một thư mục trong pages/<nhóm>/, một dòng ở sharedui/menu/menu.go, một dòng ở Register bên dưới.
+// Thêm một trang = một thư mục trong pages/<khu>/, một dòng ở sharedui/menu/menu.go, một dòng ở Register bên dưới.
 
 import (
 	"fmt"
@@ -28,6 +29,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/auth"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/home"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/campaigns"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/journeys"
@@ -227,6 +229,7 @@ func (h *Handler) build(cfg Config) error {
 		}
 		p.Routes(func(pattern string, fn http.HandlerFunc) { h.routes = append(h.routes, route{pattern, fn}) })
 	}
+	add(home.NewPage(s))
 	add(overview.NewPage(s, overview.Deps{Source: cfg.Source, Apps: cfg.Apps, Machine: cfg.Machine, Jobs: cfg.Jobs, StartedAt: cfg.StartedAt, DBPath: cfg.DBPath}))
 	add(traffic.NewPage(s, traffic.Deps{Traffic: cfg.Traffic}))
 	add(logs.NewPage(s, logs.Deps{Buffer: cfg.Logs}))

@@ -5,25 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 {{if .Refresh}}<meta http-equiv="refresh" content="30">{{end}}
-<title>{{with title .Active}}{{.}} · {{end}}Poke Poke admin ({{.Env}})</title>
+{{$active := .Active}}{{$area := area .Active}}<title>{{with title .Active}}{{.}} · {{end}}Poke Poke admin ({{.Env}})</title>
 <link rel="stylesheet" href="/admin/static/style.css?v={{.Version}}">
 {{if .LoggedIn}}<script src="/admin/static/admin.js?v={{.Version}}" defer></script>{{end}}
 </head>
-<body class="env-{{.Env}}{{if .LoggedIn}} has-nav{{end}}">
+<body class="env-{{.Env}}{{if $area.Title}} has-nav{{end}}">
 <header class="top">
-  <span class="brand">Poke Poke <span class="brand-sub">admin</span></span>
+  <a class="brand" href="/admin">Poke Poke <span class="brand-sub">admin</span></a>
   <span class="env-badge" title="Environment this dashboard shows">{{.Env}}</span>
-  {{if .LoggedIn}}<form method="post" action="/admin/logout" class="logout"><button type="submit" class="ghost small">Log out</button></form>{{end}}
+  {{if .LoggedIn}}<nav class="areas" aria-label="Areas">
+    {{range areas}}<a href="{{.Path}}"{{if eq .Title $area.Title}} class="active" aria-current="true"{{end}}>{{.Title}}</a>{{end}}
+  </nav>
+  <form method="post" action="/admin/logout" class="logout"><button type="submit" class="ghost small">Log out</button></form>{{end}}
 </header>
-{{if .LoggedIn}}
-<nav class="side" aria-label="Pages">
-  {{$active := .Active}}
-  {{range menu}}
-  <div class="side-group">
-    <p class="side-title">{{.Title}}</p>
-    <ul>{{range .Items}}<li><a href="{{.Path}}"{{if eq .Key $active}} class="active" aria-current="page"{{end}}>{{.Label}}</a></li>{{end}}</ul>
-  </div>
-  {{end}}
+{{if $area.Title}}
+<nav class="side" aria-label="Pages of {{$area.Title}}">
+  <p class="side-title">{{$area.Title}}</p>
+  <ul>{{range $area.Items}}<li><a href="{{.Path}}"{{if eq .Key $active}} class="active" aria-current="page"{{end}}>{{.Label}}</a></li>{{end}}</ul>
 </nav>
 {{end}}
 <main>

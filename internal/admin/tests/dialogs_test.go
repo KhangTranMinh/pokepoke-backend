@@ -113,7 +113,7 @@ func TestDialogs_EverythingMarkedStillWorksAsAPage(t *testing.T) {
 		}
 	}
 	// A page that reloads itself never has a dialog.
-	if body := e.Get(t, c, "/admin"); !strings.Contains(body, `http-equiv="refresh"`) || marked.MatchString(body) {
+	if body := e.Get(t, c, "/admin/monitor/overview"); !strings.Contains(body, `http-equiv="refresh"`) || marked.MatchString(body) {
 		t.Error("the overview reloads itself, so it must not open dialogs")
 	}
 }

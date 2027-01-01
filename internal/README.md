@@ -73,9 +73,22 @@ Chỉ người vận hành mở bằng trình duyệt; app không gọi. Đọc 
 | `admin` | Chỉ nối dây: dựng các trang, đăng ký route |
 | `admin/auth` | Đăng nhập, phiên, CSRF |
 | `admin/sharedui` | Khung trang (layout, `Screen`); phần dùng chung theo loại: `menu/`, `table/`, `form/`, `widget/`, `format/` |
-| `admin/pages/<nhóm>/<trang>` | Mỗi trang một package (Go, `*.html`, test); nhóm trùng nhóm trên menu; trang không import trang khác |
+| `admin/home` | Trang đầu sau khi đăng nhập: chọn khu |
+| `admin/pages/<khu>/<trang>` | Mỗi trang một package (Go, `*.html`, test); trang không import trang khác |
 | `admin/tests` | Test nhìn cả dashboard (menu, hộp thoại, cấu trúc) |
 | `admin/testsupport/*` | Đồ dùng cho test: dựng server, dữ liệu mẫu, bản giả |
+
+Năm khu, chia theo ai dùng (sau này phân quyền theo khu):
+
+| Khu | Để làm gì |
+|---|---|
+| `monitor` | Server có khỏe không |
+| `operations` | Vận hành app hằng ngày: user, thiết bị, quiz, chatbot, quà |
+| `crm` | Hành vi user và chiến dịch gửi tin |
+| `release` | Ai thấy tính năng nào, bản app nào còn dùng được |
+| `money` | Credit, giao dịch, gói, thẻ thử |
+
+Code `.go` ở đây vẫn chạy trên server. Chỉ `.html`, `.css`, `.js` là phần trình duyệt nhận; ngoài `admin/`, repo chỉ còn một chỗ có giao diện web là trang trả tiền `feature/money/payment/templates/`.
 
 Tên hàm trong `pages/` và `auth/` cho biết nó có phải route không (`tests/handlers_test.go` kiểm):
 

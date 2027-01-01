@@ -200,7 +200,7 @@ Chạy trong cùng process với HTTP server, mỗi job một goroutine:
 | CRM | Push Pokémon ngẫu nhiên; chạy chiến dịch; gửi push theo user | `internal/feature/crm/push/job.go`, `campaign/job.go`, `campaign/pushjob.go` |
 | Dọn dẹp | Phiên hết hạn, thiết bị im lặng, sự kiện và câu trả lời chatbot cũ | `internal/feature/user/auth/job.go` |
 
-Chu kỳ và điều kiện bật từng job: [design.md §13.5](design.md#135-job-nền). Danh sách trong code: `cmd/server/jobs.go`. Trạng thái từng job xem ở trang đầu của `/admin`.
+Chu kỳ và điều kiện bật từng job: [design.md §13.5](design.md#135-job-nền). Danh sách trong code: `cmd/server/jobs.go`. Trạng thái từng job xem ở `/admin/monitor/overview`.
 
 ## 6. Database
 

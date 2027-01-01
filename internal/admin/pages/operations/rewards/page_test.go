@@ -27,7 +27,7 @@ func TestRewards_SearchAndAddOnce(t *testing.T) {
 			t.Error(path, got)
 		}
 	}
-	if got := e.CSP(t, c, "/admin"); strings.Contains(got, "tcgdex") {
+	if got := e.CSP(t, c, "/admin/monitor/overview"); strings.Contains(got, "tcgdex") {
 		t.Error(got)
 	}
 	body := e.Get(t, c, "/admin/operations/rewards?q=char&page=2")

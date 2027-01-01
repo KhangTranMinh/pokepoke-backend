@@ -365,26 +365,26 @@ Sửa file trên Mac (`open -e configs/credentials/pokepoke/dev/backend.env`, co
 Sửa trên web, **không cần restart, không cần SSH**. Mỗi env có giá trị riêng trong DB của nó: thử ở dev trước. Quy trình khuyến nghị:
 
 1. Phát hành bản app mới lên store (bản đó phải gửi header phiên bản, api.md §12).
-2. Mở `https://<tên miền của env>/admin` → tab **App versions** → nền tảng tương ứng → đặt **Latest version** và **Update URL** → **Review change** → **Confirm**. App chỉ hiện banner mời cập nhật.
-3. Sau này, khi đa số thiết bị đã cập nhật (tab **Devices**) và API đổi không tương thích: đặt **Minimum version** → **Review change**, xem số thiết bị sẽ bị chặn → **Confirm**.
+2. Mở `https://<tên miền của env>/admin/release/app-versions` → nền tảng tương ứng → đặt **Latest version** và **Update URL** → **Review change** → **Confirm**. App chỉ hiện banner mời cập nhật.
+3. Sau này, khi đa số thiết bị đã cập nhật (trang **Devices**, khu Operations) và API đổi không tương thích: đặt **Minimum version** → **Review change**, xem số thiết bị sẽ bị chặn → **Confirm**.
 
 Kiểm: `curl 'https://dev.pokepoke-khang.duckdns.org/v1/app-config?platform=android'` (app / proxy có thể còn giữ câu trả lời cũ tới 5 phút). Gỡ chặn: đặt Minimum version về `0.0.0`. Trang này giữ 10 thay đổi gần nhất (ai, lúc nào, cũ → mới).
 
-Giá trị nằm trong DB nên đi theo backup: restore DB của env này sang env khác ([Kịch bản C](#3-kịch-bản-c-chỉ-restore-db)) mang theo cả cổng phiên bản, restore xong nên mở tab **App versions** kiểm lại.
+Giá trị nằm trong DB nên đi theo backup: restore DB của env này sang env khác ([Kịch bản C](#3-kịch-bản-c-chỉ-restore-db)) mang theo cả cổng phiên bản, restore xong nên mở trang **App versions** kiểm lại.
 
 ### 5.6. Bật / tắt tính năng
 
-`https://<tên miền của env>/admin` → tab **Feature flags** → chọn cờ → bật **Switched on**, chọn nền tảng, phiên bản tối thiểu, tỉ lệ mở → **Review change** → **Confirm**. Có hiệu lực ngay, không restart. Cờ chưa lưu lần nào là tắt. Thử riêng cho mình: để tỉ lệ `0`, thêm đúng email tài khoản ở "Add a user by exact email" (cờ vẫn phải bật). Kiểm: `curl -H 'X-App-Platform: android' -H 'X-App-Version: 9.9.9' https://dev.pokepoke-khang.duckdns.org/v1/features` (khách không có `X-Installation-Id` chỉ thấy cờ mở 100 %).
+`https://<tên miền của env>/admin/release/flags` → chọn cờ → bật **Switched on**, chọn nền tảng, phiên bản tối thiểu, tỉ lệ mở → **Review change** → **Confirm**. Có hiệu lực ngay, không restart. Cờ chưa lưu lần nào là tắt. Thử riêng cho mình: để tỉ lệ `0`, thêm đúng email tài khoản ở "Add a user by exact email" (cờ vẫn phải bật). Kiểm: `curl -H 'X-App-Platform: android' -H 'X-App-Version: 9.9.9' https://dev.pokepoke-khang.duckdns.org/v1/features` (khách không có `X-Installation-Id` chỉ thấy cờ mở 100 %).
 
 ### 5.7. Sự kiện
 
-Bật cờ `event_tracking` ở tab **Feature flags** (mục 5.6) thì app mới gửi được sự kiện; sự kiện server (đăng ký, đăng nhập) ghi kể cả khi cờ tắt. Xem ở tab **Events**: số lượng theo tên và 100 sự kiện mới nhất. Sự kiện cũ hơn 90 ngày tự xóa (job dọn hằng ngày).
+Bật cờ `event_tracking` ở trang **Feature flags** (mục 5.6) thì app mới gửi được sự kiện; sự kiện server (đăng ký, đăng nhập) ghi kể cả khi cờ tắt. Xem ở trang **Events**, khu CRM: số lượng theo tên và 100 sự kiện mới nhất. Sự kiện cũ hơn 90 ngày tự xóa (job dọn hằng ngày).
 
 ### 5.8. Thêm quiz
 
-Quiz nằm trong DB của từng env, nên phải tạo riêng ở dev, qa, prod. Cần có ảnh đã tải (tab **Overview**, job `image cache`).
+Quiz nằm trong DB của từng env, nên phải tạo riêng ở dev, qa, prod. Cần có ảnh đã tải (trang **Overview**, khu Monitor, job `image cache`).
 
-1. `https://<tên miền của env>/admin` → tab **Quizzes**.
+1. `https://<tên miền của env>/admin/operations/quizzes`.
 2. Tạo hàng loạt: ở **Many quizzes** nhập số lượng (tối đa 50) hoặc dán tên / số Pokédex → **Review creation** → **Confirm**. Quiz được tạo ở trạng thái tắt; Pokémon không vẽ được được liệt kê cùng lý do. Tạo một quiz: ở **One quiz** nhập Pokémon → **Suggest wrong names** → sửa nếu muốn → **Review quiz** → **Confirm**.
 3. Duyệt: lọc **Waiting for review**, so bóng đen với đáp án; bấm số quiz để xem ảnh lớn.
 4. **Tick all on this page** (hoặc tích từng quiz), bỏ tích quiz xấu → **Switch on ticked** → **Confirm**. Quiz xấu: tích → **Switch off ticked**.

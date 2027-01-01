@@ -16,7 +16,8 @@ import (
 // "cols" is replaced per page with the columns of its tables.
 func funcs() template.FuncMap {
 	return template.FuncMap{
-		"menu":      menu.Navigation,
+		"areas":     menu.Areas,
+		"area":      menu.AreaOf,
 		"title":     menu.Title,
 		"money":     menu.MoneyTabs,
 		"abs":       format.Abs,

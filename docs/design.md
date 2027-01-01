@@ -342,17 +342,17 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 
 Danh sách mà hành động duy nhất của một dòng là mở đúng thứ link tên đã mở thì **không có cột Actions** (B46): flags, quizzes, rewards, test cards, transactions, subscriptions.
 
-**Menu** (B44): sidebar trái cố định, năm nhóm, khai một chỗ ở `internal/admin/sharedui/menu/menu.go`; URL không đổi. Trang mới = một thư mục `pages/<nhóm>/<trang>/` + một dòng menu + một dòng ở `admin.go`; test `tests/structure_test.go` báo lỗi khi thư mục và menu lệch nhau hoặc một trang import trang khác (B45):
+**Khu và menu** (B44, chia khu 2027-01-01): trang chia theo **ai dùng**, khai một chỗ ở `internal/admin/sharedui/menu/menu.go`. Đăng nhập xong vào `/admin` (trang chọn khu, `internal/admin/home`); sidebar trái chỉ hiện trang của khu đang mở; header có link sang khu khác. `/admin/<khu>` chuyển tới trang đầu của khu. Vẫn một tài khoản và một phiên cho mọi khu, chưa phân quyền. Trang mới = một thư mục `pages/<khu>/<trang>/` + một dòng menu + một dòng ở `admin.go`; test `tests/structure_test.go` báo lỗi khi thư mục và menu lệch nhau hoặc một trang import trang khác (B45):
 
-| Nhóm | Trang |
-|---|---|
-| Monitor (chỉ backend) | Overview, Traffic, Log, Push |
-| Users | Users, Devices |
-| CRM | Events, Journeys, Segments, Campaigns |
-| Features | Feature flags, App versions, Quizzes, Chatbot, Rewards |
-| Money | Credit, Transactions, Subscriptions, Test cards |
+| Khu | Ai dùng | Trang |
+|---|---|---|
+| Monitor | Lập trình viên | Overview, Traffic, Log, Push |
+| Operations | Vận hành, hỗ trợ user | Users, Devices, Quizzes, Chatbot, Rewards |
+| CRM | Marketing | Events, Journeys, Segments, Campaigns |
+| Release | Lập trình viên | Feature flags, App versions |
+| Money | Kế toán, hỗ trợ user | Credit, Transactions, Subscriptions, Test cards |
 
-Header một hàng mảnh (tên, nhãn env, Log out) với dải màu env. Ba trang Credit / Transactions / Subscriptions có tab sang cùng tài khoản khi đã chọn một user (URL chỉ mang id).
+Header một hàng mảnh (tên, nhãn env, các khu, Log out) với dải màu env. Ba trang Credit / Transactions / Subscriptions có tab sang cùng tài khoản khi đã chọn một user (URL chỉ mang id).
 
 **Hộp thoại** (B44, `sharedui/static/admin.js`): mở và sửa một mục ngay trên danh sách, không rời trang. Một cơ chế chung, không có code riêng cho trang nào:
 
@@ -366,7 +366,8 @@ Header một hàng mảnh (tên, nhãn env, Log out) với dải màu env. Ba tr
 
 | Path | Nội dung |
 |---|---|
-| `/admin` | **Tổng quan**: env, version (commit), thời điểm khởi động / uptime, DB (kích thước file, `/health/ready`), catalog (số Pokémon, lần sync cuối), ảnh (cached / pending / missing), bảng job nền (jobstatus), số thiết bị hoạt động 24 giờ / 7 ngày, push 24 giờ (sent / failed). (B23) Mục **App versions**: phiên bản tối thiểu / mới nhất / link cập nhật của từng nền tảng (sửa ở `/admin/release/app-versions`, B24). (B21) Mục **Machine**: bộ nhớ máy (`/proc/meminfo`, cảnh báo khi available < 15 %), đĩa chứa DB (`statfs`, cảnh báo < 15 %, nghiêm trọng < 5 %), bản backup gần nhất (đọc `BACKUP_STATUS_FILE`; cảnh báo > 26 giờ, lỗi > 50 giờ hoặc file thiếu / hỏng / integrity khác `ok`), process (RSS, heap, Go `Sys`, goroutine, GC); không đọc được → "unknown". Tự làm mới mỗi 30 giây (`<meta http-equiv="refresh">`) |
+| `/admin` | **Chọn khu**: năm khu và trang của từng khu, không đọc dữ liệu |
+| `/admin/monitor/overview` | **Tổng quan**: env, version (commit), thời điểm khởi động / uptime, DB (kích thước file, `/health/ready`), catalog (số Pokémon, lần sync cuối), ảnh (cached / pending / missing), bảng job nền (jobstatus), số thiết bị hoạt động 24 giờ / 7 ngày, push 24 giờ (sent / failed). (B23) Mục **App versions**: phiên bản tối thiểu / mới nhất / link cập nhật của từng nền tảng (sửa ở `/admin/release/app-versions`, B24). (B21) Mục **Machine**: bộ nhớ máy (`/proc/meminfo`, cảnh báo khi available < 15 %), đĩa chứa DB (`statfs`, cảnh báo < 15 %, nghiêm trọng < 5 %), bản backup gần nhất (đọc `BACKUP_STATUS_FILE`; cảnh báo > 26 giờ, lỗi > 50 giờ hoặc file thiếu / hỏng / integrity khác `ok`), process (RSS, heap, Go `Sys`, goroutine, GC); không đọc được → "unknown". Tự làm mới mỗi 30 giây (`<meta http-equiv="refresh">`) |
 | `/admin/operations/devices` | **Thiết bị** (heartbeat client): đếm theo nền tảng × flavor × phiên bản trong 24 giờ / 7 ngày / 30 ngày; bảng các bản cài (lọc `platform`, `flavor`; sắp theo `last_seen_at`): model, OS, phiên bản, ngôn ngữ, push bật / tắt, đã đăng nhập (chỉ hiện có / không, không hiện email), lần đầu / gần nhất; (B23) bản cài có phiên bản thấp hơn mức tối thiểu mang nhãn "below min" |
 | `/admin/operations/users` | **Users** (B22, tab riêng để Tổng quan không quá dài): tổng user, user mới 24 giờ / 7 ngày / 30 ngày, phiên còn hạn và user đang đăng nhập (`sessions.expires_at`), tổng favourite, user có ≥ 1 favourite, trung bình mỗi user; top 10 Pokémon được thích (id, tên, số user); biểu đồ 30 ngày (ngày UTC) user mới (`users.created_at`) và bản cài mới (`client_installations.first_seen_at`). Không hiện tên / email. Không có lịch sử thiết bị hoạt động theo ngày (chỉ lưu `last_seen_at`), không thêm bảng / migration |
 | `/admin/monitor/push` | **Push**: mỗi topic trong `PUSH_TOPICS` (interval, mốc kế tiếp, kết quả mốc gần nhất); bảng `push_sends` gần nhất (topic, mốc, Pokémon, trạng thái, `message_id`), lọc theo topic / trạng thái; đếm sent / failed 7 ngày |
@@ -523,7 +524,7 @@ Gói, gói nạp, quyền lợi, danh sách khung / giao diện / icon là **h�
 - **Ảnh** bóng đen ở `IMAGE_DIR/quiz/`, thẻ bài ở `IMAGE_DIR/cards/`, tên file ngẫu nhiên. Caddy phục vụ sẵn `/images/*`, không đổi cấu hình; ở local, `images.Handler` chỉ phục vụ đúng các dạng đường dẫn này. Backup DB không gồm ảnh: job lúc khởi động tạo lại file còn thiếu từ DB.
 - **Giờ Việt Nam** dùng `time.FixedZone("ICT", 7*3600)`, không dùng `time.LoadLocation` (binary không kèm tzdata).
 - **Log** không chứa thuộc tính sự kiện, câu chatbot, số thẻ, CVV, OTP, mã `/pay/`, email. Câu chatbot không khớp mẫu **không** được lưu : chỉ đếm theo `intent`.
-- **Trang `/admin`** theo B18 / B24 / B44: tiếng Anh, có mô tả từng cột (`columns.go`), sửa dữ liệu qua hai bước + CSRF, nằm trong một nhóm menu và dùng hộp thoại chung (§8b); không có script vẫn chạy. Trang mới được hiện tên và email **đã che** (`a***@example.com`); tìm user bằng email chính xác qua POST, không đưa email vào URL.
+- **Trang `/admin`** theo B18 / B24 / B44: tiếng Anh, có mô tả từng cột (`columns.go`), sửa dữ liệu qua hai bước + CSRF, nằm trong một khu và dùng hộp thoại chung (§8b); không có script vẫn chạy. Trang mới được hiện tên và email **đã che** (`a***@example.com`); tìm user bằng email chính xác qua POST, không đưa email vào URL.
 
 ### 13.4. Cấu hình thêm
 

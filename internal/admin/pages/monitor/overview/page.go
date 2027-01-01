@@ -73,7 +73,6 @@ func NewPage(site *sharedui.Site, d Deps) (*Page, error) {
 // Routes registers the routes of the page.
 func (h *Page) Routes(handle sharedui.Handle) {
 	handle("GET "+menu.PathOverview, h.getPage)
-	handle("GET "+menu.PathOverview+"/{$}", h.getPage)
 }
 
 type overviewData struct {
