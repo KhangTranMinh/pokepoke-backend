@@ -1,4 +1,4 @@
--- Accounts of /admin (internal/admin/staff).
+-- Accounts of /admin (internal/admin/auth).
 
 -- name: ListStaff :many
 -- Without the hashes: the list is shown on a page.

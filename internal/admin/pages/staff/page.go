@@ -1,5 +1,5 @@
-// Package page is the page on which the admin account manages the others.
-package page
+// Package staff is the page on which the admin account manages the others.
+package staff
 
 import (
 	"context"
@@ -9,10 +9,10 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/auth"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/staff"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
@@ -20,7 +20,7 @@ import (
 //go:embed *.html
 var files embed.FS
 
-// Accounts manages the accounts (implemented by *staff.Service).
+// Accounts manages the accounts (implemented by *auth.StaffAccounts).
 type Accounts interface {
 	List(ctx context.Context) ([]db.StaffRow, error)
 	Create(ctx context.Context, username, area, password, actor string) error
@@ -80,7 +80,7 @@ var notices = map[string]string{
 }
 
 func (h *Page) render(w http.ResponseWriter, r *http.Request, status int, d staffData) {
-	d.CSRF, d.Areas, d.Min, d.Max = h.SessionCSRF(r), menu.Areas(), staff.MinPassword, staff.MaxPassword
+	d.CSRF, d.Areas, d.Min, d.Max = h.SessionCSRF(r), menu.Areas(), auth.MinPassword, auth.MaxPassword
 	h.Render(w, r, status, h.View(r, "staff", d))
 }
 
@@ -120,7 +120,7 @@ func (h *Page) postAdd(w http.ResponseWriter, r *http.Request) {
 	if !h.CSRFForm(w, r) {
 		return
 	}
-	d := staffData{Username: staff.Username(r.PostFormValue("username")), Area: r.PostFormValue("area")}
+	d := staffData{Username: auth.StaffUsername(r.PostFormValue("username")), Area: r.PostFormValue("area")}
 	err := h.accounts.Create(r.Context(), d.Username, d.Area, r.PostFormValue("password"), h.Actor(r.Context()))
 	if err == nil {
 		h.done(w, r, "added")
@@ -151,7 +151,7 @@ func (h *Page) renderEdit(w http.ResponseWriter, r *http.Request, status int, us
 			return
 		}
 	}
-	h.render(w, r, http.StatusNotFound, staffData{Rows: rows, Problem: staff.ErrUnknown.Error()})
+	h.render(w, r, http.StatusNotFound, staffData{Rows: rows, Problem: auth.ErrUnknown.Error()})
 }
 
 func (h *Page) postPassword(w http.ResponseWriter, r *http.Request) {
@@ -190,7 +190,7 @@ func (h *Page) done(w http.ResponseWriter, r *http.Request, what string) {
 
 // problem is what the person can fix, "" for a failure of the server.
 func problem(err error) string {
-	for _, known := range []error{staff.ErrUsername, staff.ErrTaken, staff.ErrArea, staff.ErrPassword, staff.ErrUnknown} {
+	for _, known := range []error{auth.ErrUsername, auth.ErrTaken, auth.ErrArea, auth.ErrPassword, auth.ErrUnknown} {
 		if errors.Is(err, known) {
 			return known.Error()
 		}

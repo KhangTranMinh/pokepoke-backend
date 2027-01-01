@@ -332,7 +332,7 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 
 **Đăng nhập** (`internal/admin/auth`):
 - **Tài khoản admin**, vào mọi khu: `ADMIN_USERNAME` (mặc định `admin`) + `ADMIN_PASSWORD_HASH` (bcrypt, tạo bằng `deploy/scripts/secrets/secrets.sh gen-admin <env>` trên Mac, deploy.md §6b). `ADMIN_PASSWORD_HASH` rỗng → mọi path `/admin*` trả 404 (tắt dashboard).
-- **Tài khoản nhân viên** (`internal/admin/staff`, bảng `admin_staff`), mỗi tài khoản một khu, được xem và sửa mọi thứ trong khu đó. Chỉ tài khoản admin thấy `/admin/staff` để tạo, đổi mật khẩu, xóa; đổi mật khẩu hoặc xóa thì phiên đang mở bị ngắt ngay. Mật khẩu 8–72 byte, lưu bcrypt (cost 12), không hiện lại.
+- **Tài khoản nhân viên** (`internal/admin/auth/staff_accounts.go`, trang `pages/staff`, bảng `admin_staff`), mỗi tài khoản một khu, được xem và sửa mọi thứ trong khu đó. Chỉ tài khoản admin thấy `/admin/staff` để tạo, đổi mật khẩu, xóa; đổi mật khẩu hoặc xóa thì phiên đang mở bị ngắt ngay. Mật khẩu 8–72 byte, lưu bcrypt (cost 12), không hiện lại.
 - Chặn quyền ở một chỗ (`Guard.Authed`), theo đường dẫn của route: `/admin/<khu>/...` cần đúng khu, ngoài các khu thì chỉ admin; sai → `403`. Lịch sử và log ghi username của người đang đăng nhập.
 - `GET /admin/login` (form) · `POST /admin/login` (form `username`, `password`; so sánh bằng `bcrypt.CompareHashAndPassword`, username so sánh hằng thời gian; sai → cùng thông báo cho sai username / mật khẩu) · `POST /admin/logout`.
 - Phiên: token ngẫu nhiên 32 byte trong cookie `pp_admin` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/admin`), lưu **trong RAM** (map token-hash → hạn), hạn 12 giờ tuyệt đối. Restart = đăng xuất hết (chấp nhận được).
@@ -345,7 +345,7 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 
 Danh sách mà hành động duy nhất của một dòng là mở đúng thứ link tên đã mở thì **không có cột Actions** (B46): flags, quizzes, rewards, test cards, transactions, subscriptions.
 
-**Khu và menu** (B44, chia khu 2027-01-01): trang chia theo **ai dùng**, khai một chỗ ở `internal/admin/sharedui/menu/menu.go`. Đăng nhập xong vào `/admin` (trang chọn khu, `internal/admin/home`); sidebar trái chỉ hiện trang của khu đang mở; header có link sang khu khác. `/admin/<khu>` chuyển tới trang đầu của khu. Tài khoản admin vào mọi khu, tài khoản nhân viên vào thẳng khu của mình (mục Đăng nhập ở trên). Trang mới = một thư mục `pages/<khu>/<trang>/` + một dòng menu + một dòng ở `admin.go`; test `tests/structure_test.go` báo lỗi khi thư mục và menu lệch nhau hoặc một trang import trang khác (B45):
+**Khu và menu** (B44, chia khu 2027-01-01): trang chia theo **ai dùng**, khai một chỗ ở `internal/admin/sharedui/menu/menu.go`. Đăng nhập xong vào `/admin` (trang chọn khu, `internal/admin/pages/home`); sidebar trái chỉ hiện trang của khu đang mở; header có link sang khu khác. `/admin/<khu>` chuyển tới trang đầu của khu. Tài khoản admin vào mọi khu, tài khoản nhân viên vào thẳng khu của mình (mục Đăng nhập ở trên). Trang mới = một thư mục `pages/<khu>/<trang>/` + một dòng menu + một dòng ở `admin.go`; test `tests/structure_test.go` báo lỗi khi thư mục và menu lệch nhau hoặc một trang import trang khác (B45):
 
 | Khu | Ai dùng | Trang |
 |---|---|---|

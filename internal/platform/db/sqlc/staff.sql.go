@@ -77,7 +77,7 @@ type ListStaffRow struct {
 	CreatedBy string
 }
 
-// Accounts of /admin (internal/admin/staff).
+// Accounts of /admin (internal/admin/auth).
 // Without the hashes: the list is shown on a page.
 func (q *Queries) ListStaff(ctx context.Context) ([]ListStaffRow, error) {
 	rows, err := q.db.QueryContext(ctx, listStaff)

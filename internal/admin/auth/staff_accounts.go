@@ -1,7 +1,6 @@
-// Package staff keeps the accounts of /admin that open one area each. The
-// account of the environment file is not one of them: it opens everything and
-// is the only one that manages these.
-package staff
+package auth
+
+// Tài khoản nhân viên của /admin, mỗi tài khoản một khu. Tài khoản admin trong file env không nằm ở đây.
 
 import (
 	"context"
@@ -40,8 +39,8 @@ var (
 
 var usernameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{2,31}$`)
 
-// Store is the persistence the service needs (implemented by *db.DB).
-type Store interface {
+// StaffStore is the persistence the service needs (implemented by *db.DB).
+type StaffStore interface {
 	ListStaff(ctx context.Context) ([]db.StaffRow, error)
 	GetStaff(ctx context.Context, username string) (db.Staff, bool, error)
 	CreateStaff(ctx context.Context, s db.Staff) (bool, error)
@@ -49,33 +48,36 @@ type Store interface {
 	DeleteStaff(ctx context.Context, username string) (bool, error)
 }
 
-// Service manages the accounts.
-type Service struct {
-	store Store
+// StaffAccounts manages the accounts that open one area each. The account of
+// the environment file is not one of them: it opens everything.
+type StaffAccounts struct {
+	store StaffStore
 	admin string // the username of the environment file, which nobody else gets
 	clk   clock.Clock
 	log   *slog.Logger
 }
 
-// NewService builds the service.
-func NewService(store Store, adminUsername string, clk clock.Clock, log *slog.Logger) *Service {
-	return &Service{store: store, admin: adminUsername, clk: clk, log: log}
+// NewStaffAccounts builds the service.
+func NewStaffAccounts(store StaffStore, adminUsername string, clk clock.Clock, log *slog.Logger) *StaffAccounts {
+	return &StaffAccounts{store: store, admin: adminUsername, clk: clk, log: log}
 }
 
-// Username is how a typed name is stored and looked up.
-func Username(typed string) string { return strings.ToLower(strings.TrimSpace(typed)) }
+// StaffUsername is how a typed name is stored and looked up.
+func StaffUsername(typed string) string { return strings.ToLower(strings.TrimSpace(typed)) }
 
 // List lists the accounts, without their password hashes.
-func (s *Service) List(ctx context.Context) ([]db.StaffRow, error) { return s.store.ListStaff(ctx) }
+func (s *StaffAccounts) List(ctx context.Context) ([]db.StaffRow, error) {
+	return s.store.ListStaff(ctx)
+}
 
 // Find reads the account of a typed name, for the sign-in; false when there is none.
-func (s *Service) Find(ctx context.Context, typed string) (db.Staff, bool, error) {
-	return s.store.GetStaff(ctx, Username(typed))
+func (s *StaffAccounts) Find(ctx context.Context, typed string) (db.Staff, bool, error) {
+	return s.store.GetStaff(ctx, StaffUsername(typed))
 }
 
 // Create adds an account that opens area (the folder name of a menu area).
-func (s *Service) Create(ctx context.Context, typed, area, password, actor string) error {
-	username := Username(typed)
+func (s *StaffAccounts) Create(ctx context.Context, typed, area, password, actor string) error {
+	username := StaffUsername(typed)
 	switch {
 	case !usernameRe.MatchString(username):
 		return ErrUsername
@@ -100,7 +102,7 @@ func (s *Service) Create(ctx context.Context, typed, area, password, actor strin
 }
 
 // SetPassword replaces the password of an account.
-func (s *Service) SetPassword(ctx context.Context, username, password, actor string) error {
+func (s *StaffAccounts) SetPassword(ctx context.Context, username, password, actor string) error {
 	hash, err := hashOf(password)
 	if err != nil {
 		return err
@@ -109,12 +111,12 @@ func (s *Service) SetPassword(ctx context.Context, username, password, actor str
 }
 
 // Delete removes an account.
-func (s *Service) Delete(ctx context.Context, username, actor string) error {
+func (s *StaffAccounts) Delete(ctx context.Context, username, actor string) error {
 	return s.changed(ctx, "deleted", username, actor)(s.store.DeleteStaff(ctx, username))
 }
 
 // changed logs a change that found its account.
-func (s *Service) changed(ctx context.Context, what, username, actor string) func(found bool, err error) error {
+func (s *StaffAccounts) changed(ctx context.Context, what, username, actor string) func(found bool, err error) error {
 	return func(found bool, err error) error {
 		if err != nil {
 			return err

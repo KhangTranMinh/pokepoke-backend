@@ -10,7 +10,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
 )
 
-//go:embed home.html
+//go:embed *.html
 var files embed.FS
 
 // Page is the list of the areas.
@@ -30,7 +30,7 @@ func (p *Page) Routes(handle sharedui.Handle) {
 	handle("GET "+menu.PathHome, p.getPage)
 	handle("GET "+menu.PathHome+"/{$}", p.getPage)
 	for _, area := range menu.Areas() {
-		handle("GET "+area.Path(), redirectTo(area.Items[0].Path))
+		handle("GET "+area.Path(), p.getAreaPage(area))
 	}
 }
 
@@ -43,6 +43,9 @@ func (p *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	p.screen.Render(w, r, http.StatusOK, p.screen.View(r, "", nil))
 }
 
-func redirectTo(path string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, path, http.StatusSeeOther) }
+// getAreaPage leads to the first page of area.
+func (p *Page) getAreaPage(area menu.Area) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, area.Items[0].Path, http.StatusSeeOther)
+	}
 }

@@ -70,6 +70,10 @@ func TestStructure_EveryPageFolderIsInTheMenuUnderItsArea(t *testing.T) {
 	var folders []string
 	for _, f := range goFiles(t, "../pages") {
 		rel := strings.TrimPrefix(f, "../pages/")
+		// The list of the areas and the staff accounts belong to no area.
+		if dir := path.Dir(rel); dir == "home" || dir == "staff" {
+			continue
+		}
 		if strings.Count(rel, "/") != 2 {
 			t.Errorf("%s: a page file lives in pages/<area>/<page>/", f)
 			continue
@@ -92,7 +96,7 @@ func TestStructure_OnlyTheWiringLiesBesideAdminGo(t *testing.T) {
 	for _, f := range files {
 		names = append(names, filepath.Base(f))
 	}
-	want := []string{"admin.go", "admin_test.go", "auth", "home", "pages", "sharedui", "staff", "tests", "testsupport"}
+	want := []string{"admin.go", "admin_test.go", "auth", "pages", "sharedui", "tests", "testsupport"}
 	if !slices.Equal(names, want) {
 		t.Errorf("internal/admin holds %v, want %v: a page goes to pages/<area>/<page>/", names, want)
 	}
