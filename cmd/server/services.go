@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/staff"
+	adminauth "github.com/KhangTranMinh/pokepoke-backend/internal/admin/auth"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/chatbot"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/events"
@@ -67,7 +67,7 @@ type services struct {
 	gate     *appconfig.Handler // endpoint GET /v1/app-config và middleware chặn bản app quá cũ (trả 426)
 	features *flags.Service
 
-	staff *staff.Service // tài khoản theo khu của /admin
+	staff *adminauth.StaffAccounts // tài khoản theo khu của /admin
 }
 
 // newServices tạo từng service theo thứ tự phụ thuộc. Chuỗi phụ thuộc của mỗi tính năng đều giống nhau:
@@ -94,7 +94,7 @@ func newServices(ctx context.Context, cfg config.Config, database *db.DB, logger
 	s.accounts = account.NewService(database, clk)
 	s.favourites = favourite.NewService(database, s.pokemon, clk)
 	s.heartbeat = heartbeat.NewService(database, clk)
-	s.staff = staff.NewService(database, cfg.AdminUsername, clk, logger)
+	s.staff = adminauth.NewStaffAccounts(database, cfg.AdminUsername, clk, logger)
 
 	if s.apps, err = appconfig.NewService(ctx, database, clk, logger); err != nil {
 		return nil, err

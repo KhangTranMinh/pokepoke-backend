@@ -1,4 +1,4 @@
-package page_test
+package staff_test
 
 import (
 	"net/http"

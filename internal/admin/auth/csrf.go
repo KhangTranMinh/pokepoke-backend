@@ -1,5 +1,8 @@
 package auth
 
+// Đăng nhập bằng cookie thay cho Bearer token. Trình duyệt TỰ gửi cookie kèm mọi request, kể cả request do trang web
+// khác kích hoạt, nên cần chống CSRF (sameOrigin, CSRFToken). App tự gắn header nên không gặp vấn đề này.
+
 import (
 	"crypto/hmac"
 	"crypto/sha256"
@@ -13,6 +16,27 @@ const (
 	maxFormBytes = 8 << 10
 	csrfField    = "csrf"
 )
+
+// sameOrigin is the CSRF check on top of SameSite=Strict: a present Origin
+// must equal the public origin; without one, a browser-sent Sec-Fetch-Site
+// must not be cross-site (plain clients such as curl send neither).
+// Browsers send "Origin: null" for a same-origin form POST under some
+// referrer policies (no-referrer), so a null Origin is accepted only when the
+// browser-set Sec-Fetch-Site says same-origin.
+func (g *Guard) sameOrigin(r *http.Request) bool {
+	s := r.Header.Get("Sec-Fetch-Site")
+	switch o := r.Header.Get("Origin"); o {
+	case "":
+	case "null":
+		return s == "same-origin"
+	default:
+		return o == g.cfg.Origin
+	}
+	if s != "" {
+		return s == "same-origin" || s == "none"
+	}
+	return true
+}
 
 // CSRFToken is bound to the session: HMAC keyed by the session token, which
 // another site can neither read (HttpOnly) nor guess.

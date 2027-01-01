@@ -96,7 +96,7 @@ func handlerName(e ast.Expr) string {
 
 func TestHandlers_ANameSaysWhetherItIsARoute(t *testing.T) {
 	folders := map[string][]string{}
-	for _, f := range slices.Concat(goFiles(t, "../pages"), goFiles(t, "../auth"), goFiles(t, "../staff/page")) {
+	for _, f := range append(goFiles(t, "../pages"), goFiles(t, "../auth")...) {
 		if !strings.HasSuffix(f, "_test.go") {
 			folders[path.Dir(f)] = append(folders[path.Dir(f)], f)
 		}

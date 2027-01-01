@@ -3,10 +3,9 @@
 // ADMIN_PASSWORD_HASH) opens everything, staff accounts one area; in-memory
 // sessions, and server-rendered pages in five areas. This package only wires them:
 //
-//   - auth: login, session, CSRF, security headers;
+//   - auth: sign-in, staff accounts, what each may open, CSRF, headers;
 //   - sharedui: layout, menu, formatting, dialogs, form helpers;
-//   - home: the list of the areas, the first page after the sign-in;
-//   - staff: the accounts of one area, and the page that manages them;
+//   - pages/home: the list of the areas; pages/staff: the staff accounts;
 //   - pages/<area>/<page>: one folder per page, with its templates and
 //     tests. A page declares what it needs and never imports another page.
 //
@@ -32,11 +31,11 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/auth"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/home"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/campaigns"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/journeys"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/segments"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/home"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/money/cards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/money/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/money/subscriptions"
@@ -52,9 +51,9 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/operations/rewards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/release/appversions"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/release/flags"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/staff"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
-	staffpage "github.com/KhangTranMinh/pokepoke-backend/internal/admin/staff/page"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/logbuf"
@@ -127,20 +126,15 @@ type (
 		segments.Segments
 		campaigns.Segments
 	}
-	// Staff are the accounts that open one area (*staff.Service).
-	Staff interface {
-		auth.Staff
-		staffpage.Accounts
-	}
 	// Topic is a configured push topic.
 	Topic = push.Topic
 )
 
 // Config wires the dashboard.
 type Config struct {
-	Username     string // default "admin"
-	PasswordHash string // bcrypt; empty = dashboard off
-	Staff        Staff  // the accounts that open one area
+	Username     string              // default "admin"
+	PasswordHash string              // bcrypt; empty = dashboard off
+	Staff        *auth.StaffAccounts // the accounts that open one area
 	Env          string
 	Version      string
 	// BaseURL is the public base URL of this environment; only its origin
@@ -246,7 +240,7 @@ func (h *Handler) build(cfg Config) error {
 		p.Routes(func(pattern string, fn http.HandlerFunc) { h.routes = append(h.routes, route{pattern, fn}) })
 	}
 	add(home.NewPage(s))
-	add(staffpage.NewPage(s, cfg.Staff, h.guard))
+	add(staff.NewPage(s, cfg.Staff, h.guard))
 	add(overview.NewPage(s, overview.Deps{Catalog: cfg.Catalog, Devices: cfg.Devices, Pushes: cfg.PushHistory, Apps: cfg.Apps, Machine: cfg.Machine, Jobs: cfg.Jobs, StartedAt: cfg.StartedAt, DBPath: cfg.DBPath}))
 	add(traffic.NewPage(s, traffic.Deps{Traffic: cfg.Traffic}))
 	add(logs.NewPage(s, logs.Deps{Buffer: cfg.Logs}))

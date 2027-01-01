@@ -71,10 +71,9 @@ Chỉ người vận hành mở bằng trình duyệt; app không gọi. Đọc 
 | Package | Làm gì |
 |---|---|
 | `admin` | Chỉ nối dây: dựng các trang, đăng ký route |
-| `admin/auth` | Đăng nhập, phiên, CSRF, chặn khu không được phép |
-| `admin/staff` | Tài khoản theo khu: service và trang quản lý `/admin/staff` |
+| `admin/auth` | Đăng nhập, phiên, CSRF, tài khoản nhân viên, chặn khu không được phép |
 | `admin/sharedui` | Khung trang (layout, `Screen`); phần dùng chung theo loại: `menu/`, `table/`, `form/`, `widget/`, `format/` |
-| `admin/home` | Trang đầu sau khi đăng nhập: chọn khu |
+| `admin/pages/home`, `admin/pages/staff` | Hai trang không thuộc khu nào: chọn khu sau khi đăng nhập; quản lý tài khoản nhân viên (chỉ admin) |
 | `admin/pages/<khu>/<trang>` | Mỗi trang một package (Go, `*.html`, test); trang không import trang khác |
 | `admin/tests` | Test nhìn cả dashboard (menu, hộp thoại, cấu trúc) |
 | `admin/testsupport/*` | Đồ dùng cho test: dựng server, dữ liệu mẫu, bản giả |
@@ -100,6 +99,7 @@ Browser  →  trang (admin/pages/)       ┘
 ```
 
 - Trang: đọc form, gọi service, hiển thị. Nghiệp vụ và phép tính nằm ở service (số liệu cho admin: `stats.go`).
+- Service nằm ở `feature/`, kể cả service chỉ admin dùng (`segment`, `journey`), vì nó nói về dữ liệu của app. Ngoại lệ duy nhất: `admin/auth/staff_accounts.go`, vì tài khoản nhân viên là chuyện của chính `/admin`, app không biết tới.
 - Trang được dùng kiểu dữ liệu như `db.User`, không được cầm `*db.DB`.
 - Ngoại lệ: log, traffic, máy chủ, job nền không phải nghiệp vụ nên trang Monitor đọc thẳng từ `platform/monitor`.
 - `sharedui` không biết tính năng nào.
