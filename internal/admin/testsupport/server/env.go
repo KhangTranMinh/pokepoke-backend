@@ -17,15 +17,18 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/segment"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/quiz"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/explore/rewards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/payment"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/images"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/appconfig"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/release/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/user/account"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/user/heartbeat"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/jobstatus"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/monitor/logbuf"
@@ -114,6 +117,8 @@ func NewEnv(t *testing.T, mutate ...func(*admin.Config)) *Env {
 		t.Fatal(err)
 	}
 	e.Campaigns = campaigns
+	catalog := pokemon.NewService(d, nil, clk, BaseURL+"/images", logger) // no upstream: no page syncs
+	t.Cleanup(catalog.Close)
 	cfg := admin.Config{
 		Campaigns:     campaigns,
 		Rewards:       shop,
@@ -122,15 +127,17 @@ func NewEnv(t *testing.T, mutate ...func(*admin.Config)) *Env {
 		Subscriptions: plans,
 		Chatbot:       engine,
 		ChatbotCost:   1,
+		ChatbotStats:  chatbot.NewService(engine, d, credits, events.NewService(d, clk), 1, clk),
 		Username:      "admin", PasswordHash: HashOf(t, TestPass), Env: "dev", Version: "abc1234",
 		BaseURL: BaseURL + "/", DBPath: path, StartedAt: clk.Now().Add(-90 * time.Minute),
 		PushTopics: []admin.Topic{{Name: "random-pokemon-dev", Interval: 12 * time.Hour}},
 		Credits:    credits,
-		Accounts:   account.NewService(d),
+		Accounts:   account.NewService(d, clk),
 		Quizzes:    quizzes,
 		Journeys:   journey.NewService(d, clk),
 		Segments:   segments,
-		Source:     d, Apps: apps, Flags: features, Jobs: e.Jobs, Logs: e.Logs, Traffic: e.Reqs, Machine: e.Host, Clock: clk, Log: logger,
+		Catalog:    catalog, Devices: heartbeat.NewService(d, clk), PushHistory: push.NewHistory(d, clk), Events: events.NewService(d, clk),
+		Apps: apps, Flags: features, Jobs: e.Jobs, Logs: e.Logs, Traffic: e.Reqs, Machine: e.Host, Clock: clk, Log: logger,
 	}
 	for _, m := range mutate {
 		m(&cfg)

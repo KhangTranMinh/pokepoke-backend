@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/auth"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/seed"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/server"
@@ -174,10 +173,10 @@ func TestSegments_ButtonsChangeTheFormAndKeepWhatWasTyped(t *testing.T) {
 }
 
 func TestSegments_AUsedSegmentIsNotDeletedAndAnUnreadableOneOnlyDeleted(t *testing.T) {
-	e := server.NewEnv(t, func(cfg *admin.Config) {
-		cfg.Segments = segment.NewService(cfg.Source.(segment.Store), cfg.Clock, segment.WithUsage(
-			func(context.Context, *sql.Tx, int64) ([]string, error) { return []string{"campaign Win back"}, nil }))
-	})
+	e := server.NewEnv(t)
+	e.Cfg.Segments = segment.NewService(e.DB, e.Clk, segment.WithUsage(
+		func(context.Context, *sql.Tx, int64) ([]string, error) { return []string{"campaign Win back"}, nil }))
+	e.Restart(t)
 	c := e.Login(t)
 	if _, err := e.DB.Write.ExecContext(t.Context(), `INSERT INTO segments (name, definition, created_at, created_by, updated_at, updated_by)
 		VALUES ('future', '{"version":9}', 1, 'a', 1, 'a')`); err != nil {

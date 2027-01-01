@@ -29,24 +29,18 @@ type Apps interface {
 	Policy() appconfig.Policy
 	Save(ctx context.Context, platform string, s appconfig.Settings, actor, requestID string) (bool, error)
 	History(ctx context.Context, limit int) ([]db.AppConfigChange, error)
-}
-
-// Source is the device counts.
-type Source interface {
-	InstallationBreakdown(ctx context.Context, now time.Time) ([]db.BreakdownRow, error)
+	Devices(ctx context.Context) (appconfig.Devices, error)
 }
 
 // Deps is what the page needs.
 type Deps struct {
-	Apps   Apps
-	Source Source
+	Apps Apps
 }
 
 // Page is the App versions page.
 type Page struct {
 	*sharedui.Screen
-	apps   Apps
-	source Source
+	apps Apps
 }
 
 // NewPage parses the templates of the page.
@@ -55,7 +49,7 @@ func NewPage(site *sharedui.Site, d Deps) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Page{Screen: screen, apps: d.Apps, source: d.Source}, nil
+	return &Page{Screen: screen, apps: d.Apps}, nil
 }
 
 // Routes registers the routes of the page.
@@ -92,21 +86,6 @@ type appData struct {
 	History []db.AppConfigChange
 }
 
-// belowMin counts the installations of platform seen in the last 30 days whose
-// version is older than minVersion.
-func belowMin(rows []db.BreakdownRow, platform, minVersion string) (n int64) {
-	floor, ok := appconfig.ParseVersion(minVersion)
-	if !ok {
-		return 0
-	}
-	for _, r := range rows {
-		if v, ok := appconfig.ParseVersion(r.AppVersion); ok && r.Platform == platform && v.Compare(floor) < 0 {
-			n += r.Active30d
-		}
-	}
-	return n
-}
-
 func currentSettings(info appconfig.Info) appconfig.Settings {
 	s := appconfig.Settings{MinVersion: info.MinVersion}
 	if info.LatestVersion != nil {
@@ -122,7 +101,7 @@ func currentSettings(info appconfig.Info) appconfig.Settings {
 func (h *Page) renderApp(w http.ResponseWriter, r *http.Request, status int, edit *appCard) {
 	var errs []string
 	d := appData{CSRF: h.SessionCSRF(r), Saved: table.OneOf(r.URL.Query().Get("saved"), platforms...)}
-	devices, err := h.source.InstallationBreakdown(r.Context(), h.Clock.Now())
+	devices, err := h.apps.Devices(r.Context())
 	if err != nil {
 		h.LoadErr(r, "device counts", err, &errs)
 	}
@@ -135,7 +114,7 @@ func (h *Page) renderApp(w http.ResponseWriter, r *http.Request, status int, edi
 		}
 		if _, bad := card.Errors[appconfig.FieldMin]; !bad && card.Form.MinVersion != appconfig.NoMinimum {
 			card.BelowMin = card.Form.MinVersion
-			card.Below = belowMin(devices, platform, card.Form.MinVersion)
+			card.Below = devices.Below(platform, card.Form.MinVersion)
 		}
 		d.Cards = append(d.Cards, card)
 	}

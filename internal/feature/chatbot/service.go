@@ -56,6 +56,7 @@ type ReplyStore interface {
 	ChatbotReply(ctx context.Context, userID, messageID string, after int64) (string, bool, error)
 	DeleteChatbotReplies(ctx context.Context, beforeMillis int64) (int64, error)
 	ListFavourites(ctx context.Context, userID string) ([]db.FavouriteRow, error)
+	ChatbotIntentCounts(ctx context.Context, daySince, weekSince int64) ([]db.ChatbotIntentCount, error)
 }
 
 // Response is the body of POST /v1/chatbot. It is also what chatbot_replies keeps:

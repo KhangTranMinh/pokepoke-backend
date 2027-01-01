@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 )
 
 const (
@@ -87,7 +87,7 @@ func valuesOf(d campaign.Definition) map[string]string {
 		v[fieldPush] = "on"
 	}
 	if !d.SendAt.IsZero() {
-		v[campaign.FieldSendAt] = d.SendAt.In(journey.Zone).Format(sendAtLayout)
+		v[campaign.FieldSendAt] = d.SendAt.In(clock.Vietnam).Format(sendAtLayout)
 	}
 	textValues(v, campaign.LangVI, d.Content.VI)
 	textValues(v, campaign.LangEN, d.Content.EN)
@@ -126,7 +126,7 @@ func definition(v map[string]string) (campaign.Definition, campaign.ValidationEr
 	}
 	d.SegmentID = id
 	if s := v[campaign.FieldSendAt]; s != "" && d.Kind == campaign.KindOnce {
-		if d.SendAt, err = time.ParseInLocation(sendAtLayout, s, journey.Zone); err != nil {
+		if d.SendAt, err = time.ParseInLocation(sendAtLayout, s, clock.Vietnam); err != nil {
 			problems[campaign.FieldSendAt] = "must be a date and time"
 		}
 	}

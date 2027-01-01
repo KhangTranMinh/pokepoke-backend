@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 )
 
 // ago describes t relative to now ("3 min ago", "in 12 min"); "-" for a zero t.
@@ -108,10 +108,10 @@ func NextMoment(now, t time.Time) Moment {
 	return m
 }
 
-// VNTime formats a time in Vietnam time, the zone of the Journeys page.
+// VNTime formats a time in Vietnam time.
 func VNTime(t time.Time, layout string) string {
 	if t.IsZero() {
 		return "-"
 	}
-	return t.In(journey.Zone).Format(layout)
+	return t.In(clock.Vietnam).Format(layout)
 }

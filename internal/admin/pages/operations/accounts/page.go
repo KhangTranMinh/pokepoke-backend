@@ -17,23 +17,29 @@ import (
 //go:embed *.html
 var files embed.FS
 
-// Source is the counts of accounts and installations.
-type Source interface {
-	AdminUserStats(ctx context.Context, now time.Time) (db.UserStats, error)
+// Users counts the accounts (implemented by *account.Service).
+type Users interface {
+	Stats(ctx context.Context) (db.UserStats, error)
 	TopFavourites(ctx context.Context, limit int) ([]db.FavouritePokemon, error)
-	NewUsersPerDay(ctx context.Context, sinceMillis int64) (map[int64]int64, error)
-	NewInstallationsPerDay(ctx context.Context, sinceMillis int64) (map[int64]int64, error)
+	NewUsersPerDay(ctx context.Context, since time.Time) (map[int64]int64, error)
+}
+
+// Devices counts the installations (implemented by *heartbeat.Service).
+type Devices interface {
+	NewPerDay(ctx context.Context, since time.Time) (map[int64]int64, error)
 }
 
 // Deps is what the page needs.
 type Deps struct {
-	Source Source
+	Users   Users
+	Devices Devices
 }
 
 // Page is the Users page.
 type Page struct {
 	*sharedui.Screen
-	source Source
+	users   Users
+	devices Devices
 }
 
 // NewPage parses the templates of the page.
@@ -42,7 +48,7 @@ func NewPage(site *sharedui.Site, d Deps) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Page{Screen: screen, source: d.Source}, nil
+	return &Page{Screen: screen, users: d.Users, devices: d.Devices}, nil
 }
 
 // Routes registers the routes of the page.
@@ -94,20 +100,19 @@ func newDailyChart(now time.Time, perDay map[int64]int64, noun string) dailyChar
 
 func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	ctx, now := r.Context(), h.Clock.Now()
-	src := h.source
 	var (
 		d    usersData
 		errs []string
 		err  error
 	)
-	if d.UserStats, err = src.AdminUserStats(ctx, now); err != nil {
+	if d.UserStats, err = h.users.Stats(ctx); err != nil {
 		h.LoadErr(r, "users", err, &errs)
 	}
 	d.Average = "-"
 	if d.UsersWithFavourites > 0 {
 		d.Average = fmt.Sprintf("%.1f", float64(d.Favourites)/float64(d.UsersWithFavourites))
 	}
-	top, err := src.TopFavourites(ctx, topFavourites)
+	top, err := h.users.TopFavourites(ctx, topFavourites)
 	if err != nil {
 		h.LoadErr(r, "top favourites", err, &errs)
 	}
@@ -115,12 +120,12 @@ func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 		d.Top = append(d.Top, favouriteRow{FavouritePokemon: p, Pct: widget.PercentOf(p.Count, top[0].Count)})
 	}
 	// From the first midnight of the chart.
-	since := now.UTC().Truncate(24*time.Hour).AddDate(0, 0, -(chartDays - 1)).UnixMilli()
-	users, err := src.NewUsersPerDay(ctx, since)
+	since := now.UTC().Truncate(24*time.Hour).AddDate(0, 0, -(chartDays - 1))
+	users, err := h.users.NewUsersPerDay(ctx, since)
 	if err != nil {
 		h.LoadErr(r, "new users per day", err, &errs)
 	}
-	installs, err := src.NewInstallationsPerDay(ctx, since)
+	installs, err := h.devices.NewPerDay(ctx, since)
 	if err != nil {
 		h.LoadErr(r, "new installations per day", err, &errs)
 	}

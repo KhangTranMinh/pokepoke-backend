@@ -57,11 +57,11 @@ func (h *Page) postReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var errs []string
-	devices, err := h.source.InstallationBreakdown(r.Context(), h.Clock.Now())
+	devices, err := h.apps.Devices(r.Context())
 	if err != nil {
 		h.LoadErr(r, "device counts", err, &errs)
 	} else {
-		c.Blocked, c.CountKnown = belowMin(devices, platform, s.MinVersion), true
+		c.Blocked, c.CountKnown = devices.Below(platform, s.MinVersion), true
 	}
 	h.Render(w, r, http.StatusOK, h.WithErrors(h.View(r, "app", appData{CSRF: h.SessionCSRF(r), Confirm: c}), errs))
 }

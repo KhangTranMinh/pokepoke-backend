@@ -8,8 +8,8 @@ import (
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/events"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/push"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 )
 
 // fakeSender records what would go to FCM; next holds the answers to give first.
@@ -89,8 +89,8 @@ func (e *env) push(s push.Sender) {
 
 // at moves the clock forward to the next hh:mm in Vietnam.
 func (e *env) at(hour, minute int) {
-	now := e.clk.Now().In(journey.Zone)
-	t := time.Date(now.Year(), now.Month(), now.Day(), hour, minute, 0, 0, journey.Zone)
+	now := e.clk.Now().In(clock.Vietnam)
+	t := time.Date(now.Year(), now.Month(), now.Day(), hour, minute, 0, 0, clock.Vietnam)
 	if !t.After(now) {
 		t = t.AddDate(0, 0, 1)
 	}

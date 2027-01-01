@@ -281,7 +281,7 @@ func (n *segNode) prepare(path string, problems segment.ValidationError) {
 	n.Ops = segOptions(segment.Ops(n.Type), n.Op)
 	n.Values = segOptions(segment.Values(n.Type), n.Value)
 	if n.Type == segment.TypeDid || n.Type == segment.TypeNotDone {
-		n.Events = form.StepOptions(n.Event, "")
+		n.Events = form.Labelled(n.Event, "", journey.Steps(), journey.Label)
 		if !slices.Contains(journey.Steps(), n.Event) {
 			n.Events = append([]form.Option{{Label: "(choose)", Selected: true}}, n.Events...)
 		}

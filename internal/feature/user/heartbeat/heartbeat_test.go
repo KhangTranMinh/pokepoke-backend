@@ -336,7 +336,7 @@ func TestService_CleanupDeletesOnlyInstallationsSilentOver90Days(t *testing.T) {
 	}
 }
 
-type failingStore struct{}
+type failingStore struct{ Store }
 
 func (failingStore) UpsertInstallation(context.Context, db.Installation, int64) error {
 	return io.ErrUnexpectedEOF

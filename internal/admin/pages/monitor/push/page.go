@@ -26,26 +26,26 @@ type Topic struct {
 	Interval time.Duration
 }
 
-// Source is the send history.
-type Source interface {
-	LastPushSends(ctx context.Context) (map[string]db.LastPushSend, error)
-	PushCountsSince(ctx context.Context, sinceMillis int64) (db.PushCounts, error)
-	ListPushSends(ctx context.Context, topic, status string, limit, offset int) ([]db.PushSendRow, int64, error)
+// History is what was sent (implemented by *push.History).
+type History interface {
+	Last(ctx context.Context) (map[string]db.LastPushSend, error)
+	Counts(ctx context.Context, d time.Duration) (db.PushCounts, error)
+	List(ctx context.Context, topic, status string, limit, offset int) ([]db.PushSendRow, int64, error)
 }
 
 // Deps is what the page needs.
 type Deps struct {
-	Source Source
-	Jobs   *jobstatus.Registry
-	Topics []Topic
+	History History
+	Jobs    *jobstatus.Registry
+	Topics  []Topic
 }
 
 // Page is the Push page.
 type Page struct {
 	*sharedui.Screen
-	source Source
-	jobs   *jobstatus.Registry
-	topics []Topic
+	history History
+	jobs    *jobstatus.Registry
+	topics  []Topic
 }
 
 // NewPage parses the templates of the page.
@@ -54,7 +54,7 @@ func NewPage(site *sharedui.Site, d Deps) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Page{Screen: screen, source: d.Source, jobs: d.Jobs, topics: d.Topics}, nil
+	return &Page{Screen: screen, history: d.History, jobs: d.Jobs, topics: d.Topics}, nil
 }
 
 // Routes registers the routes of the page.
@@ -86,7 +86,7 @@ type pushData struct {
 }
 
 func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
-	ctx, now := r.Context(), h.Clock.Now()
+	ctx := r.Context()
 	q := r.URL.Query()
 	d := pushData{PushConfigured: len(h.topics) > 0, StatusOptions: []string{db.PushSent, db.PushFailed, db.PushPending}}
 	topicNames := make([]string, len(h.topics))
@@ -98,7 +98,7 @@ func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	d.Status = table.OneOf(q.Get("status"), d.StatusOptions...)
 
 	var errs []string
-	last, err := h.source.LastPushSends(ctx)
+	last, err := h.history.Last(ctx)
 	if err != nil {
 		h.LoadErr(r, "last push sends", err, &errs)
 	}
@@ -114,14 +114,14 @@ func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 		}
 		d.Topics = append(d.Topics, row)
 	}
-	if pc, err := h.source.PushCountsSince(ctx, now.Add(-7*24*time.Hour).UnixMilli()); err != nil {
+	if pc, err := h.history.Counts(ctx, 7*24*time.Hour); err != nil {
 		h.LoadErr(r, "push counts", err, &errs)
 	} else {
 		d.Sent7d, d.Failed7d, d.Pending7d = pc.Sent, pc.Failed, pc.Pending
 	}
 	d.SuccessRate = successRate(d.Sent7d, d.Failed7d)
 	pg := table.PageParam(r)
-	rows, total, err := h.source.ListPushSends(ctx, d.Topic, d.Status, table.PageSize, (pg-1)*table.PageSize)
+	rows, total, err := h.history.List(ctx, d.Topic, d.Status, table.PageSize, (pg-1)*table.PageSize)
 	if err != nil {
 		h.LoadErr(r, "push sends", err, &errs)
 	}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 
 // Limits of api.md §15.
@@ -31,6 +32,8 @@ var ErrUnknownUser = errors.New("events: unknown user")
 type Store interface {
 	InTx(ctx context.Context, fn func(tx *sql.Tx) error) error
 	DeleteEventsBefore(ctx context.Context, beforeMillis int64) (int64, error)
+	EventCounts(ctx context.Context, daySince, weekSince int64) ([]db.EventCount, error)
+	LatestEvents(ctx context.Context, name, source string, limit int) ([]db.EventRow, error)
 }
 
 // Service records events.

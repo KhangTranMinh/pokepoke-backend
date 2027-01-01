@@ -22,6 +22,10 @@ const Retention = 90 * 24 * time.Hour
 type Store interface {
 	UpsertInstallation(ctx context.Context, in db.Installation, nowMillis int64) error
 	DeleteInstallationsSeenBefore(ctx context.Context, cutoff int64) (int64, error)
+	CountActiveInstallations(ctx context.Context, sinceMillis int64) (int64, error)
+	InstallationBreakdown(ctx context.Context, now time.Time) ([]db.BreakdownRow, error)
+	ListInstallations(ctx context.Context, platform, flavor string, limit, offset int) ([]db.InstallationRow, int64, error)
+	NewInstallationsPerDay(ctx context.Context, sinceMillis int64) (map[int64]int64, error)
 }
 
 // Service implements the heartbeat use cases.

@@ -20,21 +20,21 @@ import (
 //go:embed *.html
 var files embed.FS
 
-// Source is the stored events.
-type Source interface {
-	EventCounts(ctx context.Context, daySince, weekSince int64) ([]db.EventCount, error)
-	LatestEvents(ctx context.Context, name, source string, limit int) ([]db.EventRow, error)
+// Events is the stored events (implemented by *events.Service).
+type Events interface {
+	Counts(ctx context.Context) ([]db.EventCount, error)
+	Latest(ctx context.Context, name, source string, limit int) ([]db.EventRow, error)
 }
 
 // Deps is what the page needs.
 type Deps struct {
-	Source Source
+	Events Events
 }
 
 // Page is the Events page.
 type Page struct {
 	*sharedui.Screen
-	source Source
+	events Events
 }
 
 // NewPage parses the templates of the page.
@@ -43,7 +43,7 @@ func NewPage(site *sharedui.Site, d Deps) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Page{Screen: screen, source: d.Source}, nil
+	return &Page{Screen: screen, events: d.Events}, nil
 }
 
 // Routes registers the routes of the page.
@@ -72,13 +72,12 @@ func (h *Page) getPage(w http.ResponseWriter, r *http.Request) {
 	d := eventsData{Names: eventlog.Names(), Sources: sources, Limit: eventsRows}
 	d.Name, d.Source = table.OneOf(q.Get("name"), d.Names...), table.OneOf(q.Get("source"), sources...)
 	var errs []string
-	now := h.Clock.Now()
-	counts, err := h.source.EventCounts(r.Context(), now.Add(-24*time.Hour).UnixMilli(), now.Add(-7*24*time.Hour).UnixMilli())
+	counts, err := h.events.Counts(r.Context())
 	if err != nil {
 		h.LoadErr(r, "event counts", err, &errs)
 	}
 	d.Counts = counts
-	rows, err := h.source.LatestEvents(r.Context(), d.Name, d.Source, eventsRows)
+	rows, err := h.events.Latest(r.Context(), d.Name, d.Source, eventsRows)
 	if err != nil {
 		h.LoadErr(r, "events", err, &errs)
 	}

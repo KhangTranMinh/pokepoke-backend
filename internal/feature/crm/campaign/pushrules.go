@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/journey"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db/sqlc"
 )
 
@@ -21,7 +21,7 @@ const (
 	pushWeek       = 7 * pushDay
 )
 
-// Quiet hours, Vietnam time (journey.Zone): from 22:00 up to, not including,
+// Quiet hours, Vietnam time: from 22:00 up to, not including,
 // 08:00.
 const (
 	quietFromHour = 22
@@ -33,7 +33,7 @@ const pausedRecheck = time.Minute
 
 // quietUntil is when pushing is allowed again; false outside quiet hours.
 func quietUntil(now time.Time) (time.Time, bool) {
-	t := now.In(journey.Zone)
+	t := now.In(clock.Vietnam)
 	day := t.Day()
 	switch {
 	case t.Hour() >= quietFromHour:
@@ -41,7 +41,7 @@ func quietUntil(now time.Time) (time.Time, bool) {
 	case t.Hour() >= quietToHour:
 		return time.Time{}, false
 	}
-	return time.Date(t.Year(), t.Month(), day, quietToHour, 0, 0, 0, journey.Zone), true
+	return time.Date(t.Year(), t.Month(), day, quietToHour, 0, 0, 0, clock.Vietnam), true
 }
 
 // pushDecision is what to do with a due push now: send it, wait, or give up.
