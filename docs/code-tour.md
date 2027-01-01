@@ -100,7 +100,7 @@ flowchart TB
   F --> EXT
 ```
 
-Quy tắc phân lớp: **handler → service → db**. Handler không viết SQL, service không biết HTTP, `db` không có nghiệp vụ. Tính năng nhỏ (vd. `favourite`) gộp handler và service trong một file.
+Quy tắc phân lớp: **handler → service → db**. Handler không viết SQL, service không biết HTTP, `db` không có nghiệp vụ. Mỗi file một việc: endpoint luôn ở `http.go`, phần còn lại đặt tên theo việc nó làm.
 
 ### 2.3. Bản đồ package
 
@@ -336,9 +336,9 @@ Trên VPS, mỗi môi trường chỉ là một symlink (lối tắt) tới mộ
 2. `internal/platform/server/server.go`, rồi `internal/platform/httpx/`: router, middleware, định dạng lỗi.
 3. `internal/feature/pokemon/http.go` → `service.go`: endpoint đơn giản nhất, danh sách.
 4. `internal/platform/db/queries/pokemon.sql` → `internal/platform/db/catalog.go` → `internal/platform/db/db.go`: SQL và cách gọi.
-5. `internal/feature/pokemon/detail.go` + `internal/feature/pokemon/pokeapi/`: cache và gọi API ngoài. Phần khó nhất; bỏ qua `background` ở lần đầu cũng được.
+5. `internal/feature/pokemon/detail.go`, `detail_refresh.go` + `internal/feature/pokemon/pokeapi/`: cache và gọi API ngoài. Phần khó nhất; bỏ qua `background` ở lần đầu cũng được.
 6. `internal/feature/user/auth/`: `http.go` → `middleware.go` → `google_service.go` → `session.go` → `token.go`.
-7. `internal/feature/user/favourite/favourite.go`: một tính năng trọn vẹn trong một file, để kiểm lại mình đã hiểu.
+7. `internal/feature/user/favourite/`: một tính năng trọn vẹn trong hai file ngắn, để kiểm lại mình đã hiểu.
 8. Job: `internal/feature/pokemon/job.go` → `internal/feature/pokemon/images/job.go` → `internal/feature/crm/push/job.go`.
 9. Một thao tác có tiền: `internal/feature/money/credit/service.go` → `internal/feature/explore/rewards/`. Xem cách gộp nhiều việc vào một transaction ([design.md §13.3](design.md#133-luật-chung)).
 10. Còn lại khi cần: [internal/README.md](../internal/README.md).
@@ -354,6 +354,6 @@ Ví dụ thêm ghi chú cho Pokémon:
 1. Viết hợp đồng endpoint trong [api.md](api.md).
 2. Thêm file migration mới trong `internal/platform/db/migrations/`, câu SQL trong `internal/platform/db/queries/`, chạy `make sqlc`.
 3. Thêm hàm bọc trong `internal/platform/db/`.
-4. Tạo package mới theo mẫu `internal/feature/user/favourite/favourite.go`: service nhận interface, handler có `Register`.
+4. Tạo package mới theo mẫu `internal/feature/user/favourite/`: service nhận interface, handler có `Register`.
 5. Nối vào `cmd/server/`: tạo service trong `services.go`, thêm `Register` vào `routes.go`, có job nền thì thêm vào `jobs.go`.
 6. Viết test với `httptest`, chạy `make ci`, mở PR.

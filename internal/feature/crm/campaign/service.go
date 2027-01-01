@@ -6,7 +6,7 @@ package campaign
 // Đọc theo thứ tự: definition.go (một chiến dịch gồm gì) → enroll.go (ai đủ điều kiện) → decide.go (gửi, đối chứng
 // hay chặn) → job.go → inbox.go + http.go (app lấy tin) → middleware.go + pending.go (header X-InApp-Pending).
 // Push: pushjob.go → pushrules.go (giờ yên lặng, giới hạn) → pushsend.go (gọi FCM, ghi kết quả); pushopened.go.
-// manage.go là phần /admin gọi: lưu, chạy, tạm dừng; stop.go: dừng khẩn cấp;
+// Phần /admin gọi: list.go, save.go, status.go (chạy, tạm dừng, kết thúc); stop.go: dừng khẩn cấp;
 // preview.go, sendtest.go: xem trước, gửi thử; report.go: báo cáo.
 
 import (
@@ -137,3 +137,24 @@ func NewService(ctx context.Context, store Store, segments Segments, recorder Re
 }
 
 func millis(t time.Time) int64 { return t.UnixMilli() }
+
+func boolToInt(v bool) int64 {
+	if v {
+		return 1
+	}
+	return 0
+}
+
+func fromMillis(ms int64) time.Time {
+	if ms <= 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(ms).UTC()
+}
+
+func toMillis(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
+	}
+	return t.UnixMilli()
+}

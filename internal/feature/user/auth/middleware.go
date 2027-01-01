@@ -109,3 +109,12 @@ func Optional(a Authenticator, log *slog.Logger, next http.HandlerFunc) http.Han
 		required(w, r)
 	}
 }
+
+// Principal is the authenticated caller, put in the request context.
+//
+// "Ai đang gọi". Lấy từ access token, handler đọc bằng PrincipalFrom(ctx). Không bao giờ lấy user id từ body / URL,
+// vì client có thể gửi id của người khác.
+type Principal struct {
+	UserID    string
+	SessionID string
+}

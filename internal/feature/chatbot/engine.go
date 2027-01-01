@@ -4,8 +4,8 @@
 // answer. Nothing here logs or keeps the text of a question.
 package chatbot
 
-// Luồng một câu hỏi: normalize.go (chuẩn hóa) -> match.go (tìm tên / hệ / chỉ số, chọn mẫu câu) ->
-// reply.go (dựng bubble, gợi ý). index.go giữ số liệu trong RAM. service.go (credit, chống gửi trùng, sự kiện) và
+// Luồng một câu hỏi: normalize.go (chuẩn hóa) -> question.go + typo.go (tìm tên / hệ / chỉ số) -> intent.go (chọn mẫu câu) ->
+// reply.go + answers.go (dựng bubble, gợi ý). index.go giữ số liệu trong RAM. service.go (credit, chống gửi trùng, sự kiện) và
 // http.go là phần /v1/chatbot; engine chỉ đọc.
 
 import (

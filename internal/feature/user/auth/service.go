@@ -15,20 +15,12 @@ package auth
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
-)
-
-const (
-	maxDisplayName = 50
 )
 
 // Errors mapped to api.md §7 codes by the handler.
@@ -56,62 +48,6 @@ type Store interface {
 	DeleteExpiredSessions(ctx context.Context, now int64) (int64, error)
 }
 
-// Principal is the authenticated caller, put in the request context.
-//
-// "Ai đang gọi". Lấy từ access token, handler đọc bằng PrincipalFrom(ctx). Không bao giờ lấy user id từ body / URL,
-// vì client có thể gửi id của người khác.
-type Principal struct {
-	UserID    string
-	SessionID string
-}
-
-// UserView is the User model of api.md §2.
-//
-// UserView là hình dạng JSON trả cho app; db.User là hình dạng trong DB. Tách ra để đổi DB không làm đổi API
-// và để không lỡ trả ra trường nhạy cảm.
-type UserView struct {
-	ID              string   `json:"id"`
-	Email           string   `json:"email"`
-	EmailVerified   bool     `json:"emailVerified"`
-	DisplayName     string   `json:"displayName"`
-	HasPassword     bool     `json:"hasPassword"`
-	LinkedProviders []string `json:"linkedProviders"`
-	TwoFactor       bool     `json:"twoFactorEnabled"`
-	CreatedAt       string   `json:"createdAt"`
-}
-
-// SessionView is one entry of GET /v1/me/sessions.
-type SessionView struct {
-	ID         string  `json:"id"`
-	DeviceName *string `json:"deviceName"`
-	CreatedAt  string  `json:"createdAt"`
-	LastUsedAt string  `json:"lastUsedAt"`
-	Current    bool    `json:"current"`
-}
-
-// ActivityLog records the account events of api.md §15.4 in the transaction of
-// the change they describe (implemented by *events.Service). Which app
-// installation and usage session asked is in ctx (httpx.WithClient). It must use
-// only tx: see db.InTx.
-//
-// Khai báo ở đây (không import package events) vì events cần auth cho Bearer: import ngược lại sẽ thành vòng.
-type ActivityLog interface {
-	UserRegistered(ctx context.Context, tx *sql.Tx, userID string) error
-	LoggedIn(ctx context.Context, tx *sql.Tx, userID string) error
-}
-
-// EnableActivityLog records registrations and sign-ins in l.
-func (s *Service) EnableActivityLog(l ActivityLog) { s.activity = l }
-
-// inSameTx turns an ActivityLog method into what the store runs in its
-// transaction; nothing when there is no log.
-func (s *Service) inSameTx(ctx context.Context, userID string, record func(ActivityLog, context.Context, *sql.Tx, string) error) []db.TxFunc {
-	if s.activity == nil {
-		return nil
-	}
-	return []db.TxFunc{func(tx *sql.Tx) error { return record(s.activity, ctx, tx, userID) }}
-}
-
 // Service implements the session and account use cases.
 type Service struct {
 	store  Store
@@ -128,109 +64,4 @@ type Service struct {
 // NewService builds the service.
 func NewService(store Store, tokens TokenIssuer, clk clock.Clock, log *slog.Logger) *Service {
 	return &Service{store: store, tokens: tokens, clock: clk, log: log}
-}
-
-// requireUser is ErrUnauthorized if the user of a still-valid access token has
-// been deleted.
-//
-// Access token vẫn đúng chữ ký tới 15 phút sau khi tài khoản bị xóa, nên chỗ cần user thật phải hỏi lại DB.
-func (s *Service) requireUser(ctx context.Context, userID string) error {
-	_, ok, err := s.store.GetUser(ctx, userID)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return ErrUnauthorized
-	}
-	return nil
-}
-
-// Me returns the user of the principal.
-func (s *Service) Me(ctx context.Context, userID string) (UserView, error) {
-	u, ok, err := s.store.GetUser(ctx, userID)
-	if err != nil {
-		return UserView{}, err
-	}
-	if !ok {
-		return UserView{}, ErrUnauthorized // the user was deleted under a live token
-	}
-	return userView(u), nil
-}
-
-// UpdateDisplayName validates (trim, 1..50 characters) and stores the name.
-func (s *Service) UpdateDisplayName(ctx context.Context, userID, name string) (UserView, error) {
-	name = strings.TrimSpace(name)
-	if n := utf8.RuneCountInString(name); n < 1 || n > maxDisplayName {
-		return UserView{}, ErrInvalidDisplayName
-	}
-	ok, err := s.store.UpdateDisplayName(ctx, userID, name)
-	if err != nil {
-		return UserView{}, err
-	}
-	if !ok {
-		return UserView{}, ErrUnauthorized
-	}
-	return s.Me(ctx, userID)
-}
-
-// Sessions lists the principal's sessions, marking the current one.
-func (s *Service) Sessions(ctx context.Context, p Principal) ([]SessionView, error) {
-	rows, err := s.store.ListSessions(ctx, p.UserID)
-	if err != nil {
-		return nil, err
-	}
-	if len(rows) == 0 {
-		if err := s.requireUser(ctx, p.UserID); err != nil {
-			return nil, err
-		}
-	}
-	out := make([]SessionView, len(rows))
-	for i, r := range rows {
-		v := SessionView{ID: r.ID, CreatedAt: text.ISOMillis(r.CreatedAt), LastUsedAt: text.ISOMillis(r.LastUsedAt), Current: r.ID == p.SessionID}
-		if r.DeviceName != "" {
-			name := r.DeviceName
-			v.DeviceName = &name
-		}
-		out[i] = v
-	}
-	return out, nil
-}
-
-// DeleteSession removes one of the principal's own sessions (the current one
-// too: that is a logout). Someone else's or an unknown id -> ErrNotFound.
-func (s *Service) DeleteSession(ctx context.Context, p Principal, id string) error {
-	ok, err := s.store.DeleteUserSession(ctx, p.UserID, id)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		if err := s.requireUser(ctx, p.UserID); err != nil {
-			return err
-		}
-		return ErrNotFound
-	}
-	return nil
-}
-
-// CleanupExpired deletes expired sessions and returns how many.
-func (s *Service) CleanupExpired(ctx context.Context) (int64, error) {
-	return s.store.DeleteExpiredSessions(ctx, s.clock.Now().UnixMilli())
-}
-
-func userView(u db.User) UserView {
-	providers := u.LinkedProviders
-	if providers == nil {
-		providers = []string{}
-	}
-	return UserView{
-		ID: u.ID, Email: u.Email, EmailVerified: u.EmailVerified, DisplayName: u.DisplayName,
-		HasPassword: u.HasPassword, LinkedProviders: providers, TwoFactor: false, CreatedAt: text.ISOMillis(u.CreatedAt),
-	}
-}
-
-func truncate(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	return string([]rune(s)[:n])
 }
