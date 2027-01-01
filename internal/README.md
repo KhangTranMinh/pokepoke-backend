@@ -52,9 +52,9 @@ Tính năng xếp theo nhóm: `feature/<nhóm>/<tên>`. Test `internal/feature/s
 | Package | Làm gì | App dùng qua |
 |---|---|---|
 | `events` | Sự kiện sử dụng: nhận từ app, server tự ghi cùng transaction, giữ 90 ngày | `POST /v1/events` |
-| `segment` | Nhóm user theo điều kiện VÀ / HOẶC cho `/admin/segments` và chiến dịch | (chỉ admin) |
-| `journey` | Hành trình user cho `/admin/journeys`: luồng, phễu, dòng thời gian; dữ liệu giả ở local / dev | (chỉ admin) |
-| `campaign` | Chiến dịch CRM: tin in-app và push theo user, `/admin/campaigns` (kể cả báo cáo), header `X-InApp-Pending` | `/v1/me/inapp-messages`, `/v1/me/message-preferences`, thông báo FCM |
+| `segment` | Nhóm user theo điều kiện VÀ / HOẶC cho `/admin/crm/segments` và chiến dịch | (chỉ admin) |
+| `journey` | Hành trình user cho `/admin/crm/journeys`: luồng, phễu, dòng thời gian; dữ liệu giả ở local / dev | (chỉ admin) |
+| `campaign` | Chiến dịch CRM: tin in-app và push theo user, `/admin/crm/campaigns` (kể cả báo cáo), header `X-InApp-Pending` | `/v1/me/inapp-messages`, `/v1/me/message-preferences`, thông báo FCM |
 | `push` | Gửi Pokémon ngẫu nhiên theo lịch; nhận FCM token của máy; nơi duy nhất gọi FCM | Thông báo FCM, `/v1/me/devices/{installationId}/push-token` |
 
 ### `release/`: bản app nào được thấy gì

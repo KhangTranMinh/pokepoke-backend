@@ -1,6 +1,6 @@
 package quiz
 
-// Việc của người vận hành: tạo quiz, bật / tắt, xem tỉ lệ đúng. Trang /admin/quizzes (B29) gọi các hàm này.
+// Việc của người vận hành: tạo quiz, bật / tắt, xem tỉ lệ đúng. Trang /admin/operations/quizzes (B29) gọi các hàm này.
 // Không có hàm sửa đáp án: quiz sai thì tắt và tạo quiz khác.
 
 import (

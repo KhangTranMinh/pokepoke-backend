@@ -23,7 +23,7 @@ func TestStaticFiles_HeadersAndTheUnchangedPolicy(t *testing.T) {
 		}
 	}
 	// Pages that show no images keep the plain policy.
-	for _, path := range []string{"/admin", "/admin/features", "/admin/credit", "/admin/logs", "/admin/app"} {
+	for _, path := range []string{"/admin", "/admin/release/flags", "/admin/money/credit", "/admin/monitor/logs", "/admin/release/app-versions"} {
 		if got := e.Do(http.MethodGet, path, nil, server.Cookie(c)).Header().Get("Content-Security-Policy"); got != server.WantCSP {
 			t.Errorf("%s: %q", path, got)
 		}
@@ -41,7 +41,7 @@ func TestStylesheet_IsCacheableAndLinkedByVersion(t *testing.T) {
 	if css.Header().Get("X-Content-Type-Options") != "nosniff" || css.Header().Get("Content-Security-Policy") == "" {
 		t.Errorf("security headers missing on the stylesheet: %v", css.Header())
 	}
-	for _, p := range []string{"/admin", "/admin/devices", "/admin/push", "/admin/logs"} {
+	for _, p := range []string{"/admin", "/admin/operations/devices", "/admin/monitor/push", "/admin/monitor/logs"} {
 		rec := e.Do(http.MethodGet, p, nil, server.Cookie(c))
 		if got := rec.Header().Get("Cache-Control"); got != "no-store" {
 			t.Errorf("%s: Cache-Control = %q, want no-store", p, got)

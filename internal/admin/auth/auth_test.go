@@ -14,7 +14,7 @@ import (
 
 func TestUnauthenticated_PagesRedirectToLogin(t *testing.T) {
 	e := server.NewEnv(t)
-	for _, p := range []string{"/admin", "/admin/", "/admin/devices", "/admin/users", "/admin/push", "/admin/traffic", "/admin/logs", "/admin/logs?id=1"} {
+	for _, p := range []string{"/admin", "/admin/", "/admin/operations/devices", "/admin/operations/users", "/admin/monitor/push", "/admin/monitor/traffic", "/admin/monitor/logs", "/admin/monitor/logs?id=1"} {
 		rec := e.Do(http.MethodGet, p, nil)
 		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/login" {
 			t.Errorf("GET %s = %d -> %q, want 303 -> /admin/login", p, rec.Code, rec.Header().Get("Location"))
@@ -67,7 +67,7 @@ func TestLoginForm_RendersWithSecurityHeaders(t *testing.T) {
 func TestSecurityHeadersAreOnEveryAdminPage(t *testing.T) {
 	e := server.NewEnv(t)
 	c := e.Login(t)
-	for _, p := range []string{"/admin", "/admin/devices", "/admin/push", "/admin/logs", "/admin/static/style.css", "/admin/static/admin.js"} {
+	for _, p := range []string{"/admin", "/admin/operations/devices", "/admin/monitor/push", "/admin/monitor/logs", "/admin/static/style.css", "/admin/static/admin.js"} {
 		rec := e.Do(http.MethodGet, p, nil, server.Cookie(c))
 		for _, k := range []string{"Cache-Control", "X-Frame-Options", "Content-Security-Policy", "Referrer-Policy"} {
 			if rec.Header().Get(k) == "" {

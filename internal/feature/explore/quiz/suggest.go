@@ -1,6 +1,6 @@
 package quiz
 
-// Giúp người vận hành ở /admin/quizzes chọn Pokémon: tìm trong danh mục, gợi ý 3 tên sai.
+// Giúp người vận hành ở /admin/operations/quizzes chọn Pokémon: tìm trong danh mục, gợi ý 3 tên sai.
 
 import (
 	"cmp"

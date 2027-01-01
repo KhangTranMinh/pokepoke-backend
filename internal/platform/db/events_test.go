@@ -53,7 +53,7 @@ func TestEvents_ListFiltersAndCounts(t *testing.T) {
 	}
 }
 
-// Attribution and /admin/events must not walk the whole table (or, worse, every
+// Attribution and /admin/crm/events must not walk the whole table (or, worse, every
 // anonymous event through events_user).
 func TestEvents_QueriesUseTheirIndexes(t *testing.T) {
 	d := openMigrated(t)

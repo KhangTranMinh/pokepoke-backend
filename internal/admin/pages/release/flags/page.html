@@ -18,7 +18,7 @@
       {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
       <button type="submit">Confirm</button>
     </form>
-    <a class="button ghost" href="/admin/features?key={{.Key}}" data-cancel>Cancel</a>
+    <a class="button ghost" href="/admin/release/flags?key={{.Key}}" data-cancel>Cancel</a>
   </div>
 </div>
 {{else}}
@@ -26,7 +26,7 @@
 {{if .Notice}}<p class="notice" role="status" data-flash data-dialog-also>{{.Notice}}</p>{{end}}
 
 {{with .Detail}}
-<p class="back"><a href="/admin/features">&larr; All features</a></p>
+<p class="back"><a href="/admin/release/flags">&larr; All features</a></p>
 <div data-dialog-content>
 <div class="app-forms">
   <section class="card app-card" aria-labelledby="h-settings">
@@ -34,7 +34,7 @@
     <p class="section-intro">{{.Description}}</p>
     {{if .Unseen}}<p class="banner" role="status"><strong>{{.Unseen}}</strong></p>{{end}}
     {{if .Message}}<p class="banner" role="status">{{.Message}}</p>{{end}}
-    <form method="post" action="/admin/features" class="app-form" data-dialog>
+    <form method="post" action="/admin/release/flags" class="app-form" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="key" value="{{.Key}}">
       <label class="check"><input type="checkbox" name="enabled"{{if .Form.Enabled}} checked{{end}}> Switched on
@@ -67,7 +67,7 @@
   <section class="card app-card" aria-labelledby="h-users">
     <h3 id="h-users">Users switched on individually</h3>
     <p class="section-intro">They get the feature whatever the rollout percentage is. The switch, platform and version rules still apply.</p>
-    <form method="post" action="/admin/features/users" class="app-form inline" data-dialog>
+    <form method="post" action="/admin/release/flags/users" class="app-form inline" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="key" value="{{.Key}}">
       <label>Add a user by exact email
@@ -90,7 +90,7 @@
       <tr>
         <td>{{.Name}}</td><td>{{.Email}}</td><td class="nowrap">{{abs .AddedAt}}</td><td>{{.AddedBy}}</td>
         <td>
-          <form method="post" action="/admin/features/users/remove" data-dialog>
+          <form method="post" action="/admin/release/flags/users/remove" data-dialog>
             <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
             <input type="hidden" name="key" value="{{$key}}">
             <input type="hidden" name="user_id" value="{{.ID}}">
@@ -115,7 +115,7 @@
       <tbody>
       {{range .Rows}}
       <tr>
-        <td class="job"><a href="/admin/features?key={{.Key}}" data-dialog>{{.Key}}</a><small>{{.Description}}</small></td>
+        <td class="job"><a href="/admin/release/flags?key={{.Key}}" data-dialog>{{.Key}}</a><small>{{.Description}}</small></td>
         <td>{{if .Unseen}}<span class="pill warn" title="{{.Unseen}}">on, nobody sees it</span>{{else if .Settings.Enabled}}<span class="pill ok">on</span>{{else}}<span class="pill neutral">off</span>{{end}}</td>
         <td class="nowrap">{{if not .Settings.Android}}<span class="muted">off</span>{{else if eq .Settings.MinAndroid "0.0.0"}}any version{{else}}from {{.Settings.MinAndroid}}{{end}}</td>
         <td class="nowrap">{{if not .Settings.IOS}}<span class="muted">off</span>{{else if eq .Settings.MinIOS "0.0.0"}}any version{{else}}from {{.Settings.MinIOS}}{{end}}</td>

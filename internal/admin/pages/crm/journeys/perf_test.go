@@ -24,10 +24,10 @@ func TestJourneys_FiftyThousandEventsAnswerInTime(t *testing.T) {
 	seed.Events(t, e, 50_000)
 	c := e.Login(t)
 	for name, path := range map[string]string{
-		"flow":   "/admin/journeys?from=2026-11-16&to=2026-12-15",
-		"back":   "/admin/journeys?from=2026-11-16&to=2026-12-15&start=reward_redeemed&dir=back",
-		"funnel": "/admin/journeys?view=funnel&from=2026-11-16&to=2026-12-15&s=screen%3Arewards&s=cart_added&s=screen%3Acart&s=reward_redeemed&s=app_opened&s=screen%3Ahome&window=30d",
-		"user":   "/admin/journeys?view=user&from=2026-11-16&to=2026-12-15&user=0190c000-0000-7000-8000-000000000001",
+		"flow":   "/admin/crm/journeys?from=2026-11-16&to=2026-12-15",
+		"back":   "/admin/crm/journeys?from=2026-11-16&to=2026-12-15&start=reward_redeemed&dir=back",
+		"funnel": "/admin/crm/journeys?view=funnel&from=2026-11-16&to=2026-12-15&s=screen%3Arewards&s=cart_added&s=screen%3Acart&s=reward_redeemed&s=app_opened&s=screen%3Ahome&window=30d",
+		"user":   "/admin/crm/journeys?view=user&from=2026-11-16&to=2026-12-15&user=0190c000-0000-7000-8000-000000000001",
 	} {
 		start := time.Now()
 		rec := e.Do(http.MethodGet, path, nil, server.Cookie(c))

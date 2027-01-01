@@ -30,7 +30,7 @@ type Event struct {
 	ReceivedAt     int64  // epoch millis
 }
 
-// EventRow is an event as listed on /admin/events. The user appears only as
+// EventRow is an event as listed on /admin/crm/events. The user appears only as
 // their email ("" = no user), which the page masks.
 type EventRow struct {
 	Event

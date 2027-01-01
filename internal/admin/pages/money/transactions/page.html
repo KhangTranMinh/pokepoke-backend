@@ -51,7 +51,7 @@
     {{else if .Why}}<p>{{.Why}}</p>
     {{else if .CanRefund}}
     <p class="section-intro">Gives {{vnd .Row.AmountVND}} back to the card{{if .Row.Credits}} and takes {{.Row.Credits}} credit away{{end}}.{{if .EndsPlan}} This paid the running period: the plan ends now.{{else if not .PeriodStart.IsZero}} This is not the running period: the plan stays as it is.{{end}}</p>
-    <form method="post" action="/admin/transactions" class="app-form" data-dialog>
+    <form method="post" action="/admin/money/transactions" class="app-form" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="id" value="{{.Row.ID}}">
       <input type="hidden" name="user" value="{{$.Data.View.UserID}}">
@@ -69,7 +69,7 @@
 <div class="app-forms">
   <section class="card app-card" aria-labelledby="h-find">
     <h3 id="h-find">Filter by account</h3>
-    <form method="post" action="/admin/transactions/find" class="app-form inline">
+    <form method="post" action="/admin/money/transactions/find" class="app-form inline">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       <input type="hidden" name="status" value="{{.View.Status}}">
       <label>Exact email

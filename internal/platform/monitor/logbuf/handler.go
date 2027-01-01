@@ -7,7 +7,7 @@ import (
 
 // Handler is a slog.Handler that passes every record to Inner and captures it in Buffer.
 //
-// Giống một Timber.Tree gửi log tới hai nơi: stdout (systemd lưu lại, xem bằng journalctl) và RAM cho /admin/logs.
+// Giống một Timber.Tree gửi log tới hai nơi: stdout (systemd lưu lại, xem bằng journalctl) và RAM cho /admin/monitor/logs.
 type Handler struct {
 	inner   slog.Handler
 	capture slog.Handler

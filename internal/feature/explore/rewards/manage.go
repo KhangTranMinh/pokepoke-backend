@@ -1,6 +1,6 @@
 package rewards
 
-// Việc của người vận hành (trang /admin/rewards): tìm thẻ, tạo quà, sửa, bật / tắt, cộng / bớt kho, xem đơn.
+// Việc của người vận hành (trang /admin/operations/rewards): tìm thẻ, tạo quà, sửa, bật / tắt, cộng / bớt kho, xem đơn.
 
 import (
 	"context"

@@ -1,6 +1,6 @@
 package db
 
-// Số liệu cho trang /admin/users. App không dùng file này; có thể bỏ qua ở lần đọc đầu.
+// Số liệu cho trang /admin/operations/users. App không dùng file này; có thể bỏ qua ở lần đọc đầu.
 
 import (
 	"context"

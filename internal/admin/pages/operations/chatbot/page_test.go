@@ -16,7 +16,7 @@ import (
 func TestChatbot_ListsThePatternsAndCountsTheIntents(t *testing.T) {
 	e := server.NewEnv(t)
 	c := e.Login(t)
-	server.MustContain(t, e.Get(t, c, "/admin/chatbot"), `href="/admin/chatbot" class="active"`, "Sentence patterns", "greeting", "xin chao",
+	server.MustContain(t, e.Get(t, c, "/admin/operations/chatbot"), `href="/admin/operations/chatbot" class="active"`, "Sentence patterns", "greeting", "xin chao",
 		"tiến hóa thành gì", "No messages in the last 7 days.")
 
 	record := events.NewService(e.DB, e.Clk)
@@ -30,7 +30,7 @@ func TestChatbot_ListsThePatternsAndCountsTheIntents(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	body := e.Get(t, c, "/admin/chatbot")
+	body := e.Get(t, c, "/admin/operations/chatbot")
 	server.MustContain(t, body, "<tr><td>type_of</td><td>2</td><td>2</td></tr>", "<tr><td>outOfScope</td><td>1</td><td>1</td></tr>")
 }
 
@@ -45,7 +45,7 @@ func TestChatbot_TryingASentenceChargesAndStoresNothing(t *testing.T) {
 	token := e.CSRF(t, c)
 	try := func(form url.Values) (int, string) {
 		form.Set("csrf", token)
-		code, body, _ := e.Post(c, "/admin/chatbot", form)
+		code, body, _ := e.Post(c, "/admin/operations/chatbot", form)
 		return code, body
 	}
 	code, body := try(url.Values{"text": {"zzbimat Charmander hệ gì"}})
@@ -74,22 +74,22 @@ func TestChatbot_TryingASentenceChargesAndStoresNothing(t *testing.T) {
 
 func TestChatbot_BadFormsAndAccess(t *testing.T) {
 	e := server.NewEnv(t)
-	if rec := e.Do(http.MethodPost, "/admin/chatbot", url.Values{"text": {"hi"}}); rec.Code != http.StatusSeeOther {
+	if rec := e.Do(http.MethodPost, "/admin/operations/chatbot", url.Values{"text": {"hi"}}); rec.Code != http.StatusSeeOther {
 		t.Error("without login:", rec.Code)
 	}
 	c := e.Login(t)
-	if code, _, _ := e.Post(c, "/admin/chatbot", url.Values{"text": {"hi"}}); code != http.StatusForbidden {
+	if code, _, _ := e.Post(c, "/admin/operations/chatbot", url.Values{"text": {"hi"}}); code != http.StatusForbidden {
 		t.Error("without CSRF:", code)
 	}
 	token := e.CSRF(t, c)
 	for _, text := range []string{" ", strings.Repeat("a", 201)} {
-		code, body, _ := e.Post(c, "/admin/chatbot", url.Values{"csrf": {token}, "text": {text}})
+		code, body, _ := e.Post(c, "/admin/operations/chatbot", url.Values{"csrf": {token}, "text": {text}})
 		if code != http.StatusBadRequest || !strings.Contains(body, "Type a sentence of 1 to 200 characters.") {
 			t.Error(len(text), code)
 		}
 	}
 	// A GET with a sentence in the URL tries nothing.
-	if body := e.Get(t, c, "/admin/chatbot?text=Pikachu"); strings.Contains(body, "How it was understood") {
+	if body := e.Get(t, c, "/admin/operations/chatbot?text=Pikachu"); strings.Contains(body, "How it was understood") {
 		t.Error("GET ran the engine")
 	}
 }

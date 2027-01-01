@@ -120,7 +120,7 @@ func TestMiddleware_GroupsByPatternAndSkipsTheDashboard(t *testing.T) {
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) })
 	h := r.Middleware(mux)
 
-	for _, p := range []string{"/v1/pokemon/1", "/v1/pokemon/25", "/empty", "/fail", "/nope/1", "/nope/2", "/admin", "/admin/logs"} {
+	for _, p := range []string{"/v1/pokemon/1", "/v1/pokemon/25", "/empty", "/fail", "/nope/1", "/nope/2", "/admin", "/admin/monitor/logs"} {
 		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, p, nil))
 	}
 	func() {

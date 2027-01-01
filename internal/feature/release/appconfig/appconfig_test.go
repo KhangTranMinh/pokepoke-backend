@@ -164,7 +164,7 @@ func TestMiddleware_BlocksOnlyReadableVersionsBelowTheMinimum(t *testing.T) {
 		{"unknown path is gated", "/nope", Android, "1.0.0", testPolicy, true},
 		{"health exempt", "/health/live", Android, "1.0.0", testPolicy, false},
 		{"admin exempt", "/admin", Android, "1.0.0", testPolicy, false},
-		{"admin page exempt", "/admin/devices", Android, "1.0.0", testPolicy, false},
+		{"admin page exempt", "/admin/operations/devices", Android, "1.0.0", testPolicy, false},
 		{"images exempt", "/images/thumb/1.png", Android, "1.0.0", testPolicy, false},
 		{"heartbeat exempt", "/v1/heartbeat", Android, "1.0.0", testPolicy, false},
 		{"app config exempt", "/v1/app-config?platform=android", Android, "1.0.0", testPolicy, false},

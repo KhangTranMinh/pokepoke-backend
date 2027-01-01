@@ -1,4 +1,4 @@
--- User journeys on /admin/journeys (docs/design.md 13.8). All reads, all bounded
+-- User journeys on /admin/crm/journeys (docs/design.md 13.8). All reads, all bounded
 -- by an indexed time range or user and a row limit.
 
 -- name: ListJourneyEvents :many

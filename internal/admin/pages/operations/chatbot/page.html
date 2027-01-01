@@ -9,13 +9,13 @@
   <section class="card app-card" aria-labelledby="h-try">
     <h3 id="h-try">Try a sentence</h3>
     <p class="section-intro">The same code as the app. Nothing is charged, stored or counted.</p>
-    <form method="post" action="/admin/chatbot" class="app-form">
+    <form method="post" action="/admin/operations/chatbot" class="app-form">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       <input type="hidden" name="context" value="{{.Context}}">
       <label class="wide">Sentence
         <input name="text" value="{{.Text}}" maxlength="{{.MaxText}}" autocomplete="off" required{{if .Error}} aria-invalid="true"{{end}}>
         {{if .Error}}<small class="field-error" role="alert">{{.Error}}</small>{{end}}
-        <small>The next sentence continues this conversation. <a href="/admin/chatbot">Start a new one</a>.</small>
+        <small>The next sentence continues this conversation. <a href="/admin/operations/chatbot">Start a new one</a>.</small>
       </label>
       <div class="actions"><button type="submit">Try</button></div>
     </form>

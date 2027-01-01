@@ -23,7 +23,7 @@
       <button type="submit">Confirm</button>
     </form>
     {{if .Back}}
-    <form method="post" action="/admin/segments">
+    <form method="post" action="/admin/crm/segments">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       {{range .Back}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
       <button type="submit" class="ghost">Back to editing</button>
@@ -33,11 +33,11 @@
 </div>
 
 {{else if .Unreadable}}
-<p class="back"><a href="/admin/segments">&larr; All segments</a></p>
+<p class="back"><a href="/admin/crm/segments">&larr; All segments</a></p>
 <div class="card confirm" data-dialog-content>
   <h2>{{.Unreadable.Name}}</h2>
   <p class="banner" role="alert">The saved conditions of this segment can not be read by this version of the server, so nothing is counted and it can not be edited. Delete it, or deploy the version that made it.</p>
-  <form method="post" action="/admin/segments/delete" data-dialog>
+  <form method="post" action="/admin/crm/segments/delete" data-dialog>
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <input type="hidden" name="id" value="{{.ID}}">
     <button type="submit" class="ghost">Review deletion</button>
@@ -45,10 +45,10 @@
 </div>
 
 {{else if .Form}}
-<p class="back"><a href="/admin/segments">&larr; All segments</a></p>
+<p class="back"><a href="/admin/crm/segments">&larr; All segments</a></p>
 <h2 class="first">{{if .Form.ID}}Edit segment{{else}}New segment{{end}}</h2>
 {{if .Form.Message}}<p class="banner" role="status" data-dialog-also>{{.Form.Message}}</p>{{end}}
-<form method="post" action="/admin/segments" class="card confirm segment-form" novalidate>
+<form method="post" action="/admin/crm/segments" class="card confirm segment-form" novalidate>
   <input type="hidden" name="csrf" value="{{.CSRF}}">
   <input type="hidden" name="id" value="{{.Form.ID}}">
   <input type="hidden" name="revision" value="{{.Form.Revision}}">
@@ -93,7 +93,7 @@
 {{if .Form.ID}}
 <div class="toolbar end">
   <a class="button ghost" href="{{.Form.CopyURL}}">Duplicate</a>
-  <form method="post" action="/admin/segments/delete" data-dialog>
+  <form method="post" action="/admin/crm/segments/delete" data-dialog>
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <input type="hidden" name="id" value="{{.Form.ID}}">
     <button type="submit" class="ghost">Review deletion</button>
@@ -103,14 +103,14 @@
 {{end}}
 
 {{else}}
-<div class="toolbar"><a class="button" href="/admin/segments/new">New segment</a></div>
+<div class="toolbar"><a class="button" href="/admin/crm/segments/new">New segment</a></div>
 <div class="card flush">
   <div class="scroll">
     <table class="data">
       {{template "thead" (cols "segments")}}
       <tbody>
       {{range .Rows}}<tr><td><a href="{{.EditURL}}">{{.Name}}</a></td><td class="change{{if .Broken}} bad{{end}}">{{.Words}}</td><td class="nowrap">{{template "when" (when $.Now .Updated)}}<small class="abs">by {{.By}}</small></td><td class="row-actions"><a class="button ghost small" href="{{.EditURL}}" data-dialog>Members</a> <a class="button ghost small" href="{{.CopyURL}}">Duplicate</a>
-        <form method="post" action="/admin/segments/delete" data-dialog><input type="hidden" name="csrf" value="{{$.Data.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="ghost small">Delete</button></form></td></tr>
+        <form method="post" action="/admin/crm/segments/delete" data-dialog><input type="hidden" name="csrf" value="{{$.Data.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="ghost small">Delete</button></form></td></tr>
       {{else}}<tr><td colspan="4" class="empty">No segment yet.</td></tr>{{end}}
       </tbody>
     </table>

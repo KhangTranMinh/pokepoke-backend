@@ -1,6 +1,6 @@
 package db
 
-// Cờ bật/tắt tính năng, sửa ở /admin/features. Mỗi lần đổi ghi thêm một dòng lịch sử.
+// Cờ bật/tắt tính năng, sửa ở /admin/release/flags. Mỗi lần đổi ghi thêm một dòng lịch sử.
 
 import (
 	"context"

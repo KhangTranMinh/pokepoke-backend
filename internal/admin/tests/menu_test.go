@@ -14,13 +14,13 @@ func TestMenu_GroupsAndTheActivePageOnEveryPage(t *testing.T) {
 	e := server.NewEnv(t)
 	c := e.Login(t)
 	groups := map[string][]string{
-		"Monitor":  {"Overview", "Traffic", "Log", "Push"},
-		"Users":    {"Users", "Devices"},
-		"CRM":      {"Events", "Journeys", "Segments", "Campaigns"},
-		"Features": {"Feature flags", "App versions", "Quizzes", "Chatbot", "Rewards"},
-		"Money":    {"Credit", "Transactions", "Subscriptions", "Test cards"},
+		"Monitor":    {"Overview", "Traffic", "Log", "Push"},
+		"Operations": {"Users", "Devices", "Quizzes", "Chatbot", "Rewards"},
+		"CRM":        {"Events", "Journeys", "Segments", "Campaigns"},
+		"Release":    {"Feature flags", "App versions"},
+		"Money":      {"Credit", "Transactions", "Subscriptions", "Test cards"},
 	}
-	order := []string{"Monitor", "Users", "CRM", "Features", "Money"}
+	order := []string{"Monitor", "Operations", "CRM", "Release", "Money"}
 	navigation := menu.Navigation()
 	if len(navigation) != len(order) {
 		t.Fatalf("%d groups", len(navigation))

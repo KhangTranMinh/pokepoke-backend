@@ -101,7 +101,7 @@ type snapshot struct {
 // only writer and there is one process per environment, so the snapshot is
 // loaded once and replaced after each write (no periodic reload).
 //
-// Đọc cờ không chạm DB. Sửa ở /admin/features xong thì thay bản trong RAM, có hiệu lực ngay.
+// Đọc cờ không chạm DB. Sửa ở /admin/release/flags xong thì thay bản trong RAM, có hiệu lực ngay.
 type Service struct {
 	store Store
 	clk   clock.Clock

@@ -32,11 +32,6 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/events"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/journeys"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/segments"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/features/appversions"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/features/chatbot"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/features/flags"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/features/quizzes"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/features/rewards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/money/cards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/money/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/money/subscriptions"
@@ -45,8 +40,13 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/monitor/overview"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/monitor/push"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/monitor/traffic"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/users/accounts"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/users/devices"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/operations/accounts"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/operations/chatbot"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/operations/devices"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/operations/quizzes"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/operations/rewards"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/release/appversions"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/release/flags"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/table"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
@@ -233,15 +233,15 @@ func (h *Handler) build(cfg Config) error {
 	add(push.NewPage(s, push.Deps{Source: cfg.Source, Jobs: cfg.Jobs, Topics: cfg.PushTopics}))
 	add(accounts.NewPage(s, accounts.Deps{Source: cfg.Source}))
 	add(devices.NewPage(s, devices.Deps{Source: cfg.Source, Apps: cfg.Apps}))
+	add(quizzes.NewPage(s, quizzes.Deps{Quizzes: cfg.Quizzes}))
+	add(chatbot.NewPage(s, chatbot.Deps{Chatbot: cfg.Chatbot, Cost: cfg.ChatbotCost, Source: cfg.Source}))
+	add(rewards.NewPage(s, rewards.Deps{Rewards: cfg.Rewards}))
 	add(events.NewPage(s, events.Deps{Source: cfg.Source}))
 	add(journeys.NewPage(s, journeys.Deps{Journeys: cfg.Journeys, Credits: cfg.Credits, Accounts: cfg.Accounts, Plans: cfg.Subscriptions}))
 	add(segments.NewPage(s, segments.Deps{Segments: cfg.Segments}))
 	add(campaigns.NewPage(s, campaigns.Deps{Campaigns: cfg.Campaigns, Flags: cfg.Flags, Segments: cfg.Segments, Testers: cfg.Subscriptions}))
 	add(flags.NewPage(s, flags.Deps{Flags: cfg.Flags, Accounts: cfg.Accounts}))
 	add(appversions.NewPage(s, appversions.Deps{Apps: cfg.Apps, Source: cfg.Source}))
-	add(quizzes.NewPage(s, quizzes.Deps{Quizzes: cfg.Quizzes}))
-	add(chatbot.NewPage(s, chatbot.Deps{Chatbot: cfg.Chatbot, Cost: cfg.ChatbotCost, Source: cfg.Source}))
-	add(rewards.NewPage(s, rewards.Deps{Rewards: cfg.Rewards}))
 	add(credit.NewPage(s, credit.Deps{Credits: cfg.Credits, Accounts: cfg.Accounts}))
 	add(transactions.NewPage(s, transactions.Deps{Transactions: cfg.Transactions, Credits: cfg.Credits, Accounts: cfg.Accounts, Cards: cfg.Cards}))
 	add(subscriptions.NewPage(s, subscriptions.Deps{Subscriptions: cfg.Subscriptions, Accounts: cfg.Accounts}))

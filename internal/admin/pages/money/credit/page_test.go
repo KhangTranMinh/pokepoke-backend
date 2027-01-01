@@ -17,13 +17,13 @@ func TestCredit_FindByExactEmailShowsAMaskedAccountWithoutCreatingOne(t *testing
 	seed.Ash(t, e)
 	c := e.Login(t)
 	token := e.CSRF(t, c)
-	server.MustContain(t, e.Get(t, c, "/admin/credit"), `href="/admin/credit" class="active"`, "Find an account")
-	code, body, _ := e.CreditPost(c, token, "/admin/credit/find", "email", "ash@example.com")
+	server.MustContain(t, e.Get(t, c, "/admin/money/credit"), `href="/admin/money/credit" class="active"`, "Find an account")
+	code, body, _ := e.CreditPost(c, token, "/admin/money/credit/find", "email", "ash@example.com")
 	if code != http.StatusNotFound || !strings.Contains(body, "No account has exactly this email.") {
 		t.Fatalf("partial email: %d", code)
 	}
-	code, _, loc := e.CreditPost(c, token, "/admin/credit/find", "email", " Ash.Ketchum@Example.com ")
-	if code != http.StatusSeeOther || loc != "/admin/credit?user="+seed.FlagUser {
+	code, _, loc := e.CreditPost(c, token, "/admin/money/credit/find", "email", " Ash.Ketchum@Example.com ")
+	if code != http.StatusSeeOther || loc != "/admin/money/credit?user="+seed.FlagUser {
 		t.Fatalf("find: %d %q", code, loc)
 	}
 	body = e.Get(t, c, loc)
@@ -34,7 +34,7 @@ func TestCredit_FindByExactEmailShowsAMaskedAccountWithoutCreatingOne(t *testing
 	if _, ok, _ := e.DB.CreditAccount(t.Context(), seed.FlagUser); ok {
 		t.Error("looking created an account")
 	}
-	if rec := e.Do(http.MethodGet, "/admin/credit?user=nobody", nil, server.Cookie(c)); rec.Code != http.StatusNotFound {
+	if rec := e.Do(http.MethodGet, "/admin/money/credit?user=nobody", nil, server.Cookie(c)); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown user: %d", rec.Code)
 	}
 	if strings.Contains(strings.ToLower(e.Stdout.String()), "ketchum") {
@@ -48,11 +48,11 @@ func TestCredit_AdjustmentIsTwoStepsAndASecondSaveWritesNothing(t *testing.T) {
 	c := e.Login(t)
 	token := e.CSRF(t, c)
 	form := []string{"user_id", seed.FlagUser, "operation", "add", "amount", "50", "note", "compensation"}
-	code, body, _ := e.CreditPost(c, token, "/admin/credit", form...)
+	code, body, _ := e.CreditPost(c, token, "/admin/money/credit", form...)
 	if code != http.StatusOK {
 		t.Fatalf("review: %d %s", code, body)
 	}
-	server.MustContain(t, body, "Add 50 credit to Ash", "20 (welcome gift, added first)", "<strong>70</strong>", `action="/admin/credit/apply"`)
+	server.MustContain(t, body, "Add 50 credit to Ash", "20 (welcome gift, added first)", "<strong>70</strong>", `action="/admin/money/credit/apply"`)
 	if _, ok, _ := e.DB.CreditAccount(t.Context(), seed.FlagUser); ok {
 		t.Fatal("review saved")
 	}
@@ -62,8 +62,8 @@ func TestCredit_AdjustmentIsTwoStepsAndASecondSaveWritesNothing(t *testing.T) {
 	}
 	apply := append(form, "nonce", m[1])
 	for i, done := range []string{"saved", "duplicate"} {
-		code, _, loc := e.CreditPost(c, token, "/admin/credit/apply", apply...)
-		if code != http.StatusSeeOther || loc != "/admin/credit?done="+done+"&user="+seed.FlagUser {
+		code, _, loc := e.CreditPost(c, token, "/admin/money/credit/apply", apply...)
+		if code != http.StatusSeeOther || loc != "/admin/money/credit?done="+done+"&user="+seed.FlagUser {
 			t.Fatalf("apply %d: %d %q", i, code, loc)
 		}
 		body = e.Get(t, c, loc)
@@ -76,14 +76,14 @@ func TestCredit_AdjustmentIsTwoStepsAndASecondSaveWritesNothing(t *testing.T) {
 		t.Error("expected a log line naming the user id, never the email or the note")
 	}
 
-	_, body, _ = e.CreditPost(c, token, "/admin/credit", "user_id", seed.FlagUser, "operation", "subtract", "amount", "70", "note", "undo")
+	_, body, _ = e.CreditPost(c, token, "/admin/money/credit", "user_id", seed.FlagUser, "operation", "subtract", "amount", "70", "note", "undo")
 	server.MustContain(t, body, "Take 70 credit from Ash", "<strong>0</strong>")
 	nonce := server.NonceField.FindStringSubmatch(body)[1]
-	code, _, _ = e.CreditPost(c, token, "/admin/credit/apply", "user_id", seed.FlagUser, "operation", "subtract", "amount", "70", "note", "undo", "nonce", nonce)
+	code, _, _ = e.CreditPost(c, token, "/admin/money/credit/apply", "user_id", seed.FlagUser, "operation", "subtract", "amount", "70", "note", "undo", "nonce", nonce)
 	if code != http.StatusSeeOther {
 		t.Fatalf("subtract: %d", code)
 	}
-	server.MustContain(t, e.Get(t, c, "/admin/credit?user="+seed.FlagUser), "Balance: <strong>0</strong>", "-70")
+	server.MustContain(t, e.Get(t, c, "/admin/money/credit?user="+seed.FlagUser), "Balance: <strong>0</strong>", "-70")
 }
 
 func TestCredit_BadFormsWriteNothing(t *testing.T) {
@@ -92,7 +92,7 @@ func TestCredit_BadFormsWriteNothing(t *testing.T) {
 	c := e.Login(t)
 	token := e.CSRF(t, c)
 	nonce := strings.Repeat("a", 32)
-	for _, path := range []string{"/admin/credit", "/admin/credit/apply"} {
+	for _, path := range []string{"/admin/money/credit", "/admin/money/credit/apply"} {
 		for name, tc := range map[string]struct{ op, amount, note, want string }{
 			"zero":       {"add", "0", "n", "from 1 to 10000"},
 			"too big":    {"add", "10001", "n", "from 1 to 10000"},
@@ -108,11 +108,11 @@ func TestCredit_BadFormsWriteNothing(t *testing.T) {
 			}
 		}
 	}
-	code, _, _ := e.CreditPost(c, token, "/admin/credit/apply", "user_id", seed.FlagUser, "operation", "add", "amount", "5", "note", "n", "nonce", "x")
+	code, _, _ := e.CreditPost(c, token, "/admin/money/credit/apply", "user_id", seed.FlagUser, "operation", "add", "amount", "5", "note", "n", "nonce", "x")
 	if code != http.StatusBadRequest {
 		t.Errorf("bad nonce: %d", code)
 	}
-	if code, _, _ = e.CreditPost(c, token, "/admin/credit/apply", "user_id", "nobody", "operation", "add", "amount", "5", "note", "n", "nonce", nonce); code != http.StatusNotFound {
+	if code, _, _ = e.CreditPost(c, token, "/admin/money/credit/apply", "user_id", "nobody", "operation", "add", "amount", "5", "note", "n", "nonce", nonce); code != http.StatusNotFound {
 		t.Errorf("unknown user: %d", code)
 	}
 	if _, ok, _ := e.DB.CreditAccount(t.Context(), seed.FlagUser); ok {
@@ -129,8 +129,8 @@ func TestCredit_HistoryIsPaged(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	server.MustContain(t, e.Get(t, c, "/admin/credit?user="+seed.FlagUser), "Older entries", "&amp;before=2")
-	body := e.Get(t, c, "/admin/credit?user="+seed.FlagUser+"&before=2")
+	server.MustContain(t, e.Get(t, c, "/admin/money/credit?user="+seed.FlagUser), "Older entries", "&amp;before=2")
+	body := e.Get(t, c, "/admin/money/credit?user="+seed.FlagUser+"&before=2")
 	server.MustContain(t, body, "<td>welcome</td>")
 	if strings.Contains(body, "Older entries") || strings.Contains(body, "<td>admin_adjust</td>") {
 		t.Error("the last page has more than the oldest entry")
@@ -142,7 +142,7 @@ func TestCredit_WritesNeedCSRFAndLogin(t *testing.T) {
 	seed.Ash(t, e)
 	c := e.Login(t)
 	other := e.CSRF(t, e.Login(t))
-	for _, path := range []string{"/admin/credit", "/admin/credit/find", "/admin/credit/apply"} {
+	for _, path := range []string{"/admin/money/credit", "/admin/money/credit/find", "/admin/money/credit/apply"} {
 		for _, token := range []string{"", "wrong", other} {
 			if code, _, _ := e.CreditPost(c, token, path, "user_id", seed.FlagUser, "operation", "add", "amount", "5", "note", "n"); code != http.StatusForbidden {
 				t.Errorf("%s token %q: %d", path, token, code)
@@ -160,13 +160,13 @@ func TestCredit_DatabaseFailureIsShownWithoutDetails(t *testing.T) {
 	c := e.Login(t)
 	token := e.CSRF(t, c)
 	_ = e.DB.Close()
-	for _, path := range []string{"/admin/credit", "/admin/credit/apply"} {
+	for _, path := range []string{"/admin/money/credit", "/admin/money/credit/apply"} {
 		code, body, _ := e.CreditPost(c, token, path, "user_id", seed.FlagUser, "operation", "add", "amount", "5", "note", "n", "nonce", strings.Repeat("a", 32))
 		if code != http.StatusInternalServerError || strings.Contains(body, "sql") {
 			t.Errorf("%s: %d %s", path, code, body)
 		}
 	}
-	if code, _, _ := e.CreditPost(c, token, "/admin/credit/find", "email", "ash.ketchum@example.com"); code != http.StatusInternalServerError {
+	if code, _, _ := e.CreditPost(c, token, "/admin/money/credit/find", "email", "ash.ketchum@example.com"); code != http.StatusInternalServerError {
 		t.Errorf("find: %d", code)
 	}
 	if strings.Contains(e.Stdout.String(), "ketchum") {

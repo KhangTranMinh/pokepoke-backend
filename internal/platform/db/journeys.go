@@ -1,6 +1,6 @@
 package db
 
-// Câu đọc cho /admin/journeys (docs/design.md §13.8); dữ liệu giả: journey_demo.go. Luật (bước, phiên,
+// Câu đọc cho /admin/crm/journeys (docs/design.md §13.8); dữ liệu giả: journey_demo.go. Luật (bước, phiên,
 // phễu) ở internal/feature/crm/journey.
 
 import (

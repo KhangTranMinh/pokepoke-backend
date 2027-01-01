@@ -30,7 +30,7 @@ func TestNewHandler_RejectsABadBaseURL(t *testing.T) {
 func TestDisabledDashboard_EveryAdminPathIs404(t *testing.T) {
 	// Without a hash main registers no admin route: the router's 404 answers.
 	h := httpserver.NewHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), fakeCatalog{})
-	for _, p := range []string{"/admin", "/admin/", "/admin/login", "/admin/devices", "/admin/logs", "/admin/static/style.css", "/admin/static/admin.js"} {
+	for _, p := range []string{"/admin", "/admin/", "/admin/login", "/admin/operations/devices", "/admin/monitor/logs", "/admin/static/style.css", "/admin/static/admin.js"} {
 		for _, m := range []string{http.MethodGet, http.MethodPost} {
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, httptest.NewRequest(m, p, nil))

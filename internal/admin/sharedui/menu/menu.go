@@ -21,9 +21,13 @@ func Navigation() []Group {
 			{"logs", "Log", PathLogs, "logs"},
 			{"push", "Push", PathPush, "push"},
 		}},
-		{"Users", []Item{
+		// Operations is the daily work on the app.
+		{"Operations", []Item{
 			{"users", "Users", PathUsers, "accounts"},
 			{"devices", "Devices", PathDevices, "devices"},
+			{"quizzes", "Quizzes", PathQuizzes, "quizzes"},
+			{"chatbot", "Chatbot", PathChatbot, "chatbot"},
+			{"rewards", "Rewards", PathRewards, "rewards"},
 		}},
 		{"CRM", []Item{
 			{"events", "Events", PathEvents, "events"},
@@ -31,12 +35,10 @@ func Navigation() []Group {
 			{"segments", "Segments", PathSegments, "segments"},
 			{"campaigns", "Campaigns", PathCampaigns, "campaigns"},
 		}},
-		{"Features", []Item{
+		// Release decides who sees which feature and which app versions still work.
+		{"Release", []Item{
 			{"features", "Feature flags", PathFeatures, "flags"},
 			{"app", "App versions", PathApp, "appversions"},
-			{"quizzes", "Quizzes", PathQuizzes, "quizzes"},
-			{"chatbot", "Chatbot", PathChatbot, "chatbot"},
-			{"rewards", "Rewards", PathRewards, "rewards"},
 		}},
 		{"Money", []Item{
 			{"credit", "Credit", PathCredit, "credit"},

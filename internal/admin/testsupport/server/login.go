@@ -49,7 +49,7 @@ var CSRFInput = regexp.MustCompile(`name="csrf" value="([^"]+)"`)
 // CSRF returns the CSRF token of the session.
 func (e *Env) CSRF(t *testing.T, c *http.Cookie) string {
 	t.Helper()
-	m := CSRFInput.FindStringSubmatch(e.Get(t, c, "/admin/app"))
+	m := CSRFInput.FindStringSubmatch(e.Get(t, c, "/admin/release/app-versions"))
 	if m == nil {
 		t.Fatal("no csrf field on the app page")
 	}

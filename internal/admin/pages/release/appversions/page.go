@@ -1,5 +1,5 @@
-// Package appversions edits the app version gate in two steps: POST /admin/app
-// shows what would change, POST /admin/app/apply stores it.
+// Package appversions edits the app version gate in two steps: POST /admin/release/app-versions
+// shows what would change, POST /admin/release/app-versions/apply stores it.
 package appversions
 
 import (

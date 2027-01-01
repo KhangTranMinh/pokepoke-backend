@@ -11,7 +11,7 @@ import (
 func TestUsers_ShowsCountsChartsAndTopFavourites(t *testing.T) {
 	e := server.NewEnv(t)
 	c := e.Login(t)
-	server.MustContain(t, e.Get(t, c, "/admin/users"), "No favourites yet.", "New users per day", "0 in total")
+	server.MustContain(t, e.Get(t, c, "/admin/operations/users"), "No favourites yet.", "New users per day", "0 in total")
 
 	seed.Activity(t, e)
 	now := e.Clk.Now().UnixMilli()
@@ -25,7 +25,7 @@ func TestUsers_ShowsCountsChartsAndTopFavourites(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	body := e.Get(t, c, "/admin/users")
+	body := e.Get(t, c, "/admin/operations/users")
 	server.MustContain(t, body, "pikachu", "bulbasaur", `<dd class="value">2.0</dd>`, "Tue Dec 15: 1 new users", "Tue Dec 15: 2 new installations", "Sat Dec 5: 1 new installations")
 	if strings.Contains(body, "u1@example.com") {
 		t.Error("the page shows an email")

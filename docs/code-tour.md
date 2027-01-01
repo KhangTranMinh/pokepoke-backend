@@ -153,7 +153,7 @@ Lỗi luôn có một dạng JSON, app phân nhánh theo `code`:
 { "error": { "code": "pokemon_not_found", "message": "Pokemon not found", "requestId": "7f3a..." } }
 ```
 
-Gặp lỗi khi làm app: lấy `requestId`, mở `/admin/logs`, lọc theo id đó là thấy mọi dòng log của đúng request ấy.
+Gặp lỗi khi làm app: lấy `requestId`, mở `/admin/monitor/logs`, lọc theo id đó là thấy mọi dòng log của đúng request ấy.
 
 ## 4. Đăng nhập
 
@@ -312,7 +312,7 @@ flowchart TB
 | Đưa lên qa rồi prod | [runbook §6.2](ops/runbook.md#62-release-lên-qa--prod) |
 | Quay về bản trước | GitHub → Actions → `redeploy` → `rollback` ([runbook §6.3](ops/runbook.md#63-deploy-lại--rollback-bằng-actions)) |
 | Deploy tay khi Actions hỏng | `deploy/scripts/release/deploy.sh dev`; rollback: thêm `--rollback` |
-| Xem log | `/admin/logs`, hoặc `ssh pokepoke journalctl -u pokepoke-backend@dev -n 50 --no-pager` |
+| Xem log | `/admin/monitor/logs`, hoặc `ssh pokepoke journalctl -u pokepoke-backend@dev -n 50 --no-pager` |
 | Đổi cấu hình / secret | Sửa file trên Mac rồi `deploy/scripts/secrets/secrets.sh install` ([runbook §5](ops/runbook.md#5-secret-trên-mac)) |
 | Dựng VPS mới | `deploy/scripts/setup/provision.sh` ([runbook §2](ops/runbook.md#2-kịch-bản-b-vps-cũ-đã-chết-hoặc-dựng-vps-mới)) |
 

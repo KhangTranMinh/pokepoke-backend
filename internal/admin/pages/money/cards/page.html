@@ -26,13 +26,13 @@
       {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
       <button type="submit">Confirm</button>
     </form>
-    <a class="button ghost" href="/admin/cards?id={{.Key}}" data-cancel>Cancel</a>
+    <a class="button ghost" href="/admin/money/cards?id={{.Key}}" data-cancel>Cancel</a>
   </div>
 </div>
 {{end}}
 
 {{else if .Detail}}
-<p class="back"><a href="/admin/cards">&larr; All cards</a></p>
+<p class="back"><a href="/admin/money/cards">&larr; All cards</a></p>
 <div data-dialog-content>
 {{with .Detail}}
 <div class="app-forms">
@@ -44,7 +44,7 @@
   </section>
   <section class="card app-card" aria-labelledby="h-money">
     <h3 id="h-money">Change the balance</h3>
-    <form method="post" action="/admin/cards" class="app-form inline" data-dialog>
+    <form method="post" action="/admin/money/cards" class="app-form inline" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="id" value="{{.ID}}">
       <input type="hidden" name="operation" value="topup">
@@ -53,7 +53,7 @@
       </label>
       <button type="submit">Review top up</button>
     </form>
-    <form method="post" action="/admin/cards" class="app-form" data-dialog>
+    <form method="post" action="/admin/money/cards" class="app-form" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <input type="hidden" name="id" value="{{.ID}}">
       <div class="actions"><button type="submit" name="operation" value="reset" class="ghost">Set back to the initial balance</button></div>
@@ -82,7 +82,7 @@
   </div>
   {{template "legend" (cols "cardEntries")}}
 </div>
-{{if or .Paged .Older}}<p>{{if .Paged}}<a href="/admin/cards?id={{.Detail.ID}}" data-dialog>&larr; Newest lines</a> {{end}}{{if .Older}}<a href="/admin/cards?id={{.Detail.ID}}&amp;before={{.Older}}" data-dialog>Older lines &rarr;</a>{{end}}</p>{{end}}
+{{if or .Paged .Older}}<p>{{if .Paged}}<a href="/admin/money/cards?id={{.Detail.ID}}" data-dialog>&larr; Newest lines</a> {{end}}{{if .Older}}<a href="/admin/money/cards?id={{.Detail.ID}}&amp;before={{.Older}}" data-dialog>Older lines &rarr;</a>{{end}}</p>{{end}}
 </div>
 
 {{else}}
@@ -93,7 +93,7 @@
       <tbody>
       {{range .Rows}}
       <tr>
-        <td class="nowrap"><a href="/admin/cards?id={{.ID}}" data-dialog>{{.Number}}</a></td><td>{{.Holder}}</td><td>{{.Expiry}}</td>
+        <td class="nowrap"><a href="/admin/money/cards?id={{.ID}}" data-dialog>{{.Number}}</a></td><td>{{.Holder}}</td><td>{{.Expiry}}</td>
         <td>{{.CVV}}</td><td>{{.OTP}}</td><td class="nowrap">{{vnd .Balance}}</td><td>{{.Result}}</td>
       </tr>
       {{else}}

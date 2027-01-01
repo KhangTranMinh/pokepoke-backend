@@ -212,7 +212,7 @@ else
 fi
 
 # Features (B25): không cần đăng nhập (api.md §13.1) nên không token -> 200 đủ key; token rác -> 401.
-# Không kiểm giá trị bật / tắt: user đổi ở /admin/features.
+# Không kiểm giá trị bật / tắt: user đổi ở /admin/release/flags.
 features_body=$(curl -sS --max-time 5 "$BASE/v1/features" 2>/dev/null || true)
 if [[ "$features_body" == '{"features":{'* && "$features_body" == *'"quiz":'* && "$features_body" == *'"credit_balance":'* ]]; then
   echo "ok   features without token lists the flags"
@@ -241,7 +241,7 @@ fi
 
 # Dashboard (1c): không đăng nhập thì /admin* không bao giờ trả 200 (303 về trang đăng nhập khi đã bật,
 # 404 khi ADMIN_PASSWORD_HASH rỗng). Không gửi cookie nên không cần mật khẩu.
-for admin_path in /admin /admin/devices /admin/push /admin/logs /admin/features /admin/credit /admin/events /admin/quizzes /admin/chatbot /admin/rewards /admin/cards /admin/transactions /admin/subscriptions /admin/journeys /admin/segments; do
+for admin_path in /admin /admin/operations/devices /admin/monitor/push /admin/monitor/logs /admin/release/flags /admin/money/credit /admin/crm/events /admin/operations/quizzes /admin/operations/chatbot /admin/operations/rewards /admin/money/cards /admin/money/transactions /admin/money/subscriptions /admin/crm/journeys /admin/crm/segments; do
   got=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$BASE$admin_path" 2>/dev/null || true)
   case "$got" in
     303 | 404) echo "ok   $admin_path without login -> $got (not 200)" ;;

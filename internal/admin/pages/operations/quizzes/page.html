@@ -25,20 +25,20 @@
       {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
       <button type="submit">Confirm</button>
     </form>
-    <a class="button ghost" href="/admin/quizzes" data-cancel>Cancel</a>
+    <a class="button ghost" href="/admin/operations/quizzes" data-cancel>Cancel</a>
   </div>
 </div>
 {{end}}
 
 {{else if .Draft}}
 {{with .Draft}}
-<p class="back"><a href="/admin/quizzes">&larr; All quizzes</a></p>
+<p class="back"><a href="/admin/operations/quizzes">&larr; All quizzes</a></p>
 <section class="card app-card draft" aria-labelledby="h-new" data-dialog-content>
   <h3 id="h-new">New quiz: {{.Pokemon}} (#{{.ID}})</h3>
   {{if .Error}}<p class="banner" role="alert">{{.Error}}</p>{{end}}
   {{if .Taken}}<p class="banner">This Pokémon already has a quiz that is on or waiting for review.</p>{{end}}
   {{if .Thumb}}<div class="pair"><img class="shot large" src="{{.Thumb}}" alt="Artwork of {{.Pokemon}}" width="256" height="256"></div>{{end}}
-  <form method="post" action="/admin/quizzes" class="app-form">
+  <form method="post" action="/admin/operations/quizzes" class="app-form">
     <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
     <input type="hidden" name="pokemon" value="{{.Pokemon}}">
     {{range $i, $name := .Wrong}}
@@ -48,7 +48,7 @@
     {{end}}
     <small>Suggested: a similar name and Pokémon of the same type. Change any of them.</small>
     <div class="actions"><button type="submit">Review quiz</button>
-    <a href="/admin/quizzes/new?pokemon={{.Pokemon}}" data-dialog>Suggest other names</a></div>
+    <a href="/admin/operations/quizzes/new?pokemon={{.Pokemon}}" data-dialog>Suggest other names</a></div>
   </form>
   {{template "names" $.Data.Names}}
 </section>
@@ -56,7 +56,7 @@
 
 {{else if .Detail}}
 {{if .Notice}}<p class="notice" role="status" data-flash data-dialog-also>{{.Notice}}</p>{{end}}
-<p class="back"><a href="/admin/quizzes">&larr; All quizzes</a></p>
+<p class="back"><a href="/admin/operations/quizzes">&larr; All quizzes</a></p>
 {{with .Detail}}
 <section class="card app-card" aria-labelledby="h-quiz" data-dialog-content>
   <h3 id="h-quiz">Quiz #{{.ID}}: {{.PokemonName}} {{template "pill" .StatePillValue}}</h3>
@@ -66,7 +66,7 @@
   </div>
   <ul class="options">{{range .Options}}<li{{if .Correct}} class="right"{{end}}>{{.Name}}{{if .Correct}} (right){{end}}</li>{{end}}</ul>
   <p>Answered by {{.Answered}}; correct: {{.Rate}}. Created {{abs .At}}.</p>
-  <form method="post" action="/admin/quizzes/switch" class="toolbar end" data-dialog>
+  <form method="post" action="/admin/operations/quizzes/switch" class="toolbar end" data-dialog>
     <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
     <input type="hidden" name="id" value="{{.ID}}">
     {{if ne .State "on"}}<button type="submit" name="to" value="on">Switch on</button>{{end}}
@@ -81,7 +81,7 @@
 {{with .Bulk}}
 <div class="card app-card wide" role="status" data-flash>
   <h3>Created {{len .Created}} quizzes, skipped {{len .Skipped}}</h3>
-  {{if .Created}}<p>Created, switched off: {{range $i, $q := .Created}}{{if $i}}, {{end}}<a href="/admin/quizzes?id={{$q.ID}}" data-dialog>#{{$q.ID}} {{$q.Name}}</a>{{end}}</p>{{end}}
+  {{if .Created}}<p>Created, switched off: {{range $i, $q := .Created}}{{if $i}}, {{end}}<a href="/admin/operations/quizzes?id={{$q.ID}}" data-dialog>#{{$q.ID}} {{$q.Name}}</a>{{end}}</p>{{end}}
   {{if .Skipped}}<ul>{{range .Skipped}}<li>{{.Name}}: {{.Reason}}</li>{{end}}</ul>{{end}}
 </div>
 {{end}}
@@ -90,7 +90,7 @@
 <div class="app-forms">
   <section class="card app-card" aria-labelledby="h-one">
     <h3 id="h-one">One quiz</h3>
-    <form method="get" action="/admin/quizzes/new" class="app-form inline" data-dialog>
+    <form method="get" action="/admin/operations/quizzes/new" class="app-form inline" data-dialog>
       <label>Pokémon (name or number)
         <input name="pokemon" list="pokemon-names" autocomplete="off" required>
       </label>
@@ -99,7 +99,7 @@
   </section>
   <section class="card app-card" aria-labelledby="h-many">
     <h3 id="h-many">Many quizzes</h3>
-    <form method="post" action="/admin/quizzes/bulk" class="app-form" data-dialog>
+    <form method="post" action="/admin/operations/quizzes/bulk" class="app-form" data-dialog>
       <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
       <label>How many, picked at random
         <input name="count" type="number" min="1" max="50" value="{{.Count}}">
@@ -118,10 +118,10 @@
 
 <h2>All quizzes</h2>
 <nav class="toolbar" aria-label="Filter by state">
-  {{range .Filters}}<a href="/admin/quizzes{{if .Value}}?state={{.Value}}{{end}}"{{if eq .Value $.Data.StateFilter}} class="active" aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+  {{range .Filters}}<a href="/admin/operations/quizzes{{if .Value}}?state={{.Value}}{{end}}"{{if eq .Value $.Data.StateFilter}} class="active" aria-current="true"{{end}}>{{.Label}}</a>{{end}}
   <a href="{{.TickAll}}">Tick all on this page</a>
 </nav>
-<form method="post" action="/admin/quizzes/switch" data-dialog>
+<form method="post" action="/admin/operations/quizzes/switch" data-dialog>
   <input type="hidden" name="csrf" value="{{.CSRF}}">
   {{if .Rows}}
   <div class="toolbar">
@@ -136,9 +136,9 @@
         <tbody>
         {{range .Rows}}
         <tr>
-          <td><label><input type="checkbox" name="id" value="{{.ID}}"{{if .Checked}} checked{{end}} aria-label="Select quiz {{.ID}}"><a href="/admin/quizzes?id={{.ID}}" data-dialog>#{{.ID}}</a></label></td>
+          <td><label><input type="checkbox" name="id" value="{{.ID}}"{{if .Checked}} checked{{end}} aria-label="Select quiz {{.ID}}"><a href="/admin/operations/quizzes?id={{.ID}}" data-dialog>#{{.ID}}</a></label></td>
           <td><img class="shot silhouette small" src="{{.Image}}" alt="Silhouette of quiz {{.ID}}" width="72" height="72" loading="lazy"></td>
-          <td><img class="shot small" src="{{.Thumb}}" alt="" width="72" height="72" loading="lazy"><a href="/admin/quizzes?id={{.ID}}" data-dialog>{{.PokemonName}}</a></td>
+          <td><img class="shot small" src="{{.Thumb}}" alt="" width="72" height="72" loading="lazy"><a href="/admin/operations/quizzes?id={{.ID}}" data-dialog>{{.PokemonName}}</a></td>
           <td class="nowrap"><ul class="options">{{range .Options}}<li{{if .Correct}} class="right"{{end}}>{{.Name}}{{if .Correct}} (right){{end}}</li>{{end}}</ul></td>
           <td>{{template "pill" .StatePillValue}}</td>
           <td class="nowrap">{{.Rate}}</td>

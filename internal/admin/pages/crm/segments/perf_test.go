@@ -58,7 +58,7 @@ INSERT INTO users (id, email, display_name, created_at) SELECT printf('0190c000-
 		}
 	}
 	start := time.Now()
-	rec := e.Do(http.MethodPost, "/admin/segments", form, server.Cookie(c))
+	rec := e.Do(http.MethodPost, "/admin/crm/segments", form, server.Cookie(c))
 	took := time.Since(start)
 	t.Logf("20 conditions, 5,000 accounts, 50,000 events (count + sample + page): %s", took)
 	if rec.Code != http.StatusOK {

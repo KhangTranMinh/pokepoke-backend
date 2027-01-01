@@ -1,6 +1,6 @@
 package payment
 
-// Phần của người vận hành (/admin/subscriptions): xem gói và đánh dấu tài khoản test.
+// Phần của người vận hành (/admin/money/subscriptions): xem gói và đánh dấu tài khoản test.
 
 import (
 	"context"

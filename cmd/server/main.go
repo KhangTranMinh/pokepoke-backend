@@ -60,13 +60,13 @@ func run() error {
 		return err
 	}
 
-	// Every log line also goes to an in-memory ring buffer for /admin/logs.
+	// Every log line also goes to an in-memory ring buffer for /admin/monitor/logs.
 	logs := logbuf.NewBuffer(logbuf.DefaultCapacity)
 	logger := slog.New(logbuf.NewHandler(slog.NewJSONHandler(os.Stdout, nil), logs)).With("env", cfg.Env)
 	slog.SetDefault(logger)
 	startedAt := time.Now()
 	jobs := jobstatus.NewRegistry(clock.RealClock{})
-	// Request statistics of the last 24 h, shown at /admin/traffic.
+	// Request statistics of the last 24 h, shown at /admin/monitor/traffic.
 	requests := traffic.NewRecorder(clock.RealClock{})
 
 	// ctx (context) gần giống CoroutineScope: truyền xuống mọi hàm có I/O, hủy nó thì mọi việc bên dưới dừng.

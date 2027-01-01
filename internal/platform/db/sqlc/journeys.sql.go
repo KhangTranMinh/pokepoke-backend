@@ -270,7 +270,7 @@ type ListJourneyEventsRow struct {
 	Platform       string
 }
 
-// User journeys on /admin/journeys (docs/design.md 13.8). All reads, all bounded
+// User journeys on /admin/crm/journeys (docs/design.md 13.8). All reads, all bounded
 // by an indexed time range or user and a row limit.
 // Newest first, so that the limit drops the oldest. detail is the screen of a
 // screen_viewed or the kind of a payment event, else empty.

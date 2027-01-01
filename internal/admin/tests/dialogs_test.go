@@ -17,8 +17,8 @@ func TestDialogs_EveryTargetHasTheMarkedPartAndAPolicyThatAllowsItsImages(t *tes
 	e := server.NewEnv(t)
 	c := e.Login(t)
 	seed.Dialogs(t, e, c)
-	lists := []string{"/admin/features", "/admin/quizzes", "/admin/rewards", "/admin/rewards?q=char", "/admin/cards", "/admin/transactions",
-		"/admin/subscriptions", "/admin/logs", "/admin/segments", "/admin/campaigns"}
+	lists := []string{"/admin/release/flags", "/admin/operations/quizzes", "/admin/operations/rewards", "/admin/operations/rewards?q=char", "/admin/money/cards", "/admin/money/transactions",
+		"/admin/money/subscriptions", "/admin/monitor/logs", "/admin/crm/segments", "/admin/crm/campaigns"}
 	images := regexp.MustCompile(`<img[^>]* src="(https?://[^/"]+)`)
 	for _, list := range lists {
 		page := e.Do(http.MethodGet, list, nil, server.Cookie(c))
@@ -57,24 +57,24 @@ func TestDialogs_EveryStepOfAChangeHasTheMarkedPart(t *testing.T) {
 		form   []string
 		status int
 	}{
-		"flag review":      {"/admin/features", []string{"key", "quiz", "enabled", "on", "android", "on", "min_android", "0.0.0", "min_ios", "0.0.0", "percent", "50"}, 200},
-		"flag refused":     {"/admin/features", []string{"key", "quiz", "min_android", "0.0.0", "min_ios", "0.0.0", "percent", "500"}, 400},
-		"listed user":      {"/admin/features/users", []string{"key", "quiz", "email", "ash.ketchum@example.com"}, 200},
-		"unknown email":    {"/admin/features/users", []string{"key", "quiz", "email", "nobody@example.com"}, 404},
-		"credit review":    {"/admin/credit", []string{"user_id", seed.FlagUser, "operation", "add", "amount", "5", "note", "gift"}, 200},
-		"credit refused":   {"/admin/credit", []string{"user_id", seed.FlagUser, "operation", "add", "amount", "0", "note", "gift"}, 400},
-		"app review":       {"/admin/app", []string{"platform", "android", "min", "1.0.0", "latest", "", "url", ""}, 200},
-		"app refused":      {"/admin/app", []string{"platform", "android", "min", "x", "latest", "", "url", ""}, 400},
-		"card review":      {"/admin/cards", []string{"id", "1", "operation", "topup", "amount", "1000"}, 200},
-		"card refused":     {"/admin/cards", []string{"id", "1", "operation", "topup", "amount", "0"}, 400},
-		"reward stock":     {"/admin/rewards/stock", []string{"id", "1", "operation", "add", "amount", "2"}, 200},
-		"reward too low":   {"/admin/rewards/stock", []string{"id", "1", "operation", "remove", "amount", "9"}, 400},
-		"reward switch":    {"/admin/rewards/switch", []string{"id", "1", "to", "on"}, 200},
-		"reward edit":      {"/admin/rewards/edit", []string{"id", "1", "name", "Zard", "rarity", "rare", "price", "300"}, 200},
-		"quiz switch":      {"/admin/quizzes/switch", []string{"id", quizID, "to", "on"}, 200},
-		"test account":     {"/admin/subscriptions", []string{"user", seed.FlagUser, "value", "on"}, 200},
-		"refund review":    {"/admin/transactions", []string{"id", seed.SaleA}, 200},
-		"segment deletion": {"/admin/segments/delete", []string{"id", "1"}, 200},
+		"flag review":      {"/admin/release/flags", []string{"key", "quiz", "enabled", "on", "android", "on", "min_android", "0.0.0", "min_ios", "0.0.0", "percent", "50"}, 200},
+		"flag refused":     {"/admin/release/flags", []string{"key", "quiz", "min_android", "0.0.0", "min_ios", "0.0.0", "percent", "500"}, 400},
+		"listed user":      {"/admin/release/flags/users", []string{"key", "quiz", "email", "ash.ketchum@example.com"}, 200},
+		"unknown email":    {"/admin/release/flags/users", []string{"key", "quiz", "email", "nobody@example.com"}, 404},
+		"credit review":    {"/admin/money/credit", []string{"user_id", seed.FlagUser, "operation", "add", "amount", "5", "note", "gift"}, 200},
+		"credit refused":   {"/admin/money/credit", []string{"user_id", seed.FlagUser, "operation", "add", "amount", "0", "note", "gift"}, 400},
+		"app review":       {"/admin/release/app-versions", []string{"platform", "android", "min", "1.0.0", "latest", "", "url", ""}, 200},
+		"app refused":      {"/admin/release/app-versions", []string{"platform", "android", "min", "x", "latest", "", "url", ""}, 400},
+		"card review":      {"/admin/money/cards", []string{"id", "1", "operation", "topup", "amount", "1000"}, 200},
+		"card refused":     {"/admin/money/cards", []string{"id", "1", "operation", "topup", "amount", "0"}, 400},
+		"reward stock":     {"/admin/operations/rewards/stock", []string{"id", "1", "operation", "add", "amount", "2"}, 200},
+		"reward too low":   {"/admin/operations/rewards/stock", []string{"id", "1", "operation", "remove", "amount", "9"}, 400},
+		"reward switch":    {"/admin/operations/rewards/switch", []string{"id", "1", "to", "on"}, 200},
+		"reward edit":      {"/admin/operations/rewards/edit", []string{"id", "1", "name", "Zard", "rarity", "rare", "price", "300"}, 200},
+		"quiz switch":      {"/admin/operations/quizzes/switch", []string{"id", quizID, "to", "on"}, 200},
+		"test account":     {"/admin/money/subscriptions", []string{"user", seed.FlagUser, "value", "on"}, 200},
+		"refund review":    {"/admin/money/transactions", []string{"id", seed.SaleA}, 200},
+		"segment deletion": {"/admin/crm/segments/delete", []string{"id", "1"}, 200},
 	} {
 		form := url.Values{"csrf": {token}}
 		for i := 0; i < len(step.form); i += 2 {
@@ -96,8 +96,8 @@ func TestDialogs_EverythingMarkedStillWorksAsAPage(t *testing.T) {
 	c := e.Login(t)
 	seed.Dialogs(t, e, c)
 	marked := regexp.MustCompile(`<(a|form)\b[^>]*\sdata-dialog[\s>][^>]*`)
-	for _, path := range []string{"/admin/features", "/admin/features?key=quiz", "/admin/app", "/admin/quizzes", "/admin/rewards", "/admin/rewards?id=1",
-		"/admin/cards?id=1", "/admin/transactions?id=" + seed.SaleA, "/admin/subscriptions?user=" + seed.FlagUser, "/admin/credit?user=" + seed.FlagUser, "/admin/segments"} {
+	for _, path := range []string{"/admin/release/flags", "/admin/release/flags?key=quiz", "/admin/release/app-versions", "/admin/operations/quizzes", "/admin/operations/rewards", "/admin/operations/rewards?id=1",
+		"/admin/money/cards?id=1", "/admin/money/transactions?id=" + seed.SaleA, "/admin/money/subscriptions?user=" + seed.FlagUser, "/admin/money/credit?user=" + seed.FlagUser, "/admin/crm/segments"} {
 		body := e.Get(t, c, path)
 		found := marked.FindAllString(body, -1)
 		if len(found) == 0 {

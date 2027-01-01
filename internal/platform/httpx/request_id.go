@@ -23,7 +23,7 @@ func RequestIDFrom(ctx context.Context) string {
 // RequestID generates a fresh id per request (a client supplied one is never
 // trusted), stores it in the context and sets X-Request-Id on the response.
 //
-// Khi app báo lỗi, lấy X-Request-Id trong response rồi tìm đúng id đó ở /admin/logs để thấy log của request ấy.
+// Khi app báo lỗi, lấy X-Request-Id trong response rồi tìm đúng id đó ở /admin/monitor/logs để thấy log của request ấy.
 func RequestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := newRequestID()

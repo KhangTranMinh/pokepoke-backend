@@ -39,7 +39,7 @@ func TestOverview_NavigationAndLogoutFormAreProtected(t *testing.T) {
 	e := server.NewEnv(t)
 	c := e.Login(t)
 	body := e.Get(t, c, "/admin")
-	server.MustContain(t, body, `href="/admin/devices"`, `href="/admin/push"`, `href="/admin/logs"`, `<form method="post" action="/admin/logout"`)
+	server.MustContain(t, body, `href="/admin/operations/devices"`, `href="/admin/monitor/push"`, `href="/admin/monitor/logs"`, `<form method="post" action="/admin/logout"`)
 	if strings.Contains(body, `href="/admin/logout"`) {
 		t.Error("logout must be a POST form, not a link")
 	}

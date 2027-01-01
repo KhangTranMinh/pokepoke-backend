@@ -1,6 +1,6 @@
 package quiz
 
-// Tạo nhiều quiz một lần từ /admin/quizzes. Quiz tạo hàng loạt luôn ở trạng thái tắt, chờ duyệt.
+// Tạo nhiều quiz một lần từ /admin/operations/quizzes. Quiz tạo hàng loạt luôn ở trạng thái tắt, chờ duyệt.
 
 import (
 	"context"
