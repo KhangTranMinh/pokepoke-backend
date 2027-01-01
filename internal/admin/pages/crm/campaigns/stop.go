@@ -43,6 +43,6 @@ func (h *Page) postStopApply(w http.ResponseWriter, r *http.Request) {
 	}
 	done := map[string]string{"on": "stopped", "off": "released"}[to]
 	h.runCampaign(w, r, done, func(ctx context.Context) error {
-		return h.svc.SetStopped(ctx, to == "on", h.Username)
+		return h.svc.SetStopped(ctx, to == "on", h.Actor(ctx))
 	}, campaignRefusal)
 }

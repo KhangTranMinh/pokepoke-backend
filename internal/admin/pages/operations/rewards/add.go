@@ -142,7 +142,7 @@ func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 	if !first {
 		done = "duplicate"
 	} else {
-		h.Log.InfoContext(r.Context(), "admin: reward added", "requestId", httpx.RequestIDFrom(r.Context()), "actor", h.Username,
+		h.Log.InfoContext(r.Context(), "admin: reward added", "requestId", httpx.RequestIDFrom(r.Context()), "actor", h.Actor(r.Context()),
 			"rewardId", id, "card", n.cardID, "price", n.details.Price, "stock", n.stock)
 	}
 	redirectReward(w, r, id, done)

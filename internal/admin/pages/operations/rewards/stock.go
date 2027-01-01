@@ -111,7 +111,7 @@ func (h *Page) postStockApply(w http.ResponseWriter, r *http.Request) {
 		done = "duplicate"
 	} else {
 		stock, _ := res.(int64)
-		h.Log.InfoContext(r.Context(), "admin: reward stock changed", "requestId", httpx.RequestIDFrom(r.Context()), "actor", h.Username,
+		h.Log.InfoContext(r.Context(), "admin: reward stock changed", "requestId", httpx.RequestIDFrom(r.Context()), "actor", h.Actor(r.Context()),
 			"rewardId", c.reward.ID, "delta", c.delta(), "stock", stock)
 	}
 	redirectReward(w, r, c.reward.ID, done)

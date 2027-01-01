@@ -93,7 +93,7 @@ func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 	}
 	res, first, err := h.runs.Do(r.Context(), t.Line.ID+":"+nonce, func() (any, error) {
 		ctx := context.WithoutCancel(r.Context()) // a double click cancels the first request
-		return h.svc.Refund(ctx, t.Line.ID, h.Username, httpx.RequestIDFrom(ctx))
+		return h.svc.Refund(ctx, t.Line.ID, h.Actor(ctx), httpx.RequestIDFrom(ctx))
 	})
 	var short *ledger.InsufficientError
 	msg := ""

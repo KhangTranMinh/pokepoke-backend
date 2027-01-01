@@ -148,9 +148,9 @@ func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), time.Minute)
 		defer cancel()
 		rid := httpx.RequestIDFrom(ctx)
-		saved, err := h.svc.Save(ctx, segment.Change{ID: id, Revision: revision, Name: name, Definition: def, Actor: h.Username, RequestID: rid})
+		saved, err := h.svc.Save(ctx, segment.Change{ID: id, Revision: revision, Name: name, Definition: def, Actor: h.Actor(ctx), RequestID: rid})
 		if err == nil {
-			h.Log.InfoContext(ctx, "admin: segment saved", "requestId", rid, "actor", h.Username, "segmentId", saved)
+			h.Log.InfoContext(ctx, "admin: segment saved", "requestId", rid, "actor", h.Actor(ctx), "segmentId", saved)
 		}
 		return saved, err
 	})

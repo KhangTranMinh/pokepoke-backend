@@ -120,7 +120,7 @@ func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.runCampaign(w, r, "saved", func(ctx context.Context) error {
-		_, err := h.svc.Save(ctx, campaign.Change{ID: f.ID, Revision: f.Revision, Definition: d, Actor: h.Username})
+		_, err := h.svc.Save(ctx, campaign.Change{ID: f.ID, Revision: f.Revision, Definition: d, Actor: h.Actor(ctx)})
 		return err
 	}, func(err error) (int, string) {
 		switch {

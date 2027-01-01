@@ -124,6 +124,7 @@ Schema thật nằm ở [`internal/platform/db/migrations/`](../internal/platfor
 | `018` | cột `demo` ở `users`, `events`, `client_installations` | Dữ liệu giả ở local / dev |
 | `019` | `segments`, `segment_history` | Nhóm user |
 | `020`, `021` | `campaigns`, `campaign_entries`, `campaign_messages`, `campaign_push_deliveries`, `message_preferences`, `device_tokens`, `crm_state` | Chiến dịch |
+| `025` | `admin_staff` | Tài khoản nhân viên của `/admin` |
 
 `022`, `023` chỉ sửa dữ liệu (đổi deeplink và tên cờ). Ràng buộc quan trọng của các bảng Phase 3: §13.2.
 
@@ -330,9 +331,11 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 **Log gần nhất** (`internal/platform/monitor/logbuf`): `slog.Handler` bọc handler JSON hiện có, ghi thêm mỗi record vào ring buffer **2.000 dòng** trong RAM (mất khi restart; lịch sử đầy đủ vẫn ở `journalctl`). Lý do không đọc journald: user của backend không có quyền đọc journal, cấp quyền thì đọc được log của cả máy. Log vốn không chứa secret (§7.7) nên hiển thị được nguyên văn. (B19) Request `/admin` và `/admin/*` có status < 400 **không** ghi log `request` (trang Tổng quan tự tải lại 30 s sẽ đẩy log thật khỏi buffer); 4xx / 5xx và log sự kiện của dashboard vẫn ghi, Caddy access log vẫn có mọi request.
 
 **Đăng nhập** (`internal/admin/auth`):
-- Một tài khoản: `ADMIN_USERNAME` (mặc định `admin`) + `ADMIN_PASSWORD_HASH` (bcrypt, tạo bằng `deploy/scripts/secrets/secrets.sh gen-admin <env>` trên Mac, deploy.md §6b). `ADMIN_PASSWORD_HASH` rỗng → mọi path `/admin*` trả 404 (tắt dashboard). Chưa có phân quyền.
+- **Tài khoản admin**, vào mọi khu: `ADMIN_USERNAME` (mặc định `admin`) + `ADMIN_PASSWORD_HASH` (bcrypt, tạo bằng `deploy/scripts/secrets/secrets.sh gen-admin <env>` trên Mac, deploy.md §6b). `ADMIN_PASSWORD_HASH` rỗng → mọi path `/admin*` trả 404 (tắt dashboard).
+- **Tài khoản nhân viên** (`internal/admin/staff`, bảng `admin_staff`), mỗi tài khoản một khu, được xem và sửa mọi thứ trong khu đó. Chỉ tài khoản admin thấy `/admin/staff` để tạo, đổi mật khẩu, xóa; đổi mật khẩu hoặc xóa thì phiên đang mở bị ngắt ngay. Mật khẩu 8–72 byte, lưu bcrypt (cost 12), không hiện lại.
+- Chặn quyền ở một chỗ (`Guard.Authed`), theo đường dẫn của route: `/admin/<khu>/...` cần đúng khu, ngoài các khu thì chỉ admin; sai → `403`. Lịch sử và log ghi username của người đang đăng nhập.
 - `GET /admin/login` (form) · `POST /admin/login` (form `username`, `password`; so sánh bằng `bcrypt.CompareHashAndPassword`, username so sánh hằng thời gian; sai → cùng thông báo cho sai username / mật khẩu) · `POST /admin/logout`.
-- Phiên: token ngẫu nhiên 32 byte trong cookie `pp_admin` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/admin`), lưu **trong RAM** (map token-hash → hạn), hạn 12 giờ tuyệt đối. Restart = đăng xuất hết (chấp nhận được với một admin).
+- Phiên: token ngẫu nhiên 32 byte trong cookie `pp_admin` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/admin`), lưu **trong RAM** (map token-hash → hạn), hạn 12 giờ tuyệt đối. Restart = đăng xuất hết (chấp nhận được).
 - Rate limit `POST /admin/login`: 5 / phút / IP (cùng cách lấy IP §7.7) → `429`. Log mỗi lần đăng nhập thành công / thất bại (không log mật khẩu).
 - Mọi trang `/admin*` (trừ login): chưa đăng nhập → 303 về `/admin/login`. Header: `Cache-Control: no-store` (riêng `/admin/static/*`: `public, max-age=31536000, immutable`, trang liên kết bằng `?v=<version>`), `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'`, `Referrer-Policy: same-origin`. Form POST chỉ nhận khi `Origin` (nếu có) trùng `PUBLIC_BASE_URL`, hoặc `Origin: null` kèm `Sec-Fetch-Site: same-origin` (chống CSRF thêm cho `SameSite`).
 
@@ -342,7 +345,7 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 
 Danh sách mà hành động duy nhất của một dòng là mở đúng thứ link tên đã mở thì **không có cột Actions** (B46): flags, quizzes, rewards, test cards, transactions, subscriptions.
 
-**Khu và menu** (B44, chia khu 2027-01-01): trang chia theo **ai dùng**, khai một chỗ ở `internal/admin/sharedui/menu/menu.go`. Đăng nhập xong vào `/admin` (trang chọn khu, `internal/admin/home`); sidebar trái chỉ hiện trang của khu đang mở; header có link sang khu khác. `/admin/<khu>` chuyển tới trang đầu của khu. Vẫn một tài khoản và một phiên cho mọi khu, chưa phân quyền. Trang mới = một thư mục `pages/<khu>/<trang>/` + một dòng menu + một dòng ở `admin.go`; test `tests/structure_test.go` báo lỗi khi thư mục và menu lệch nhau hoặc một trang import trang khác (B45):
+**Khu và menu** (B44, chia khu 2027-01-01): trang chia theo **ai dùng**, khai một chỗ ở `internal/admin/sharedui/menu/menu.go`. Đăng nhập xong vào `/admin` (trang chọn khu, `internal/admin/home`); sidebar trái chỉ hiện trang của khu đang mở; header có link sang khu khác. `/admin/<khu>` chuyển tới trang đầu của khu. Tài khoản admin vào mọi khu, tài khoản nhân viên vào thẳng khu của mình (mục Đăng nhập ở trên). Trang mới = một thư mục `pages/<khu>/<trang>/` + một dòng menu + một dòng ở `admin.go`; test `tests/structure_test.go` báo lỗi khi thư mục và menu lệch nhau hoặc một trang import trang khác (B45):
 
 | Khu | Ai dùng | Trang |
 |---|---|---|
@@ -367,6 +370,7 @@ Header một hàng mảnh (tên, nhãn env, các khu, Log out) với dải màu 
 | Path | Nội dung |
 |---|---|
 | `/admin` | **Chọn khu**: năm khu và trang của từng khu, không đọc dữ liệu |
+| `/admin/staff` | **Staff** (chỉ admin): danh sách tài khoản nhân viên, tạo, đổi mật khẩu, xóa |
 | `/admin/monitor/overview` | **Tổng quan**: env, version (commit), thời điểm khởi động / uptime, DB (kích thước file, `/health/ready`), catalog (số Pokémon, lần sync cuối), ảnh (cached / pending / missing), bảng job nền (jobstatus), số thiết bị hoạt động 24 giờ / 7 ngày, push 24 giờ (sent / failed). (B23) Mục **App versions**: phiên bản tối thiểu / mới nhất / link cập nhật của từng nền tảng (sửa ở `/admin/release/app-versions`, B24). (B21) Mục **Machine**: bộ nhớ máy (`/proc/meminfo`, cảnh báo khi available < 15 %), đĩa chứa DB (`statfs`, cảnh báo < 15 %, nghiêm trọng < 5 %), bản backup gần nhất (đọc `BACKUP_STATUS_FILE`; cảnh báo > 26 giờ, lỗi > 50 giờ hoặc file thiếu / hỏng / integrity khác `ok`), process (RSS, heap, Go `Sys`, goroutine, GC); không đọc được → "unknown". Tự làm mới mỗi 30 giây (`<meta http-equiv="refresh">`) |
 | `/admin/operations/devices` | **Thiết bị** (heartbeat client): đếm theo nền tảng × flavor × phiên bản trong 24 giờ / 7 ngày / 30 ngày; bảng các bản cài (lọc `platform`, `flavor`; sắp theo `last_seen_at`): model, OS, phiên bản, ngôn ngữ, push bật / tắt, đã đăng nhập (chỉ hiện có / không, không hiện email), lần đầu / gần nhất; (B23) bản cài có phiên bản thấp hơn mức tối thiểu mang nhãn "below min" |
 | `/admin/operations/users` | **Users** (B22, tab riêng để Tổng quan không quá dài): tổng user, user mới 24 giờ / 7 ngày / 30 ngày, phiên còn hạn và user đang đăng nhập (`sessions.expires_at`), tổng favourite, user có ≥ 1 favourite, trung bình mỗi user; top 10 Pokémon được thích (id, tên, số user); biểu đồ 30 ngày (ngày UTC) user mới (`users.created_at`) và bản cài mới (`client_installations.first_seen_at`). Không hiện tên / email. Không có lịch sử thiết bị hoạt động theo ngày (chỉ lưu `last_seen_at`), không thêm bảng / migration |

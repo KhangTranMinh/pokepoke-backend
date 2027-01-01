@@ -74,7 +74,7 @@ func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 	}
 	res, first, err := h.runs.Do(r.Context(), u.ID+":"+nonce, func() (any, error) {
 		ctx := context.WithoutCancel(r.Context()) // a double click cancels the first request
-		return h.svc.SetTestAccount(ctx, u.ID, on, h.Username, httpx.RequestIDFrom(ctx))
+		return h.svc.SetTestAccount(ctx, u.ID, on, h.Actor(ctx), httpx.RequestIDFrom(ctx))
 	})
 	if err != nil {
 		h.subscriptionsFailed(w, r, err)

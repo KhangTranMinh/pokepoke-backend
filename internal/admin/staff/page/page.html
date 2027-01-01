@@ -1,0 +1,74 @@
+{{define "content"}}
+{{with .Data}}
+<div class="page-head">
+  <h1>Staff accounts</h1>
+  <p class="subtitle">Each account opens one area and can read and change everything in it. Only your admin account opens every area and sees this page.</p>
+</div>
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{if .Problem}}<p class="banner" role="alert">Not saved: {{.Problem}}.</p>{{end}}
+
+{{if .Edit}}
+<p class="back"><a href="/admin/staff">&larr; All accounts</a></p>
+{{with .Edit}}
+<h2>{{.Username}} <small class="muted">{{.Area}}</small></h2>
+<div class="app-forms">
+  <section class="card app-card" aria-labelledby="h-password">
+    <h3 id="h-password">New password</h3>
+    <form method="post" action="/admin/staff/password" class="app-form">
+      <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+      <input type="hidden" name="username" value="{{.Username}}">
+      <label>Password ({{$.Data.Min}} to {{$.Data.Max}} characters)
+        <input name="password" type="password" autocomplete="new-password" minlength="{{$.Data.Min}}" maxlength="{{$.Data.Max}}" required>
+      </label>
+      <div class="actions"><button type="submit">Change password</button></div>
+    </form>
+  </section>
+  <section class="card app-card" aria-labelledby="h-delete">
+    <h3 id="h-delete">Delete this account</h3>
+    <p class="muted">It is signed out at once. What it changed stays in the histories under its name.</p>
+    <form method="post" action="/admin/staff/delete" class="app-form">
+      <input type="hidden" name="csrf" value="{{$.Data.CSRF}}">
+      <input type="hidden" name="username" value="{{.Username}}">
+      <div class="actions"><button type="submit" class="danger">Delete {{.Username}}</button></div>
+    </form>
+  </section>
+</div>
+{{end}}
+
+{{else}}
+<div class="card flush">
+  <div class="scroll">
+    <table class="data">
+      <thead><tr><th scope="col">Username</th><th scope="col">Area</th><th scope="col">Created</th><th scope="col">By</th></tr></thead>
+      <tbody>
+      {{range .Rows}}
+      <tr><td><a href="/admin/staff/edit?user={{.Username}}">{{.Username}}</a></td><td>{{.Area}}</td><td class="nowrap">{{abs .CreatedAt}}</td><td>{{.CreatedBy}}</td></tr>
+      {{else}}
+      <tr><td colspan="4" class="empty">No accounts yet.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<h2>Add an account</h2>
+<div class="app-forms">
+  <section class="card app-card">
+    <form method="post" action="/admin/staff" class="app-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>Username
+        <input name="username" value="{{.Username}}" autocomplete="off" minlength="3" maxlength="32" required>
+      </label>
+      <label>Area
+        <select name="area" required><option value="">(choose)</option>{{$area := .Area}}{{range .Areas}}<option value="{{.Dir}}"{{if eq .Dir $area}} selected{{end}}>{{.Title}}</option>{{end}}</select>
+      </label>
+      <label>Password ({{.Min}} to {{.Max}} characters)
+        <input name="password" type="password" autocomplete="new-password" minlength="{{.Min}}" maxlength="{{.Max}}" required>
+      </label>
+      <div class="actions"><button type="submit">Create account</button></div>
+    </form>
+  </section>
+</div>
+{{end}}
+{{end}}
+{{end}}

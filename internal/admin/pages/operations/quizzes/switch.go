@@ -69,7 +69,7 @@ func (h *Page) postSwitch(apply bool) http.HandlerFunc {
 				return
 			}
 		}
-		h.Log.InfoContext(r.Context(), "admin: quizzes switched", "requestId", httpx.RequestIDFrom(r.Context()), "actor", h.Username, "to", to, "quizIds", targets)
+		h.Log.InfoContext(r.Context(), "admin: quizzes switched", "requestId", httpx.RequestIDFrom(r.Context()), "actor", h.Actor(r.Context()), "to", to, "quizIds", targets)
 		sep := "?"
 		if strings.Contains(back, "?") {
 			sep = "&"

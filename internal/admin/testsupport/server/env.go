@@ -12,6 +12,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/staff"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/testsupport/fakes"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/chatbot"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/crm/campaign"
@@ -128,6 +129,7 @@ func NewEnv(t *testing.T, mutate ...func(*admin.Config)) *Env {
 		Chatbot:       engine,
 		ChatbotCost:   1,
 		ChatbotStats:  chatbot.NewService(engine, d, credits, events.NewService(d, clk), 1, clk),
+		Staff:         staff.NewService(d, "admin", clk, logger),
 		Username:      "admin", PasswordHash: HashOf(t, TestPass), Env: "dev", Version: "abc1234",
 		BaseURL: BaseURL + "/", DBPath: path, StartedAt: clk.Now().Add(-90 * time.Minute),
 		PushTopics: []admin.Topic{{Name: "random-pokemon-dev", Interval: 12 * time.Hour}},

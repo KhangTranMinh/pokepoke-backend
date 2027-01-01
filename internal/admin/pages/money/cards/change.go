@@ -112,9 +112,9 @@ func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithoutCancel(r.Context()) // a double click cancels the first request
 		rid := httpx.RequestIDFrom(ctx)
 		if c.op == cardReset {
-			return h.svc.Reset(ctx, c.card.ID, nonce, h.Username, rid)
+			return h.svc.Reset(ctx, c.card.ID, nonce, h.Actor(ctx), rid)
 		}
-		return h.svc.TopUp(ctx, c.card.ID, c.amount, nonce, h.Username, rid)
+		return h.svc.TopUp(ctx, c.card.ID, c.amount, nonce, h.Actor(ctx), rid)
 	})
 	switch {
 	case errors.Is(err, payment.ErrBalanceLimit):
