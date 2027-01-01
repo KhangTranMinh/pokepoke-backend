@@ -75,7 +75,7 @@ func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rid := httpx.RequestIDFrom(r.Context())
-	if _, err := h.apps.Save(r.Context(), platform, s, h.Username, rid); err != nil {
+	if _, err := h.apps.Save(r.Context(), platform, s, h.Actor(r.Context()), rid); err != nil {
 		h.Log.ErrorContext(r.Context(), "admin: save app config failed", "requestId", rid, "platform", platform, "error", err)
 		http.Error(w, "could not save, nothing was changed (see the log page)", http.StatusInternalServerError)
 		return

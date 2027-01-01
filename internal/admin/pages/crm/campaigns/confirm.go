@@ -67,7 +67,7 @@ func (h *Page) runCampaign(w http.ResponseWriter, r *http.Request, done string, 
 		defer cancel()
 		err := work(ctx)
 		if err == nil {
-			h.Log.InfoContext(ctx, "admin: campaign "+done, "requestId", httpx.RequestIDFrom(ctx), "actor", h.Username, "campaignId", r.PostFormValue("id"))
+			h.Log.InfoContext(ctx, "admin: campaign "+done, "requestId", httpx.RequestIDFrom(ctx), "actor", h.Actor(ctx), "campaignId", r.PostFormValue("id"))
 		}
 		return nil, err
 	})

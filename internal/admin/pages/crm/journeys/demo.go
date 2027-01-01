@@ -86,10 +86,10 @@ func (h *Page) postDemoApply(remove bool) http.HandlerFunc {
 			defer cancel()
 			rid := httpx.RequestIDFrom(ctx)
 			if remove {
-				h.Log.InfoContext(ctx, "admin: removing demo data", "requestId", rid, "actor", h.Username)
+				h.Log.InfoContext(ctx, "admin: removing demo data", "requestId", rid, "actor", h.Actor(ctx))
 				return nil, h.svc.RemoveDemo(ctx)
 			}
-			h.Log.InfoContext(ctx, "admin: making demo data", "requestId", rid, "actor", h.Username, "users", users)
+			h.Log.InfoContext(ctx, "admin: making demo data", "requestId", rid, "actor", h.Actor(ctx), "users", users)
 			return h.svc.GenerateDemo(ctx, users)
 		})
 		done := "made"

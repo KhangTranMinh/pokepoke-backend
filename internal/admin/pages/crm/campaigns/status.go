@@ -55,6 +55,6 @@ func (h *Page) postStatusApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.runCampaign(w, r, a.Done, func(ctx context.Context) error {
-		return h.svc.SetStatus(ctx, id, revision, action, h.Username)
+		return h.svc.SetStatus(ctx, id, revision, action, h.Actor(ctx))
 	}, campaignRefusal)
 }

@@ -38,12 +38,11 @@ type Handle func(pattern string, h http.HandlerFunc)
 
 // Config is what every page gets.
 type Config struct {
-	Env      string
-	Version  string
-	Username string // the actor of writes
-	Clock    clock.Clock
-	Log      *slog.Logger
-	Session  Session
+	Env     string
+	Version string
+	Clock   clock.Clock
+	Log     *slog.Logger
+	Session Session
 }
 
 // Site makes the screens of the pages.

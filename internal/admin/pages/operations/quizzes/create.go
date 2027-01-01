@@ -158,7 +158,7 @@ func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 	if !first {
 		done = "duplicate"
 	} else {
-		h.Log.InfoContext(r.Context(), "admin: quiz created", "requestId", httpx.RequestIDFrom(r.Context()), "actor", h.Username, "quizId", id)
+		h.Log.InfoContext(r.Context(), "admin: quiz created", "requestId", httpx.RequestIDFrom(r.Context()), "actor", h.Actor(r.Context()), "quizId", id)
 	}
 	http.Redirect(w, r, menu.PathQuizzes+"?"+url.Values{"id": {strconv.FormatInt(id, 10)}, "done": {done}}.Encode(), http.StatusSeeOther)
 }

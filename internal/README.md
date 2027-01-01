@@ -71,14 +71,15 @@ Chỉ người vận hành mở bằng trình duyệt; app không gọi. Đọc 
 | Package | Làm gì |
 |---|---|
 | `admin` | Chỉ nối dây: dựng các trang, đăng ký route |
-| `admin/auth` | Đăng nhập, phiên, CSRF |
+| `admin/auth` | Đăng nhập, phiên, CSRF, chặn khu không được phép |
+| `admin/staff` | Tài khoản theo khu: service và trang quản lý `/admin/staff` |
 | `admin/sharedui` | Khung trang (layout, `Screen`); phần dùng chung theo loại: `menu/`, `table/`, `form/`, `widget/`, `format/` |
 | `admin/home` | Trang đầu sau khi đăng nhập: chọn khu |
 | `admin/pages/<khu>/<trang>` | Mỗi trang một package (Go, `*.html`, test); trang không import trang khác |
 | `admin/tests` | Test nhìn cả dashboard (menu, hộp thoại, cấu trúc) |
 | `admin/testsupport/*` | Đồ dùng cho test: dựng server, dữ liệu mẫu, bản giả |
 
-Năm khu, chia theo ai dùng (sau này phân quyền theo khu):
+Năm khu, chia theo ai dùng (mỗi tài khoản nhân viên vào đúng một khu):
 
 | Khu | Để làm gì |
 |---|---|

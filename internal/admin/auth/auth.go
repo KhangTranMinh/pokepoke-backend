@@ -1,5 +1,5 @@
-// Package auth is the sign-in of /admin: one account, in-memory sessions, the
-// session cookie, the login rate limit, CSRF tokens and the security headers.
+// Package auth is the sign-in of /admin: the account of the environment file and
+// the staff accounts, what each may open, in-memory sessions, the session cookie, the login rate limit, CSRF tokens and the security headers.
 // It knows no page.
 package auth
 
@@ -7,6 +7,7 @@ package auth
 // khác kích hoạt, nên cần chống CSRF (sameOrigin, CSRFToken). App tự gắn header nên không gặp vấn đề này.
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
 
@@ -45,6 +47,12 @@ type Config struct {
 	TrustProxy   bool
 	Clock        clock.Clock
 	Log          *slog.Logger
+	Staff        Staff
+}
+
+// Staff finds the accounts of one area (implemented by *staff.Service).
+type Staff interface {
+	Find(ctx context.Context, username string) (db.Staff, bool, error)
 }
 
 // Guard keeps the sessions and protects the pages (implements sharedui.Session).
@@ -124,21 +132,39 @@ func (g *Guard) sameOrigin(r *http.Request) bool {
 	return true
 }
 
-// Authed redirects to the login page unless the request carries a live session.
-func (g *Guard) Authed(next http.HandlerFunc) http.HandlerFunc {
+// Authed redirects to the login page unless the request carries a live session,
+// and refuses an account that may not open the route at path.
+func (g *Guard) Authed(path string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !g.LoggedIn(r) {
+		who, ok := g.identity(r)
+		if !ok {
 			http.Redirect(w, r, loginPath, http.StatusSeeOther)
 			return
 		}
-		next(w, r)
+		if !who.MayOpen(path) {
+			g.cfg.Log.WarnContext(r.Context(), "admin: area refused", "requestId", httpx.RequestIDFrom(r.Context()), "username", who.Username, "path", path)
+			http.Error(w, "your account can not open this page", http.StatusForbidden)
+			return
+		}
+		next(w, r.WithContext(sharedui.WithIdentity(r.Context(), who)))
 	}
 }
 
+func (g *Guard) identity(r *http.Request) (sharedui.Identity, bool) {
+	c, err := r.Cookie(CookieName)
+	if err != nil {
+		return sharedui.Identity{}, false
+	}
+	return g.sessions.find(c.Value)
+}
+
+// SignOut ends every session of an account.
+func (g *Guard) SignOut(username string) { g.sessions.deleteOf(username) }
+
 // LoggedIn reports whether the request carries a live session.
 func (g *Guard) LoggedIn(r *http.Request) bool {
-	c, err := r.Cookie(CookieName)
-	return err == nil && g.sessions.valid(c.Value)
+	_, ok := g.identity(r)
+	return ok
 }
 
 func (g *Guard) page(r *http.Request) sharedui.Data { return g.screen.View(r, "", nil) }
@@ -165,27 +191,50 @@ func (g *Guard) postLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, pass := r.PostFormValue("username"), r.PostFormValue("password")
-	// Both checks always run, so a wrong username costs the same as a wrong password.
-	sum := sha256.Sum256([]byte(user))
-	// So sánh thời gian cố định: `==` dừng ở ký tự sai đầu tiên, kẻ tấn công đo thời gian có thể đoán dần.
-	userOK := subtle.ConstantTimeCompare(sum[:], g.userSum[:]) == 1
-	passOK := bcrypt.CompareHashAndPassword([]byte(g.cfg.PasswordHash), []byte(pass)) == nil
-	if !userOK || !passOK {
+	who, ok, err := g.check(r.Context(), user, pass)
+	if err != nil {
+		g.cfg.Log.ErrorContext(r.Context(), "admin: read account failed", "requestId", rid, "error", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	if !ok {
 		g.cfg.Log.WarnContext(r.Context(), "admin login failed", "requestId", rid, "ip", ip)
 		p := g.page(r)
 		p.Error = "Invalid username or password."
 		g.screen.Render(w, r, http.StatusUnauthorized, p)
 		return
 	}
-	token, err := g.sessions.create()
+	token, err := g.sessions.create(who)
 	if err != nil {
 		g.cfg.Log.ErrorContext(r.Context(), "admin: create session failed", "requestId", rid, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	g.cfg.Log.InfoContext(r.Context(), "admin login ok", "requestId", rid, "ip", ip)
+	g.cfg.Log.InfoContext(r.Context(), "admin login ok", "requestId", rid, "ip", ip, "username", who.Username)
 	http.SetCookie(w, g.cookie(token, int(SessionTTL.Seconds())))
 	http.Redirect(w, r, "/admin", http.StatusSeeOther)
+}
+
+// check returns whose username and password these are. One bcrypt comparison
+// always runs, so an unknown username costs the same as a wrong password.
+func (g *Guard) check(ctx context.Context, user, pass string) (sharedui.Identity, bool, error) {
+	who, known, hash := sharedui.Identity{Username: g.cfg.Username, Full: true}, true, g.cfg.PasswordHash
+	sum := sha256.Sum256([]byte(user))
+	// So sánh thời gian cố định: `==` dừng ở ký tự sai đầu tiên, kẻ tấn công đo thời gian có thể đoán dần.
+	if subtle.ConstantTimeCompare(sum[:], g.userSum[:]) != 1 {
+		account, found, err := g.cfg.Staff.Find(ctx, user)
+		if err != nil {
+			return sharedui.Identity{}, false, err
+		}
+		who, known = sharedui.Identity{Username: account.Username, Area: account.Area}, found
+		if found {
+			hash = account.PasswordHash
+		}
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(pass)) != nil || !known {
+		return sharedui.Identity{}, false, nil
+	}
+	return who, true, nil
 }
 
 func (g *Guard) postLogout(w http.ResponseWriter, r *http.Request) {

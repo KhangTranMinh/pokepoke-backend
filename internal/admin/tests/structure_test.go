@@ -92,7 +92,7 @@ func TestStructure_OnlyTheWiringLiesBesideAdminGo(t *testing.T) {
 	for _, f := range files {
 		names = append(names, filepath.Base(f))
 	}
-	want := []string{"admin.go", "admin_test.go", "auth", "home", "pages", "sharedui", "tests", "testsupport"}
+	want := []string{"admin.go", "admin_test.go", "auth", "home", "pages", "sharedui", "staff", "tests", "testsupport"}
 	if !slices.Equal(names, want) {
 		t.Errorf("internal/admin holds %v, want %v: a page goes to pages/<area>/<page>/", names, want)
 	}
@@ -107,7 +107,7 @@ func TestStructure_OnlyTheScreenLiesInTheRootOfUI(t *testing.T) {
 	for _, f := range files {
 		names = append(names, filepath.Base(f))
 	}
-	want := []string{"form", "format", "funcs.go", "menu", "screen.go", "site.go", "static", "table", "templates", "widget"}
+	want := []string{"form", "format", "funcs.go", "identity.go", "menu", "screen.go", "site.go", "static", "table", "templates", "widget"}
 	if !slices.Equal(names, want) {
 		t.Errorf("internal/admin/sharedui holds %v, want %v: what pages put on a screen goes to the folder of its kind", names, want)
 	}

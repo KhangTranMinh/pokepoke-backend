@@ -14,9 +14,10 @@
   <a class="brand" href="/admin">Poke Poke <span class="brand-sub">admin</span></a>
   <span class="env-badge" title="Environment this dashboard shows">{{.Env}}</span>
   {{if .LoggedIn}}<nav class="areas" aria-label="Areas">
-    {{range areas}}<a href="{{.Path}}"{{if eq .Title $area.Title}} class="active" aria-current="true"{{end}}>{{.Title}}</a>{{end}}
+    {{range .Me.Areas}}<a href="{{.Path}}"{{if eq .Title $area.Title}} class="active" aria-current="true"{{end}}>{{.Title}}</a>{{end}}
   </nav>
-  <form method="post" action="/admin/logout" class="logout"><button type="submit" class="ghost small">Log out</button></form>{{end}}
+  {{if .Me.Full}}<a class="staff{{if eq .Active "staff"}} active{{end}}" href="/admin/staff">Staff</a>{{end}}
+  <form method="post" action="/admin/logout" class="logout"><span class="muted">{{.Me.Username}}</span> <button type="submit" class="ghost small">Log out</button></form>{{end}}
 </header>
 {{if $area.Title}}
 <nav class="side" aria-label="Pages of {{$area.Title}}">

@@ -70,9 +70,9 @@ func (h *Page) postDeleteApply(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), time.Minute)
 		defer cancel()
 		rid := httpx.RequestIDFrom(ctx)
-		err := h.svc.Delete(ctx, id, revision, h.Username, rid)
+		err := h.svc.Delete(ctx, id, revision, h.Actor(ctx), rid)
 		if err == nil {
-			h.Log.InfoContext(ctx, "admin: segment deleted", "requestId", rid, "actor", h.Username, "segmentId", id)
+			h.Log.InfoContext(ctx, "admin: segment deleted", "requestId", rid, "actor", h.Actor(ctx), "segmentId", id)
 		}
 		return nil, err
 	})

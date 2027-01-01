@@ -356,6 +356,8 @@ deploy/scripts/secrets/secrets.sh install pokepoke qa --restart
 
 Tắt `/admin` của một env: xóa dòng `ADMIN_PASSWORD_HASH` rồi `install --restart`.
 
+**Tài khoản nhân viên** (mỗi người một khu: Monitor, Operations, CRM, Release, Money): đăng nhập bằng tài khoản admin, mở **Staff** ở góc trên (`/admin/staff`), nhập username, chọn khu, đặt mật khẩu rồi **Create account**. Bấm username để đổi mật khẩu hoặc xóa; người đó bị đăng xuất ngay. Tài khoản nằm trong DB của từng env: tạo riêng ở dev, qa, prod; restore DB env khác thì tài khoản của env đó đi theo.
+
 ### 5.4. Đổi biến khác / key FCM
 
 Sửa file trên Mac (`open -e configs/credentials/pokepoke/dev/backend.env`, comment ở dòng riêng) hoặc chép đè `dev/fcm.json` (`chmod 600`), rồi `deploy/scripts/secrets/secrets.sh install pokepoke dev --restart`. **Đừng sửa thẳng trên VPS**: lần `install` sau sẽ ghi đè.

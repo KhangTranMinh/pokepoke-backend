@@ -5,9 +5,11 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"strconv"
 	"testing"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
 )
 
 // Creds is the login form.
@@ -54,4 +56,14 @@ func (e *Env) CSRF(t *testing.T, c *http.Cookie) string {
 		t.Fatal("no csrf field on the app page")
 	}
 	return m[1]
+}
+
+// LoginAs stores a staff account of area, with TestPass, and signs in with it.
+func (e *Env) LoginAs(t *testing.T, username, area string) *http.Cookie {
+	t.Helper()
+	ok, err := e.DB.CreateStaff(t.Context(), db.Staff{Username: username, Area: area, PasswordHash: HashOf(t, TestPass), CreatedAt: 1, CreatedBy: "admin"})
+	if err != nil || !ok {
+		t.Fatalf("create %s: %v %v", username, ok, err)
+	}
+	return SessionCookie(t, e.Do(http.MethodPost, "/admin/login", Creds(username, TestPass), IP("203.0.113."+strconv.Itoa(len(username)+len(area)))))
 }

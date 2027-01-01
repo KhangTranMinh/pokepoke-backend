@@ -52,6 +52,7 @@ type Data struct {
 	Env      string
 	Version  string
 	LoggedIn bool
+	Me       Identity  // who is signed in
 	Refresh  bool      // auto-refresh every 30 s
 	Error    string    // banner
 	Now      time.Time // from the injected Clock; base of relative times
@@ -60,7 +61,7 @@ type Data struct {
 
 // View is the Data of a page whose menu entry is active.
 func (s *Screen) View(r *http.Request, active string, data any) Data {
-	return Data{Active: active, Env: s.Env, Version: s.Version, LoggedIn: s.Session.LoggedIn(r), Now: s.Clock.Now(), Data: data}
+	return Data{Active: active, Env: s.Env, Version: s.Version, LoggedIn: s.Session.LoggedIn(r), Me: IdentityFrom(r.Context()), Now: s.Clock.Now(), Data: data}
 }
 
 // Render writes the page.

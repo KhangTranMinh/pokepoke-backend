@@ -35,6 +35,11 @@ func (p *Page) Routes(handle sharedui.Handle) {
 }
 
 func (p *Page) getPage(w http.ResponseWriter, r *http.Request) {
+	// An account of one area has nothing to choose.
+	if me := sharedui.IdentityFrom(r.Context()); !me.Full && len(me.Areas()) > 0 {
+		http.Redirect(w, r, me.Areas()[0].Path(), http.StatusSeeOther)
+		return
+	}
 	p.screen.Render(w, r, http.StatusOK, p.screen.View(r, "", nil))
 }
 

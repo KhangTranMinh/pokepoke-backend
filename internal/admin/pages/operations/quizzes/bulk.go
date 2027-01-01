@@ -119,7 +119,7 @@ func (h *Page) postBulkApply(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		h.Log.InfoContext(ctx, "admin: quizzes created", "requestId", httpx.RequestIDFrom(ctx), "actor", h.Username, "created", len(res.Created), "skipped", len(res.Skipped))
+		h.Log.InfoContext(ctx, "admin: quizzes created", "requestId", httpx.RequestIDFrom(ctx), "actor", h.Actor(ctx), "created", len(res.Created), "skipped", len(res.Skipped))
 		return res, nil
 	})
 	if err != nil {

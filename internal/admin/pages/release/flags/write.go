@@ -103,7 +103,7 @@ func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if _, err := h.flags.Save(r.Context(), d.Key, s, h.Username, httpx.RequestIDFrom(r.Context())); err != nil {
+	if _, err := h.flags.Save(r.Context(), d.Key, s, h.Actor(r.Context()), httpx.RequestIDFrom(r.Context())); err != nil {
 		h.saveFailed(w, r, d.Key, err)
 		return
 	}
@@ -171,7 +171,7 @@ func (h *Page) setFeatureUser(w http.ResponseWriter, r *http.Request, on bool, d
 	if !ok {
 		return
 	}
-	if _, err := h.flags.SetUser(r.Context(), d.Key, u.ID, on, h.Username, httpx.RequestIDFrom(r.Context())); err != nil {
+	if _, err := h.flags.SetUser(r.Context(), d.Key, u.ID, on, h.Actor(r.Context()), httpx.RequestIDFrom(r.Context())); err != nil {
 		h.saveFailed(w, r, d.Key, err)
 		return
 	}

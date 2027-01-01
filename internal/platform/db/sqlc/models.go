@@ -8,6 +8,14 @@ import (
 	"database/sql"
 )
 
+type AdminStaff struct {
+	Username     string
+	Area         string
+	PasswordHash string
+	CreatedAt    int64
+	CreatedBy    string
+}
+
 type AppConfig struct {
 	Platform      string
 	MinVersion    string

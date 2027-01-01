@@ -60,7 +60,7 @@ func (h *Page) postEdit(apply bool) http.HandlerFunc {
 			h.rewardFailed(w, r, err)
 			return
 		}
-		h.Log.InfoContext(r.Context(), "admin: reward changed", "requestId", httpx.RequestIDFrom(r.Context()), "actor", h.Username,
+		h.Log.InfoContext(r.Context(), "admin: reward changed", "requestId", httpx.RequestIDFrom(r.Context()), "actor", h.Actor(r.Context()),
 			"rewardId", s.ID, "rarity", d.Rarity, "price", d.Price)
 		redirectReward(w, r, s.ID, "saved")
 	}
@@ -95,7 +95,7 @@ func (h *Page) postSwitch(apply bool) http.HandlerFunc {
 			h.rewardFailed(w, r, err)
 			return
 		}
-		h.Log.InfoContext(r.Context(), "admin: reward switched", "requestId", httpx.RequestIDFrom(r.Context()), "actor", h.Username, "rewardId", s.ID, "to", to)
+		h.Log.InfoContext(r.Context(), "admin: reward switched", "requestId", httpx.RequestIDFrom(r.Context()), "actor", h.Actor(r.Context()), "rewardId", s.ID, "to", to)
 		redirectReward(w, r, s.ID, "saved")
 	}
 }

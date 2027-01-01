@@ -130,7 +130,7 @@ func (h *Page) postApply(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad form, start again from the account page", http.StatusBadRequest)
 		return
 	}
-	res, err := h.svc.Adjust(r.Context(), a.user.ID, a.amount, a.form.Note, nonce, h.Username, httpx.RequestIDFrom(r.Context()))
+	res, err := h.svc.Adjust(r.Context(), a.user.ID, a.amount, a.form.Note, nonce, h.Actor(r.Context()), httpx.RequestIDFrom(r.Context()))
 	var short *ledger.InsufficientError
 	switch {
 	case errors.As(err, &short):
