@@ -330,7 +330,7 @@ Mỗi môi trường có dashboard riêng ở `https://<tên miền của env>/a
 
 **Log gần nhất** (`internal/platform/monitor/logbuf`): `slog.Handler` bọc handler JSON hiện có, ghi thêm mỗi record vào ring buffer **2.000 dòng** trong RAM (mất khi restart; lịch sử đầy đủ vẫn ở `journalctl`). Lý do không đọc journald: user của backend không có quyền đọc journal, cấp quyền thì đọc được log của cả máy. Log vốn không chứa secret (§7.7) nên hiển thị được nguyên văn. (B19) Request `/admin` và `/admin/*` có status < 400 **không** ghi log `request` (trang Tổng quan tự tải lại 30 s sẽ đẩy log thật khỏi buffer); 4xx / 5xx và log sự kiện của dashboard vẫn ghi, Caddy access log vẫn có mọi request.
 
-**Đăng nhập** (`internal/admin/auth`):
+**Đăng nhập** (`internal/admin/auth`, form ở `pages/login`):
 - **Tài khoản admin**, vào mọi khu: `ADMIN_USERNAME` (mặc định `admin`) + `ADMIN_PASSWORD_HASH` (bcrypt, tạo bằng `deploy/scripts/secrets/secrets.sh gen-admin <env>` trên Mac, deploy.md §6b). `ADMIN_PASSWORD_HASH` rỗng → mọi path `/admin*` trả 404 (tắt dashboard).
 - **Tài khoản nhân viên** (`internal/admin/auth/staff_accounts.go`, trang `pages/staff`, bảng `admin_staff`), mỗi tài khoản một khu, được xem và sửa mọi thứ trong khu đó. Chỉ tài khoản admin thấy `/admin/staff` để tạo, đổi mật khẩu, xóa; đổi mật khẩu hoặc xóa thì phiên đang mở bị ngắt ngay. Mật khẩu 8–72 byte, lưu bcrypt (cost 12), không hiện lại.
 - Chặn quyền ở một chỗ (`Guard.Authed`), theo đường dẫn của route: `/admin/<khu>/...` cần đúng khu, ngoài các khu thì chỉ admin; sai → `403`. Lịch sử và log ghi username của người đang đăng nhập.

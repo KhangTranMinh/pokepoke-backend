@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/sharedui/menu"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
 
@@ -15,7 +16,7 @@ func (g *Guard) Authed(path string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		who, ok := g.identity(r)
 		if !ok {
-			http.Redirect(w, r, loginPath, http.StatusSeeOther)
+			http.Redirect(w, r, menu.PathLogin, http.StatusSeeOther)
 			return
 		}
 		if !who.MayOpen(path) {

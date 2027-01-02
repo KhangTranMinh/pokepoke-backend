@@ -5,7 +5,7 @@
 //
 //   - auth: sign-in, staff accounts, what each may open, CSRF, headers;
 //   - sharedui: layout, menu, formatting, dialogs, form helpers;
-//   - pages/home: the list of the areas; pages/staff: the staff accounts;
+//   - pages/login: the sign-in form; pages/home: the list of the areas; pages/staff: the staff accounts;
 //   - pages/<area>/<page>: one folder per page, with its templates and
 //     tests. A page declares what it needs and never imports another page.
 //
@@ -36,6 +36,7 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/journeys"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/crm/segments"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/home"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/login"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/money/cards"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/money/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/admin/pages/money/subscriptions"
@@ -185,6 +186,7 @@ type Handler struct {
 	guard  *auth.Guard
 	site   *sharedui.Site
 	routes []route
+	login  *login.Page
 }
 
 // Validate checks that hash is a usable bcrypt hash.
@@ -219,16 +221,17 @@ func NewHandler(cfg Config) (*Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := h.build(cfg); err != nil {
+	// The one page without Authed (see Register): it is how one gets in.
+	if h.login, err = login.NewPage(h.site, h.guard); err != nil {
 		return nil, err
 	}
-	if err := h.guard.Parse(h.site); err != nil {
+	if err := h.build(cfg); err != nil {
 		return nil, err
 	}
 	return h, nil
 }
 
-// build makes every page: one line each.
+// build makes every page behind the sign-in: one line each.
 func (h *Handler) build(cfg Config) error {
 	s := h.site
 	var errs []error
@@ -270,7 +273,7 @@ func (h *Handler) build(cfg Config) error {
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/static/style.css", h.guard.Secured(sharedui.Static("static/style.css", "text/css; charset=utf-8")))
 	mux.HandleFunc("GET /admin/static/admin.js", h.guard.Secured(sharedui.Static("static/admin.js", "text/javascript; charset=utf-8")))
-	h.guard.Routes(mux)
+	h.login.Routes(func(pattern string, fn http.HandlerFunc) { mux.HandleFunc(pattern, h.guard.Secured(fn)) })
 	for _, r := range h.routes {
 		_, path, _ := strings.Cut(r.pattern, " ")
 		mux.HandleFunc(r.pattern, h.guard.Secured(h.guard.Authed(path, r.handler)))

@@ -1,11 +1,12 @@
 package auth
 
-// Đăng nhập và đăng xuất: form, so mật khẩu, cookie.
+// Đăng nhập và đăng xuất: so mật khẩu, mở và đóng phiên, cookie. Form nằm ở pages/login.
 
 import (
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -15,52 +16,52 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/httpx"
 )
 
-func (g *Guard) page(r *http.Request) sharedui.Data { return g.screen.View(r, "", nil) }
+// ErrCredentials is a wrong username or password; it does not say which.
+var ErrCredentials = errors.New("wrong username or password")
 
-func (g *Guard) getLoginPage(w http.ResponseWriter, r *http.Request) {
-	if g.LoggedIn(r) {
-		http.Redirect(w, r, "/admin", http.StatusSeeOther)
-		return
-	}
-	g.screen.Render(w, r, http.StatusOK, g.page(r))
-}
-
-func (g *Guard) postLogin(w http.ResponseWriter, r *http.Request) {
+// AllowAttempt counts a sign-in attempt of this IP. It answers 429 and returns
+// false when there were too many.
+func (g *Guard) AllowAttempt(w http.ResponseWriter, r *http.Request) bool {
 	ip := httpx.ClientIP(r, g.cfg.TrustProxy)
-	rid := httpx.RequestIDFrom(r.Context())
-	if wait, ok := g.limiter.allow(ip); !ok {
-		g.cfg.Log.WarnContext(r.Context(), "admin login rate limited", "requestId", rid, "ip", ip)
+	wait, ok := g.limiter.allow(ip)
+	if !ok {
+		g.cfg.Log.WarnContext(r.Context(), "admin login rate limited", "requestId", httpx.RequestIDFrom(r.Context()), "ip", ip)
 		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(wait.Seconds()+0.999))))
 		http.Error(w, "too many login attempts, try again in a minute", http.StatusTooManyRequests)
-		return
 	}
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	user, pass := r.PostFormValue("username"), r.PostFormValue("password")
-	who, ok, err := g.check(r.Context(), user, pass)
+	return ok
+}
+
+// SignIn opens a session and sets its cookie. It logs what happened, never what
+// was typed.
+func (g *Guard) SignIn(w http.ResponseWriter, r *http.Request, username, password string) error {
+	ip := httpx.ClientIP(r, g.cfg.TrustProxy)
+	rid := httpx.RequestIDFrom(r.Context())
+	who, ok, err := g.check(r.Context(), username, password)
 	if err != nil {
 		g.cfg.Log.ErrorContext(r.Context(), "admin: read account failed", "requestId", rid, "error", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
+		return err
 	}
 	if !ok {
 		g.cfg.Log.WarnContext(r.Context(), "admin login failed", "requestId", rid, "ip", ip)
-		p := g.page(r)
-		p.Error = "Invalid username or password."
-		g.screen.Render(w, r, http.StatusUnauthorized, p)
-		return
+		return ErrCredentials
 	}
 	token, err := g.sessions.create(who)
 	if err != nil {
 		g.cfg.Log.ErrorContext(r.Context(), "admin: create session failed", "requestId", rid, "error", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
+		return err
 	}
 	g.cfg.Log.InfoContext(r.Context(), "admin login ok", "requestId", rid, "ip", ip, "username", who.Username)
 	http.SetCookie(w, g.cookie(token, int(SessionTTL.Seconds())))
-	http.Redirect(w, r, "/admin", http.StatusSeeOther)
+	return nil
+}
+
+// EndSession ends the session of this request and clears its cookie.
+func (g *Guard) EndSession(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(CookieName); err == nil {
+		g.sessions.delete(c.Value)
+	}
+	http.SetCookie(w, g.cookie("", -1))
 }
 
 // check returns whose username and password these are. One bcrypt comparison
@@ -83,14 +84,6 @@ func (g *Guard) check(ctx context.Context, user, pass string) (sharedui.Identity
 		return sharedui.Identity{}, false, nil
 	}
 	return who, true, nil
-}
-
-func (g *Guard) postLogout(w http.ResponseWriter, r *http.Request) {
-	if c, err := r.Cookie(CookieName); err == nil {
-		g.sessions.delete(c.Value)
-	}
-	http.SetCookie(w, g.cookie("", -1))
-	http.Redirect(w, r, loginPath, http.StatusSeeOther)
 }
 
 func (g *Guard) cookie(value string, maxAge int) *http.Cookie {

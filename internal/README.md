@@ -71,9 +71,9 @@ Chỉ người vận hành mở bằng trình duyệt; app không gọi. Đọc 
 | Package | Làm gì |
 |---|---|
 | `admin` | Chỉ nối dây: dựng các trang, đăng ký route |
-| `admin/auth` | Đăng nhập, phiên, CSRF, tài khoản nhân viên, chặn khu không được phép |
+| `admin/auth` | Kiểm tra và bảo vệ, không có HTML: so mật khẩu, phiên, CSRF, tài khoản nhân viên, chặn khu không được phép |
 | `admin/sharedui` | Khung trang (layout, `Screen`); phần dùng chung theo loại: `menu/`, `table/`, `form/`, `widget/`, `format/` |
-| `admin/pages/home`, `admin/pages/staff` | Hai trang không thuộc khu nào: chọn khu sau khi đăng nhập; quản lý tài khoản nhân viên (chỉ admin) |
+| `admin/pages/login`, `admin/pages/home`, `admin/pages/staff` | Ba trang không thuộc khu nào: form đăng nhập (trang duy nhất mở được khi chưa đăng nhập); chọn khu sau khi đăng nhập; quản lý tài khoản nhân viên (chỉ admin) |
 | `admin/pages/<khu>/<trang>` | Mỗi trang một package (Go, `*.html`, test); trang không import trang khác |
 | `admin/tests` | Test nhìn cả dashboard (menu, hộp thoại, cấu trúc) |
 | `admin/testsupport/*` | Đồ dùng cho test: dựng server, dữ liệu mẫu, bản giả |
