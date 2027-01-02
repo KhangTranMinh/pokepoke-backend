@@ -3,11 +3,13 @@
 // app as an in-app message, a push, or both (docs/api.md §21).
 package campaign
 
-// Đọc theo thứ tự: definition.go (một chiến dịch gồm gì) → enroll.go (ai đủ điều kiện) → decide.go (gửi, đối chứng
-// hay chặn) → job.go → inbox.go + http.go (app lấy tin) → middleware.go + pending.go (header X-InApp-Pending).
-// Push: pushjob.go → pushrules.go (giờ yên lặng, giới hạn) → pushsend.go (gọi FCM, ghi kết quả); pushopened.go.
-// Phần /admin gọi: list.go, save.go, status.go (chạy, tạm dừng, kết thúc); stop.go: dừng khẩn cấp;
-// preview.go, sendtest.go: xem trước, gửi thử; report.go: báo cáo.
+// Đọc theo thứ tự: definition.go (một chiến dịch gồm gì) → service_enroll.go (ai đủ điều kiện) → service_decide.go
+// (gửi, đối chứng hay chặn) → enroll_job.go → service_inbox.go + http.go (app lấy tin) → http_middleware.go +
+// service_pending.go (header X-InApp-Pending).
+// Push: push_job.go → service_push_rules.go (giờ yên lặng, giới hạn) → service_push_send.go (gọi FCM, ghi kết quả);
+// service_push_opened.go.
+// Phần /admin gọi: service_list.go, service_save.go, service_status.go (chạy, tạm dừng, kết thúc); service_stop.go: dừng
+// khẩn cấp; service_preview.go, service_test_send.go: xem trước, gửi thử; service_report.go: báo cáo.
 
 import (
 	"context"

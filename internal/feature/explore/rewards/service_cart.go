@@ -1,6 +1,6 @@
 package rewards
 
-// Giỏ (api.md §18.2). Giỏ không giữ chỗ: giá, kho, trạng thái luôn đọc mới. Đổi quà: checkout.go.
+// Giỏ (api.md §18.2). Giỏ không giữ chỗ: giá, kho, trạng thái luôn đọc mới. Đổi quà: service_checkout.go.
 
 import (
 	"context"

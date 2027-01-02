@@ -5,10 +5,10 @@
 package auth
 
 // Đăng nhập, nhìn từ phía server. Luồng đầy đủ:
-//   1. App lấy Google ID token (Credential Manager) -> POST /v1/auth/google         [google_service.go]
-//   2. Server kiểm token với Google, tìm hoặc tạo user, tạo session                  [google.go, session.go]
-//   3. Trả về cặp token: access token (15 phút) + refresh token (60 ngày)            [token.go, session.go]
-//   4. App gửi "Authorization: Bearer <access>"; middleware Require kiểm chữ ký      [middleware.go]
+//   1. App lấy Google ID token (Credential Manager) -> POST /v1/auth/google         [service_google.go]
+//   2. Server kiểm token với Google, tìm hoặc tạo user, tạo session                  [google.go, service_session.go]
+//   3. Trả về cặp token: access token (15 phút) + refresh token (60 ngày)            [token.go, service_session.go]
+//   4. App gửi "Authorization: Bearer <access>"; middleware Require kiểm chữ ký      [http_middleware.go]
 //   5. Nhận 401 token_expired -> POST /v1/auth/refresh lấy cặp mới (Authenticator của OkHttp)
 // Vì sao hai token: access token kiểm bằng phép tính, không đọc DB, nên nhanh nhưng không thu hồi ngay được;
 // do đó cho sống ngắn. Refresh token nằm trong DB nên thu hồi được, và chỉ dùng ở refresh / logout.

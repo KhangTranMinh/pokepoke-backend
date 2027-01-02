@@ -619,7 +619,7 @@ Trạng thái nằm trong DB nên restart giữa chừng thì chạy tiếp, kh�
   - **Nhiều nhất một lần mỗi máy:** ghi `sending` vào `campaign_push_deliveries` trước khi gọi FCM. Chỉ gửi lại khi chắc chắn chưa gửi (429, 503, không kết nối được; chờ 30 giây, gấp đôi, tối đa 30 phút, tới khi hết hạn). Kết quả không rõ (500, đứt kết nối, restart giữa chừng) → `unknown`, không gửi lại.
   - **Token hỏng** (`UNREGISTERED`, không phải token) → xóa. **Lỗi cấu hình** (4xx khác) → giữ tin và token, thử lại mỗi 5 phút, job báo lỗi ở Overview.
   - Không có `FCM_PROJECT_ID` / khóa (local, CI): chỉ ghi log (`PUSH_TOPICS` có đặt thì thiếu khóa vẫn dừng lúc khởi động).
-- **Báo cáo chiến dịch** (`campaign/report.go`, `platform/db/campaign_report.go`, B43): hộp thoại **Report** ở `/admin/crm/campaigns` (mọi chiến dịch trừ `draft`), chỉ đọc, một câu SELECT trên pool đọc.
+- **Báo cáo chiến dịch** (`campaign/service_report.go`, `platform/db/campaign_report.go`, B43): hộp thoại **Report** ở `/admin/crm/campaigns` (mọi chiến dịch trừ `draft`), chỉ đọc, một câu SELECT trên pool đọc.
   - Đơn vị là **người**: vào nhiều lần tính một lần, theo lần `sent` / `control` đầu tiên; chưa lần nào thì `waiting`, còn lại `blocked` theo lý do của lần mới nhất. Đủ điều kiện = gửi + đối chứng + chờ + bị chặn.
   - Giao tin (chỉ nhóm gửi), mỗi kênh: có tin → hiện trong app / FCM nhận → bấm / mở → làm đích; tin không tới theo lý do; push không rõ kết quả đếm riêng.
   - **Chuyển đổi** = sự kiện đích trong `[decided_at, decided_at + 24 giờ]` (tính cả hai đầu), cùng mốc cho hai nhóm. So **mọi người được chọn gửi** với đối chứng (intention to treat), vì đối chứng được rút trước giờ yên lặng, giới hạn và tin bị bỏ.
