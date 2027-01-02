@@ -1,6 +1,7 @@
 package events
 
-// Phần chung. record.go: sự kiện server ghi; ingest.go: sự kiện app gửi; owners.go: sự kiện thuộc về user nào.
+// Phần chung. service_record.go: sự kiện server ghi; service_ingest.go: sự kiện app gửi; owners.go: sự kiện thuộc về
+// user nào.
 
 import (
 	"context"

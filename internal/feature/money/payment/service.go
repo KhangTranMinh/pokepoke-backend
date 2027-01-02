@@ -9,18 +9,16 @@ package payment
 //   - Mỗi lần thử sai tăng `failures`. Form mang theo số đó; form cũ (bấm hai lần, tab khác) bị bỏ qua. Số đó
 //     cũng đánh số mã lần thử gửi cổng ("payment:<id>:<lần>").
 //
-// Đọc theo thứ tự: create.go (app tạo) → web.go + pay.go (trang trả tiền) → charge.go (thu tiền, ghi sổ) →
-// job.go (thẻ chậm, hết hạn). File này giữ phần chung: trạng thái, Service, cách app thấy một thanh toán.
+// Đọc theo thứ tự: service_create.go (app tạo) → http_pay_page.go + service_pay.go (trang trả tiền) →
+// service_charge.go (thu tiền, ghi sổ) → pending_job.go (thẻ chậm, hết hạn). service_view.go: cách app thấy một
+// thanh toán.
 
 import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"database/sql"
-	"encoding/base64"
-	"encoding/hex"
 	"errors"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -28,7 +26,6 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/money/credit"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/clock"
 	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/text"
 )
 
 // Statuses of a payment (api.md §19.2).
@@ -133,83 +130,4 @@ func NewService(store Store, gateway Gateway, credits Credits, recorder Recorder
 	mac := hmac.New(sha256.New, cfg.LinkSecret)
 	mac.Write([]byte("pokepoke/pay-link/v1"))
 	return &Service{store: store, gateway: gateway, credits: credits, events: recorder, cfg: cfg, linkKey: mac.Sum(nil), clk: clk, log: log}
-}
-
-func (s *Service) token(paymentID string) string {
-	mac := hmac.New(sha256.New, s.linkKey)
-	mac.Write([]byte(paymentID))
-	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-}
-
-func tokenHash(token string) string {
-	sum := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(sum[:])
-}
-
-// View is a payment as the app sees it (api.md §19.2).
-type View struct {
-	ID              string  `json:"id"`
-	ProductID       string  `json:"productId"`
-	AmountVND       int64   `json:"amountVnd"`
-	Status          string  `json:"status"`
-	LastFailureCode *string `json:"lastFailureCode"`
-	CreditBalance   *int64  `json:"creditBalance"`
-	CreatedAt       string  `json:"createdAt"`
-	ExpiresAt       string  `json:"expiresAt"`
-}
-
-// status is the status of p now: the job writes "expired" a little later.
-func (s *Service) status(p db.Payment) string {
-	if p.Status == PaymentPending && s.clk.Now().UnixMilli() >= p.ExpiresAt {
-		return PaymentExpired
-	}
-	return p.Status
-}
-
-func (s *Service) view(ctx context.Context, p db.Payment) (View, error) {
-	v := View{
-		ID: p.ID, ProductID: p.ProductID, AmountVND: p.AmountVND, Status: s.status(p),
-		CreatedAt: text.ISOMillis(p.CreatedAt), ExpiresAt: text.ISOMillis(p.ExpiresAt),
-	}
-	if p.FailureCode != "" {
-		v.LastFailureCode = &p.FailureCode
-	}
-	if p.Status == PaymentSucceeded && p.Kind == KindTopUpPurchase {
-		a, ok, err := s.credits.Account(ctx, p.UserID)
-		if err != nil {
-			return View{}, fmt.Errorf("read credit: %w", err)
-		}
-		if ok {
-			v.CreditBalance = &a.Balance // the balance now, not the one at payment time
-		}
-	}
-	return v, nil
-}
-
-// Get returns a payment of userID.
-func (s *Service) Get(ctx context.Context, userID, id string) (View, error) {
-	p, ok, err := s.store.Payment(ctx, id)
-	if err != nil {
-		return View{}, err
-	}
-	if !ok || p.UserID != userID {
-		return View{}, ErrPaymentNotFound
-	}
-	return s.view(ctx, p)
-}
-
-// byToken finds the payment of a page code. Its Status is the one now.
-func (s *Service) byToken(ctx context.Context, token string) (db.Payment, error) {
-	if len(token) != tokenLength {
-		return db.Payment{}, ErrPaymentNotFound
-	}
-	p, ok, err := s.store.PaymentByTokenHash(ctx, tokenHash(token))
-	if err != nil {
-		return db.Payment{}, err
-	}
-	if !ok || s.clk.Now().UnixMilli() >= p.ExpiresAt+linkKept.Milliseconds() {
-		return db.Payment{}, ErrPaymentNotFound
-	}
-	p.Status = s.status(p)
-	return p, nil
 }

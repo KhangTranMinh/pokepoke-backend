@@ -8,17 +8,19 @@ Giống module `feature/*` bên Android. Phần lớn có `handler` (nhận HTTP
 
 Tính năng xếp theo nhóm: `feature/<nhóm>/<tên>`. Test `internal/feature/structure_test.go` chặn tính năng nằm ngoài nhóm.
 
-Tên file trong một tính năng (mới áp dụng cho `pokemon` và `user/account`, các tính năng khác đổi sau):
+Tên file trong một tính năng (`internal/feature/structure_test.go` kiểm):
 
 | File | Làm gì |
 |---|---|
 | `http.go` | Đầu vào: nhận request của app. Không có nếu chỉ admin dùng |
-| `service.go` | Khai báo `Service`: field, `NewService`, interface nó cần |
+| `http_<việc>.go` | Đầu vào HTTP khác: middleware, trang web (`http_middleware.go`, `http_pay_page.go`) |
+| `service.go` | Khai báo `Service`: field, `NewService`, interface nó cần. Service ngắn thì để luôn các hàm ở đây (`favourite`, `appearance`) |
 | `service_<việc>.go` | Các hàm của `Service`, mỗi việc một file; giống file extension của Kotlin / Swift |
 | `job.go`, `<việc>_job.go` | Đầu vào thứ hai: chạy theo giờ, không cần request |
+| Tên khác | Phần hỗ trợ, không phải hàm của `Service`: kiểu dữ liệu, luật, phép tính (`definition.go`, `flow.go`) |
 | Folder con | Công cụ tính năng này gọi tới, không có `Service` |
 
-Đọc một request theo thứ tự: `http.go` → `service_<việc>.go` → `platform/db`. Đừng đặt đuôi trùng tên hệ điều hành (`service_ios.go`, `service_android.go`, `service_linux.go`): Go chỉ biên dịch file đó cho đúng hệ ấy.
+Đọc một request theo thứ tự: `http.go` → `service_<việc>.go` → `platform/db`. Vài đuôi có nghĩa riêng với Go: `_test.go` là file test (nên "gửi thử" là `service_test_send.go`, không phải `service_send_test.go`); `_ios.go`, `_android.go`, `_linux.go` chỉ được biên dịch cho đúng hệ điều hành đó.
 
 ### `pokemon`: dữ liệu Pokémon, nhiều tính năng cùng đọc nên không thuộc nhóm nào
 
@@ -110,7 +112,7 @@ App      →  API (feature/.../http.go)  ┐
 Browser  →  trang (admin/pages/)       ┘
 ```
 
-- Trang: đọc form, gọi service, hiển thị. Nghiệp vụ và phép tính nằm ở service (số liệu cho admin: `stats.go`).
+- Trang: đọc form, gọi service, hiển thị. Nghiệp vụ và phép tính nằm ở service (số liệu cho admin: `service_stats.go`).
 - Service nằm ở `feature/`, kể cả service chỉ admin dùng (`segment`, `journey`), vì nó nói về dữ liệu của app. Ngoại lệ duy nhất: `admin/auth/staff_accounts.go`, vì tài khoản nhân viên là chuyện của chính `/admin`, app không biết tới.
 - Trang được dùng kiểu dữ liệu như `db.User`, không được cầm `*db.DB`.
 - Ngoại lệ: log, traffic, máy chủ, job nền không phải nghiệp vụ nên trang Monitor đọc thẳng từ `platform/monitor`.

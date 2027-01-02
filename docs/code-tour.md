@@ -186,7 +186,7 @@ sequenceDiagram
 | Access (JWT) | Chữ ký, không đọc DB | 15 phút | Không |
 | Refresh | Tra hash trong DB | 60 ngày kể từ lần refresh gần nhất | Có, xóa session là chết |
 
-Điều phía app phải nhớ: **chỉ refresh một luồng tại một thời điểm** (dùng `Mutex`). Mỗi refresh token chỉ dùng một lần; token cũ gửi lại sau hơn 60 giây thì server coi là bị trộm và xóa phiên. Code: `internal/feature/user/auth/session.go`, hàm `Refresh`.
+Điều phía app phải nhớ: **chỉ refresh một luồng tại một thời điểm** (dùng `Mutex`). Mỗi refresh token chỉ dùng một lần; token cũ gửi lại sau hơn 60 giây thì server coi là bị trộm và xóa phiên. Code: `internal/feature/user/auth/service_session.go`, hàm `Refresh`.
 
 ## 5. Job nền
 
@@ -196,8 +196,8 @@ Chạy trong cùng process với HTTP server, mỗi job một goroutine:
 |---|---|---|
 | Pokémon | Sync danh sách rồi tải chi tiết còn thiếu; tải ảnh | `internal/feature/pokemon/sync_job.go`, `images/job.go` |
 | Kho ảnh | Vẽ lại bóng đen quiz, tải lại ảnh thẻ khi thiếu file | `internal/feature/explore/quiz/job.go`, `rewards/job.go` |
-| Tiền | Hoàn tất thẻ chậm, đóng thanh toán quá hạn; gia hạn gói | `internal/feature/money/payment/job.go`, `renewal.go` |
-| CRM | Push Pokémon ngẫu nhiên; chạy chiến dịch; gửi push theo user | `internal/feature/crm/push/job.go`, `campaign/job.go`, `campaign/pushjob.go` |
+| Tiền | Hoàn tất thẻ chậm, đóng thanh toán quá hạn; gia hạn gói | `internal/feature/money/payment/pending_job.go`, `renewal_job.go` |
+| CRM | Push Pokémon ngẫu nhiên; chạy chiến dịch; gửi push theo user | `internal/feature/crm/push/job.go`, `campaign/enroll_job.go`, `campaign/push_job.go` |
 | Dọn dẹp | Phiên hết hạn, thiết bị im lặng, sự kiện và câu trả lời chatbot cũ | `internal/feature/user/auth/job.go` |
 
 Chu kỳ và điều kiện bật từng job: [design.md §13.5](design.md#135-job-nền). Danh sách trong code: `cmd/server/jobs.go`. Trạng thái từng job xem ở `/admin/monitor/overview`.
@@ -337,10 +337,10 @@ Trên VPS, mỗi môi trường chỉ là một symlink (lối tắt) tới mộ
 3. `internal/feature/pokemon/http.go` → `service.go` → `service_list.go`: endpoint đơn giản nhất, danh sách.
 4. `internal/platform/db/queries/pokemon.sql` → `internal/platform/db/catalog.go` → `internal/platform/db/db.go`: SQL và cách gọi.
 5. `internal/feature/pokemon/service_detail.go`, `service_detail_refresh.go` + `internal/feature/pokemon/pokeapi/`: cache và gọi API ngoài. Phần khó nhất; bỏ qua `background` ở lần đầu cũng được.
-6. `internal/feature/user/auth/`: `http.go` → `middleware.go` → `google_service.go` → `session.go` → `token.go`.
+6. `internal/feature/user/auth/`: `http.go` → `http_middleware.go` → `service_google.go` → `service_session.go` → `token.go`.
 7. `internal/feature/user/favourite/`: một tính năng trọn vẹn trong hai file ngắn, để kiểm lại mình đã hiểu.
 8. Job: `internal/feature/pokemon/sync_job.go` → `internal/feature/pokemon/images/job.go` → `internal/feature/crm/push/job.go`.
-9. Một thao tác có tiền: `internal/feature/money/credit/service.go` → `internal/feature/explore/rewards/`. Xem cách gộp nhiều việc vào một transaction ([design.md §13.3](design.md#133-luật-chung)).
+9. Một thao tác có tiền: `internal/feature/money/credit/service_apply.go` → `internal/feature/explore/rewards/`. Xem cách gộp nhiều việc vào một transaction ([design.md §13.3](design.md#133-luật-chung)).
 10. Còn lại khi cần: [internal/README.md](../internal/README.md).
 
 Mỗi package có file `_test.go`: tên test mô tả hành vi, đọc danh sách tên test là cách nhanh để biết code phải làm gì.

@@ -1,6 +1,6 @@
 package campaign
 
-// Xem trước nội dung, với giá trị mẫu hoặc của một tài khoản test. Gửi thử: sendtest.go.
+// Xem trước nội dung, với giá trị mẫu hoặc của một tài khoản test. Gửi thử: service_test_send.go.
 
 import (
 	"context"
