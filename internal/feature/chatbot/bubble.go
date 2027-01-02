@@ -15,15 +15,15 @@ type Bubble struct {
 	Text         string `json:"text,omitempty"`
 	FallbackText string `json:"fallbackText,omitempty"` // every type but text
 
-	PokemonID int64                  `json:"pokemonId,omitempty"` // image
-	ImageURL  string                 `json:"imageUrl,omitempty"`  // image
-	Pokemon   *pokemon.Item          `json:"pokemon,omitempty"`   // pokemon_card, stats
-	Items     []pokemon.Item         `json:"items,omitempty"`     // pokemon_list
-	Stats     []pokeapi.DetailStat   `json:"stats,omitempty"`     // stats
-	Total     int                    `json:"total,omitempty"`     // stats
-	Chain     *pokemon.EvolutionView `json:"chain,omitempty"`     // evolution_chain
-	Left      *CompareSide           `json:"left,omitempty"`      // compare
-	Right     *CompareSide           `json:"right,omitempty"`     // compare
+	PokemonID int64                `json:"pokemonId,omitempty"` // image
+	ImageURL  string               `json:"imageUrl,omitempty"`  // image
+	Pokemon   *pokemon.Item        `json:"pokemon,omitempty"`   // pokemon_card, stats
+	Items     []pokemon.Item       `json:"items,omitempty"`     // pokemon_list
+	Stats     []pokeapi.DetailStat `json:"stats,omitempty"`     // stats
+	Total     int                  `json:"total,omitempty"`     // stats
+	Chain     *pokemon.Evolution   `json:"chain,omitempty"`     // evolution_chain
+	Left      *CompareSide         `json:"left,omitempty"`      // compare
+	Right     *CompareSide         `json:"right,omitempty"`     // compare
 }
 
 // CompareSide is one half of a compare bubble.

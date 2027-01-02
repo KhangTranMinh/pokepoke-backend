@@ -7,8 +7,8 @@ import (
 	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/pokeapi"
 )
 
-// evolutionView is the shape of evolutionChain of api.md §3.2.
-func (x *index) evolutionView(n pokeapi.EvolutionNode) pokemon.EvolutionView {
+// evolution is the shape of evolutionChain of api.md §3.2.
+func (x *index) evolution(n pokeapi.EvolutionNode) pokemon.Evolution {
 	item := pokemon.Item{ID: int64(n.Pokemon.ID), Types: []string{}}
 	if p := x.byID[item.ID]; p != nil {
 		item = p.item
@@ -17,9 +17,9 @@ func (x *index) evolutionView(n pokeapi.EvolutionNode) pokemon.EvolutionView {
 		item.ImageURL, item.ThumbnailURL = x.placeholder, x.placeholder
 	}
 	item.Name = n.Pokemon.Name
-	v := pokemon.EvolutionView{Pokemon: item, Condition: n.Condition, EvolvesTo: make([]pokemon.EvolutionView, 0, len(n.EvolvesTo))}
+	v := pokemon.Evolution{Pokemon: item, Condition: n.Condition, EvolvesTo: make([]pokemon.Evolution, 0, len(n.EvolvesTo))}
 	for _, c := range n.EvolvesTo {
-		v.EvolvesTo = append(v.EvolvesTo, x.evolutionView(c))
+		v.EvolvesTo = append(v.EvolvesTo, x.evolution(c))
 	}
 	return v
 }

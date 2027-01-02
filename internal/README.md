@@ -8,13 +8,25 @@ Giống module `feature/*` bên Android. Phần lớn có `handler` (nhận HTTP
 
 Tính năng xếp theo nhóm: `feature/<nhóm>/<tên>`. Test `internal/feature/structure_test.go` chặn tính năng nằm ngoài nhóm.
 
+Tên file trong một tính năng (mới áp dụng cho `pokemon` và `user/account`, các tính năng khác đổi sau):
+
+| File | Làm gì |
+|---|---|
+| `http.go` | Đầu vào: nhận request của app. Không có nếu chỉ admin dùng |
+| `service.go` | Khai báo `Service`: field, `NewService`, interface nó cần |
+| `service_<việc>.go` | Các hàm của `Service`, mỗi việc một file; giống file extension của Kotlin / Swift |
+| `job.go`, `<việc>_job.go` | Đầu vào thứ hai: chạy theo giờ, không cần request |
+| Folder con | Công cụ tính năng này gọi tới, không có `Service` |
+
+Đọc một request theo thứ tự: `http.go` → `service_<việc>.go` → `platform/db`. Đừng đặt đuôi trùng tên hệ điều hành (`service_ios.go`, `service_android.go`, `service_linux.go`): Go chỉ biên dịch file đó cho đúng hệ ấy.
+
 ### `pokemon`: dữ liệu Pokémon, nhiều tính năng cùng đọc nên không thuộc nhóm nào
 
 | Package | Làm gì | App dùng qua |
 |---|---|---|
 | `pokemon` | Danh sách, chi tiết, tìm kiếm; job sync từ PokeAPI | `GET /v1/pokemon...` |
 | `pokemon/pokeapi` | Client gọi PokeAPI, DTO, mapper | |
-| `pokemon/search` | Thuật toán tìm gần đúng, chạy trong RAM | |
+| `pokemon/fuzzy` | Thuật toán so tên gần đúng, chạy trong RAM | |
 | `pokemon/images` | Tải ảnh Pokémon, tạo thumbnail | `GET /images/...` (trên VPS do Caddy trả) |
 
 ### `chatbot`: đứng riêng vì sẽ lớn thêm khi dùng AI

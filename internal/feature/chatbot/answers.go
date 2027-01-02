@@ -25,7 +25,7 @@ func (b *builder) detailAnswer(p *entry, d decision) {
 			b.reply.Chargeable = true
 			return
 		}
-		view := b.x.evolutionView(root)
+		view := b.x.evolution(root)
 		b.answered(Bubble{Type: BubbleEvolution, FallbackText: b.x.chainText(root), Chain: &view})
 	case intentBody:
 		b.v["heightM"] = decimal(p.detail.HeightDecimeters)
