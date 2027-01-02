@@ -139,6 +139,12 @@ pre { margin:0; background:#11151b; color:#e6e8eb; padding:16px; border-radius:8
 .count { margin-bottom:8px; }
 .filters label { display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600; color:var(--muted); }
 input, select, button, .button { font:inherit; min-height:32px; padding:4px 10px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--fg); }
+/* The arrow is drawn here: the browser's own ignores the padding and sticks to the edge. */
+select {
+  appearance:none; -webkit-appearance:none; padding-right:30px; text-overflow:ellipsis;
+  background-image:linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:right 15px center, right 10px center; background-size:5px 5px; background-repeat:no-repeat;
+}
 .filters select { min-width:140px; }
 button, .button { background:var(--link); border-color:var(--link); color:var(--card); font-weight:600; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; white-space:nowrap; }
 button.small, .button.small { min-height:26px; padding:1px 9px; font-size:12px; }
