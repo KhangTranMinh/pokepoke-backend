@@ -77,8 +77,7 @@ func patternVerb(e ast.Expr) string {
 	return verb
 }
 
-// handlerName is the method behind h.getPage, h.postEdit(true) or
-// g.Secured(g.postLogin).
+// handlerName is the method behind h.getPage or h.postEdit(true).
 func handlerName(e ast.Expr) string {
 	switch e := e.(type) {
 	case *ast.SelectorExpr:
@@ -96,7 +95,7 @@ func handlerName(e ast.Expr) string {
 
 func TestHandlers_ANameSaysWhetherItIsARoute(t *testing.T) {
 	folders := map[string][]string{}
-	for _, f := range append(goFiles(t, "../pages"), goFiles(t, "../auth")...) {
+	for _, f := range goFiles(t, "../pages") {
 		if !strings.HasSuffix(f, "_test.go") {
 			folders[path.Dir(f)] = append(folders[path.Dir(f)], f)
 		}

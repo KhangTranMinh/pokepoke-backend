@@ -70,8 +70,8 @@ func TestStructure_EveryPageFolderIsInTheMenuUnderItsArea(t *testing.T) {
 	var folders []string
 	for _, f := range goFiles(t, "../pages") {
 		rel := strings.TrimPrefix(f, "../pages/")
-		// The list of the areas and the staff accounts belong to no area.
-		if dir := path.Dir(rel); dir == "home" || dir == "staff" {
+		// The sign-in, the list of the areas and the staff accounts belong to no area.
+		if slices.Contains([]string{"home", "login", "staff"}, path.Dir(rel)) {
 			continue
 		}
 		if strings.Count(rel, "/") != 2 {
@@ -84,6 +84,19 @@ func TestStructure_EveryPageFolderIsInTheMenuUnderItsArea(t *testing.T) {
 	folders = slices.Compact(folders)
 	if want := menuFolders(); !slices.Equal(folders, want) {
 		t.Errorf("folders under pages/ = %v\nthe menu asks for %v", folders, want)
+	}
+}
+
+func TestStructure_HTMLLiesOnlyInPagesAndSharedUI(t *testing.T) {
+	err := filepath.WalkDir("..", func(p string, _ fs.DirEntry, err error) error {
+		p = filepath.ToSlash(p)
+		if err == nil && strings.HasSuffix(p, ".html") && !strings.HasPrefix(p, "../pages/") && !strings.HasPrefix(p, "../sharedui/") {
+			t.Errorf("%s: a page goes to pages/", p)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

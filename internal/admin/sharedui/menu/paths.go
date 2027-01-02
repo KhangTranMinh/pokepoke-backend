@@ -3,6 +3,8 @@ package menu
 // Paths of the pages, for the menu and for links between pages.
 const (
 	PathHome          = "/admin"       // the list of the areas
+	PathLogin         = "/admin/login" // open to everybody, like the next one
+	PathLogout        = "/admin/logout"
 	PathStaff         = "/admin/staff" // the accounts, in no area: for the admin account only
 	PathOverview      = "/admin/monitor/overview"
 	PathTraffic       = "/admin/monitor/traffic"
