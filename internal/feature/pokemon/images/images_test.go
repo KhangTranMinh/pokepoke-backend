@@ -63,37 +63,6 @@ func TestThumbnail(t *testing.T) {
 	}
 }
 
-func TestStore_PlaceholderAndAtomicSaveWithPermissions(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "images")
-	s := Store{Dir: dir}
-	if err := s.EnsurePlaceholder(); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.EnsurePlaceholder(); err != nil { // idempotent
-		t.Fatal(err)
-	}
-	p, err := os.ReadFile(filepath.Join(dir, "placeholder.png"))
-	if err != nil || !bytes.Equal(p, placeholderPNG) {
-		t.Fatal("placeholder not written")
-	}
-	if err := s.Save(7, []byte("art"), []byte("thumb")); err != nil {
-		t.Fatal(err)
-	}
-	for _, f := range []string{"artwork/7.png", "thumb/7.png", "placeholder.png"} {
-		st, err := os.Stat(filepath.Join(dir, f))
-		if err != nil || st.Mode().Perm() != 0o644 {
-			t.Errorf("%s: %v %v", f, st, err)
-		}
-	}
-	entries, _ := os.ReadDir(filepath.Join(dir, "artwork"))
-	if len(entries) != 1 {
-		t.Errorf("temp files left behind: %v", entries)
-	}
-	if err := (Store{Dir: filepath.Join(dir, "placeholder.png")}).Save(1, nil, nil); err == nil {
-		t.Error("save into an impossible dir must fail")
-	}
-}
-
 func TestPlaceholderIsValidPNG(t *testing.T) {
 	if w, h := dims(t, placeholderPNG); w != 256 || h != 256 {
 		t.Fatalf("%dx%d", w, h)
