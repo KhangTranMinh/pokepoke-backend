@@ -5,8 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/search"
-	"github.com/KhangTranMinh/pokepoke-backend/internal/platform/db"
+	"github.com/KhangTranMinh/pokepoke-backend/internal/feature/pokemon/fuzzy"
 )
 
 // Search parameter bounds (api.md §3.3).
@@ -25,16 +24,16 @@ type SearchResult struct {
 }
 
 // rebuildIndex reads the visible catalog and swaps in a fresh search index.
-func (s *Service) rebuildIndex(ctx context.Context) (*search.Index, error) {
+func (s *Service) rebuildIndex(ctx context.Context) (*fuzzy.Index, error) {
 	rows, _, err := s.store.ListVisible(ctx, 0, 1<<30)
 	if err != nil {
 		return nil, fmt.Errorf("build search index: %w", err)
 	}
-	entries := make([]search.Entry, len(rows))
+	entries := make([]fuzzy.Entry, len(rows))
 	for i, r := range rows {
-		entries[i] = search.Entry{ID: r.ID, Name: r.Name, Position: i}
+		entries[i] = fuzzy.Entry{ID: r.ID, Name: r.Name, Position: i}
 	}
-	idx := search.NewIndex(entries)
+	idx := fuzzy.NewIndex(entries)
 	s.index.Store(idx)
 	return idx, nil
 }
@@ -42,7 +41,7 @@ func (s *Service) rebuildIndex(ctx context.Context) (*search.Index, error) {
 // Search returns the best matches for q (design.md §6) in the shape of list
 // items. ErrInvalidQuery for a bad q, ErrNotReady before the first sync.
 func (s *Service) Search(ctx context.Context, q string, limit int) (SearchResult, error) {
-	norm, ok := search.Normalize(q)
+	norm, ok := fuzzy.Normalize(q)
 	if !ok {
 		return SearchResult{}, ErrInvalidQuery
 	}
@@ -75,12 +74,3 @@ func (s *Service) Search(ctx context.Context, q string, limit int) (SearchResult
 	}
 	return SearchResult{Query: norm, Items: items}, nil
 }
-
-func (s *Service) item(r db.ListedPokemon) Item {
-	img, thumb := s.imageURLs(r)
-	return Item{ID: r.ID, Name: r.Name, ImageURL: img, ThumbnailURL: thumb, Types: parseTypes(r.Types)}
-}
-
-// ItemOf builds the list-style item (with image URLs) of a catalog row, for
-// other features that show Pokémon (favourites).
-func (s *Service) ItemOf(r db.ListedPokemon) Item { return s.item(r) }

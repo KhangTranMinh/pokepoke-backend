@@ -1,6 +1,6 @@
-// Package search is the in-memory fuzzy index over Pokémon names
+// Package fuzzy is the in-memory fuzzy index over Pokémon names
 // (docs/design.md §6). ~1,300 entries are scanned per query, well under 1 ms.
-package search
+package fuzzy
 
 // Tìm gần đúng, ví dụ "pikahcu" vẫn ra pikachu. Chỉ ~1.300 tên nên duyệt hết trong RAM, không cần search engine.
 // Điểm: đúng id > đúng tên > bắt đầu bằng > chứa > gõ sai chút ít.
